@@ -1,0 +1,714 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import Module from "manifold-3d";
+import {
+  buildDinClip,
+  buildEnclosure,
+  buildLid,
+  getConsoleSlopeMetrics,
+  getLidScrewPositions,
+  manifoldToBinaryStl,
+  SCREW_BOSS_RADIUS,
+  setManifold,
+} from "../src/cad/enclosure";
+import {
+  adjustLayoutForLidClosure,
+  buildEnclosureConfig,
+  clampPcbPosition,
+  flipPcbSpecX,
+  generateEnclosureProposals,
+  rotatePcbSpec90,
+  type PcbSpec,
+} from "../src/cad/pcbLayout";
+
+describe("PCB Layout & Enclosure Generator", () => {
+  beforeAll(async () => {
+    const wasm = await Module();
+    wasm.setup();
+    setManifold(wasm);
+  }, 30_000);
+
+  it("proposes fitted enclosures for 1 PCB with 4 corner standoffs", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "esp", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 },
+    ];
+    const proposals = generateEnclosureProposals(pcbs);
+    expect(proposals.length).toBeGreaterThanOrEqual(2);
+
+    const compact = proposals[0];
+    // Outer width >= PCB + 2*wall(2) + 2*margin(3)
+    expect(compact.model.width).toBeGreaterThanOrEqual(52 + 4 + 6);
+    expect(compact.model.depth).toBeGreaterThanOrEqual(28 + 4 + 6);
+    expect(compact.model.height).toBeGreaterThanOrEqual(2 + 5 + 12 + 3);
+    // 4 PCB standoffs placed automatically
+    const standoffs = compact.model.features.filter((f) => f.kind === "standoff");
+    expect(standoffs.length).toBe(4);
+    expect(compact.placements.length).toBe(1);
+
+    // The 4 M3 screws proposal expands to fit posts without overlapping the PCB
+    const screws = proposals.find((p) => p.id === "screws");
+    expect(screws).toBeDefined();
+    expect(screws!.model.width).toBeGreaterThan(compact.model.width);
+    expect(proposals.map((p) => p.id)).toEqual(["snap", "slide", "screws", "clamshell", "tower", "cylinder", "open"]);
+  });
+
+  it("places 2 PCBs without overlap inside the enclosure walls", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "p1", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 },
+      { id: "p2", name: "Relais", width: 50, depth: 26, height: 18, holeInset: 3 },
+    ];
+    const proposals = generateEnclosureProposals(pcbs);
+    expect(proposals.length).toBeGreaterThanOrEqual(2);
+
+    for (const prop of proposals) {
+      const { width, depth, wallThickness } = prop.model;
+      expect(prop.placements.length).toBe(2);
+
+      // All PCBs fit inside the inner cavity (in tower/cylinder mode, axes are rotated into Z)
+      for (const pl of prop.placements) {
+        if (!pl.vertical && !pl.cylinderVertical) {
+          expect(pl.x).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.x + pl.width).toBeLessThanOrEqual(width - wallThickness + 1e-6);
+          expect(pl.y).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.y + pl.depth).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
+        }
+      }
+
+      // No 2D overlap between the 2 PCBs (except in tower/cylinder mode where they are stacked vertically)
+      if (prop.id !== "tower" && prop.id !== "cylinder") {
+        const [a, b] = prop.placements;
+        const separated =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.depth <= b.y ||
+          b.y + b.depth <= a.y;
+        expect(separated).toBe(true);
+      }
+
+      // The 3D solid builds cleanly
+      const built = buildEnclosure(prop.model);
+      expect(built.volume).toBeGreaterThan(0);
+      built.solid.delete();
+    }
+  });
+
+  it("combines 2 EasyEDA PCBs (with real holes and ports) in the same enclosure", () => {
+    const pcbs: PcbSpec[] = [
+      {
+        id: "eda1",
+        name: "Power_Board",
+        width: 90,
+        depth: 40,
+        height: 18,
+        holeInset: 0,
+        holes: [
+          { x: 4, y: 4, diameter: 3.2 },
+          { x: 86, y: 36, diameter: 3.2 },
+        ],
+        ports: [{ wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+      },
+      {
+        id: "eda2",
+        name: "Sensor_Board",
+        width: 50,
+        depth: 30,
+        height: 10,
+        holeInset: 0,
+        holes: [
+          { x: 3, y: 3, diameter: 3.0 },
+          { x: 47, y: 27, diameter: 3.0 },
+        ],
+      },
+    ];
+    const proposals = generateEnclosureProposals(pcbs);
+    expect(proposals.length).toBeGreaterThanOrEqual(2);
+    const col = proposals[0];
+    expect(col.placements.length).toBe(2);
+    // With EasyEDA ports, PCBs sit 1 mm from the wall (wall=2 -> x=3, y=3)
+    expect(col.placements[0].x).toBe(3);
+    expect(col.placements[0].y).toBe(3);
+    expect(col.model.features.filter((f) => f.kind === "standoff").length).toBe(4);
+    expect(col.model.features.filter((f) => f.kind === "wall-cutout").length).toBe(1);
+    const built = buildEnclosure(col.model);
+    expect(built.volume).toBeGreaterThan(0);
+    built.solid.delete();
+  });
+
+  it("auto-expands the enclosure in 4-screw M3 mode without overlapping the PCB and restores in snap mode", () => {
+    const pcbs: PcbSpec[] = [
+      {
+        id: "eda1",
+        name: "Power_Board",
+        width: 90,
+        depth: 40,
+        height: 18,
+        holeInset: 0,
+        holes: [{ x: 4, y: 4, diameter: 3.2 }],
+        ports: [{ wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+      },
+    ];
+    const compact = generateEnclosureProposals(pcbs)[0];
+    expect(compact.model.lidClosure).toBe("snap");
+    const origW = compact.model.width;
+    const origD = compact.model.depth;
+
+    const expanded = adjustLayoutForLidClosure(compact.model, compact.placements, "screws", null);
+    expect(expanded.model.lidClosure).toBe("screws");
+    // Port only on left wall -> keeps left wall flush with PCB (pl.x unchanged) and only expands portless walls!
+    expect(expanded.placements[0].x).toBe(compact.placements[0].x);
+    expect(expanded.model.width).toBeGreaterThan(origW);
+
+    // No overlap between the 4 auto-placed M3 posts and the PCB rectangle (+ >= 2 mm for protruding connectors)
+    const pl = expanded.placements[0];
+    const screws = getLidScrewPositions(expanded.model);
+    expect(screws.length).toBe(4);
+    for (const [sx, sy] of screws) {
+      const closestX = Math.max(pl.x, Math.min(sx, pl.x + pl.width));
+      const closestY = Math.max(pl.y, Math.min(sy, pl.y + pl.depth));
+      const dist = Math.hypot(sx - closestX, sy - closestY);
+      expect(dist).toBeGreaterThan(SCREW_BOSS_RADIUS + 2.0);
+    }
+
+    // Switching back to snap-fit restores the exact original size
+    const restored = adjustLayoutForLidClosure(expanded.model, expanded.placements, "snap", expanded.appliedPad);
+    expect(restored.model.width).toBe(origW);
+    expect(restored.model.depth).toBe(origD);
+    expect(restored.placements[0].x).toBe(compact.placements[0].x);
+    expect(restored.placements[0].y).toBe(compact.placements[0].y);
+  });
+
+  it("stacks 2 PCBs in tiers with distinct Z heights and reduced footprint", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
+      { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
+    ];
+    const colSnap = generateEnclosureProposals(pcbs, "col")[0];
+    const stackSnap = generateEnclosureProposals(pcbs, "stack")[0];
+    expect(stackSnap.model.depth).toBeLessThan(colSnap.model.depth);
+    expect(stackSnap.model.height).toBeGreaterThan(colSnap.model.height);
+    expect(stackSnap.placements[1].z!).toBeGreaterThan(stackSnap.placements[0].z! + 18);
+
+    // No tall standoff for the 2nd PCB should pass through the 1st PCB -> replaced by wall ledges (shelfLedges)
+    const tallStandoffs = stackSnap.model.features.filter((f) => f.kind === "standoff" && f.height > 10);
+    expect(tallStandoffs.length).toBe(0);
+    expect((stackSnap.model.shelfLedges ?? []).length).toBeGreaterThanOrEqual(2);
+
+    const built = buildEnclosure(stackSnap.model);
+    expect(built.volume).toBeGreaterThan(0);
+    built.solid.delete();
+  });
+
+  it("generates vertical guide rails for each PCB in tower and cylinder modes", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
+      { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
+    ];
+    const proposals = generateEnclosureProposals(pcbs);
+    const tower = proposals.find((p) => p.id === "tower")!;
+    const cylinder = proposals.find((p) => p.id === "cylinder")!;
+    expect(tower.model.verticalGuides?.length).toBe(2);
+    expect(cylinder.model.verticalGuides?.length).toBe(2);
+
+    const cylPlain = buildEnclosure({ ...cylinder.model, verticalGuides: [] });
+    const cylGuided = buildEnclosure(cylinder.model);
+    expect(cylGuided.volume).toBeGreaterThan(cylPlain.volume);
+    cylPlain.solid.delete();
+    cylGuided.solid.delete();
+  });
+
+  it("auto-flips the PCB in tower/cylinder mode to point ports upward and cuts all openings", () => {
+    const pcbs: PcbSpec[] = [
+      {
+        id: "pwr",
+        name: "Power_Board",
+        width: 90,
+        depth: 40,
+        height: 18,
+        holeInset: 0,
+        ports: [
+          { wall: "left", pos: 10, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+          { wall: "front", pos: 30, label: "JST", width: 9, height: 6, centerAbovePcb: 2.5, shape: "rect" },
+        ],
+      },
+    ];
+    const proposals = generateEnclosureProposals(pcbs);
+    const tower = proposals.find((p) => p.id === "tower")!;
+    const cylinder = proposals.find((p) => p.id === "cylinder")!;
+
+    // Tower: front -> rotated upward (lid-cutout) + left on wall (wall-cutout) -> 2 cutouts for 2 ports
+    expect(tower.placements[0].flipped).toBe(true);
+    expect(tower.model.features.filter((f) => f.kind === "wall-cutout" || f.kind === "lid-cutout").length).toBe(2);
+
+    // Cylinder: left -> rotated upward (lid-cutout) + front on curved wall (wall-cutout) -> 2 cutouts for 2 ports
+    expect(cylinder.placements[0].flipped).toBe(true);
+    expect(cylinder.model.features.filter((f) => f.kind === "wall-cutout" || f.kind === "lid-cutout").length).toBe(2);
+
+    // In Tower mode with 2 boards of different heights having top-facing ports, both align within <=1.5 mm of the lid with a bottom stop
+    const pcbs2: PcbSpec[] = [
+      ...pcbs,
+      {
+        id: "esp",
+        name: "ESP32",
+        width: 54,
+        depth: 34.6,
+        height: 12,
+        holeInset: 0,
+        ports: [{ wall: "back", pos: 27, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+      },
+    ];
+    const tower2 = buildEnclosureConfig(pcbs2, "tower", "col", "snap");
+    for (const pl of tower2.placements) {
+      const topGap = tower2.model.height - ((pl.z ?? 0) + pl.depth);
+      expect(topGap).toBeGreaterThanOrEqual(0.5);
+      expect(topGap).toBeLessThanOrEqual(1.5);
+    }
+    const shortGuide = tower2.model.verticalGuides![1];
+    expect(shortGuide.pcbBottomZ).toBeGreaterThan(6);
+    const built2 = buildEnclosure(tower2.model);
+    expect(built2.volume).toBeGreaterThan(0);
+    built2.solid.delete();
+  });
+
+  it("guarantees in multi-PCB (col, row, stack) that no PCB extends outside the box or overlaps another in 3D", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "p1", name: "Power_Board", width: 90.05, depth: 39.74, height: 18, holeInset: 0 },
+      { id: "p2", name: "ESP32_LoRa", width: 52, depth: 30, height: 12, holeInset: 0 },
+    ];
+    for (const layout of ["col", "row", "stack"] as const) {
+      const proposals = generateEnclosureProposals(pcbs, layout);
+      for (const prop of proposals) {
+        if (prop.id === "tower" || prop.id === "cylinder") continue;
+        const { width, depth, wallThickness } = prop.model;
+        for (const pl of prop.placements) {
+          expect(pl.x, `${layout}/${prop.id}`).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.y, `${layout}/${prop.id}`).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.x + pl.width, `${layout}/${prop.id}`).toBeLessThanOrEqual(width - wallThickness + 1e-6);
+          expect(pl.y + pl.depth, `${layout}/${prop.id}`).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
+        }
+        const [a, b] = prop.placements;
+        const separated3D =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.depth <= b.y ||
+          b.y + b.depth <= a.y ||
+          (a.z ?? 7) + 18 <= (b.z ?? 7) ||
+          (b.z ?? 7) + 12 <= (a.z ?? 7);
+        expect(separated3D, `${layout}/${prop.id} sans collision 3D`).toBe(true);
+      }
+    }
+  });
+
+  it("in 4-screw M3 mode with 2 PCBs (ports on left, front, back), keeps all 3 ported walls at 1 mm without overlapping M3 posts", () => {
+    const pcbs: PcbSpec[] = [
+      {
+        id: "pwr",
+        name: "Power_Board",
+        width: 90,
+        depth: 40,
+        height: 18,
+        holeInset: 0,
+        ports: [
+          { wall: "left", pos: 10, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+          { wall: "front", pos: 30, label: "JST", width: 9, height: 6, centerAbovePcb: 2.5, shape: "rect" },
+        ],
+      },
+      {
+        id: "esp",
+        name: "ESP32_LoRa",
+        width: 52,
+        depth: 30,
+        height: 12,
+        holeInset: 0,
+        ports: [
+          { wall: "back", pos: 15, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        ],
+      },
+    ];
+    const screws = generateEnclosureProposals(pcbs, "col").find((p) => p.id === "screws")!;
+    const [pl1, pl2] = screws.placements;
+    const { depth, wallThickness } = screws.model;
+
+    // Walls with ports (left, front, back) stay flush at 1 mm (wall=2 -> coord=3)
+    expect(pl1.x).toBe(wallThickness + 1);
+    expect(pl1.y).toBe(wallThickness + 1);
+    expect(pl2.x).toBe(wallThickness + 1);
+    expect(pl2.y + pl2.depth).toBeCloseTo(depth - wallThickness - 1, 1);
+
+    // All 4 M3 posts placed without touching any PCB (+ >= 2 mm clearance)
+    const cols = getLidScrewPositions(screws.model);
+    expect(cols.length).toBe(4);
+    for (const [sx, sy] of cols) {
+      for (const pl of screws.placements) {
+        const cx = Math.max(pl.x, Math.min(sx, pl.x + pl.width));
+        const cy = Math.max(pl.y, Math.min(sy, pl.y + pl.depth));
+        expect(Math.hypot(sx - cx, sy - cy)).toBeGreaterThan(SCREW_BOSS_RADIUS + 2.0);
+      }
+    }
+  });
+
+  it("rotates a PCB by 90° (dimensions, holes, ports) and 4 rotations return to the exact initial state", () => {
+    const orig: PcbSpec = {
+      id: "esp",
+      name: "ESP32",
+      width: 52,
+      depth: 30,
+      height: 12,
+      holeInset: 0,
+      holes: [{ x: 4, y: 5, diameter: 3.0 }],
+      ports: [
+        { wall: "back", pos: 15, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        { wall: "left", pos: 10, label: "JST", width: 9, height: 6, centerAbovePcb: 2.5, shape: "rect" },
+      ],
+    };
+
+    const r90 = rotatePcbSpec90(orig);
+    expect(r90.width).toBe(30);
+    expect(r90.depth).toBe(52);
+    expect(r90.rotationDeg).toBe(90);
+    expect(r90.holes![0]).toEqual({ x: 25, y: 4, diameter: 3.0 });
+    expect(r90.ports![0].wall).toBe("left");
+    expect(r90.ports![0].pos).toBe(15);
+    expect(r90.ports![1].wall).toBe("front");
+    expect(r90.ports![1].pos).toBe(20);
+
+    // 4 rotations of 90° = exact identity
+    const r360 = rotatePcbSpec90(rotatePcbSpec90(rotatePcbSpec90(r90)));
+    expect(r360.width).toBe(orig.width);
+    expect(r360.depth).toBe(orig.depth);
+    expect(r360.rotationDeg).toBe(0);
+    expect(r360.holes).toEqual(orig.holes);
+    expect(r360.ports).toEqual(orig.ports);
+  });
+
+  it("flips a PCB (flipPcbSpecX) mirroring hole X and ports, and 2 flips return to the initial state", () => {
+    const orig: PcbSpec = {
+      id: "aht",
+      name: "AHT20",
+      width: 10.5,
+      depth: 15.2,
+      height: 4,
+      holeInset: 0,
+      holes: [{ x: 2.1, y: 4.3, diameter: 3.2 }],
+      ports: [
+        { wall: "left", pos: 6, label: "USB", width: 10, height: 5, centerAbovePcb: 2, shape: "slot" },
+        { wall: "front", pos: 3, label: "JST", width: 8, height: 5, centerAbovePcb: 2, shape: "rect" },
+      ],
+    };
+    const f1 = flipPcbSpecX(orig);
+    expect(f1.flippedFace).toBe(true);
+    expect(f1.holes![0]).toEqual({ x: 8.4, y: 4.3, diameter: 3.2 });
+    expect(f1.ports![0].wall).toBe("right");
+    expect(f1.ports![1]).toMatchObject({ wall: "front", pos: 7.5 });
+
+    const f2 = flipPcbSpecX(f1);
+    expect(f2.flippedFace).toBe(false);
+    expect(f2.holes).toEqual(orig.holes);
+    expect(f2.ports).toEqual(orig.ports);
+
+    // Combining 90° rotation + flip preserves canonical form (F ∘ R = R^-1 ∘ F)
+    const rf = flipPcbSpecX(rotatePcbSpec90(orig));
+    expect(rf.rotationDeg).toBe(270);
+    expect(rf.flippedFace).toBe(true);
+  });
+
+  it("independently combines form (box/tower/cylinder), layout (col/row/stack), and lid via buildEnclosureConfig", () => {
+    const pcbs: PcbSpec[] = [
+      { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
+      { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
+    ];
+    const towerSlide = buildEnclosureConfig(pcbs, "tower", "col", "slide");
+    expect(towerSlide.model.lidClosure).toBe("slide");
+    expect(towerSlide.model.stabilizerFoot).toBe(true);
+
+    const towerRow = buildEnclosureConfig(pcbs, "tower", "row", "snap");
+    const towerStack = buildEnclosureConfig(pcbs, "tower", "stack", "snap");
+    expect(towerRow.model.width).toBeGreaterThan(towerSlide.model.width);
+    expect(towerStack.model.height).toBeGreaterThan(towerSlide.model.height);
+
+    const built = buildEnclosure(towerSlide.model);
+    expect(built.volume).toBeGreaterThan(0);
+    built.solid.delete();
+
+    // Custom screw configuration: 2 M2 screws and 6 M4 screws
+    const twoM2 = buildEnclosureConfig(pcbs, "box", "col", "screws", { size: "M2", count: 2 });
+    expect(twoM2.model.screwSize).toBe("M2");
+    expect(getLidScrewPositions(twoM2.model).length).toBe(2);
+
+    const sixM4 = buildEnclosureConfig(pcbs, "box", "col", "screws", { size: "M4", count: 6 });
+    expect(sixM4.model.screwSize).toBe("M4");
+    expect(getLidScrewPositions(sixM4.model).length).toBe(6);
+
+    // Tower + screwed lid (4 M3 screws) with base preserved
+    const towerScrews = buildEnclosureConfig(pcbs, "tower", "col", "screws", { size: "M3", count: 4 });
+    expect(towerScrews.model.lidClosure).toBe("screws");
+    expect(towerScrews.model.stabilizerFoot).toBe(true);
+    expect(getLidScrewPositions(towerScrews.model).length).toBe(4);
+    const builtTowerScrews = buildEnclosure(towerScrews.model);
+    expect(builtTowerScrews.volume).toBeGreaterThan(0);
+    builtTowerScrews.solid.delete();
+
+    // Flat round enclosure (puck / pebble style)
+    const roundBox = buildEnclosureConfig(pcbs, "round", "col", "screws", { size: "M3", count: 4 });
+    expect(roundBox.model.profileShape).toBe("cylinder");
+    expect(roundBox.model.width).toBe(roundBox.model.depth);
+    expect(roundBox.model.height).toBeLessThan(roundBox.model.width);
+    expect(getLidScrewPositions(roundBox.model).length).toBe(4);
+    const builtRound = buildEnclosure(roundBox.model);
+    expect(builtRound.volume).toBeGreaterThan(0);
+    builtRound.solid.delete();
+
+    // Sliding mode: groove underside (height - 3.9 mm) clears tallest component (>= 1.5 mm gap)
+    const slideBox = buildEnclosureConfig(pcbs, "box", "col", "slide");
+    const maxCompZ = Math.max(...slideBox.placements.map((pl, i) => (pl.z ?? 7) + pcbs[i].height));
+    const grooveZ = slideBox.model.height - 3.9;
+    expect(grooveZ - maxCompZ).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it("packs a small breakout into free space beside a shorter board instead of expanding the enclosure", () => {
+    const cases: { layout: "col" | "row"; two: PcbSpec[]; breakouts: PcbSpec[] }[] = [
+      {
+        layout: "col",
+        two: [
+          { id: "pwr", name: "Power", width: 90, depth: 40, height: 19, holeInset: 0 },
+          { id: "esp", name: "ESP", width: 54, depth: 35, height: 12, holeInset: 0 },
+        ],
+        breakouts: [
+          { id: "aht", name: "AHT20", width: 10.5, depth: 15.2, height: 4, holeInset: 0 },
+          { id: "bme", name: "BME280", width: 11.5, depth: 15, height: 4, holeInset: 0 },
+          { id: "sgp", name: "SGP30", width: 12, depth: 15, height: 4, holeInset: 0 },
+        ],
+      },
+      {
+        layout: "row",
+        two: [
+          { id: "pwr", name: "Power", width: 40, depth: 90, height: 19, holeInset: 0 },
+          { id: "esp", name: "ESP", width: 35, depth: 54, height: 12, holeInset: 0 },
+        ],
+        breakouts: [
+          { id: "aht", name: "AHT20", width: 15.2, depth: 10.5, height: 4, holeInset: 0 },
+          { id: "bme", name: "BME280", width: 15, depth: 11.5, height: 4, holeInset: 0 },
+          { id: "sgp", name: "SGP30", width: 15, depth: 12, height: 4, holeInset: 0 },
+        ],
+      },
+    ];
+
+    for (const { layout, two, breakouts } of cases) {
+      const cfg2 = buildEnclosureConfig(two, "box", layout, "snap");
+      const cfg5 = buildEnclosureConfig([...two, ...breakouts], "box", layout, "snap");
+      // The 3 small breakouts must fit in 2D inside the free pocket without expanding the enclosure
+      expect(cfg5.model.width).toBe(cfg2.model.width);
+      expect(cfg5.model.depth).toBe(cfg2.model.depth);
+      for (let i = 0; i < cfg5.placements.length; i++) {
+        for (let j = i + 1; j < cfg5.placements.length; j++) {
+          const a = cfg5.placements[i];
+          const b = cfg5.placements[j];
+          const sep =
+            a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.depth <= b.y ||
+            b.y + b.depth <= a.y;
+          expect(sep, `${layout} ${a.pcbId}/${b.pcbId}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("applies manualPos on a PCB: standoffs follow, clamped inside the box, and rotating it does not move neighbors", () => {
+    const big: PcbSpec = {
+      id: "main",
+      name: "Main",
+      width: 90,
+      depth: 40,
+      height: 15,
+      holeInset: 3,
+      ports: [{ wall: "front", pos: 20, label: "USB", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+    };
+    const blue: PcbSpec = {
+      id: "b1",
+      name: "Bleu",
+      width: 10,
+      depth: 15,
+      height: 4,
+      holeInset: 0,
+      holes: [{ x: 3, y: 3, diameter: 3.2 }],
+      manualPos: { x: 60, y: 45.5 },
+    };
+    const purple: PcbSpec = {
+      id: "b2",
+      name: "Violet",
+      width: 15,
+      depth: 11,
+      height: 4,
+      holeInset: 0,
+      holes: [{ x: 3, y: 3, diameter: 3.2 }],
+    };
+
+    const before = buildEnclosureConfig([big, blue, purple], "box", "col", "snap");
+    const blueBefore = before.placements.find((p) => p.pcbId === "b1")!;
+    const purpleBefore = before.placements.find((p) => p.pcbId === "b2")!;
+    expect(blueBefore.x).toBeCloseTo(60, 1);
+    expect(blueBefore.y).toBeCloseTo(45.5, 1);
+
+    // The blue PCB standoff follows its manual position
+    const blueStandoff = before.model.features.find(
+      (f) => f.kind === "standoff" && Math.abs(f.x - 63) < 0.2 && Math.abs(f.y - 48.5) < 0.2
+    );
+    expect(blueStandoff).toBeDefined();
+
+    // Rotating the blue PCB keeps its center fixed AND does NOT move the purple PCB!
+    const blueRot = rotatePcbSpec90(blue);
+    const after = buildEnclosureConfig([big, blueRot, purple], "box", "col", "snap");
+    const blueAfter = after.placements.find((p) => p.pcbId === "b1")!;
+    const purpleAfter = after.placements.find((p) => p.pcbId === "b2")!;
+    expect(blueAfter.x + blueAfter.width / 2).toBeCloseTo(blueBefore.x + blueBefore.width / 2, 1);
+    expect(blueAfter.y + blueAfter.depth / 2).toBeCloseTo(blueBefore.y + blueBefore.depth / 2, 1);
+    expect(purpleAfter.x).toBeCloseTo(purpleBefore.x, 1);
+    expect(purpleAfter.y).toBeCloseTo(purpleBefore.y, 1);
+
+    // An excessive offset stays clamped inside the walls
+    const clamped = clampPcbPosition(999, -50, 12, 15, after.model.width, after.model.depth, 2, "rounded");
+    expect(clamped.x).toBeLessThanOrEqual(after.model.width - 2.5 - 12);
+    expect(clamped.y).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("builds sloped console, outdoor TPU gasket, 35 mm DIN rail, chamfered corners, custom height, and keyhole mounts", () => {
+    const pcb: PcbSpec = {
+      id: "esp",
+      name: "ESP32",
+      width: 52,
+      depth: 28,
+      height: 12,
+      holeInset: 3,
+    };
+
+    // 1. 35 mm DIN rail (2 support-free parts)
+    const dinCfg = buildEnclosureConfig([pcb], "din", "col", "snap");
+    const dinBox = buildEnclosure(dinCfg.model);
+    expect(dinBox.volume).toBeGreaterThan(2000);
+    expect(dinCfg.model.dinRailClip).toBe(true);
+    expect(dinCfg.model.depth).toBeGreaterThanOrEqual(44);
+    expect(dinBox.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+    const clip = buildDinClip();
+    expect(clip.volume).toBeGreaterThan(2000);
+    expect(clip.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+    expect(clip.solid.boundingBox().max[2]).toBeCloseTo(20, 2);
+    expect(manifoldToBinaryStl(clip.solid).byteLength).toBeGreaterThan(1000);
+    clip.solid.delete();
+    dinBox.solid.delete();
+
+    // 2. Sloped console (20°): flat floor, taller back wall, flat support-free printable lid
+    const consoleCfg = buildEnclosureConfig([pcb], "console", "col", "snap");
+    const slope = getConsoleSlopeMetrics(consoleCfg.model);
+    expect(slope.angleDeg).toBe(20);
+    expect(slope.backH).toBeGreaterThan(slope.frontH + 10);
+    const consoleBox = buildEnclosure(consoleCfg.model);
+    expect(consoleBox.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+    expect(consoleBox.solid.boundingBox().max[2]).toBeCloseTo(slope.backH, 0);
+    const consoleLid = buildLid(consoleCfg.model);
+    expect(consoleLid.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+    expect(consoleLid.solid.boundingBox().max[1]).toBeCloseTo(slope.slopeLen, 1);
+    consoleBox.solid.delete();
+    consoleLid.solid.delete();
+
+    // 3. TPU gasket groove option: wall >= 3 mm, groove cut in rim + compression rib on lid
+    const wpCfg = buildEnclosureConfig([pcb], "box", "col", "screws", undefined, { gasketGroove: true });
+    expect(wpCfg.model.wallThickness).toBeGreaterThanOrEqual(3);
+    expect(wpCfg.model.gasketGroove).toBe(true);
+    const wpBox = buildEnclosure(wpCfg.model);
+    const wpNoGroove = buildEnclosure({ ...wpCfg.model, gasketGroove: false });
+    expect(wpBox.volume).toBeLessThan(wpNoGroove.volume - 100);
+    const wpLid = buildLid(wpCfg.model);
+    const wpLidNoRidge = buildLid({ ...wpCfg.model, gasketGroove: false });
+    expect(wpLid.volume).toBeGreaterThan(wpLidNoRidge.volume + 50);
+    wpBox.solid.delete();
+    wpNoGroove.solid.delete();
+    wpLid.solid.delete();
+    wpLidNoRidge.solid.delete();
+
+    // 4. Chamfered corners (formerly Octagonal as a box option) + custom height + keyhole mounts
+    const customCfg = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, {
+      cornerStyle: "chamfer",
+      cornerSize: 6,
+      customHeight: 45,
+      keyholeMounts: true,
+    });
+    expect(customCfg.model.profileShape).toBe("octagon");
+    expect(customCfg.model.cornerRadius).toBe(6);
+    expect(customCfg.model.height).toBe(45);
+    expect(customCfg.model.keyholeMounts).toBe(true);
+    const withKeyholes = buildEnclosure(customCfg.model);
+    const withoutKeyholes = buildEnclosure({ ...customCfg.model, keyholeMounts: false });
+    expect(withKeyholes.volume).toBeLessThan(withoutKeyholes.volume - 100);
+    expect(withKeyholes.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+    expect(withKeyholes.solid.boundingBox().max[2]).toBeCloseTo(45, 1);
+    withKeyholes.solid.delete();
+    withoutKeyholes.solid.delete();
+  });
+
+  it("prevents moving or placing a PCB on top of an existing PCB", () => {
+    const other = { x: 10, y: 10, width: 40, depth: 30 };
+    // Attempt to place a 20x15 PCB right on top of `other` (x=20, y=15) in a 100x80 box
+    const res = clampPcbPosition(20, 15, 20, 15, 100, 80, 2, "rounded", [other], { x: 60, y: 50 });
+    const separatedX = res.x + 20 + 1.4 <= other.x || res.x >= other.x + other.width + 1.4;
+    const separatedY = res.y + 15 + 1.4 <= other.y || res.y >= other.y + other.depth + 1.4;
+    expect(separatedX || separatedY).toBe(true);
+
+    // Same guarantee via buildEnclosureConfig if a PCB has a manualPos overlapping its neighbor
+    const p1: PcbSpec = { id: "a", name: "A", width: 40, depth: 30, height: 8, holeInset: 3 };
+    const p2: PcbSpec = {
+      id: "b",
+      name: "B",
+      width: 20,
+      depth: 15,
+      height: 6,
+      holeInset: 2,
+      manualPos: { x: 10, y: 10 },
+    };
+    const cfg = buildEnclosureConfig([p1, p2], "box", "col", "snap");
+    const plA = cfg.placements.find((p) => p.pcbId === "a")!;
+    const plB = cfg.placements.find((p) => p.pcbId === "b")!;
+    const noOverlapX = plB.x + plB.width + 1.4 <= plA.x || plB.x >= plA.x + plA.width + 1.4;
+    const noOverlapY = plB.y + plB.depth + 1.4 <= plA.y || plB.y >= plA.y + plA.depth + 1.4;
+    expect(noOverlapX || noOverlapY).toBe(true);
+  });
+
+  it("builds a valid freeform enclosure with no PCB (dimensions, forms, lid, and 3D geometry)", () => {
+    const rect = buildEnclosureConfig([], "box", "col", "screws", { size: "M3", count: 4 }, {
+      customWidth: 110,
+      customDepth: 75,
+      customHeight: 40,
+      wall: 2.5,
+      lid: 2.4,
+    });
+    expect(rect.placements).toHaveLength(0);
+    expect(rect.model.width).toBe(110);
+    expect(rect.model.depth).toBe(75);
+    expect(rect.model.height).toBe(40);
+    expect(rect.model.lidClosure).toBe("screws");
+
+    const boxRes = buildEnclosure(rect.model);
+    const lidRes = buildLid(rect.model);
+    expect(boxRes.volume).toBeGreaterThan(0);
+    expect(lidRes.volume).toBeGreaterThan(0);
+    expect(boxRes.solid.boundingBox().max[0] - boxRes.solid.boundingBox().min[0]).toBeCloseTo(110, 1);
+    expect(boxRes.solid.boundingBox().max[1] - boxRes.solid.boundingBox().min[1]).toBeCloseTo(75, 1);
+    boxRes.solid.delete();
+    lidRes.solid.delete();
+
+    const round = buildEnclosureConfig([], "round", "col", "snap", undefined, {
+      customWidth: 90,
+      customDepth: 50,
+      customHeight: 30,
+    });
+    expect(round.model.profileShape).toBe("cylinder");
+    expect(round.model.width).toBe(90);
+    expect(round.model.depth).toBe(90);
+
+    const din = buildEnclosureConfig([], "din", "col", "snap", undefined, {
+      customWidth: 60,
+      customDepth: 30,
+      customHeight: 35,
+    });
+    expect(din.model.dinRailClip).toBe(true);
+    expect(din.model.depth).toBeGreaterThanOrEqual(44);
+  });
+});

@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Casesmith</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="brand-dot"></span>Casesmith</div>
+      <div class="header-actions">
+        <div class="header-group">
+          <button id="open-project" class="hdr-btn" data-i18n="hdr.open">Open</button>
+          <div class="hdr-sep"></div>
+          <button id="save-project" class="hdr-btn" disabled data-i18n="hdr.save">Save</button>
+        </div>
+        <button id="settings-btn" class="settings-btn" type="button" title="Settings" data-i18n-title="hdr.settings">⚙</button>
+        <div id="settings-popover" class="settings-popover">
+          <div class="settings-row">
+            <span data-i18n="settings.language">Language</span>
+            <div id="lang-pills" class="seg-bar" style="width:124px">
+              <button class="seg-btn selected" data-lang="en" type="button">EN</button>
+              <button class="seg-btn" data-lang="fr" type="button">FR</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span data-i18n="settings.theme">Theme</span>
+            <div id="theme-pills" class="seg-bar" style="width:124px">
+              <button class="seg-btn selected" data-theme="light" type="button" data-i18n="settings.themeLight">Light</button>
+              <button class="seg-btn" data-theme="dark" type="button" data-i18n="settings.themeDark">Dark</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span data-i18n="settings.color3d">3D Color</span>
+            <div id="swatches" class="swatches">
+              <button class="swatch active" data-box="0x4a6fa5" data-lid="0x7c9bc9" style="background:#4a6fa5" title="Steel Blue" data-i18n-title="color.steelBlue"></button>
+              <button class="swatch" data-box="0xdbe2ea" data-lid="0xf1f5f9" style="background:#e2e8f0" title="Matte White" data-i18n-title="color.matteWhite"></button>
+              <button class="swatch" data-box="0x2f3640" data-lid="0x525d6d" style="background:#38414e" title="Charcoal" data-i18n-title="color.charcoal"></button>
+              <button class="swatch" data-box="0xd96b27" data-lid="0xf08c4b" style="background:#d96b27" title="Orange" data-i18n-title="color.orange"></button>
+            </div>
+          </div>
+        </div>
+        <input id="project-input" type="file" accept=".json" style="display:none" />
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside id="sidebar">
+        <nav class="sidebar-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="circuits" type="button"><span data-i18n="tab.circuits">Circuits</span> <span id="tab-count-circuits" class="tab-badge">0</span></button>
+          <button class="tab-btn" data-tab="box" type="button"><span data-i18n="tab.box">Enclosure</span> <span id="tab-count-box" class="tab-badge">1</span></button>
+          <button class="tab-btn" data-tab="lid" type="button"><span data-i18n="tab.lid">Lid</span> <span id="tab-count-lid" class="tab-badge">0</span></button>
+          <button class="tab-btn" data-tab="custom" type="button"><span data-i18n="tab.custom">Cutouts</span> <span id="tab-count-custom" class="tab-badge">0</span></button>
+        </nav>
+
+        <div class="sidebar-body">
+          <!-- Tab 1: Circuits -->
+          <div id="tab-pane-circuits" class="tab-pane active">
+            <div class="section">
+              <div class="section-head">
+                <h2 data-i18n="circuits.title">Imported Circuits</h2>
+                <button id="open-import" class="small primary" data-i18n="circuits.import">+ Import</button>
+              </div>
+              <div id="pcb-list" style="display:flex;flex-direction:column;gap:5px"></div>
+            </div>
+            <div id="pcb-inspector-section" class="section" style="display:none">
+              <h2 data-i18n="circuits.options">Circuit Options</h2>
+              <div id="pcb-inspector" class="pcb-inspector"></div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Enclosure -->
+          <div id="tab-pane-box" class="tab-pane">
+            <div id="proposals-section" class="section" style="display:none;gap:12px">
+              <div class="section">
+                <h2 data-i18n="box.formTitle">Enclosure Form</h2>
+                <div id="form-pills" style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+                  <button class="pcb-row selected" data-form="box" type="button" style="text-align:left">
+                    <div class="pcb-name" data-i18n="box.form.box">Rectangular</div>
+                    <div class="pcb-meta" data-i18n="box.form.boxMeta">Classic flat</div>
+                  </button>
+                  <button class="pcb-row" data-form="round" type="button" style="text-align:left">
+                    <div class="pcb-name" data-i18n="box.form.round">Round</div>
+                    <div class="pcb-meta" data-i18n="box.form.roundMeta">Circular puck</div>
+                  </button>
+                  <button class="pcb-row" data-form="console" type="button" style="text-align:left">
+                    <div class="pcb-name" data-i18n="box.form.console">Sloped Console</div>
+                    <div class="pcb-meta" data-i18n="box.form.consoleMeta">20° face for screen/buttons</div>
+                  </button>
+                  <button class="pcb-row" data-form="din" type="button" style="text-align:left">
+                    <div class="pcb-name" data-i18n="box.form.din">DIN Rail</div>
+                    <div class="pcb-meta" data-i18n="box.form.dinMeta">35 mm panel clip</div>
+                  </button>
+                  <button class="pcb-row" data-form="tower" type="button" style="text-align:left">
+                    <div class="pcb-name" data-i18n="box.form.tower">Tower</div>
+                    <div class="pcb-meta" data-i18n="box.form.towerMeta">Vertical rails</div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="box-section" class="section" style="display:none">
+              <h2 data-i18n="box.optionsTitle">Enclosure Options</h2>
+              <div class="pcb-inspector" style="gap:10px">
+                <div id="layout-section" style="display:none;flex-direction:column;gap:5px">
+                  <span class="hint" data-i18n="box.layout">Layout</span>
+                  <div id="layout-toggle" class="seg-bar">
+                    <button id="layout-col" class="seg-btn selected" type="button" data-i18n="box.layout.col">Column</button>
+                    <button id="layout-row" class="seg-btn" type="button" data-i18n="box.layout.row">Row</button>
+                    <button id="layout-stack" class="seg-btn" type="button" data-i18n="box.layout.stack">Stacked</button>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:5px">
+                  <span class="hint" data-i18n="box.wallThick">Wall thickness</span>
+                  <div id="wall-thick-pills" class="seg-bar">
+                    <button class="seg-btn selected" data-wall="2" type="button">2 mm</button>
+                    <button class="seg-btn" data-wall="2.5" type="button">2.5 mm</button>
+                    <button class="seg-btn" data-wall="3" type="button">3 mm</button>
+                    <button class="seg-btn" data-wall="4" type="button">4 mm</button>
+                  </div>
+                </div>
+
+                <div id="free-width-row" style="display:none;align-items:center;justify-content:space-between;gap:8px">
+                  <span id="free-width-label" class="hint" data-i18n="box.width">Box width</span>
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <input id="box-width-input" type="number" min="20" max="300" step="1" value="80" style="width:62px;text-align:center" title="Enclosure width (mm)" data-i18n-title="box.widthTitle" />
+                    <span class="hint">mm</span>
+                  </div>
+                </div>
+
+                <div id="free-depth-row" style="display:none;align-items:center;justify-content:space-between;gap:8px">
+                  <span class="hint" data-i18n="box.depth">Box depth</span>
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <input id="box-depth-input" type="number" min="20" max="300" step="1" value="60" style="width:62px;text-align:center" title="Enclosure depth (mm)" data-i18n-title="box.depthTitle" />
+                    <span class="hint">mm</span>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span class="hint" data-i18n="box.height">Box height</span>
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <input id="box-height-input" type="number" min="12" max="250" step="1" style="width:62px;text-align:center" title="Enclosure height (mm)" data-i18n-title="box.heightTitle" />
+                    <span class="hint">mm</span>
+                    <button id="reset-box-height" class="small" type="button" style="display:none" title="Reset to automatic height" data-i18n-title="box.resetHeight">↺</button>
+                  </div>
+                </div>
+
+                <div id="corner-opts-row" style="display:flex;flex-direction:column;gap:5px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <span class="hint" data-i18n="box.corners">Corners</span>
+                    <div id="corner-size-wrap" style="display:flex;align-items:center;gap:4px">
+                      <input id="corner-size-input" type="number" min="1" max="20" step="1" value="3" style="width:48px;text-align:center" title="Corner radius or chamfer (mm)" data-i18n-title="box.cornerSizeTitle" />
+                      <span class="hint">mm</span>
+                    </div>
+                  </div>
+                  <div id="corner-style-pills" class="seg-bar">
+                    <button class="seg-btn" data-corner="square" type="button" data-i18n="box.corner.square">Sharp</button>
+                    <button class="seg-btn selected" data-corner="rounded" type="button" data-i18n="box.corner.rounded">Rounded</button>
+                    <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">Chamfer</button>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:5px">
+                  <span class="hint" data-i18n="box.vent">Ventilation</span>
+                  <div id="vent-pills" class="seg-bar">
+                    <button class="seg-btn selected" data-vent="none" data-i18n="box.vent.none">None</button>
+                    <button class="seg-btn" data-vent="lid" data-i18n="box.vent.lid">Top</button>
+                    <button class="seg-btn" data-vent="sides" data-i18n="box.vent.sides">Sides</button>
+                    <button class="seg-btn" data-vent="both" data-i18n="box.vent.both">Both</button>
+                  </div>
+                </div>
+
+                <div class="opt-stack" style="background:var(--panel)">
+                  <button id="reinforced-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs (M4)</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="gasket-groove-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
+                    <span class="switch"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="box-elements-section" class="section" style="display:none">
+              <div class="section-head">
+                <h2 data-i18n="box.elementsTitle">Enclosure Elements</h2>
+                <button id="reset-auto-ports" class="small" style="display:none" title="Restore deleted or moved auto elements" data-i18n-title="box.resetAutoTitle">↺ Auto</button>
+              </div>
+              <div id="box-elements-list" style="display:flex;flex-direction:column;gap:5px"></div>
+            </div>
+
+            <div id="box-elem-inspector-section" class="section" style="display:none">
+              <h2 data-i18n="box.elementOptions">Element Options</h2>
+              <div id="box-elem-inspector" class="pcb-inspector"></div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Lid -->
+          <div id="tab-pane-lid" class="tab-pane">
+            <div class="section">
+              <h2 data-i18n="lid.typeTitle">Lid Type</h2>
+              <div id="lid-pills" style="display:flex;flex-direction:column;gap:5px">
+                <button class="pcb-row selected" data-lid="open" type="button" style="text-align:left">
+                  <div class="pcb-name" data-i18n="lid.open">Open (no lid)</div>
+                  <div class="pcb-meta" data-i18n="lid.openMeta">Open enclosure, direct access</div>
+                </button>
+                <button class="pcb-row" data-lid="snap" type="button" style="text-align:left">
+                  <div class="pcb-name" data-i18n="lid.snap">Snap-fit</div>
+                  <div class="pcb-meta" data-i18n="lid.snapMeta">Inner lip, zero screws</div>
+                </button>
+                <button class="pcb-row" data-lid="slide" type="button" style="text-align:left">
+                  <div class="pcb-name" data-i18n="lid.slide">Sliding</div>
+                  <div class="pcb-meta" data-i18n="lid.slideMeta">Slide-in rail, support-free</div>
+                </button>
+                <button class="pcb-row" data-lid="screws" type="button" style="text-align:left">
+                  <div class="pcb-name" data-i18n="lid.screws">Screwed</div>
+                  <div class="pcb-meta" data-i18n="lid.screwsMeta">Mounted on threaded posts</div>
+                </button>
+                <button class="pcb-row" data-lid="clamshell" type="button" style="text-align:left">
+                  <div class="pcb-name" data-i18n="lid.clamshell">2-Part Shell</div>
+                  <div class="pcb-meta" data-i18n="lid.clamshellMeta">Top and bottom half-shells</div>
+                </button>
+              </div>
+            </div>
+
+            <div id="lid-thick-section" class="section">
+              <h2 data-i18n="lid.optionsTitle">Lid Options</h2>
+              <div class="pcb-inspector" style="gap:10px">
+                <div id="slide-opts" class="opt-stack" style="display:none;background:var(--panel)">
+                  <button id="slide-lock-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="slide-screw-size-row" class="opt-row" style="display:none">
+                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                    <div id="slide-screw-size-pills" class="seg-bar" style="width:140px">
+                      <button class="seg-btn" data-size="M2" type="button">M2</button>
+                      <button class="seg-btn selected" data-size="M3" type="button">M3</button>
+                      <button class="seg-btn" data-size="M4" type="button">M4</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="screw-opts" class="opt-stack" style="display:none;padding:8px 10px;gap:8px;flex-direction:column;background:var(--panel)">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                    <div id="screw-size-pills" class="seg-bar" style="width:140px">
+                      <button class="seg-btn" data-size="M2" type="button">M2</button>
+                      <button class="seg-btn selected" data-size="M3" type="button">M3</button>
+                      <button class="seg-btn" data-size="M4" type="button">M4</button>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <span class="hint" data-i18n="lid.screwCount">Screw count</span>
+                    <div id="screw-count-pills" class="seg-bar" style="width:140px">
+                      <button class="seg-btn" data-count="2" type="button">2</button>
+                      <button class="seg-btn selected" data-count="4" type="button">4</button>
+                      <button class="seg-btn" data-count="6" type="button">6</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:5px">
+                  <span class="hint" data-i18n="lid.thickness">Lid thickness</span>
+                  <div id="lid-thick-pills" class="seg-bar">
+                    <button class="seg-btn" data-lid-t="2" type="button">2 mm</button>
+                    <button class="seg-btn selected" data-lid-t="2.4" type="button">2.4 mm</button>
+                    <button class="seg-btn" data-lid-t="3" type="button">3 mm</button>
+                    <button class="seg-btn" data-lid-t="4" type="button">4 mm</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="lid-elements-section" class="section" style="display:none">
+              <div class="section-head">
+                <h2 data-i18n="lid.elementsTitle">Lid Elements</h2>
+                <button id="reset-lid-elements" class="small" style="display:none" title="Restore deleted or moved lid elements" data-i18n-title="lid.resetTitle">↺ Auto</button>
+              </div>
+              <div id="lid-elements-list" style="display:flex;flex-direction:column;gap:5px"></div>
+            </div>
+
+            <div id="lid-elem-inspector-section" class="section" style="display:none">
+              <h2 data-i18n="box.elementOptions">Element Options</h2>
+              <div id="lid-elem-inspector" class="pcb-inspector"></div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Cutouts & Text -->
+          <div id="tab-pane-custom" class="tab-pane">
+            <div class="section">
+              <h2 data-i18n="custom.addTitle">Add on 3D Model</h2>
+              <div class="action-grid">
+                <button id="custom-preset-btn" class="action-btn" type="button" data-i18n="custom.presets">+ Ports</button>
+                <button id="custom-hole-btn" class="action-btn" type="button" data-i18n="custom.round">+ Round</button>
+                <button id="custom-rect-btn" class="action-btn" type="button" data-i18n="custom.rect">+ Rect.</button>
+                <button id="custom-text-btn" class="action-btn" type="button" data-i18n="custom.text">+ Text</button>
+              </div>
+              <div id="custom-preset-row" class="inline-editor" style="flex-direction:column;align-items:stretch">
+                <div id="custom-preset-grid" class="preset-grid"></div>
+              </div>
+              <div id="custom-diam-row" class="inline-editor">
+                <span class="hint">Ø</span>
+                <input id="custom-diam-input" type="number" min="2" max="40" step="0.5" value="6.5" style="width:56px;text-align:center" />
+                <span class="hint">mm</span>
+                <button id="place-custom-diam" class="small primary" style="margin-left:auto" data-i18n="custom.place">Place</button>
+              </div>
+              <div id="custom-rect-row" class="inline-editor">
+                <input id="custom-rect-w" type="number" min="4" max="120" step="1" value="25" style="width:50px;text-align:center" title="Width (mm)" data-i18n-title="custom.widthTitle" />
+                <span class="hint">×</span>
+                <input id="custom-rect-h" type="number" min="4" max="120" step="1" value="14" style="width:50px;text-align:center" title="Height (mm)" data-i18n-title="custom.heightTitle" />
+                <span class="hint">mm</span>
+                <button id="place-custom-rect" class="small primary" style="margin-left:auto" data-i18n="custom.place">Place</button>
+              </div>
+              <div id="custom-text-row" class="inline-editor" style="flex-direction:column;align-items:stretch;gap:6px">
+                <textarea id="custom-text-input" rows="2" maxlength="64" placeholder="Line 1&#10;Line 2" data-i18n-placeholder="custom.textPlaceholder" style="width:100%;resize:vertical;background:var(--input);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;font-size:12px;font-family:inherit;line-height:1.3">LORA</textarea>
+                <div id="custom-text-align" class="seg-bar">
+                  <button class="seg-btn" data-align="left" type="button" title="Align left" data-i18n="custom.alignLeft" data-i18n-title="custom.alignLeftTitle">Left</button>
+                  <button class="seg-btn selected" data-align="center" type="button" title="Align center" data-i18n="custom.alignCenter" data-i18n-title="custom.alignCenterTitle">Center</button>
+                  <button class="seg-btn" data-align="right" type="button" title="Align right" data-i18n="custom.alignRight" data-i18n-title="custom.alignRightTitle">Right</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="hint" data-i18n="custom.size">Size</span>
+                  <input id="custom-text-size" type="number" min="2" max="30" step="0.5" value="6" style="width:54px;text-align:center" title="Letter height (mm)" data-i18n-title="custom.fontSizeTitle" />
+                  <span class="hint">mm</span>
+                  <button id="place-custom-text" class="small primary" style="margin-left:auto" data-i18n="custom.place">Place</button>
+                </div>
+              </div>
+              <div id="place-hint" class="hint" style="display:none;color:var(--accent);font-weight:500" data-i18n="custom.placeHint">
+                Click on 3D model • R to rotate • Esc to cancel
+              </div>
+            </div>
+
+            <div class="section">
+              <h2 data-i18n="custom.listTitle">Placed Elements</h2>
+              <div id="custom-holes-list" style="display:flex;flex-direction:column;gap:5px"></div>
+            </div>
+
+            <div id="custom-inspector-section" class="section" style="display:none">
+              <h2 data-i18n="box.elementOptions">Element Options</h2>
+              <div id="custom-inspector" class="pcb-inspector"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="export-section" class="sidebar-footer" style="display:none">
+          <div id="metrics" class="hint" style="text-align:center">—</div>
+          <div class="grid2">
+            <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>
+            <button id="export-lid" disabled data-i18n="export.lid">Lid STL</button>
+          </div>
+          <button id="export-din" style="display:none;width:100%" title="35 mm DIN clip laid flat on its side (support-free)" data-i18n="export.din" data-i18n-title="export.dinTitle">35 mm DIN Clip STL</button>
+        </div>
+      </aside>
+
+      <main id="pane-3d">
+        <div class="pane-title" id="status-3d" data-i18n="status.loadingEngine">Loading 3D engine…</div>
+        <div id="view-bar" class="view-bar" style="display:none">
+          <button id="quick-lid" class="view-pill active"><span class="dot"></span><span data-i18n="view.lid">Lid</span></button>
+          <button id="quick-pcb" class="view-pill active"><span class="dot"></span><span data-i18n="view.circuits">Circuits</span></button>
+          <div class="sep"></div>
+          <button id="toggle-exploded" class="view-pill active" data-i18n="view.exploded">Exploded</button>
+          <div class="sep"></div>
+          <button id="toggle-measure" class="view-pill"><span class="dot"></span><span data-i18n="view.measure">Measure</span></button>
+        </div>
+        <div id="place-bar" class="view-bar" style="display:none;left:50%;right:auto;transform:translateX(-50%);gap:6px;padding:5px 8px">
+          <span id="place-bar-label" style="font-size:11.5px;font-weight:600;color:var(--text);padding:0 4px"></span>
+          <button id="place-rotate-btn" class="small" type="button" data-i18n="view.rotate90">Rotate 90° (R)</button>
+          <button id="place-cancel-btn" class="small" type="button" data-i18n="view.cancel">Cancel</button>
+        </div>
+        <div id="dim-badge-1" class="dim-badge"></div>
+        <div id="dim-badge-2" class="dim-badge"></div>
+        <div id="loading-overlay">
+          <div class="loading-card">
+            <span class="loading-spinner"></span>
+            <div id="loading-label" data-i18n="status.loading">Loading…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div id="import-modal">
+      <div class="modal-box" id="import-dropzone">
+        <h3>
+          <span data-i18n="import.title">Import a Circuit</span>
+          <button id="close-import" class="small">✕</button>
+        </h3>
+
+        <div id="import-tabs" class="seg-bar">
+          <button class="seg-btn selected" data-tab="easyeda" type="button" data-i18n="import.tabEasyeda">EasyEDA (.json / .zip)</button>
+          <button class="seg-btn" data-tab="photo" type="button" data-i18n="import.tabPhoto">Breakout Photo (.jpg / .png)</button>
+        </div>
+
+        <div id="import-pane-easyeda" style="display:flex;flex-direction:column;gap:10px">
+          <div class="hint" data-i18n="import.easyedaHint">Select or drag-and-drop your EasyEDA files (both together = best result).</div>
+
+          <div id="slot-json" class="drop-slot">
+            <div class="slot-title" data-i18n="import.slotJsonTitle">1. EasyEDA PCB (.json)</div>
+            <div class="slot-sub" data-i18n="import.slotJsonSub">PCB tab → File → Export → EasyEDA…</div>
+            <div id="slot-json-file" class="slot-file"></div>
+            <input id="easyeda-input" type="file" accept=".json" style="display:none" />
+          </div>
+
+          <div id="slot-obj" class="drop-slot">
+            <div class="slot-title" data-i18n="import.slotObjTitle">2. EasyEDA 3D Model (.zip or .obj)</div>
+            <div class="slot-sub" data-i18n="import.slotObjSub">PCB tab → Export → 3D Model OBJ</div>
+            <div id="slot-obj-file" class="slot-file"></div>
+            <input id="obj-input" type="file" accept=".zip,.obj" style="display:none" />
+          </div>
+        </div>
+
+        <div id="import-pane-photo" style="display:none;flex-direction:column;gap:9px">
+          <div id="slot-photo" class="drop-slot" style="padding:10px 12px">
+            <div class="slot-title" data-i18n="import.slotPhotoTitle">Breakout Photo (.jpg, .png, or Ctrl+V)</div>
+            <div class="slot-sub" data-i18n="import.slotPhotoSub">Click, drag-and-drop, or paste a screenshot</div>
+            <div id="slot-photo-file" class="slot-file"></div>
+            <input id="photo-input" type="file" accept="image/*" style="display:none" />
+          </div>
+
+          <div id="photo-editor" style="display:none;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <div id="photo-tool-bar" class="seg-bar" style="flex:1;min-width:190px">
+                <button class="seg-btn selected" data-tool="crop" type="button" data-i18n="import.toolCrop">1. Crop PCB</button>
+                <button class="seg-btn" data-tool="hole" type="button" data-i18n="import.toolHole">2. Click Holes</button>
+              </div>
+              <label class="inline" style="gap:4px;font-size:11.5px;color:var(--muted)" title="Screw hole diameter (mm)" data-i18n-title="import.holeDiamTitle">Ø<input id="photo-hole-diam" type="number" step="0.1" min="1" max="10" value="3.2" style="width:56px;padding:4px 6px" />mm</label>
+              <button id="photo-clear-holes" class="small" type="button" title="Clear holes" data-i18n="import.clearHoles" data-i18n-title="import.clearHolesTitle">Clear</button>
+            </div>
+            <div style="display:flex;justify-content:center;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:4px">
+              <canvas id="photo-canvas" style="max-width:100%;max-height:210px;cursor:crosshair;display:block"></canvas>
+            </div>
+            <div id="photo-hint" class="hint" data-i18n="import.cropHint">Drag to frame only the board (excluding white margins).</div>
+            <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:6px">
+              <label><span data-i18n="import.name">Name</span><input id="photo-name" type="text" value="Breakout" style="background:var(--input);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:5px 7px;font-size:12px" /></label>
+              <label><span data-i18n="import.width">↔ W (mm)</span><input id="photo-w" type="number" step="0.1" min="5" value="10.5" /></label>
+              <label><span data-i18n="import.depth">↕ D (mm)</span><input id="photo-d" type="number" step="0.1" min="5" value="15.2" /></label>
+              <label title="Total height including components / pins" data-i18n-title="import.heightTitle"><span data-i18n="import.height">▲ H (mm)</span><input id="photo-h" type="number" step="0.5" min="1.6" value="4" /></label>
+            </div>
+          </div>
+        </div>
+
+        <label class="inline" style="margin-top:2px">
+          <input id="import-append" type="checkbox" />
+          <span data-i18n="import.append">Add to current enclosure (multi-PCB)</span>
+        </label>
+
+        <div id="import-error" style="color:#f87171;font-size:12px;display:none"></div>
+
+        <div class="modal-actions">
+          <button id="cancel-import" data-i18n="import.cancel">Cancel</button>
+          <button id="run-import" class="primary" disabled data-i18n="import.run">Generate Enclosure</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="save-modal">
+      <div class="modal-box" style="width:380px">
+        <h3>
+          <span data-i18n="save.title">Save Project</span>
+          <button id="close-save" class="small">✕</button>
+        </h3>
+        <label><span data-i18n="save.filename">File name</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="save-name-input" type="text" placeholder="my-enclosure" data-i18n-placeholder="save.placeholder" style="flex:1;background:var(--input);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:7px 9px;font-size:12.5px" />
+            <span class="hint">.casesmith.json</span>
+          </div>
+        </label>
+        <div class="modal-actions">
+          <button id="cancel-save" data-i18n="import.cancel">Cancel</button>
+          <button id="confirm-save" class="primary" data-i18n="save.confirm">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

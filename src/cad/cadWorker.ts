@@ -1,0 +1,164 @@
+/**
+ * Web Worker owning the Manifold 3D WASM instance and the latest built solids.
+ * Keeps CSG off the main thread, transfers flat mesh buffers zero-copy,
+ * and reuses cached Manifold solids for binary STL exports without rebuilding.
+ */
+import ManifoldModule, { type Manifold } from "manifold-3d";
+import manifoldWasmUrl from "manifold-3d/manifold.wasm?url";
+import {
+  buildDinClip,
+  buildEnclosure,
+  buildLid,
+  hasLid,
+  manifoldToBinaryStl,
+  manifoldToMeshData,
+  setManifold,
+  type EnclosureModel,
+} from "./enclosure";
+
+export interface MeshTransfer {
+  vertices: Float32Array;
+  normals: Float32Array;
+  triangles: Uint32Array;
+}
+
+export type CadWorkerRequest =
+  | { type: "init" }
+  | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
+  | { type: "clear" }
+  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "din" };
+
+export type CadWorkerResponse =
+  | { type: "ready" }
+  | {
+      type: "built";
+      reqId: number;
+      box: MeshTransfer;
+      lid: MeshTransfer | null;
+      din: MeshTransfer | null;
+      totalVol: number;
+      elapsedMs: number;
+    }
+  | { type: "stl"; reqId: number; part: "box" | "lid" | "din"; buffer: ArrayBuffer | null }
+  | { type: "error"; reqId?: number; message: string };
+
+let initPromise: Promise<void> | null = null;
+// Live WASM solids retained for subsequent STL export requests
+let currentBoxSolid: Manifold | null = null;
+let currentLidSolid: Manifold | null = null;
+let currentDinSolid: Manifold | null = null;
+
+/** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
+function ensureManifold(): Promise<void> {
+  if (!initPromise) {
+    initPromise = ManifoldModule({ locateFile: () => manifoldWasmUrl }).then((wasm) => {
+      wasm.setup();
+      setManifold(wasm);
+    });
+  }
+  return initPromise;
+}
+
+/** Releases all cached WASM solids to prevent linear-memory leaks across rebuilds. */
+function clearSolids() {
+  if (currentBoxSolid) {
+    currentBoxSolid.delete();
+    currentBoxSolid = null;
+  }
+  if (currentLidSolid) {
+    currentLidSolid.delete();
+    currentLidSolid = null;
+  }
+  if (currentDinSolid) {
+    currentDinSolid.delete();
+    currentDinSolid = null;
+  }
+}
+
+/** Collects underlying ArrayBuffers so mesh data is transferred zero-copy to the main thread. */
+function pushMeshBuffers(m: MeshTransfer | null, out: Transferable[]) {
+  if (!m) return;
+  out.push(m.vertices.buffer, m.normals.buffer, m.triangles.buffer);
+}
+
+// Minimal worker global typing to avoid adding the "webworker" lib to the DOM tsconfig
+interface WorkerScope {
+  onmessage: ((ev: MessageEvent<CadWorkerRequest>) => void) | null;
+  postMessage(message: CadWorkerResponse, transfer?: Transferable[]): void;
+}
+const workerSelf = self as unknown as WorkerScope;
+
+workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
+  const msg = ev.data;
+  try {
+    if (msg.type === "init") {
+      await ensureManifold();
+      workerSelf.postMessage({ type: "ready" });
+      return;
+    }
+
+    if (msg.type === "clear") {
+      clearSolids();
+      return;
+    }
+
+    await ensureManifold();
+
+    if (msg.type === "build") {
+      const t0 = performance.now();
+      const boxRes = buildEnclosure(msg.model);
+      clearSolids();
+      currentBoxSolid = boxRes.solid;
+
+      const box = manifoldToMeshData(boxRes.solid);
+      let lid: MeshTransfer | null = null;
+      let din: MeshTransfer | null = null;
+      let totalVol = boxRes.volume;
+
+      if (hasLid(msg.model)) {
+        const lidRes = buildLid(msg.model, {
+          thickness: msg.model.lidThickness ?? msg.lidThickness,
+          lipHeight: 2,
+          clearance: 0.2,
+        });
+        currentLidSolid = lidRes.solid;
+        totalVol += lidRes.volume;
+        lid = manifoldToMeshData(lidRes.solid);
+      }
+
+      if (msg.model.dinRailClip) {
+        const dinRes = buildDinClip();
+        currentDinSolid = dinRes.solid;
+        totalVol += dinRes.volume;
+        din = manifoldToMeshData(dinRes.solid);
+      }
+
+      const elapsedMs = performance.now() - t0;
+      const transfer: Transferable[] = [];
+      pushMeshBuffers(box, transfer);
+      pushMeshBuffers(lid, transfer);
+      pushMeshBuffers(din, transfer);
+
+      workerSelf.postMessage({ type: "built", reqId: msg.reqId, box, lid, din, totalVol, elapsedMs }, transfer);
+      return;
+    }
+
+    if (msg.type === "exportStl") {
+      const solid =
+        msg.part === "box" ? currentBoxSolid : msg.part === "lid" ? currentLidSolid : currentDinSolid;
+      if (!solid) {
+        workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer: null });
+        return;
+      }
+      const buffer = manifoldToBinaryStl(solid);
+      workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer }, [buffer]);
+    }
+  } catch (err) {
+    const reqId = "reqId" in msg ? msg.reqId : undefined;
+    workerSelf.postMessage({
+      type: "error",
+      reqId,
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+};

@@ -1,0 +1,26 @@
+import type { BoxAutoElement } from "../cad/enclosure";
+import type { SavedCustomItem } from "../cad/project";
+import type { PlacingItem } from "./state";
+
+/** Coordination actions defined in main.ts and called by UI modules (avoids circular imports). */
+export interface MainActions {
+  rebuild3D(): void;
+  recomputeProposals(autoApply: boolean): void;
+  renderConfigSelectors(): void;
+  syncBoxInputs(): void;
+  setPlacingHole(next: PlacingItem | null, restoreBackupOnCancel?: boolean): void;
+  startEditingItem(item: SavedCustomItem): void;
+  setMovingRib(el: BoxAutoElement | null): void;
+  refreshCustomHighlight(): void;
+  setMeasureMode(active: boolean): void;
+  hidePlacementGuides(): void;
+  refreshPcbPreviewGroup(): void;
+  setOrbitEnabled(enabled: boolean): void;
+  setCanvasCursor(cursor: string): void;
+}
+
+export const actions = {} as MainActions;
+
+export function registerActions(impl: MainActions): void {
+  Object.assign(actions, impl);
+}

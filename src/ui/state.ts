@@ -1,0 +1,103 @@
+import type * as THREE from "three";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel, ScrewSize } from "../cad/enclosure";
+import type { TextAlign } from "../cad/strokeFont";
+import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbPlacement, PcbSpec } from "../cad/pcbLayout";
+import type { ObjBoundsInfo } from "../cad/easyedaObj";
+import type { SavedCustomItem, SavedPcb3dSource } from "../cad/project";
+
+export type PlacingItem =
+  | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
+  | { kind: "text"; text: string; fontSize: number; width: number; height: number; rotation: number; align: TextAlign };
+
+/** Single mutable application state (singleton shared across UI modules). */
+export const state = {
+  // --- Document: circuits & enclosure parameters (serialized in project) ---
+  pcbSeq: 0,
+  pcbs: [] as PcbSpec[],
+  freeBoxActive: true,
+  customWidth: 80,
+  customDepth: 60,
+  customHeight: undefined as number | undefined,
+  boxForm: "box" as BoxForm,
+  lidStyle: "snap" as LidStyle,
+  screwSize: "M3" as ScrewSize,
+  screwCount: 4 as 2 | 4 | 6,
+  slideLockScrew: false,
+  wallThickness: 2,
+  lidThickness: 2.4,
+  cornerStyle: "rounded" as CornerStyle,
+  cornerSize: undefined as number | undefined,
+  keyholeMounts: false,
+  gasketGroove: false,
+  reinforced: false,
+  multiLayout: "col" as MultiLayout,
+  boxColor: 0x4a6fa5,
+  lidColor: 0x7c9bc9,
+  customHoleSeq: 0,
+  customHoles: [] as SavedCustomItem[],
+  loadedPcb3dMap: new Map<string, { group: THREE.Group; info: ObjBoundsInfo; alignedToJson: boolean }>(),
+  loadedPcb3dSources: new Map<string, SavedPcb3dSource>(),
+  hasImportedEasyEda: false,
+
+  // --- Derived model (applied proposal) ---
+  activePlacements: [] as PcbPlacement[],
+  model: {
+    width: 60,
+    depth: 40,
+    height: 20,
+    hollow: true,
+    wallThickness: 2,
+    floorThickness: 2,
+    cornerRadius: 3,
+    lidClosure: "snap",
+    features: [],
+  } as EnclosureModel,
+
+  // --- Auto elements: user overrides ---
+  suppressedAutoIds: new Set<string>(),
+  autoFeatureOverrides: new Map<string, EnclosureFeature>(),
+  autoRibPosOverrides: new Map<string, number>(),
+
+  // --- Selection & editing ---
+  selectedPcbId: null as string | null,
+  movingPcbId: null as string | null,
+  pcbDrag: null as {
+    pcbId: string;
+    startHitX: number;
+    startHitY: number;
+    startPlX: number;
+    startPlY: number;
+    zPlane: number;
+    curDx: number;
+    curDy: number;
+  } | null,
+  selectedCustomId: null as string | null,
+  editingBackup: null as SavedCustomItem | null,
+  selectedBoxElemId: null as string | null,
+  editingAutoPortBackup: null as EnclosureFeature | null,
+  movingRib: null as { id: string; axis: "x" | "y" | "xy"; el: BoxAutoElement; curX: number; curY: number } | null,
+  placingHole: null as PlacingItem | null,
+  currentTextAlign: "center" as TextAlign,
+  measureActive: false,
+  measurePtA: null as THREE.Vector3 | null,
+  measurePtB: null as THREE.Vector3 | null,
+  pointerDownXY: null as [number, number] | null,
+
+  // --- Display ---
+  showLid: true,
+  showPcb: true,
+  lidExploded: true,
+  lidVisualOffset: { x: 0, y: 0 },
+
+  // --- Three.js scene objects ---
+  sceneGroup: null as THREE.Group | null,
+  boxMeshObj: null as THREE.Mesh | null,
+  lidMeshObj: null as THREE.Mesh | null,
+  lidGroupObj: null as THREE.Group | null,
+  dinGroupObj: null as THREE.Group | null,
+  lidGuidesGroupObj: null as THREE.Group | null,
+  pcbGroupObj: null as THREE.Group | null,
+  pcbVisualGroups: new Map<string, THREE.Group>(),
+};
+
+export const hasActiveEnclosure = (): boolean => state.pcbs.length > 0 || state.freeBoxActive;

@@ -1,0 +1,116 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import Module from "manifold-3d";
+import { buildEnclosure, setManifold } from "../src/cad/enclosure";
+import { parseEasyEdaJson, enclosureFromEasyEda } from "../src/cad/easyeda";
+
+const MM_TO_EASY = 1 / 0.254; // 1 EasyEDA unit = 10 mil = 0.254 mm
+
+describe("EasyEDA JSON Import -> 3D Enclosure", () => {
+  beforeAll(async () => {
+    const wasm = await Module();
+    wasm.setup();
+    setManifold(wasm);
+  }, 30_000);
+
+  it("extracts layer 10 outline (50x30 mm) and 4 mounting holes, then builds a valid enclosure", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 50 * MM_TO_EASY;
+    const y1 = y0 + 30 * MM_TO_EASY;
+    const holeR = 1.6 * MM_TO_EASY; // Ø3.2 mm
+
+    const easyEdaDoc = {
+      head: { docType: "3", editorVersion: "6.5.40" },
+      canvas: "CA~1000~1000~#000000~yes~#FFFFFF~10~1000~1000~line~10~mm~1~45~~0.5~4000~3000~0~none",
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `HOLE~${x0 + 4 * MM_TO_EASY}~${y0 + 4 * MM_TO_EASY}~${holeR}~gge2~0`,
+        `HOLE~${x1 - 4 * MM_TO_EASY}~${y0 + 4 * MM_TO_EASY}~${holeR}~gge3~0`,
+        `HOLE~${x0 + 4 * MM_TO_EASY}~${y1 - 4 * MM_TO_EASY}~${holeR}~gge4~0`,
+        `HOLE~${x1 - 4 * MM_TO_EASY}~${y1 - 4 * MM_TO_EASY}~${holeR}~gge5~0`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.width).toBeCloseTo(50, 1);
+    expect(parsed.depth).toBeCloseTo(30, 1);
+    expect(parsed.holes.length).toBe(4);
+    expect(parsed.holes[0].diameter).toBeCloseTo(3.2, 1);
+    expect(parsed.holes[0].x).toBeCloseTo(4, 1);
+
+    const proposal = enclosureFromEasyEda(parsed, { name: "MonPCB", height: 14 });
+    expect(proposal.model.width).toBeCloseTo(50 + 4 + 2, 1);
+    expect(proposal.model.depth).toBeCloseTo(30 + 4 + 2, 1);
+    const standoffs = proposal.model.features.filter((f) => f.kind === "standoff");
+    expect(standoffs.length).toBe(4);
+
+    const built = buildEnclosure(proposal.model);
+    expect(built.volume).toBeGreaterThan(0);
+    built.solid.delete();
+  });
+
+  it("falls back to BBox when no layer 10 outline track is present", () => {
+    const easyEdaDoc = {
+      BBox: { x: 100, y: 200, width: 60 * MM_TO_EASY, height: 40 * MM_TO_EASY },
+      shape: [],
+    };
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.width).toBeCloseTo(60, 1);
+    expect(parsed.depth).toBeCloseTo(40, 1);
+    expect(parsed.holes.length).toBe(0);
+  });
+
+  it("detects a left-edge USB-C connector in LIB~ and places a wall cutout", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 50 * MM_TO_EASY;
+    const y1 = y0 + 30 * MM_TO_EASY;
+
+    const easyEdaDoc = {
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `LIB~${x0 + 2 * MM_TO_EASY}~${y0 + 15 * MM_TO_EASY}~package\`USB-C-SMD\`~0~~gge99`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.usbPorts.length).toBe(1);
+    expect(parsed.usbPorts[0].wall).toBe("left");
+
+    const proposal = enclosureFromEasyEda(parsed);
+    const wallCutouts = proposal.model.features.filter((f) => f.kind === "wall-cutout");
+    expect(wallCutouts.length).toBe(1);
+    expect(wallCutouts[0].kind === "wall-cutout" && wallCutouts[0].wall).toBe("left");
+  });
+
+  it("detects edge USB-C and JST/CONN connectors while ignoring vertical pin headers", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 60 * MM_TO_EASY;
+    const y1 = y0 + 40 * MM_TO_EASY;
+
+    const easyEdaDoc = {
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `LIB~${x0 + 3 * MM_TO_EASY}~${y0 + 10 * MM_TO_EASY}~package\`USB-C-SMD_TYPE-C16PIN\`~0~~gge9`,
+        `LIB~${x0 + 15 * MM_TO_EASY}~${y1 - 7.5 * MM_TO_EASY}~package\`CONN-TH_S2B-PH-K-S-GW\`~0~~gge10`,
+        `LIB~${x1 - 3 * MM_TO_EASY}~${y0 + 20 * MM_TO_EASY}~package\`HDR-TH_4P-P2.54-V-M\`~0~~gge11`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.usbPorts.length).toBe(2);
+    expect(parsed.usbPorts[0]).toMatchObject({ label: "USB-C", wall: "left", width: 11.5, height: 5.2, shape: "slot" });
+    expect(parsed.usbPorts[1]).toMatchObject({ label: "JST / Conn", wall: "front", width: 9.0, height: 6.0, shape: "rect" });
+  });
+
+  it("rejects JSON containing no EasyEDA PCB geometry", () => {
+    expect(() => parseEasyEdaJson({ hello: "world" })).toThrow(/EasyEDA/i);
+  });
+
+  it("clearly explains when the user imports an EasyEDA Schematic (docType 5) instead of a PCB", () => {
+    expect(() =>
+      parseEasyEdaJson({ editorVersion: "6.5.54", docType: "5", schematics: [{ docType: "1", dataStr: {} }] })
+    ).toThrow(/Schéma électrique EasyEDA/i);
+  });
+});

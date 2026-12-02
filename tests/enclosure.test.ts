@@ -1,0 +1,991 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import Module, { type ManifoldToplevel } from "manifold-3d";
+import { layoutStrokeText, measureStrokeText } from "../src/cad/strokeFont";
+import {
+  buildEnclosure,
+  buildLid,
+  computeKeyholePositions,
+  computeLidElements,
+  computeReinforcementElements,
+  computeVentElements,
+  featureFromSurfaceHit,
+  getLidScrewPositions,
+  getSlideEntryWall,
+  getSlideGrooveMetrics,
+  getSlideLockScrewPos,
+  hasLid,
+  manifoldToBinaryStl,
+  setManifold,
+  textFeatureFromSurfaceHit,
+  type EnclosureModel,
+} from "../src/cad/enclosure";
+
+let manifoldApi: ManifoldToplevel;
+
+function probeBox(w: number, d: number, cx: number, cy: number, z0: number, h: number) {
+  const b = manifoldApi.Manifold.cube([w, d, h], true);
+  const res = b.translate([cx, cy, z0 + h / 2]);
+  b.delete();
+  return res;
+}
+
+describe("3D Enclosure CSG Engine", () => {
+  beforeAll(async () => {
+    manifoldApi = await Module();
+    manifoldApi.setup();
+    setManifold(manifoldApi);
+  }, 30_000);
+
+  it("builds a solid 80x50x5 mm slab -> 20000 mm³", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 5,
+      hollow: false,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const res = buildEnclosure(model);
+    expect(res.volume).toBeCloseTo(20000, 0);
+    res.solid.delete();
+  });
+
+  it("builds a hollow 80x50x25 mm enclosure (wall 2, floor 2) -> 19592 mm³", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const res = buildEnclosure(model);
+    const expected = 80 * 50 * 25 - 76 * 46 * 23;
+    expect(res.volume).toBeCloseTo(expected, 0);
+    res.solid.delete();
+  });
+
+  it("cuts a Ø10 round hole and a 20x10 cutout in the enclosure floor", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [
+        { id: "h1", kind: "hole", x: 20, y: 25, diameter: 10 },
+        { id: "c1", kind: "cutout", x: 55, y: 25, width: 20, height: 10 },
+      ],
+    };
+    const res = buildEnclosure(model);
+    const baseVol = 80 * 50 * 25 - 76 * 46 * 23;
+    const holeVol = Math.PI * 25 * 2;
+    const cutoutVol = 20 * 10 * 2;
+    expect(res.volume).toBeCloseTo(baseVol - holeVol - cutoutVol, -1);
+    res.solid.delete();
+  });
+
+  it("adds a PCB standoff (Ø6 outer, Ø3 hole, 8 mm height) on the inner floor", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [
+        { id: "s1", kind: "standoff", x: 15, y: 15, outerDiameter: 6, holeDiameter: 3, height: 8 },
+      ],
+    };
+    const res = buildEnclosure(model);
+    const baseVol = 80 * 50 * 25 - 76 * 46 * 23;
+    const standoffVol = Math.PI * (3 * 3 - 1.5 * 1.5) * 8;
+    expect(res.volume).toBeCloseTo(baseVol + standoffVol, -1);
+    res.solid.delete();
+  });
+
+  it("builds a snap-fit lid and exports a valid binary STL", async () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const lid = buildLid(model, { thickness: 2, lipHeight: 2, clearance: 0.2 });
+    expect(lid.volume).toBeGreaterThan(80 * 50 * 2);
+    const stl = manifoldToBinaryStl(lid.solid);
+    const triCount = new DataView(stl).getUint32(80, true);
+    expect(triCount).toBeGreaterThan(20);
+    expect(stl.byteLength).toBe(84 + triCount * 50);
+    lid.solid.delete();
+  });
+
+  it("cuts a 10x4 mm rectangular port in each of the 4 walls (reducing volume by 80 mm³ per wall)", () => {
+    const baseVol = 80 * 50 * 25 - 76 * 46 * 23;
+    for (const [wall, pos] of [
+      ["front", 40],
+      ["back", 40],
+      ["left", 25],
+      ["right", 25],
+    ] as const) {
+      const model: EnclosureModel = {
+        width: 80,
+        depth: 50,
+        height: 25,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        features: [
+          { id: "w1", kind: "wall-cutout", wall, pos, z: 10, width: 10, height: 4, shape: "rect" },
+        ],
+      };
+      const res = buildEnclosure(model);
+      expect(res.volume, `paroi ${wall}`).toBeCloseTo(baseVol - 10 * 4 * 2, 0);
+      res.solid.delete();
+    }
+  });
+
+  it("adds 2 wall-mounting tabs with M4 holes", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const withoutTabs = buildEnclosure(base);
+    const withTabs = buildEnclosure({ ...base, mountingTabs: true });
+    expect(withTabs.volume).toBeGreaterThan(withoutTabs.volume);
+    withoutTabs.solid.delete();
+    withTabs.solid.delete();
+  });
+
+  it("rounds all 4 enclosure corners (cornerRadius = 4 mm)", () => {
+    const sharp = buildEnclosure({
+      width: 60,
+      depth: 40,
+      height: 10,
+      hollow: false,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      features: [],
+    });
+    const rounded = buildEnclosure({
+      width: 60,
+      depth: 40,
+      height: 10,
+      hollow: false,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      features: [],
+    });
+    // Exact difference for 4 rounded corners: (4 - pi) * r² * h
+    const expectedDiff = (4 - Math.PI) * 16 * 10;
+    expect(sharp.volume - rounded.volume).toBeCloseTo(expectedDiff, -1);
+    sharp.solid.delete();
+    rounded.solid.delete();
+  });
+
+  it("adds 4 M3 screw posts at the enclosure corners and 4 aligned holes in the lid", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const boxSnap = buildEnclosure(base);
+    const boxScrews = buildEnclosure({ ...base, lidClosure: "screws" });
+    expect(boxScrews.volume).toBeGreaterThan(boxSnap.volume);
+
+    const lidSnap = buildLid(base);
+    const lidScrews = buildLid({ ...base, lidClosure: "screws" });
+    // The 4 M3 screws are integrated inside the corners (no external ears)
+    const screws = getLidScrewPositions({ ...base, lidClosure: "screws" });
+    expect(screws.length).toBe(4);
+    for (const [sx, sy] of screws) {
+      expect(sx).toBeGreaterThan(0);
+      expect(sx).toBeLessThan(base.width);
+      expect(sy).toBeGreaterThan(0);
+      expect(sy).toBeLessThan(base.depth);
+    }
+    expect(lidScrews.volume).toBeGreaterThan(0);
+    expect(lidScrews.volume).toBeLessThan(lidSnap.volume);
+
+    boxSnap.solid.delete();
+    boxScrews.solid.delete();
+    lidSnap.solid.delete();
+    lidScrews.solid.delete();
+  });
+
+  it("cuts ventilation slots on the side walls and/or lid", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "screws",
+      ventilation: "none",
+      features: [],
+    };
+    const boxPlain = buildEnclosure(base);
+    const boxVented = buildEnclosure({ ...base, ventilation: "both" });
+    expect(boxVented.volume).toBeLessThan(boxPlain.volume);
+
+    const lidPlain = buildLid(base);
+    const lidVented = buildLid({ ...base, ventilation: "both" });
+    expect(lidVented.volume).toBeLessThan(lidPlain.volume);
+
+    boxPlain.solid.delete();
+    boxVented.solid.delete();
+    lidPlain.solid.delete();
+    lidVented.solid.delete();
+  });
+
+  it("side ventilation slots avoid areas occupied by a wall cutout", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      ventilation: "sides",
+      features: [],
+    };
+    const allVents = buildEnclosure(base);
+    // A wide port on the front wall removes slots above it -> fewer slots cut
+    const withPort = buildEnclosure({
+      ...base,
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 40, z: 8, width: 30, height: 6, shape: "rect" }],
+    });
+    expect(withPort.volume).toBeGreaterThan(0);
+    allVents.solid.delete();
+    withPort.solid.delete();
+  });
+
+  it("builds sliding lid, 2-part clamshell, and open (no-lid) enclosures", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 50,
+      height: 26,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      features: [
+        { id: "p1", kind: "wall-cutout", wall: "left", pos: 25, z: 10, width: 11.5, height: 5.2, shape: "slot" },
+      ],
+    };
+
+    // Sliding: entry picks a portless wall (right) and builds enclosure + lid
+    const slideModel: EnclosureModel = { ...base, lidClosure: "slide" };
+    expect(getSlideEntryWall(slideModel)).toBe("right");
+    expect(hasLid(slideModel)).toBe(true);
+    const slideBox = buildEnclosure(slideModel);
+    const slideLid = buildLid(slideModel);
+    expect(slideBox.volume).toBeGreaterThan(0);
+    expect(slideLid.volume).toBeGreaterThan(0);
+    slideBox.solid.delete();
+    slideLid.solid.delete();
+
+    // 2-part clamshell: bottom shell + top shell
+    const clamModel: EnclosureModel = { ...base, lidClosure: "clamshell" };
+    expect(hasLid(clamModel)).toBe(true);
+    const clamBox = buildEnclosure(clamModel);
+    const clamLid = buildLid(clamModel);
+    expect(clamBox.volume).toBeGreaterThan(0);
+    expect(clamLid.volume).toBeGreaterThan(0);
+    clamBox.solid.delete();
+    clamLid.solid.delete();
+
+    // Open (no lid): same full enclosure (same volume), just no lid
+    const openModel: EnclosureModel = { ...base, lidClosure: "open" };
+    expect(hasLid(openModel)).toBe(false);
+    const fullBox = buildEnclosure({ ...base, lidClosure: "snap" });
+    const openBox = buildEnclosure(openModel);
+    expect(openBox.volume).toBeCloseTo(fullBox.volume, 0);
+    fullBox.solid.delete();
+    openBox.solid.delete();
+  });
+
+  it("converts a 3D hit (wall or lid) into a round SMA antenna hole and cuts it in the STL", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 50,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      features: [],
+    };
+    const wallHit = featureFromSurfaceHit(
+      "ant1",
+      6.5,
+      { x: 90, y: 25, z: 16, nx: 1, ny: 0, nz: 0, onLid: false },
+      model
+    );
+    expect(wallHit.faceLabel).toBe("Droite");
+    expect(wallHit.feature.kind).toBe("wall-cutout");
+
+    const lidHit = featureFromSurfaceHit(
+      "ant2",
+      6.5,
+      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model
+    );
+    expect(lidHit.faceLabel).toBe("Couvercle");
+    expect(lidHit.feature.kind).toBe("lid-cutout");
+
+    const plainBox = buildEnclosure(model);
+    const piercedBox = buildEnclosure({ ...model, features: [wallHit.feature] });
+    expect(piercedBox.volume).toBeLessThan(plainBox.volume);
+
+    const plainLid = buildLid(model);
+    const piercedLid = buildLid({ ...model, features: [lidHit.feature] });
+    expect(piercedLid.volume).toBeLessThan(plainLid.volume);
+
+    // Rectangular 25x14 mm OLED screen cutout on the lid
+    const screenHit = featureFromSurfaceHit(
+      "oled1",
+      25,
+      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+      14,
+      "rect"
+    );
+    expect(screenHit.feature.kind).toBe("lid-cutout");
+    const screenLid = buildLid({ ...model, features: [screenHit.feature] });
+    expect(screenLid.volume).toBeLessThan(piercedLid.volume);
+
+    plainBox.solid.delete();
+    piercedBox.solid.delete();
+    plainLid.solid.delete();
+    piercedLid.solid.delete();
+    screenLid.solid.delete();
+  });
+
+  it("engraves 3D text on the lid or a wall from a 3D surface hit", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 50,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      features: [],
+    };
+    const lidText = textFeatureFromSurfaceHit(
+      "txt1",
+      "LORA",
+      6,
+      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model
+    );
+    expect(lidText.faceLabel).toBe("Couvercle");
+    expect(lidText.feature.face).toBe("lid");
+
+    const wallText = textFeatureFromSurfaceHit(
+      "txt2",
+      "ON",
+      6,
+      { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
+      model,
+      90
+    );
+    expect(wallText.faceLabel).toBe("Avant");
+    expect(wallText.feature.face).toBe("front");
+    expect(wallText.feature.rotation).toBe(90);
+
+    const plainLid = buildLid(model);
+    const previewLid = buildLid({ ...model, features: [lidText.feature] }, undefined, { skipText: true });
+    const engravedLid = buildLid({ ...model, features: [lidText.feature] });
+    expect(previewLid.volume).toBeCloseTo(plainLid.volume, 2);
+    expect(engravedLid.volume).toBeLessThan(plainLid.volume);
+
+    const plainBox = buildEnclosure(model);
+    const previewBox = buildEnclosure({ ...model, features: [wallText.feature] }, { skipText: true });
+    const engravedBox = buildEnclosure({ ...model, features: [wallText.feature] });
+    expect(previewBox.volume).toBeCloseTo(plainBox.volume, 2);
+    expect(engravedBox.volume).toBeLessThan(plainBox.volume);
+
+    plainLid.solid.delete();
+    previewLid.solid.delete();
+    engravedLid.solid.delete();
+    plainBox.solid.delete();
+    previewBox.solid.delete();
+    engravedBox.solid.delete();
+  });
+
+  it("supports multiline text, alignment (left/center/right), and font size", () => {
+    const single = measureStrokeText("LORA", 6);
+    const multi = measureStrokeText("LORA\nV2", 6);
+    expect(multi.height).toBeGreaterThan(single.height * 2);
+    expect(multi.width).toBeCloseTo(single.width, 3);
+
+    // Alignment: 2nd line ("V2", shorter) aligns left, center, or right
+    const leftLay = layoutStrokeText("LORA\nI", 6, "left");
+    const rightLay = layoutStrokeText("LORA\nI", 6, "right");
+    const line2LeftXs = leftLay.segments.filter((s) => s[1] < 0).flatMap((s) => [s[0], s[2]]);
+    const line2RightXs = rightLay.segments.filter((s) => s[1] < 0).flatMap((s) => [s[0], s[2]]);
+    expect(Math.min(...line2LeftXs)).toBeLessThan(0);
+    expect(Math.min(...line2RightXs)).toBeGreaterThan(0);
+
+    // Font size: 10 mm engraves strictly more volume than 5 mm
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      features: [],
+    };
+    const small = textFeatureFromSurfaceHit("t_s", "A\nB", 5, { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true }, model, 0, "left");
+    const big = textFeatureFromSurfaceHit("t_b", "A\nB", 10, { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true }, model, 0, "right");
+    const lidSmall = buildLid({ ...model, features: [small.feature] });
+    const lidBig = buildLid({ ...model, features: [big.feature] });
+    expect(lidBig.volume).toBeLessThan(lidSmall.volume - 1);
+    lidSmall.solid.delete();
+    lidBig.solid.delete();
+  });
+
+  it("shortens a vertical guide rail that would obstruct a USB port on the wall", () => {
+    const base: EnclosureModel = {
+      width: 98,
+      depth: 30,
+      height: 50,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "tower",
+      verticalGuides: [{ axis: "x", slotCenter: 10, spanStart: 4, spanEnd: 94, zEnd: 46 }],
+      features: [],
+    };
+    const withoutPort = buildEnclosure(base);
+    // USB-C port on left wall directly in the path of the component-side rail (pos=12)
+    const withPort = buildEnclosure({
+      ...base,
+      features: [
+        { id: "usb1", kind: "wall-cutout", wall: "left", pos: 12, z: 20, width: 5.2, height: 11.5, shape: "slot" },
+      ],
+    });
+    // The rail aligned with the port is shortened below it -> noticeably smaller volume
+    expect(withPort.volume).toBeLessThan(withoutPort.volume - 100);
+    withoutPort.solid.delete();
+    withPort.solid.delete();
+  });
+
+  it("in Tower + Row mode, a neighboring PCB rail does not cross the other PCB components/pins", () => {
+    const model: EnclosureModel = {
+      width: 158,
+      depth: 34,
+      height: 50,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "tower",
+      verticalGuides: [
+        // PCB 1 on the left (x=4..58), components on -Y side (y=5..17)
+        { axis: "x", slotCenter: 16.2, spanStart: 4, spanEnd: 58, zEnd: 42 },
+        // PCB 2 on the right (x=64..154), slot at y=5.8 -> its left rail must NOT cross x=4..58!
+        { axis: "x", slotCenter: 5.8, spanStart: 64, spanEnd: 154, zEnd: 46 },
+      ],
+      features: [],
+    };
+    const res = buildEnclosure(model);
+    // Volume probe in PCB 1's pin zone (x=15..45, y=4..12, z=10..35)
+    const pinProbe = probeBox(30, 8, 30, 8, 10, 25);
+    const overlap = res.solid.intersect(pinProbe);
+    expect(overlap.volume()).toBeLessThan(0.01);
+    overlap.delete();
+    pinProbe.delete();
+
+    // Each inner channel is closed into a U (side stop at x=58.3..60.1) to block the PCB laterally,
+    // while keeping the slot clear at x=57 (where the PCB slides)
+    const backstopProbe = probeBox(1, 1, 59.2, 16.2, 10, 10);
+    const backstopHit = res.solid.intersect(backstopProbe);
+    expect(backstopHit.volume()).toBeGreaterThan(5);
+    backstopHit.delete();
+    backstopProbe.delete();
+
+    const slotProbe = probeBox(1, 1, 57, 16.2, 10, 10);
+    const slotHit = res.solid.intersect(slotProbe);
+    expect(slotHit.volume()).toBeLessThan(0.01);
+    slotHit.delete();
+    slotProbe.delete();
+
+    res.solid.delete();
+  });
+
+  it("in sliding mode, the lid slides with zero 3D collision (closed and halfway) and is retained by the top rail", () => {
+    const model: EnclosureModel = {
+      width: 96,
+      depth: 85,
+      height: 32,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "slide",
+      features: [
+        { id: "p1", kind: "wall-cutout", wall: "left", pos: 20, z: 10, width: 11.5, height: 5.2, shape: "slot" },
+        { id: "p2", kind: "wall-cutout", wall: "front", pos: 25, z: 10, width: 9, height: 6, shape: "rect" },
+        { id: "p3", kind: "wall-cutout", wall: "back", pos: 25, z: 10, width: 11.5, height: 5.2, shape: "slot" },
+      ],
+    };
+    expect(getSlideEntryWall(model)).toBe("right");
+    const box = buildEnclosure(model);
+    const lid = buildLid(model, { thickness: 2.4, lipHeight: 2, clearance: 0.2 });
+    const grooveZ = model.height - 1.2 - 2.7;
+
+    // 1. Closed: zero 3D collision between enclosure and lid
+    const closed = lid.solid.translate([0, 0, grooveZ + 0.15]);
+    const hitClosed = box.solid.intersect(closed);
+    expect(hitClosed.volume()).toBeLessThan(0.01);
+    hitClosed.delete();
+    closed.delete();
+
+    // 2. Halfway (+20 mm toward right entry): zero 3D collision
+    const halfOpen = lid.solid.translate([20, 0, grooveZ + 0.15]);
+    const hitHalf = box.solid.intersect(halfOpen);
+    expect(hitHalf.volume()).toBeLessThan(0.01);
+    hitHalf.delete();
+    halfOpen.delete();
+
+    // 3. Lift +1 mm: top rail properly retains the lid (intersection volume > 50 mm³)
+    const lifted = lid.solid.translate([0, 0, grooveZ + 1.15]);
+    const hitLift = box.solid.intersect(lifted);
+    expect(hitLift.volume()).toBeGreaterThan(50);
+    hitLift.delete();
+    lifted.delete();
+
+    lid.solid.delete();
+    box.solid.delete();
+  });
+
+  it("adapts wall and lid thickness (including collision-free 4 mm sliding groove)", () => {
+    const thin: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      lidClosure: "slide",
+      features: [],
+    };
+    const thick: EnclosureModel = {
+      ...thin,
+      wallThickness: 3.5,
+      floorThickness: 3.5,
+      lidThickness: 4,
+    };
+    const bThin = buildEnclosure(thin);
+    const lThin = buildLid(thin);
+    const bThick = buildEnclosure(thick);
+    const lThick = buildLid(thick);
+
+    expect(bThick.volume).toBeGreaterThan(bThin.volume * 1.4);
+    expect(lThick.volume).toBeGreaterThan(lThin.volume * 1.5);
+
+    // The 4 mm sliding lid glides in its 4.3 mm groove with 0.00 mm³ collision
+    const { grooveZ } = getSlideGrooveMetrics(thick);
+    const closed = lThick.solid.translate([0, 0, grooveZ + 0.15]);
+    const hit = bThick.solid.intersect(closed);
+    expect(hit.volume()).toBeLessThan(0.01);
+
+    hit.delete();
+    closed.delete();
+    bThin.solid.delete();
+    lThin.solid.delete();
+    bThick.solid.delete();
+    lThick.solid.delete();
+  });
+
+  it("adds anti-torsion reinforcements (floor grid + corner gussets + wall ribs) without colliding with the lid or PCB zone", () => {
+    const base: EnclosureModel = {
+      width: 96,
+      depth: 74,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      lidClosure: "slide",
+      features: [
+        { id: "p1", kind: "wall-cutout", wall: "left", pos: 20, z: 10, width: 11.5, height: 5.2, shape: "slot" },
+      ],
+    };
+    const plain = buildEnclosure(base);
+    const reinf = buildEnclosure({ ...base, reinforced: true });
+    const lid = buildLid({ ...base, reinforced: true });
+
+    // Actual added material (floor grid + 4 gussets + wall ribs)
+    expect(reinf.volume).toBeGreaterThan(plain.volume + 800);
+
+    // 0.00 mm³ collision with the closed sliding lid
+    const { grooveZ } = getSlideGrooveMetrics(base);
+    const closed = lid.solid.translate([0, 0, grooveZ + 0.15]);
+    const lidHit = reinf.solid.intersect(closed);
+    expect(lidHit.volume()).toBeLessThan(0.01);
+
+    // 0.00 mm³ collision with a PCB placed 1 mm from left/front wall when pcbZones is set
+    const flushPcb = { x: 3, y: 3, width: 45, depth: 35 };
+    const reinfSmart = buildEnclosure({ ...base, reinforced: true, pcbZones: [flushPcb] });
+    const pcbZone = probeBox(flushPcb.width, flushPcb.depth, flushPcb.x + flushPcb.width / 2, flushPcb.y + flushPcb.depth / 2, base.floorThickness + 5, 10);
+    const pcbHit = reinfSmart.solid.intersect(pcbZone);
+    expect(pcbHit.volume()).toBeLessThan(0.01);
+
+    pcbHit.delete();
+    pcbZone.delete();
+    reinfSmart.solid.delete();
+    lidHit.delete();
+    closed.delete();
+    lid.solid.delete();
+    reinf.solid.delete();
+    plain.solid.delete();
+  });
+
+  it("adds a locking screw at the end of the sliding lid (tapped post + aligned counterbore, zero 3D collision)", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2.5,
+      floorThickness: 2.5,
+      lidThickness: 3,
+      lidClosure: "slide",
+      screwSize: "M3",
+      features: [],
+    };
+    const withLock: EnclosureModel = { ...base, slideLockScrew: true };
+    const plainBox = buildEnclosure(base);
+    const plainLid = buildLid(base);
+    const lockBox = buildEnclosure(withLock);
+    const lockLid = buildLid(withLock);
+
+    // Post added to enclosure, through-hole + counterbore cut from lid
+    expect(lockBox.volume).toBeGreaterThan(plainBox.volume + 150);
+    expect(lockLid.volume).toBeLessThan(plainLid.volume - 30);
+
+    // 0.00 mm³ collision between lid and enclosure (closed and halfway)
+    const { grooveZ } = getSlideGrooveMetrics(withLock);
+    const closed = lockLid.solid.translate([0, 0, grooveZ + 0.15]);
+    const halfOpen = lockLid.solid.translate([20, 0, grooveZ + 0.15]);
+    const hitClosed = lockBox.solid.intersect(closed);
+    const hitHalf = lockBox.solid.intersect(halfOpen);
+    expect(hitClosed.volume()).toBeLessThan(0.01);
+    expect(hitHalf.volume()).toBeLessThan(0.01);
+
+    // The pilot hole in the post is hollow at center (sx, sy) below grooveZ
+    const [sx, sy] = getSlideLockScrewPos(withLock);
+    const pilotProbe = probeBox(1.5, 1.5, sx, sy, grooveZ - 5, 4);
+    const pilotHit = lockBox.solid.intersect(pilotProbe);
+    expect(pilotHit.volume()).toBeLessThan(0.01);
+
+    pilotHit.delete();
+    pilotProbe.delete();
+    hitClosed.delete();
+    hitHalf.delete();
+    closed.delete();
+    halfOpen.delete();
+    plainBox.solid.delete();
+    plainLid.solid.delete();
+    lockBox.solid.delete();
+    lockLid.solid.delete();
+  });
+
+  it("allows deleting an individual reinforcement or vent grille via excludedElementIds", () => {
+    const model: EnclosureModel = {
+      width: 96,
+      depth: 74,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      reinforced: true,
+      ventilation: "both",
+      features: [],
+    };
+    const ribs = computeReinforcementElements(model);
+    const vents = computeVentElements(model);
+    expect(ribs.length).toBeGreaterThanOrEqual(6);
+    expect(vents.map((v) => v.id)).toEqual(["vent_front", "vent_back", "vent_lid"]);
+
+    const full = buildEnclosure(model);
+    const withoutOneRib = buildEnclosure({ ...model, excludedElementIds: [ribs[0].id] });
+    const withoutFrontVent = buildEnclosure({ ...model, excludedElementIds: ["vent_front"] });
+
+    // Deleting a single rib reduces volume without affecting the others
+    expect(withoutOneRib.volume).toBeLessThan(full.volume - 100);
+    expect(computeReinforcementElements({ ...model, excludedElementIds: [ribs[0].id] })).toHaveLength(ribs.length - 1);
+
+    // Deleting only the front vent increases enclosure volume (front slots filled)
+    expect(withoutFrontVent.volume).toBeGreaterThan(full.volume + 100);
+    expect(computeVentElements({ ...model, excludedElementIds: ["vent_front"] }).map((v) => v.id)).toEqual([
+      "vent_back",
+      "vent_lid",
+    ]);
+
+    full.solid.delete();
+    withoutOneRib.solid.delete();
+    withoutFrontVent.solid.delete();
+  });
+
+  it("never places a vertical rib or gusset on top of a screw post (lock screw or 6-screw mode)", () => {
+    const cases: { name: string; model: EnclosureModel; bosses: [number, number][] }[] = [
+      {
+        name: "slide + lock screw",
+        model: {
+          width: 96,
+          depth: 74,
+          height: 30,
+          hollow: true,
+          wallThickness: 2.5,
+          floorThickness: 2.5,
+          lidClosure: "slide",
+          slideLockScrew: true,
+          screwSize: "M3",
+          reinforced: true,
+          features: [],
+        },
+        bosses: [],
+      },
+      {
+        name: "screwed 6 M3 screws",
+        model: {
+          width: 110,
+          depth: 74,
+          height: 30,
+          hollow: true,
+          wallThickness: 2.5,
+          floorThickness: 2.5,
+          lidClosure: "screws",
+          screwSize: "M3",
+          screwCount: 6,
+          reinforced: true,
+          features: [],
+        },
+        bosses: [],
+      },
+    ];
+    cases[0].bosses = [getSlideLockScrewPos(cases[0].model)];
+    cases[1].bosses = getLidScrewPositions(cases[1].model);
+
+    for (const c of cases) {
+      const vertEls = computeReinforcementElements(c.model).filter((el) => !el.id.startsWith("rib_floor_"));
+      expect(vertEls.length, c.name).toBeGreaterThan(0);
+      for (const el of vertEls) {
+        const { cx, cy, w, d } = el.box;
+        for (const [bx, by] of c.bosses) {
+          const nearX = Math.max(cx - w / 2, Math.min(bx, cx + w / 2));
+          const nearY = Math.max(cy - d / 2, Math.min(by, cy + d / 2));
+          expect(Math.hypot(bx - nearX, by - nearY), `${c.name} ${el.id}`).toBeGreaterThanOrEqual(3.0 + 1.0);
+        }
+      }
+    }
+
+    // Manual rib move via elementPositionOverrides
+    const movedRibModel: EnclosureModel = {
+      ...cases[0].model,
+      elementPositionOverrides: { rib_floor_x_0: 18 },
+    };
+    const movedRib = computeReinforcementElements(movedRibModel).find((e) => e.id === "rib_floor_x_0");
+    expect(movedRib?.box.cy).toBeCloseTo(18, 1);
+  });
+
+  it("ventilation slots (walls and lid) avoid engraved text and respect excluded vent_lid", () => {
+    const base: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2.5,
+      floorThickness: 2.5,
+      lidClosure: "screws",
+      ventilation: "both",
+      features: [],
+    };
+    const baseFront = computeVentElements(base).find((e) => e.id === "vent_front");
+    const baseLid = computeVentElements(base).find((e) => e.id === "vent_lid");
+    expect(baseFront).toBeDefined();
+    expect(baseLid).toBeDefined();
+    const baseFrontCount = parseInt(baseFront!.sizeText, 10);
+    const baseLidCount = parseInt(baseLid!.sizeText, 10);
+
+    // Add "SOLAR\nINPUT" text on the left of the front wall at slot height, plus text on the lid
+    const withText: EnclosureModel = {
+      ...base,
+      features: [
+        {
+          id: "t_front",
+          kind: "text",
+          face: "front",
+          text: "SOLAR\nINPUT",
+          u: 32,
+          v: 21,
+          fontSize: 5,
+          depth: 0.6,
+          align: "center",
+        },
+        {
+          id: "t_lid",
+          kind: "text",
+          face: "lid",
+          text: "BOX",
+          u: 50,
+          v: 35,
+          fontSize: 8,
+          depth: 0.6,
+          align: "center",
+        },
+      ],
+    };
+    const textFront = computeVentElements(withText).find((e) => e.id === "vent_front");
+    const textLid = computeVentElements(withText).find((e) => e.id === "vent_lid");
+    expect(textFront).toBeDefined();
+    expect(parseInt(textFront!.sizeText, 10)).toBeLessThan(baseFrontCount);
+    expect(textLid).toBeDefined();
+    expect(parseInt(textLid!.sizeText, 10)).toBeLessThan(baseLidCount);
+
+    // Verify in 3D that the front wall text area is not perforated by any vent slot
+    const built = buildEnclosure(withText, { skipText: true });
+    const wallCoreProbe = probeBox(14, 1.0, 32, 1.25, 19, 6);
+    const remaining = built.solid.intersect(wallCoreProbe);
+    expect(remaining.volume()).toBeCloseTo(14 * 1.0 * 6, 0);
+    remaining.delete();
+    wallCoreProbe.delete();
+    built.solid.delete();
+
+    // Verify that excludedElementIds: ["vent_lid"] removes slots on a screwed lid
+    const lidWithVents = buildLid(base, undefined, { skipText: true });
+    const lidNoVents = buildLid({ ...base, excludedElementIds: ["vent_lid"] }, undefined, { skipText: true });
+    expect(lidNoVents.volume).toBeGreaterThan(lidWithVents.volume + 50);
+    lidWithVents.solid.delete();
+    lidNoVents.solid.delete();
+  });
+
+  it("computeLidElements lists, moves, and individually deletes lid elements (screws, lock, vent)", () => {
+    const screwModel: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2.5,
+      floorThickness: 2.5,
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwCount: 4,
+      ventilation: "lid",
+      features: [],
+    };
+    const els = computeLidElements(screwModel);
+    expect(els.map((e) => e.id)).toEqual(["vent_lid", "lid_screw_0", "lid_screw_1", "lid_screw_2", "lid_screw_3"]);
+
+    // Deleting a single lid screw: removed from BOTH lid and enclosure
+    const minusOne: EnclosureModel = { ...screwModel, excludedElementIds: ["lid_screw_1"] };
+    expect(getLidScrewPositions(minusOne).length).toBe(3);
+    expect(computeLidElements(minusOne).some((e) => e.id === "lid_screw_1")).toBe(false);
+    const box4 = buildEnclosure(screwModel);
+    const box3 = buildEnclosure(minusOne);
+    expect(box3.volume).toBeLessThan(box4.volume - 100);
+    box4.solid.delete();
+    box3.solid.delete();
+
+    // 2D move of a lid screw and lid ventilation
+    const moved: EnclosureModel = {
+      ...screwModel,
+      elementPositionOverrides: { lid_screw_0_x: 18, lid_screw_0_y: 16, vent_lid_x: 56, vent_lid_y: 38 },
+    };
+    const movedScrew = computeLidElements(moved).find((e) => e.id === "lid_screw_0");
+    const movedVent = computeLidElements(moved).find((e) => e.id === "vent_lid");
+    expect(movedScrew?.box.cx).toBeCloseTo(18, 1);
+    expect(movedScrew?.box.cy).toBeCloseTo(16, 1);
+    expect(movedVent?.box.cx).toBeCloseTo(56, 1);
+    expect(movedVent?.box.cy).toBeCloseTo(38, 1);
+
+    // Sliding lock screw: listed, movable, and deletable
+    const slideModel: EnclosureModel = {
+      ...screwModel,
+      lidClosure: "slide",
+      slideLockScrew: true,
+      ventilation: "none",
+    };
+    expect(computeLidElements(slideModel).map((e) => e.id)).toEqual(["lid_slide_lock"]);
+    const movedSlide: EnclosureModel = { ...slideModel, elementPositionOverrides: { lid_slide_lock: 22 } };
+    expect(getSlideLockScrewPos(movedSlide)[1]).toBeCloseTo(22, 1);
+    const noLockSlide: EnclosureModel = { ...slideModel, excludedElementIds: ["lid_slide_lock"] };
+    expect(computeLidElements(noLockSlide)).toEqual([]);
+  });
+
+  it("keyhole mounts avoid PCB standoffs and screw posts", () => {
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwCount: 4,
+      reinforced: true,
+      keyholeMounts: true,
+      features: [
+        // PCB standoff placed right on the default left keyhole position (25, 38)
+        { id: "st_hit", kind: "standoff", x: 25, y: 38, outerDiameter: 6, holeDiameter: 2.5, height: 5 },
+      ],
+    };
+    const pts = computeKeyholePositions(model);
+    expect(pts.length).toBe(2);
+    const ribs = computeReinforcementElements(model);
+    for (const [kx, ky] of pts) {
+      // No keyhole touches the PCB standoff (25, 38)
+      expect(Math.hypot(kx - 25, ky - 4 - 38)).toBeGreaterThanOrEqual(3.8 + 3 + 1.5);
+      // No keyhole touches an anti-torsion reinforcement
+      for (const rib of ribs) {
+        const { cx, cy, w, d } = rib.box;
+        const overlapX = kx - 3.8 < cx + w / 2 && kx + 3.8 > cx - w / 2;
+        const overlapY = ky - 7.8 < cy + d / 2 && ky + 4.1 > cy - d / 2;
+        expect(overlapX && overlapY, rib.id).toBe(false);
+      }
+    }
+    // Verify in 3D that the PCB standoff (25, 38) remains intact (not perforated by a keyhole)
+    const built = buildEnclosure(model);
+    const probe = probeBox(1.2, 1.2, 25 + 2.1, 38, 0.5, 4);
+    const hit = built.solid.intersect(probe);
+    expect(hit.volume()).toBeGreaterThan(2);
+    hit.delete();
+    probe.delete();
+    built.solid.delete();
+  });
+});

@@ -1,0 +1,141 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { getLang, onLangChange, setLang, type Lang } from "./i18n";
+
+export interface ThreeViewport {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  controls: OrbitControls;
+  resize: () => void;
+  setDarkTheme: (isDark: boolean) => void;
+}
+
+/**
+ * Sets up the Three.js CAD viewport (Z-up camera, studio lighting, ground grid,
+ * dark/light theme switcher, resize handling, and render loop).
+ */
+export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => void): ThreeViewport {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 1, 1500);
+  camera.position.set(115, -105, 92);
+  // CAD Z-up convention so X/Y match the 2D PCB plane and Z is extrusion height
+  camera.up.set(0, 0, 1);
+
+  // Logarithmic depth prevents z-fighting on thin walls, engravings, and PCB overlays
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Re-baked explicitly on scene rebuilds instead of every animation frame
+  renderer.shadowMap.autoUpdate = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  pane3d.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  scene.add(new THREE.HemisphereLight(0xf5f9ff, 0x2a3240, 0.75));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+  keyLight.position.set(120, -100, 180);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 20;
+  keyLight.shadow.camera.far = 500;
+  const d = 140;
+  keyLight.shadow.camera.left = -d;
+  keyLight.shadow.camera.right = d;
+  keyLight.shadow.camera.top = d;
+  keyLight.shadow.camera.bottom = -d;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xc8dcff, 0.55);
+  fillLight.position.set(-120, 120, 80);
+  scene.add(fillLight);
+
+  // Offset shadow plane and grid slightly below z=0 to avoid z-fighting with the enclosure floor
+  const shadowFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(600, 600),
+    new THREE.ShadowMaterial({ opacity: 0.28 })
+  );
+  shadowFloor.position.z = -0.05;
+  shadowFloor.receiveShadow = true;
+  scene.add(shadowFloor);
+
+  let grid = new THREE.GridHelper(240, 24, 0xcbd5e1, 0xe2e8f0);
+  grid.rotation.x = Math.PI / 2;
+  grid.position.z = -0.06;
+  scene.add(grid);
+
+  const setDarkTheme = (isDark: boolean) => {
+    document.body.classList.toggle("dark", isDark);
+    scene.remove(grid);
+    grid.geometry.dispose();
+    const gm = Array.isArray(grid.material) ? grid.material : [grid.material];
+    for (const m of gm) m.dispose();
+    grid = new THREE.GridHelper(240, 24, isDark ? 0x3b4556 : 0xcbd5e1, isDark ? 0x242b36 : 0xe2e8f0);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -0.06;
+    scene.add(grid);
+  };
+
+  const settingsBtn = document.getElementById("settings-btn") as HTMLButtonElement;
+  const settingsPopover = document.getElementById("settings-popover")!;
+  const themeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#theme-pills .seg-btn"));
+  const setSettingsOpen = (open: boolean) => {
+    settingsPopover.classList.toggle("open", open);
+    settingsBtn.classList.toggle("open", open);
+  };
+  settingsBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setSettingsOpen(!settingsPopover.classList.contains("open"));
+  });
+  settingsPopover.addEventListener("click", (e) => e.stopPropagation());
+  window.addEventListener("click", () => {
+    if (settingsPopover.classList.contains("open")) setSettingsOpen(false);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && settingsPopover.classList.contains("open")) setSettingsOpen(false);
+  });
+  for (const btn of themeBtns) {
+    btn.addEventListener("click", () => {
+      const isDark = btn.dataset.theme === "dark";
+      for (const b of themeBtns) b.classList.toggle("selected", (b.dataset.theme === "dark") === isDark);
+      setDarkTheme(isDark);
+    });
+  }
+
+  const langBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#lang-pills .seg-btn"));
+  const syncLangPills = (lang: Lang) => {
+    for (const b of langBtns) b.classList.toggle("selected", b.dataset.lang === lang);
+  };
+  syncLangPills(getLang());
+  onLangChange(syncLangPills);
+  for (const btn of langBtns) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.lang;
+      if (next === "en" || next === "fr") setLang(next);
+    });
+  }
+
+  const resize = () => {
+    const w = pane3d.clientWidth || 600;
+    const h = pane3d.clientHeight || 500;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  };
+  window.addEventListener("resize", resize);
+
+  const animate = () => {
+    requestAnimationFrame(animate);
+    controls.update();
+    onBeforeRender?.();
+    renderer.render(scene, camera);
+  };
+  animate();
+
+  return { scene, camera, renderer, controls, resize, setDarkTheme };
+}

@@ -1,0 +1,327 @@
+import { describe, it, expect, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+// UI boot smoke test: loads src/main.ts against real index.html IDs
+// with a minimal DOM + mocked WebGLRenderer (no jsdom dependency).
+// Catches: init TDZ (e.g. synchronous callback in createThreeViewport),
+// missing DOM IDs in index.html, incomplete registerActions, listener crashes.
+
+class FakeClassList {
+  private set = new Set<string>();
+  add(...cls: string[]) {
+    for (const c of cls) this.set.add(c);
+  }
+  remove(...cls: string[]) {
+    for (const c of cls) this.set.delete(c);
+  }
+  toggle(c: string, force?: boolean) {
+    const next = force ?? !this.set.has(c);
+    if (next) this.set.add(c);
+    else this.set.delete(c);
+    return next;
+  }
+  contains(c: string) {
+    return this.set.has(c);
+  }
+}
+
+class FakeElement {
+  id = "";
+  tagName: string;
+  className = "";
+  classList = new FakeClassList();
+  style: Record<string, string> = {};
+  dataset: Record<string, string> = {};
+  textContent = "";
+  innerHTML = "";
+  value = "";
+  title = "";
+  type = "";
+  disabled = false;
+  clientWidth = 800;
+  clientHeight = 600;
+  children: FakeElement[] = [];
+  parentElement: FakeElement | null = null;
+  private listeners = new Map<string, ((e: unknown) => void)[]>();
+
+  constructor(tag = "div") {
+    this.tagName = tag.toUpperCase();
+  }
+  appendChild(child: FakeElement) {
+    child.parentElement = this;
+    this.children.push(child);
+    return child;
+  }
+  removeChild(child: FakeElement) {
+    this.children = this.children.filter((c) => c !== child);
+    return child;
+  }
+  remove() {
+    this.parentElement?.removeChild(this);
+  }
+  addEventListener(ev: string, fn: (e: unknown) => void) {
+    const arr = this.listeners.get(ev) ?? [];
+    arr.push(fn);
+    this.listeners.set(ev, arr);
+  }
+  removeEventListener(ev: string, fn: (e: unknown) => void) {
+    const arr = this.listeners.get(ev);
+    if (arr) this.listeners.set(ev, arr.filter((f) => f !== fn));
+  }
+  dispatchEvent(ev: string, payload: Record<string, unknown> = {}) {
+    const event = {
+      type: ev,
+      target: this,
+      stopPropagation: () => {},
+      preventDefault: () => {},
+      ...payload,
+    };
+    for (const fn of this.listeners.get(ev) ?? []) fn(event);
+  }
+  click() {
+    this.dispatchEvent("click");
+  }
+  focus() {}
+  blur() {}
+  setPointerCapture() {}
+  releasePointerCapture() {}
+  getBoundingClientRect() {
+    return { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 };
+  }
+  getContext() {
+    return {
+      clearRect: () => {},
+      fillRect: () => {},
+      drawImage: () => {},
+      strokeRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
+      arc: () => {},
+      fill: () => {},
+      save: () => {},
+      restore: () => {},
+      setLineDash: () => {},
+      fillText: () => {},
+      measureText: () => ({ width: 10 }),
+    };
+  }
+  querySelector() {
+    return null;
+  }
+  querySelectorAll() {
+    return [];
+  }
+}
+
+function installFakeDomFromIndexHtml() {
+  const html = fs.readFileSync(path.resolve("index.html"), "utf8");
+  const byId = new Map<string, FakeElement>();
+
+  // Index all elements with id="..." in index.html
+  const tagRe = /<([a-zA-Z0-9-]+)([^>]*)>/g;
+  const allTags: { tag: string; attrs: string; el: FakeElement }[] = [];
+  for (const m of html.matchAll(tagRe)) {
+    const [, tag, attrs] = m;
+    const el = new FakeElement(tag);
+    const idMatch = attrs.match(/\bid="([^"]+)"/);
+    if (idMatch) {
+      el.id = idMatch[1];
+      byId.set(el.id, el);
+    }
+    const clsMatch = attrs.match(/\bclass="([^"]+)"/);
+    if (clsMatch) {
+      el.className = clsMatch[1];
+      for (const c of clsMatch[1].split(/\s+/)) if (c) el.classList.add(c);
+    }
+    const valMatch = attrs.match(/\bvalue="([^"]+)"/);
+    if (valMatch) el.value = valMatch[1];
+    for (const dm of attrs.matchAll(/\bdata-([a-z0-9-]+)="([^"]*)"/g)) {
+      const camel = dm[1].replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+      el.dataset[camel] = dm[2];
+    }
+    allTags.push({ tag, attrs, el });
+  }
+
+  const body = new FakeElement("body");
+  const winListeners = new Map<string, ((e: unknown) => void)[]>();
+
+  const fakeDocument = {
+    body,
+    activeElement: null,
+    getElementById(id: string) {
+      return byId.get(id) ?? null;
+    },
+    createElement(tag: string) {
+      return new FakeElement(tag);
+    },
+    querySelectorAll(selector: string) {
+      // Resolve selectors used in dom.ts / threeViewport.ts / main.ts
+      const parts = selector.split(",").map((s) => s.trim());
+      const out: FakeElement[] = [];
+      for (const part of parts) {
+        const attrMatch = part.match(/\[data-([a-z0-9-]+)\]/);
+        const clsMatches = [...part.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((x) => x[1]);
+        for (const { el } of allTags) {
+          if (attrMatch) {
+            const camel = attrMatch[1].replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+            if (!(camel in el.dataset)) continue;
+          }
+          if (clsMatches.length > 0 && !clsMatches.every((c) => el.classList.contains(c))) continue;
+          if (!attrMatch && clsMatches.length === 0) continue;
+          if (!out.includes(el)) out.push(el);
+        }
+      }
+      return out;
+    },
+    querySelector(selector: string) {
+      return this.querySelectorAll(selector)[0] ?? null;
+    },
+    addEventListener(ev: string, fn: (e: unknown) => void) {
+      const arr = winListeners.get(ev) ?? [];
+      arr.push(fn);
+      winListeners.set(ev, arr);
+    },
+  };
+
+  const fakeWindow = {
+    devicePixelRatio: 1,
+    addEventListener(ev: string, fn: (e: unknown) => void) {
+      const arr = winListeners.get(ev) ?? [];
+      arr.push(fn);
+      winListeners.set(ev, arr);
+    },
+    removeEventListener(ev: string, fn: (e: unknown) => void) {
+      const arr = winListeners.get(ev);
+      if (arr) winListeners.set(ev, arr.filter((f) => f !== fn));
+    },
+  };
+
+  Object.assign(globalThis, {
+    document: fakeDocument,
+    window: fakeWindow,
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    HTMLElement: FakeElement,
+    HTMLButtonElement: FakeElement,
+    HTMLInputElement: FakeElement,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+  });
+
+  return { byId, fakeDocument };
+}
+
+vi.mock("manifold-3d", () => ({
+  default: vi.fn(async () => ({ setup: () => {} })),
+}));
+vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
+vi.mock("three", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("three")>();
+  class MockWebGLRenderer {
+    domElement = new FakeElement("canvas");
+    shadowMap = { enabled: false, type: 0, autoUpdate: false, needsUpdate: false };
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  }
+  return { ...actual, WebGLRenderer: MockWebGLRenderer };
+});
+vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
+  OrbitControls: class {
+    enabled = true;
+    enableDamping = false;
+    target = { set: () => {}, copy: () => {} };
+    update() {}
+    dispose() {}
+  },
+}));
+
+describe("UI boot smoke test", () => {
+  it("loads src/main.ts without runtime errors and validates basic interactions", async () => {
+    const { byId } = installFakeDomFromIndexHtml();
+
+    await expect(import("../src/main")).resolves.toBeDefined();
+
+    // All critical elements were found in index.html and wired up
+    const toggleMeasure = byId.get("toggle-measure")!;
+    expect(toggleMeasure).toBeTruthy();
+
+    // Basic UI interactions (no exceptions on registered actions)
+    expect(() => toggleMeasure.click()).not.toThrow();
+    expect(() => toggleMeasure.click()).not.toThrow();
+
+    const reinforcedBtn = byId.get("reinforced-btn")!;
+    expect(() => reinforcedBtn.click()).not.toThrow();
+
+    const resetAutoPortsBtn = byId.get("reset-auto-ports")!;
+    expect(() => resetAutoPortsBtn.click()).not.toThrow();
+  });
+
+  it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {
+    const posted: { type: string; reqId?: number; model?: { width: number } }[] = [];
+    let workerInstance: { onmessage: ((ev: { data: unknown }) => void) | null } | null = null;
+    class FakeWorker {
+      onmessage: ((ev: { data: unknown }) => void) | null = null;
+      onerror: ((ev: unknown) => void) | null = null;
+      constructor() {
+        workerInstance = this;
+      }
+      postMessage(msg: { type: string; reqId?: number; model?: { width: number } }) {
+        posted.push(msg);
+      }
+    }
+    const prevWorker = (globalThis as { Worker?: unknown }).Worker;
+    (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/cadWorkerClient");
+      const builtVols: number[] = [];
+      const client = createCadWorkerClient({
+        onBuilt: (r) => builtVols.push(r.totalVol),
+        onError: () => {},
+      });
+      const mkModel = (width: number) => ({
+        width,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 3,
+        lidClosure: "snap" as const,
+        features: [],
+      });
+
+      // 3 rapid requests: only the 1st starts immediately, the next 2 coalesce into one (width=100)
+      client.requestBuild(mkModel(60), 2.4);
+      client.requestBuild(mkModel(80), 2.4);
+      client.requestBuild(mkModel(100), 2.4);
+      expect(posted).toHaveLength(1);
+      expect(posted[0].model?.width).toBe(60);
+
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      // Build 1 finishes (stale since build 100 is queued) -> must not call onBuilt, must start build width=100
+      workerInstance!.onmessage!({
+        data: { type: "built", reqId: posted[0].reqId, box: dummyMesh, lid: null, din: null, totalVol: 111, elapsedMs: 5 },
+      });
+      expect(builtVols).toEqual([]);
+      expect(posted).toHaveLength(2);
+      expect(posted[1].model?.width).toBe(100);
+
+      // Build 2 finishes (latest) -> calls onBuilt
+      workerInstance!.onmessage!({
+        data: { type: "built", reqId: posted[1].reqId, box: dummyMesh, lid: null, din: null, totalVol: 222, elapsedMs: 4 },
+      });
+      expect(builtVols).toEqual([222]);
+    } finally {
+      (globalThis as { Worker?: unknown }).Worker = prevWorker;
+    }
+  });
+});
