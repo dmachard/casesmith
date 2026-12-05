@@ -23,7 +23,13 @@ import { createPlacementTool } from "./ui/placementTool";
 import { initProjectIo, nextPaint } from "./ui/projectIo";
 import { buildPcb3dFromText } from "./ui/sceneHelpers";
 import { createSceneManager, type SceneManager } from "./ui/sceneManager";
-import { hasActiveEnclosure, state } from "./ui/state";
+import {
+  applyAutoElementEdits,
+  clearAutoElementEdits,
+  hasActiveEnclosure,
+  snapshotAutoElementEdits,
+  state,
+} from "./ui/state";
 import { createThreeViewport } from "./ui/threeViewport";
 import { initViewportInteractions } from "./ui/viewportInteractions";
 
@@ -153,6 +159,7 @@ initImportModal({
       state.doc.pcbs = [];
       state.loadedPcb3dMap.clear();
       state.loadedPcb3dSources.clear();
+      clearAutoElementEdits();
     }
     if (pcb3d) {
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
@@ -174,9 +181,15 @@ projectIo = initProjectIo({
   setStatus: (text) => {
     status3d.textContent = text;
   },
-  buildProjectJson: () => serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources.entries())),
+  buildProjectJson: () =>
+    serializeProjectConfig(
+      state.doc,
+      Object.fromEntries(state.loadedPcb3dSources.entries()),
+      snapshotAutoElementEdits(),
+    ),
   applyLoadedProject: async (data: ProjectFileData) => {
     state.doc = projectDataToConfig(data);
+    applyAutoElementEdits(state.doc.autoElementEdits);
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);

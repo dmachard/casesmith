@@ -1,6 +1,6 @@
 import type { EasyEdaHole, EasyEdaUsbPort } from "./easyeda";
 import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "./enclosure";
-import { CadError } from "./errors";
+import { CadError, type CadErrorCode } from "./errors";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -25,6 +25,12 @@ export interface SavedPcb3dSource {
   objText: string;
   mtlText?: string;
   jsonOrigin?: { minX: number; maxY: number };
+}
+
+export interface AutoElementEdits {
+  suppressedIds: string[];
+  featureOverrides: Record<string, EnclosureFeature>;
+  ribPositionOverrides: Record<string, number>;
 }
 
 /** Single source of truth for serializable enclosure & circuit document settings. */
@@ -52,6 +58,7 @@ export interface ProjectConfig {
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];
+  autoElementEdits: AutoElementEdits;
 }
 
 type OptionalSerializeKeys =
@@ -68,7 +75,8 @@ type OptionalSerializeKeys =
   | "customHeight"
   | "keyholeMounts"
   | "gasketGroove"
-  | "reinforced";
+  | "reinforced"
+  | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
   Partial<Pick<ProjectConfig, OptionalSerializeKeys>> & {
@@ -109,6 +117,15 @@ export function createDefaultProjectConfig(): ProjectConfig {
     boxColor: 0x4a6fa5,
     lidColor: 0x7c9bc9,
     customHoles: [],
+    autoElementEdits: createEmptyAutoElementEdits(),
+  };
+}
+
+export function createEmptyAutoElementEdits(): AutoElementEdits {
+  return {
+    suppressedIds: [],
+    featureOverrides: {},
+    ribPositionOverrides: {},
   };
 }
 
@@ -158,6 +175,7 @@ export function serializeProject(data: ProjectSerializeInput): string {
 export function serializeProjectConfig(
   doc: ProjectConfig,
   pcb3dSources: Record<string, SavedPcb3dSource> = {},
+  autoElementEdits: AutoElementEdits = doc.autoElementEdits,
 ): string {
   const isFreeOnly = doc.pcbs.length === 0;
   return serializeProject({
@@ -166,6 +184,7 @@ export function serializeProjectConfig(
     customWidth: isFreeOnly ? doc.customWidth : undefined,
     customDepth: isFreeOnly ? doc.customDepth : undefined,
     pcb3dSources,
+    autoElementEdits,
   });
 }
 
@@ -181,6 +200,7 @@ export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
     customDepth: data.customDepth ?? def.customDepth,
     pcbs: structuredClone(data.pcbs),
     customHoles: structuredClone(data.customHoles),
+    autoElementEdits: structuredClone(data.autoElementEdits),
   };
 }
 
@@ -295,9 +315,13 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   return spec;
 }
 
-function parseEnclosureFeature(raw: unknown): EnclosureFeature {
+function parseEnclosureFeature(
+  raw: unknown,
+  errorCode: CadErrorCode = "ERR_PROJECT_CUSTOM_HOLE",
+  errorMessage = "Découpe personnalisée (feature) invalide dans le fichier projet.",
+): EnclosureFeature {
   if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.length === 0) {
-    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (feature) invalide dans le fichier projet.");
+    throw new CadError(errorCode, errorMessage);
   }
   switch (raw.kind) {
     case "hole":
@@ -399,7 +423,7 @@ function parseEnclosureFeature(raw: unknown): EnclosureFeature {
       return feat;
     }
   }
-  throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (feature) invalide dans le fichier projet.");
+  throw new CadError(errorCode, errorMessage);
 }
 
 function parseSavedCustomItem(raw: unknown): SavedCustomItem {
@@ -453,6 +477,49 @@ function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
   return out;
 }
 
+function parseAutoElementEdits(raw: unknown): AutoElementEdits {
+  const invalid = () =>
+    new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "État auto des éléments invalide dans le fichier projet.");
+  if (raw === undefined) return createEmptyAutoElementEdits();
+  if (!isRecord(raw)) throw invalid();
+
+  const suppressedIds = raw.suppressedIds === undefined ? [] : raw.suppressedIds;
+  const featureOverridesRaw = raw.featureOverrides === undefined ? {} : raw.featureOverrides;
+  const ribPositionOverridesRaw = raw.ribPositionOverrides === undefined ? {} : raw.ribPositionOverrides;
+  if (
+    !Array.isArray(suppressedIds) ||
+    suppressedIds.some((id) => typeof id !== "string" || id.length === 0) ||
+    !isRecord(featureOverridesRaw) ||
+    !isRecord(ribPositionOverridesRaw)
+  ) {
+    throw invalid();
+  }
+
+  const featureOverrides: Record<string, EnclosureFeature> = {};
+  for (const [id, featureRaw] of Object.entries(featureOverridesRaw)) {
+    if (id.length === 0) throw invalid();
+    const feature = parseEnclosureFeature(
+      featureRaw,
+      "ERR_PROJECT_AUTO_ELEMENT_EDITS",
+      "État auto des éléments invalide dans le fichier projet.",
+    );
+    if (feature.id !== id) throw invalid();
+    featureOverrides[id] = feature;
+  }
+
+  const ribPositionOverrides: Record<string, number> = {};
+  for (const [id, position] of Object.entries(ribPositionOverridesRaw)) {
+    if (id.length === 0 || !isFiniteNum(position)) throw invalid();
+    ribPositionOverrides[id] = position;
+  }
+
+  return {
+    suppressedIds: [...suppressedIds],
+    featureOverrides,
+    ribPositionOverrides,
+  };
+}
+
 /**
  * Parses and validates a `.casesmith.json` (or legacy `.minicad.json`) project file,
  * clamping numeric fields to safe bounds and migrating retired enclosure forms.
@@ -478,6 +545,7 @@ export function parseProject(rawText: string): ProjectFileData {
   }
   const customHoles = obj.customHoles ? obj.customHoles.map(parseSavedCustomItem) : [];
   const pcb3dSources = parsePcb3dSources(obj.pcb3dSources);
+  const autoElementEdits = parseAutoElementEdits(obj.autoElementEdits);
 
   const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
@@ -545,5 +613,6 @@ export function parseProject(rawText: string): ProjectFileData {
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
     customHoles,
     pcb3dSources,
+    autoElementEdits,
   };
 }

@@ -3,7 +3,13 @@ import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../cad/en
 import type { TextAlign } from "../cad/strokeFont";
 import type { PcbPlacement } from "../cad/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
-import { createDefaultProjectConfig, type SavedCustomItem, type SavedPcb3dSource } from "../cad/project";
+import {
+  createDefaultProjectConfig,
+  createEmptyAutoElementEdits,
+  type AutoElementEdits,
+  type SavedCustomItem,
+  type SavedPcb3dSource,
+} from "../cad/project";
 
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
@@ -81,3 +87,33 @@ export const state = {
 };
 
 export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;
+
+export function applyAutoElementEdits(edits: AutoElementEdits): void {
+  state.suppressedAutoIds = new Set(edits.suppressedIds);
+  state.autoFeatureOverrides = new Map(
+    Object.entries(edits.featureOverrides).map(([id, feature]) => [id, structuredClone(feature)]),
+  );
+  state.autoRibPosOverrides = new Map(Object.entries(edits.ribPositionOverrides));
+  state.doc.autoElementEdits = structuredClone(edits);
+}
+
+export function clearAutoElementEdits(): void {
+  state.suppressedAutoIds.clear();
+  state.autoFeatureOverrides.clear();
+  state.autoRibPosOverrides.clear();
+  state.doc.autoElementEdits = createEmptyAutoElementEdits();
+  state.model.excludedElementIds = undefined;
+  state.model.elementPositionOverrides = undefined;
+}
+
+export function snapshotAutoElementEdits(): AutoElementEdits {
+  const edits = {
+    suppressedIds: [...state.suppressedAutoIds],
+    featureOverrides: Object.fromEntries(
+      [...state.autoFeatureOverrides].map(([id, feature]) => [id, structuredClone(feature)]),
+    ),
+    ribPositionOverrides: Object.fromEntries(state.autoRibPosOverrides),
+  };
+  state.doc.autoElementEdits = edits;
+  return edits;
+}

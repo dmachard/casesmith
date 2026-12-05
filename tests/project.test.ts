@@ -6,6 +6,7 @@ import {
   projectDataToConfig,
   serializeProject,
   serializeProjectConfig,
+  type AutoElementEdits,
   type ProjectConfig,
 } from "../src/cad/project";
 
@@ -95,6 +96,11 @@ describe("Casesmith Project Save / Load", () => {
       pcb3dSources: {},
     });
     expect(parseProject(legacyRaw).app).toBe("casesmith");
+    expect(parseProject(legacyRaw).autoElementEdits).toEqual({
+      suppressedIds: [],
+      featureOverrides: {},
+      ribPositionOverrides: {},
+    });
   });
 
   it("rejects a JSON file that is not a Casesmith project", () => {
@@ -202,6 +208,46 @@ describe("Casesmith Project Save / Load", () => {
     expect(proposal.model.keyholeMounts).toBe(true);
     expect(proposal.model.gasketGroove).toBe(true);
     expect(proposal.model.reinforced).toBe(true);
+  });
+
+  it("round-trips auto element deletions and manual overrides", () => {
+    const edits: AutoElementEdits = {
+      suppressedIds: ["vent_front", "rib_floor_x_0"],
+      featureOverrides: {
+        port_usb: {
+          id: "port_usb",
+          kind: "wall-cutout",
+          wall: "front",
+          pos: 22,
+          z: 12,
+          width: 14,
+          height: 7,
+          shape: "rect",
+        },
+      },
+      ribPositionOverrides: { rib_floor_x_1: 18.5 },
+    };
+
+    const raw = serializeProjectConfig(createDefaultProjectConfig(), {}, edits);
+    const parsed = parseProject(raw);
+
+    expect(parsed.autoElementEdits).toEqual(edits);
+    expect(projectDataToConfig(parsed).autoElementEdits).toEqual(edits);
+  });
+
+  it("rejects malformed auto element overrides", () => {
+    const raw = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      autoElementEdits: {
+        suppressedIds: ["vent_front"],
+        featureOverrides: {},
+        ribPositionOverrides: { rib_floor: "invalid" },
+      },
+    });
+
+    expect(() => parseProject(raw)).toThrow(/auto.*éléments/i);
   });
 
   it("rejects corrupted PCB specs in parseProject", () => {

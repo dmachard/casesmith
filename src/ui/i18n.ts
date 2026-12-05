@@ -302,6 +302,7 @@ const en = {
   "err.projectPcb": "Invalid PCB specification in project file.",
   "err.projectCustomHole": "Invalid custom cutout or engraving in project file.",
   "err.project3dSource": "Invalid 3D model data in project file.",
+  "err.projectAutoElementEdits": "Invalid automatic element edits in project file.",
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -598,6 +599,7 @@ const fr: Record<I18nKey, string> = {
   "err.projectPcb": "Circuit PCB invalide dans le fichier projet.",
   "err.projectCustomHole": "Découpe personnalisée invalide dans le fichier projet.",
   "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",
+  "err.projectAutoElementEdits": "Modifications des éléments automatiques invalides dans le fichier projet.",
 };
 
 export const I18N_DICT: Record<Lang, Record<I18nKey, string>> = { en, fr };
@@ -696,6 +698,7 @@ const CAD_ERROR_KEY_MAP: Record<CadErrorCode, I18nKey> = {
   ERR_PROJECT_PCB: "err.projectPcb",
   ERR_PROJECT_CUSTOM_HOLE: "err.projectCustomHole",
   ERR_PROJECT_3D_SOURCE: "err.project3dSource",
+  ERR_PROJECT_AUTO_ELEMENT_EDITS: "err.projectAutoElementEdits",
 };
 
 /** Translates a `CadError` (or structured-cloned worker error code) into the active UI language. */

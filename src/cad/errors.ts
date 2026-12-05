@@ -17,7 +17,8 @@ export type CadErrorCode =
   | "ERR_PROJECT_NOT_CASESMITH"
   | "ERR_PROJECT_PCB"
   | "ERR_PROJECT_CUSTOM_HOLE"
-  | "ERR_PROJECT_3D_SOURCE";
+  | "ERR_PROJECT_3D_SOURCE"
+  | "ERR_PROJECT_AUTO_ELEMENT_EDITS";
 
 export class CadError extends Error {
   readonly code: CadErrorCode;
