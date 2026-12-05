@@ -202,6 +202,7 @@ export function renderPcbList() {
       }),
     });
     actions.recomputeProposals(true);
+    actions.evictPcb3dCache(selected.id);
   });
   const flipBtn = document.createElement("button");
   flipBtn.type = "button";

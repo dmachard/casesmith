@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { disposePcb3dModel, disposeSceneObject } from "../src/ui/sceneHelpers";
+import { disposePcb3dModel, disposeSceneObject, makePhotoPcbGroup } from "../src/ui/sceneHelpers";
 
 describe("3D PCB model disposal", () => {
   it("disposes shared cached geometry and materials once without disposing them during scene cleanup", () => {
@@ -24,5 +24,44 @@ describe("3D PCB model disposal", () => {
 
     expect(disposeGeometry).toHaveBeenCalledTimes(1);
     expect(disposeMaterial).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a shared photo texture until its last scene user is disposed, then evicts it", () => {
+    const photoDataUrl = "data:image/jpeg;base64,photo-texture-cache-eviction";
+    const texture = new THREE.Texture();
+    const loadTexture = vi.spyOn(THREE.TextureLoader.prototype, "load").mockReturnValue(texture);
+    const disposeTexture = vi.spyOn(texture, "dispose");
+    const spec = {
+      id: "photo",
+      name: "Photo",
+      width: 10,
+      depth: 10,
+      height: 2,
+      holeInset: 0,
+      holes: [],
+      photoDataUrl,
+    };
+    const makeGroup = () =>
+      makePhotoPcbGroup(spec, 10, 10, 0, new THREE.MeshStandardMaterial(), new THREE.LineBasicMaterial());
+    const firstGroup = makeGroup();
+    const secondGroup = makeGroup();
+
+    expect(loadTexture).toHaveBeenCalledTimes(1);
+
+    disposeSceneObject(firstGroup);
+    expect(disposeTexture).not.toHaveBeenCalled();
+
+    disposeSceneObject(secondGroup);
+    expect(disposeTexture).toHaveBeenCalledTimes(1);
+
+    const replacementTexture = new THREE.Texture();
+    const disposeReplacementTexture = vi.spyOn(replacementTexture, "dispose");
+    loadTexture.mockReturnValue(replacementTexture);
+    const replacementGroup = makeGroup();
+
+    expect(loadTexture).toHaveBeenCalledTimes(2);
+    disposeSceneObject(replacementGroup);
+    expect(disposeReplacementTexture).toHaveBeenCalledTimes(1);
+    loadTexture.mockRestore();
   });
 });

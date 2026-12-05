@@ -94,7 +94,8 @@ export function meshDataToThreeGroup(
   return g;
 }
 
-const photoTextureCache = new Map<string, THREE.Texture>();
+const photoTextureCache = new Map<string, { texture: THREE.Texture; users: number }>();
+const photoTextureMaterials = new WeakMap<THREE.Material, string>();
 const photoTextureLoader = new THREE.TextureLoader();
 
 /** Builds an extruded PCB slab with mounting holes and a UV-mapped top photo plane. */
@@ -133,12 +134,14 @@ export function makePhotoPcbGroup(
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabGeom, 28), edgeMat));
 
   const photoDataUrl = spec.photoDataUrl!;
-  let tex = photoTextureCache.get(photoDataUrl);
-  if (!tex) {
-    tex = photoTextureLoader.load(photoDataUrl);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    photoTextureCache.set(photoDataUrl, tex);
+  let cachedTexture = photoTextureCache.get(photoDataUrl);
+  if (!cachedTexture) {
+    const texture = photoTextureLoader.load(photoDataUrl);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    cachedTexture = { texture, users: 0 };
+    photoTextureCache.set(photoDataUrl, cachedTexture);
   }
+  cachedTexture.users++;
   const topGeom = new THREE.ShapeGeometry(shape, 24);
   const posAttr = topGeom.attributes.position;
   const uvAttr = topGeom.attributes.uv;
@@ -150,7 +153,9 @@ export function makePhotoPcbGroup(
   uvAttr.needsUpdate = true;
 
   // Lift photo plane slightly above the 1.6 mm slab to prevent z-fighting
-  const topPlane = new THREE.Mesh(topGeom, new THREE.MeshBasicMaterial({ map: tex }));
+  const photoMaterial = new THREE.MeshBasicMaterial({ map: cachedTexture.texture });
+  photoTextureMaterials.set(photoMaterial, photoDataUrl);
+  const topPlane = new THREE.Mesh(topGeom, photoMaterial);
   topPlane.position.set(0, 0, pcbThick + 0.04);
   g.add(topPlane);
   return g;
@@ -163,7 +168,19 @@ export function disposeSceneObject(root: THREE.Object3D): void {
     if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Line) {
       o.geometry.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) m?.dispose();
+      for (const m of mats) {
+        if (!m) continue;
+        const photoDataUrl = photoTextureMaterials.get(m);
+        if (photoDataUrl) {
+          photoTextureMaterials.delete(m);
+          const cachedTexture = photoTextureCache.get(photoDataUrl);
+          if (cachedTexture && --cachedTexture.users === 0) {
+            photoTextureCache.delete(photoDataUrl);
+            cachedTexture.texture.dispose();
+          }
+        }
+        m.dispose();
+      }
     }
   });
 }
