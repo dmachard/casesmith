@@ -88,6 +88,20 @@ export function safeDelete(...objs: ({ delete: () => void } | null | undefined)[
   }
 }
 
+function rotateAndTranslate(
+  source: Manifold,
+  rotation: [number, number, number],
+  translation: [number, number, number],
+): Manifold {
+  let rotated: Manifold | null = null;
+  try {
+    rotated = source.rotate(rotation);
+    return rotated.translate(translation);
+  } finally {
+    safeDelete(source, rotated);
+  }
+}
+
 export function extrude2D(cs: CrossSection, h: number, z0 = 0): Manifold {
   const { Manifold } = getApi();
   let m: Manifold;
@@ -119,13 +133,22 @@ export function extrudeProfileRing(
   angleDeg = 0,
 ): Manifold {
   const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg);
-  const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg);
-  const ring = outer.subtract(inner);
-  outer.delete();
-  inner.delete();
-  const centered = ring.translate([cx, cy]);
-  ring.delete();
-  return extrude2D(centered, height, z0);
+  let ring: CrossSection;
+  try {
+    const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg);
+    try {
+      ring = outer.subtract(inner);
+    } finally {
+      safeDelete(inner);
+    }
+  } finally {
+    safeDelete(outer);
+  }
+  try {
+    return extrude2D(ring.translate([cx, cy]), height, z0);
+  } finally {
+    safeDelete(ring);
+  }
 }
 
 export function boxAt(cx: number, cy: number, z0: number, w: number, d: number, h: number): Manifold {
@@ -186,29 +209,15 @@ export function makeWallCutoutSolid(
         : CrossSection.square([f.width, f.height], true);
   const raw = extrude2D(prof, cutDepth, -cutDepth / 2);
 
-  let oriented: Manifold;
   if (f.wall === "front") {
-    const r = raw.rotate([90, 0, 0]);
-    raw.delete();
-    oriented = r.translate([f.pos, wallT / 2, f.z]);
-    r.delete();
+    return rotateAndTranslate(raw, [90, 0, 0], [f.pos, wallT / 2, f.z]);
   } else if (f.wall === "back") {
-    const r = raw.rotate([90, 0, 0]);
-    raw.delete();
-    oriented = r.translate([f.pos, depth - wallT / 2, f.z]);
-    r.delete();
+    return rotateAndTranslate(raw, [90, 0, 0], [f.pos, depth - wallT / 2, f.z]);
   } else if (f.wall === "left") {
-    const r = raw.rotate([90, 0, 90]);
-    raw.delete();
-    oriented = r.translate([wallT / 2, f.pos, f.z]);
-    r.delete();
+    return rotateAndTranslate(raw, [90, 0, 90], [wallT / 2, f.pos, f.z]);
   } else {
-    const r = raw.rotate([90, 0, 90]);
-    raw.delete();
-    oriented = r.translate([width - wallT / 2, f.pos, f.z]);
-    r.delete();
+    return rotateAndTranslate(raw, [90, 0, 90], [width - wallT / 2, f.pos, f.z]);
   }
-  return oriented;
 }
 
 export function makeTextCutters(
@@ -225,69 +234,64 @@ export function makeTextCutters(
   const sin = Math.sin(rad);
 
   const cutters: Manifold[] = [];
-  for (const [ox1, oy1, ox2, oy2] of segments) {
-    const x1 = ox1 * cos - oy1 * sin;
-    const y1 = ox1 * sin + oy1 * cos;
-    const x2 = ox2 * cos - oy2 * sin;
-    const y2 = ox2 * sin + oy2 * cos;
+  try {
+    for (const [ox1, oy1, ox2, oy2] of segments) {
+      const x1 = ox1 * cos - oy1 * sin;
+      const y1 = ox1 * sin + oy1 * cos;
+      const x2 = ox2 * cos - oy2 * sin;
+      const y2 = ox2 * sin + oy2 * cos;
 
-    const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection => {
-      const len = Math.hypot(bx - ax, by - ay);
-      const mx = (ax + bx) / 2;
-      const my = (ay + by) / 2;
-      if (len < 0.05) {
-        const c = CrossSection.circle(strokeWidth / 2, 12);
-        const res = c.translate([mx, my]);
-        c.delete();
-        return res;
+      const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection => {
+        const len = Math.hypot(bx - ax, by - ay);
+        const mx = (ax + bx) / 2;
+        const my = (ay + by) / 2;
+        if (len < 0.05) {
+          const c = CrossSection.circle(strokeWidth / 2, 12);
+          try {
+            return c.translate([mx, my]);
+          } finally {
+            safeDelete(c);
+          }
+        }
+        const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+        const base = CrossSection.ofPolygons([
+          roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4),
+        ]);
+        let rot: CrossSection | null = null;
+        try {
+          rot = base.rotate(angleDeg);
+          return rot.translate([mx, my]);
+        } finally {
+          safeDelete(base, rot);
+        }
+      };
+
+      if (f.face === "lid") {
+        const mirrorY = opts?.mirrorLidY ?? true;
+        const t = opts?.lidThickness ?? 2.4;
+        const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
+        const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
+        const zStart = mirrorY ? -0.2 : t - d;
+        cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), d + 0.2, zStart));
+      } else if (f.face === "front") {
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, d, 0]));
+      } else if (f.face === "back") {
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, model.depth + 0.2, 0]));
+      } else if (f.face === "left") {
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [-0.2, 0, 0]));
+      } else {
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [model.width - d, 0, 0]));
       }
-      const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
-      const base = CrossSection.ofPolygons([roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4)]);
-      const rot = base.rotate(angleDeg);
-      base.delete();
-      const res = rot.translate([mx, my]);
-      rot.delete();
-      return res;
-    };
-
-    if (f.face === "lid") {
-      const mirrorY = opts?.mirrorLidY ?? true;
-      const t = opts?.lidThickness ?? 2.4;
-      const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
-      const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
-      const zStart = mirrorY ? -0.2 : t - d;
-      cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), d + 0.2, zStart));
-    } else if (f.face === "front") {
-      const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
-      const r = raw.rotate([90, 0, 0]);
-      raw.delete();
-      const t = r.translate([0, d, 0]);
-      r.delete();
-      cutters.push(t);
-    } else if (f.face === "back") {
-      const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
-      const r = raw.rotate([90, 0, 0]);
-      raw.delete();
-      const t = r.translate([0, model.depth + 0.2, 0]);
-      r.delete();
-      cutters.push(t);
-    } else if (f.face === "left") {
-      const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
-      const r = raw.rotate([90, 0, 90]);
-      raw.delete();
-      const t = r.translate([-0.2, 0, 0]);
-      r.delete();
-      cutters.push(t);
-    } else {
-      const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
-      const r = raw.rotate([90, 0, 90]);
-      raw.delete();
-      const t = r.translate([model.width - d, 0, 0]);
-      r.delete();
-      cutters.push(t);
     }
+    return cutters;
+  } catch (error) {
+    safeDelete(...cutters);
+    throw error;
   }
-  return cutters;
 }
 
 /**
@@ -318,19 +322,19 @@ export function buildDinClip(): { solid: Manifold; volume: number } {
   ];
   const cs = CrossSection.ofPolygons([poly]);
   let clip = extrude2D(cs, clipWidth, 0);
-
-  // 2 M3 pilot holes (Ø2.8 mm) at x = ±10 mm, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
   const cuts: Manifold[] = [];
-  for (const hx of [-10, 10]) {
-    const raw = Manifold.cylinder(6, 1.4, 1.4, 24, true);
-    const rot = raw.rotate([90, 0, 0]);
-    raw.delete();
-    const pos = rot.translate([hx, 2.0, clipWidth / 2]);
-    rot.delete();
-    cuts.push(pos);
+  try {
+    // 2 M3 pilot holes (Ø2.8 mm) at x = ±10 mm, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
+    for (const hx of [-10, 10]) {
+      const raw = Manifold.cylinder(6, 1.4, 1.4, 24, true);
+      cuts.push(rotateAndTranslate(raw, [90, 0, 0], [hx, 2.0, clipWidth / 2]));
+    }
+    clip = diffAll(clip, cuts);
+    return { solid: clip, volume: clip.volume() };
+  } catch (error) {
+    safeDelete(clip, ...cuts);
+    throw error;
   }
-  clip = diffAll(clip, cuts);
-  return { solid: clip, volume: clip.volume() };
 }
 
 /**

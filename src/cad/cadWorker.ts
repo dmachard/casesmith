@@ -16,6 +16,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "./enclosure";
+import { safeDelete } from "./manifoldPrimitives";
 
 export interface MeshTransfer {
   vertices: Float32Array;
@@ -67,18 +68,11 @@ function ensureManifold(): Promise<void> {
 
 /** Releases all cached WASM solids to prevent linear-memory leaks across rebuilds. */
 function clearSolids() {
-  if (currentBoxSolid) {
-    currentBoxSolid.delete();
-    currentBoxSolid = null;
-  }
-  if (currentLidSolid) {
-    currentLidSolid.delete();
-    currentLidSolid = null;
-  }
-  if (currentDinSolid) {
-    currentDinSolid.delete();
-    currentDinSolid = null;
-  }
+  const solids = [currentBoxSolid, currentLidSolid, currentDinSolid];
+  currentBoxSolid = null;
+  currentLidSolid = null;
+  currentDinSolid = null;
+  safeDelete(...solids);
 }
 
 /** Collects underlying ArrayBuffers so mesh data is transferred zero-copy to the main thread. */
@@ -111,41 +105,53 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
     await ensureManifold();
 
     if (msg.type === "build") {
-      const t0 = performance.now();
-      const boxRes = buildEnclosure(msg.model);
       clearSolids();
-      currentBoxSolid = boxRes.solid;
+      const t0 = performance.now();
+      let boxSolid: Manifold | null = null;
+      let lidSolid: Manifold | null = null;
+      let dinSolid: Manifold | null = null;
+      try {
+        const boxRes = buildEnclosure(msg.model);
+        boxSolid = boxRes.solid;
+        const box = manifoldToMeshData(boxSolid);
+        let lid: MeshTransfer | null = null;
+        let din: MeshTransfer | null = null;
+        let totalVol = boxRes.volume;
 
-      const box = manifoldToMeshData(boxRes.solid);
-      let lid: MeshTransfer | null = null;
-      let din: MeshTransfer | null = null;
-      let totalVol = boxRes.volume;
+        if (hasLid(msg.model)) {
+          const lidRes = buildLid(msg.model, {
+            thickness: msg.model.lidThickness ?? msg.lidThickness,
+            lipHeight: 2,
+            clearance: 0.2,
+          });
+          lidSolid = lidRes.solid;
+          totalVol += lidRes.volume;
+          lid = manifoldToMeshData(lidSolid);
+        }
 
-      if (hasLid(msg.model)) {
-        const lidRes = buildLid(msg.model, {
-          thickness: msg.model.lidThickness ?? msg.lidThickness,
-          lipHeight: 2,
-          clearance: 0.2,
-        });
-        currentLidSolid = lidRes.solid;
-        totalVol += lidRes.volume;
-        lid = manifoldToMeshData(lidRes.solid);
+        if (msg.model.dinRailClip) {
+          const dinRes = buildDinClip();
+          dinSolid = dinRes.solid;
+          totalVol += dinRes.volume;
+          din = manifoldToMeshData(dinRes.solid);
+        }
+
+        const elapsedMs = performance.now() - t0;
+        const transfer: Transferable[] = [];
+        pushMeshBuffers(box, transfer);
+        pushMeshBuffers(lid, transfer);
+        pushMeshBuffers(din, transfer);
+
+        workerSelf.postMessage({ type: "built", reqId: msg.reqId, box, lid, din, totalVol, elapsedMs }, transfer);
+        currentBoxSolid = boxSolid;
+        currentLidSolid = lidSolid;
+        currentDinSolid = dinSolid;
+        boxSolid = null;
+        lidSolid = null;
+        dinSolid = null;
+      } finally {
+        safeDelete(boxSolid, lidSolid, dinSolid);
       }
-
-      if (msg.model.dinRailClip) {
-        const dinRes = buildDinClip();
-        currentDinSolid = dinRes.solid;
-        totalVol += dinRes.volume;
-        din = manifoldToMeshData(dinRes.solid);
-      }
-
-      const elapsedMs = performance.now() - t0;
-      const transfer: Transferable[] = [];
-      pushMeshBuffers(box, transfer);
-      pushMeshBuffers(lid, transfer);
-      pushMeshBuffers(din, transfer);
-
-      workerSelf.postMessage({ type: "built", reqId: msg.reqId, box, lid, din, totalVol, elapsedMs }, transfer);
       return;
     }
 
