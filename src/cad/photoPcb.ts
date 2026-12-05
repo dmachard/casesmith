@@ -65,7 +65,7 @@ export function buildPcbFromPhoto(opts: PhotoPcbOptions): PcbSpec {
   const depth = Math.round(opts.depth * 10) / 10;
   const height = Math.round(opts.height * 10) / 10;
   if (!(width >= 5 && depth >= 5 && height >= 1.6)) {
-    throw new CadError("ERR_PHOTO_DIMS", "Dimensions invalides (minimum 5 × 5 × 1,6 mm).");
+    throw new CadError("ERR_PHOTO_DIMS", "Invalid dimensions (minimum 5 × 5 × 1.6 mm).");
   }
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const holes: EasyEdaHole[] = opts.holes

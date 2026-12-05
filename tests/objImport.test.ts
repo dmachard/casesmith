@@ -45,6 +45,26 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     expect(analyzeEasyEdaObj(extracted.objText).widthMm).toBeCloseTo(10, 1);
   });
 
+  it("rejects a ZIP whose central directory offset points outside the archive", async () => {
+    const zipBytes = buildStoreZip([{ name: "board.obj", data: new TextEncoder().encode("v 0 0 0\n") }]);
+    new DataView(zipBytes.buffer).setUint32(zipBytes.length - 22 + 16, 0xfffffff0, true);
+
+    await expect(extractObjFromZip(zipBytes.buffer as ArrayBuffer)).rejects.toMatchObject({
+      code: "ERR_ZIP_INVALID",
+    });
+  });
+
+  it("caps actual inflated bytes even when a ZIP entry understates its size", async () => {
+    const { deflateRawSync } = await import("node:zlib");
+    const oversizedObj = "x".repeat(65 * 1024 * 1024);
+    const compressed = new Uint8Array(deflateRawSync(Buffer.from(oversizedObj)));
+    const zipBytes = buildZipWithMethod([{ name: "oversized.obj", data: compressed, rawLen: 1, method: 8 }]);
+
+    await expect(extractObjFromZip(zipBytes.buffer as ArrayBuffer)).rejects.toMatchObject({
+      code: "ERR_ZIP_TOO_LARGE",
+    });
+  });
+
   it("aligns the 3D mesh to the JSON origin when matching, and falls back to the bounding box on mismatch", () => {
     const info = analyzeEasyEdaObj("v 4046.765 -3203.665 0\nv 4401.289 -3047.207 68.898\n");
 

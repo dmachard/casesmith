@@ -35,7 +35,7 @@ function round1(v: number): number {
 
 export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (!raw || typeof raw !== "object") {
-    throw new CadError("ERR_EASYEDA_JSON", "Fichier JSON EasyEDA invalide.");
+    throw new CadError("ERR_EASYEDA_JSON", "Invalid EasyEDA JSON file.");
   }
   let doc = raw as Record<string, unknown>;
 
@@ -51,7 +51,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   ) {
     throw new CadError(
       "ERR_EASYEDA_SCHEMATIC",
-      "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA...",
+      "This file is an EasyEDA Schematic (not a PCB). Open the PCB tab in EasyEDA, then click File → Export → EasyEDA…",
     );
   }
 
@@ -212,7 +212,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     const bw = Number(bb.width);
     const bh = Number(bb.height);
     if ([bx, by, bw, bh].some(Number.isNaN) || bw <= 0 || bh <= 0) {
-      throw new CadError("ERR_EASYEDA_OUTLINE", "Contour PCB EasyEDA introuvable (layer 10 ou BBox).");
+      throw new CadError("ERR_EASYEDA_OUTLINE", "EasyEDA PCB outline not found (layer 10 or BBox).");
     }
     minX = bx;
     maxX = bx + bw;
@@ -221,14 +221,14 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   } else {
     throw new CadError(
       "ERR_EASYEDA_NOT_PCB",
-      "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).",
+      "This file does not look like an EasyEDA PCB (neither layer 10 nor BBox found).",
     );
   }
 
   const width = round1((maxX - minX) * EASY_TO_MM);
   const depth = round1((maxY - minY) * EASY_TO_MM);
   if (width < 5 || depth < 5) {
-    throw new CadError("ERR_EASYEDA_DIMS", "Dimensions du PCB EasyEDA trop petites ou invalides.");
+    throw new CadError("ERR_EASYEDA_DIMS", "EasyEDA PCB dimensions are too small or invalid.");
   }
 
   // Convert holes to local CAD coordinates (bottom-left PCB origin, Y pointing up)

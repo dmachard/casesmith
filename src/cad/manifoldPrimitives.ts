@@ -10,7 +10,7 @@ export function setManifold(api: ManifoldToplevel): void {
 }
 
 export function getApi(): ManifoldToplevel {
-  if (!manifoldApi) throw new CadError("ERR_MANIFOLD_NOT_INIT", "Moteur Manifold non initialisé.");
+  if (!manifoldApi) throw new CadError("ERR_MANIFOLD_NOT_INIT", "Manifold engine is not initialized.");
   return manifoldApi;
 }
 

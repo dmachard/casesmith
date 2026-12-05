@@ -103,9 +103,30 @@ describe("Casesmith Project Save / Load", () => {
     });
   });
 
+  it("migrates retired enclosure forms from version 1 projects", () => {
+    const makeProject = (boxForm: string) =>
+      JSON.stringify({
+        app: "casesmith",
+        version: 1,
+        pcbs: [],
+        boxForm,
+        customHoles: [],
+      });
+
+    const octagon = parseProject(makeProject("octagon"));
+    expect(octagon.boxForm).toBe("box");
+    expect(octagon.cornerStyle).toBe("chamfer");
+
+    const weatherproof = parseProject(makeProject("weatherproof"));
+    expect(weatherproof.boxForm).toBe("box");
+    expect(weatherproof.gasketGroove).toBe(true);
+
+    expect(parseProject(makeProject("cylinder")).boxForm).toBe("round");
+  });
+
   it("rejects a JSON file that is not a Casesmith project", () => {
-    expect(() => parseProject('{"docType":"3","shape":[]}')).toThrow(/projet Casesmith/i);
-    expect(() => parseProject("not json")).toThrow(/invalide/i);
+    expect(() => parseProject('{"docType":"3","shape":[]}')).toThrow(/Casesmith project/i);
+    expect(() => parseProject("not json")).toThrow(/invalid/i);
   });
 
   it("provides isolated default ProjectConfig instances", () => {
@@ -247,7 +268,7 @@ describe("Casesmith Project Save / Load", () => {
       },
     });
 
-    expect(() => parseProject(raw)).toThrow(/auto.*éléments/i);
+    expect(() => parseProject(raw)).toThrow(/automatic element edits/i);
   });
 
   it("rejects corrupted PCB specs in parseProject", () => {

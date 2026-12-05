@@ -117,6 +117,6 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
   it("clearly explains when the user imports an EasyEDA Schematic (docType 5) instead of a PCB", () => {
     expect(() =>
       parseEasyEdaJson({ editorVersion: "6.5.54", docType: "5", schematics: [{ docType: "1", dataStr: {} }] }),
-    ).toThrow(/Schéma électrique EasyEDA/i);
+    ).toThrow(/EasyEDA Schematic/i);
   });
 });

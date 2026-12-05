@@ -257,7 +257,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     !isFiniteNum(raw.holeInset) ||
     raw.holeInset < 0
   ) {
-    throw new CadError("ERR_PROJECT_PCB", "Circuit PCB invalide dans le fichier projet.");
+    throw new CadError("ERR_PROJECT_PCB", "Invalid PCB specification in project file.");
   }
 
   const spec: PcbSpec = {
@@ -270,26 +270,25 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   };
 
   if (raw.rotationDeg !== undefined) {
-    if (!isFiniteNum(raw.rotationDeg))
-      throw new CadError("ERR_PROJECT_PCB", "Rotation PCB invalide dans le fichier projet.");
+    if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB rotation in project file.");
     spec.rotationDeg = raw.rotationDeg;
   }
   if (raw.flippedFace !== undefined) {
     if (typeof raw.flippedFace !== "boolean")
-      throw new CadError("ERR_PROJECT_PCB", "Option miroir PCB invalide dans le fichier projet.");
+      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mirror option in project file.");
     spec.flippedFace = raw.flippedFace;
   }
   if (raw.holes !== undefined) {
-    if (!Array.isArray(raw.holes)) throw new CadError("ERR_PROJECT_PCB", "Trous PCB invalides dans le fichier projet.");
+    if (!Array.isArray(raw.holes)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
     spec.holes = raw.holes.map((h): EasyEdaHole => {
       if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
-        throw new CadError("ERR_PROJECT_PCB", "Trou de fixation PCB invalide dans le fichier projet.");
+        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting hole in project file.");
       }
       return { x: h.x, y: h.y, diameter: h.diameter };
     });
   }
   if (raw.ports !== undefined) {
-    if (!Array.isArray(raw.ports)) throw new CadError("ERR_PROJECT_PCB", "Ports PCB invalides dans le fichier projet.");
+    if (!Array.isArray(raw.ports)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB ports in project file.");
     spec.ports = raw.ports.map((p): EasyEdaUsbPort => {
       if (
         !isRecord(p) ||
@@ -301,7 +300,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
         !isFiniteNum(p.centerAbovePcb) ||
         (p.shape !== "rect" && p.shape !== "slot")
       ) {
-        throw new CadError("ERR_PROJECT_PCB", "Port PCB invalide dans le fichier projet.");
+        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB port in project file.");
       }
       return {
         wall: p.wall,
@@ -316,12 +315,12 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   }
   if (raw.photoDataUrl !== undefined) {
     if (typeof raw.photoDataUrl !== "string")
-      throw new CadError("ERR_PROJECT_PCB", "Photo PCB invalide dans le fichier projet.");
+      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB photo in project file.");
     spec.photoDataUrl = raw.photoDataUrl;
   }
   if (raw.manualPos !== undefined) {
     if (!isRecord(raw.manualPos) || !isFiniteNum(raw.manualPos.x) || !isFiniteNum(raw.manualPos.y)) {
-      throw new CadError("ERR_PROJECT_PCB", "Position manuelle PCB invalide dans le fichier projet.");
+      throw new CadError("ERR_PROJECT_PCB", "Invalid manual PCB position in project file.");
     }
     spec.manualPos = { x: raw.manualPos.x, y: raw.manualPos.y };
   }
@@ -331,7 +330,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
 function parseEnclosureFeature(
   raw: unknown,
   errorCode: CadErrorCode = "ERR_PROJECT_CUSTOM_HOLE",
-  errorMessage = "Découpe personnalisée (feature) invalide dans le fichier projet.",
+  errorMessage = "Invalid custom feature in project file.",
 ): EnclosureFeature {
   if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.length === 0) {
     throw new CadError(errorCode, errorMessage);
@@ -448,10 +447,7 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
     typeof raw.sizeText !== "string" ||
     typeof raw.faceLabel !== "string"
   ) {
-    throw new CadError(
-      "ERR_PROJECT_CUSTOM_HOLE",
-      "Découpe personnalisée (customHole) invalide dans le fichier projet.",
-    );
+    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout in project file.");
   }
   return {
     id: raw.id,
@@ -465,23 +461,23 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
 function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
   if (raw === undefined) return {};
   if (!isRecord(raw)) {
-    throw new CadError("ERR_PROJECT_3D_SOURCE", "Sources 3D (pcb3dSources) invalides dans le fichier projet.");
+    throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model sources in project file.");
   }
   const out: Record<string, SavedPcb3dSource> = {};
   for (const [key, val] of Object.entries(raw)) {
     if (!isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
-      throw new CadError("ERR_PROJECT_3D_SOURCE", "Modèle 3D (pcb3dSources) invalide dans le fichier projet.");
+      throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
     }
     const entry: SavedPcb3dSource = { name: val.name, objText: val.objText };
     if (val.mtlText !== undefined) {
       if (typeof val.mtlText !== "string") {
-        throw new CadError("ERR_PROJECT_3D_SOURCE", "Matériau 3D (pcb3dSources) invalide dans le fichier projet.");
+        throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D material in project file.");
       }
       entry.mtlText = val.mtlText;
     }
     if (val.jsonOrigin !== undefined) {
       if (!isRecord(val.jsonOrigin) || !isFiniteNum(val.jsonOrigin.minX) || !isFiniteNum(val.jsonOrigin.maxY)) {
-        throw new CadError("ERR_PROJECT_3D_SOURCE", "Origine 3D (pcb3dSources) invalide dans le fichier projet.");
+        throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model origin in project file.");
       }
       entry.jsonOrigin = { minX: val.jsonOrigin.minX, maxY: val.jsonOrigin.maxY };
     }
@@ -492,7 +488,7 @@ function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
 
 function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   const invalid = () =>
-    new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "État auto des éléments invalide dans le fichier projet.");
+    new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "Invalid automatic element edits in project file.");
   if (raw === undefined) return createEmptyAutoElementEdits();
   if (!isRecord(raw)) throw invalid();
 
@@ -514,7 +510,7 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
     const feature = parseEnclosureFeature(
       featureRaw,
       "ERR_PROJECT_AUTO_ELEMENT_EDITS",
-      "État auto des éléments invalide dans le fichier projet.",
+      "Invalid automatic element edits in project file.",
     );
     if (feature.id !== id) throw invalid();
     featureOverrides[id] = feature;
@@ -533,28 +529,50 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   };
 }
 
+type RawProjectData = Record<string, unknown> & { pcbs: unknown[] };
+
+function migrateV1ToCurrent(obj: RawProjectData): RawProjectData {
+  const rawForm = obj.boxForm;
+  return {
+    ...obj,
+    app: "casesmith",
+    boxForm: rawForm === "octagon" || rawForm === "weatherproof" ? "box" : rawForm === "cylinder" ? "round" : rawForm,
+    cornerStyle: rawForm === "octagon" ? "chamfer" : obj.cornerStyle,
+    gasketGroove: Boolean(obj.gasketGroove) || rawForm === "weatherproof",
+  };
+}
+
+function migrateProjectToCurrent(obj: Record<string, unknown>): RawProjectData {
+  const validApp = obj.app === "casesmith" || obj.app === "mini-cad-elec";
+  if (!validApp || !Array.isArray(obj.pcbs)) {
+    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
+  }
+  switch (obj.version) {
+    case 1:
+      return migrateV1ToCurrent({ ...obj, pcbs: obj.pcbs });
+    default:
+      throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
+  }
+}
+
 /**
  * Parses and validates a `.casesmith.json` (or legacy `.minicad.json`) project file,
- * clamping numeric fields to safe bounds and migrating retired enclosure forms.
+ * clamping numeric fields to safe bounds after applying versioned migrations.
  */
 export function parseProject(rawText: string): ProjectFileData {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new CadError("ERR_PROJECT_JSON", "Fichier projet JSON invalide.");
+    throw new CadError("ERR_PROJECT_JSON", "Invalid project JSON file.");
   }
   if (!isRecord(parsed)) {
-    throw new CadError("ERR_PROJECT_FORMAT", "Format de projet non reconnu.");
+    throw new CadError("ERR_PROJECT_FORMAT", "Unrecognized project format.");
   }
-  const obj = parsed;
-  const validApp = obj.app === "casesmith" || obj.app === "mini-cad-elec";
-  if (!validApp || obj.version !== 1 || !Array.isArray(obj.pcbs)) {
-    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "Ce fichier n'est pas un projet Casesmith (.casesmith.json).");
-  }
+  const obj = migrateProjectToCurrent(parsed);
   const pcbs = obj.pcbs.map(parsePcbSpec);
   if (obj.customHoles !== undefined && !Array.isArray(obj.customHoles)) {
-    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Liste de découpes personnalisées (customHoles) invalide.");
+    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
   }
   const customHoles = obj.customHoles ? obj.customHoles.map(parseSavedCustomItem) : [];
   const pcb3dSources = parsePcb3dSources(obj.pcb3dSources);
@@ -569,22 +587,11 @@ export function parseProject(rawText: string): ProjectFileData {
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
   const validScrewCounts = [2, 4, 6] as const;
 
-  // Migrate legacy forms: octagon -> box + chamfer, weatherproof -> box + gasketGroove, cylinder -> round
   const rawForm = obj.boxForm;
-  const boxForm: BoxForm =
-    rawForm === "octagon" || rawForm === "weatherproof"
-      ? "box"
-      : rawForm === "cylinder"
-        ? "round"
-        : validForms.includes(rawForm as BoxForm)
-          ? (rawForm as BoxForm)
-          : def.boxForm;
-  const cornerStyle: CornerStyle =
-    rawForm === "octagon"
-      ? "chamfer"
-      : validCorners.includes(obj.cornerStyle as CornerStyle)
-        ? (obj.cornerStyle as CornerStyle)
-        : def.cornerStyle;
+  const boxForm: BoxForm = validForms.includes(rawForm as BoxForm) ? (rawForm as BoxForm) : def.boxForm;
+  const cornerStyle: CornerStyle = validCorners.includes(obj.cornerStyle as CornerStyle)
+    ? (obj.cornerStyle as CornerStyle)
+    : def.cornerStyle;
 
   return {
     app: "casesmith",
@@ -620,7 +627,7 @@ export function parseProject(rawText: string): ProjectFileData {
       : def.ventilation,
     mountingTabs: Boolean(obj.mountingTabs),
     keyholeMounts: Boolean(obj.keyholeMounts),
-    gasketGroove: Boolean(obj.gasketGroove) || rawForm === "weatherproof",
+    gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,

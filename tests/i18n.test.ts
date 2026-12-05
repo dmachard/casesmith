@@ -22,6 +22,7 @@ import {
   t,
   type I18nKey,
 } from "../src/ui/i18n";
+import { CadError } from "../src/cad/errors";
 
 describe("UI Internationalization (EN default / FR)", () => {
   beforeEach(() => {
@@ -140,6 +141,15 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(localizeError(badJsonErr)).toMatch(/JSON invalide/i);
     expect(localizeError(schematicErr)).toMatch(/Schéma électrique EasyEDA/i);
     expect(localizeError(photoDimsErr)).toMatch(/Dimensions invalides/i);
+  });
+
+  it("localizes ZIP size-limit errors in both supported languages", () => {
+    const error = new CadError("ERR_ZIP_TOO_LARGE", "ZIP extraction exceeded its size limit.");
+
+    setLang("en");
+    expect(localizeError(error)).toMatch(/ZIP.*too much/i);
+    setLang("fr");
+    expect(localizeError(error)).toMatch(/ZIP.*trop de données/i);
   });
 
   it("localizes auto-generated elements and feature faces dynamically across EN and FR", () => {

@@ -508,7 +508,7 @@ export function buildEnclosure(
 ): { solid: Manifold; volume: number } {
   const { width, depth, height, hollow, wallThickness, floorThickness } = model;
   if (!(width > 0 && depth > 0 && height > 0)) {
-    throw new CadError("ERR_BOX_DIMS", "Dimensions du boîtier invalides.");
+    throw new CadError("ERR_BOX_DIMS", "Invalid enclosure dimensions.");
   }
 
   const r = model.cornerRadius ?? 0;

@@ -10,6 +10,7 @@ export type CadErrorCode =
   | "ERR_EASYEDA_DIMS"
   | "ERR_OBJ_NO_VERTICES"
   | "ERR_ZIP_INVALID"
+  | "ERR_ZIP_TOO_LARGE"
   | "ERR_ZIP_METHOD"
   | "ERR_ZIP_NO_OBJ"
   | "ERR_PROJECT_JSON"
