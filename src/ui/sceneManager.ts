@@ -36,6 +36,13 @@ export interface SceneManager {
   rebuild3D: () => void;
   syncLidDisplay: () => void;
   warmUp: () => void;
+  getSceneGroup: () => THREE.Group | null;
+  getBoxMesh: () => THREE.Mesh | null;
+  getLidMesh: () => THREE.Mesh | null;
+  getLidVisualOffset: () => { x: number; y: number };
+  getPcbVisualGroups: () => { pcbId: string; group: THREE.Group }[];
+  setPcbVisualOffset: (pcbId: string, x: number, y: number) => void;
+  resetPcbVisualOffset: (pcbId: string) => void;
 }
 
 /**
@@ -44,6 +51,15 @@ export interface SceneManager {
  */
 export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDeps): SceneManager {
   const { scene, renderer, controls, resize: resize3D } = viewport;
+  let sceneGroup: THREE.Group | null = null;
+  let boxMeshObj: THREE.Mesh | null = null;
+  let lidMeshObj: THREE.Mesh | null = null;
+  let lidGroupObj: THREE.Group | null = null;
+  let dinGroupObj: THREE.Group | null = null;
+  let lidGuidesGroupObj: THREE.Group | null = null;
+  let pcbGroupObj: THREE.Group | null = null;
+  let lidVisualOffset = { x: 0, y: 0 };
+  const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
     onBuilt: ({ box, lid, din, totalVol, elapsedMs }) => {
@@ -55,18 +71,18 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   });
 
   function refreshPcbPreviewGroup() {
-    if (!state.sceneGroup) return;
-    if (state.pcbGroupObj) {
-      state.sceneGroup.remove(state.pcbGroupObj);
-      disposeSceneObject(state.pcbGroupObj);
-      state.pcbGroupObj = null;
+    if (!sceneGroup) return;
+    if (pcbGroupObj) {
+      sceneGroup.remove(pcbGroupObj);
+      disposeSceneObject(pcbGroupObj);
+      pcbGroupObj = null;
     }
-    state.pcbVisualGroups.clear();
+    pcbVisualGroups.clear();
     if (state.activePlacements.length === 0) return;
 
     const pcbRoot = new THREE.Group();
     pcbRoot.visible = state.showPcb;
-    state.pcbGroupObj = pcbRoot;
+    pcbGroupObj = pcbRoot;
     const firstStandoff = state.model.features.find((f) => f.kind === "standoff");
     const standoffH = firstStandoff && firstStandoff.kind === "standoff" ? firstStandoff.height : 4;
     const pcbZ = (state.model.hollow ? state.model.floorThickness : state.model.height) + standoffH;
@@ -76,7 +92,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
     for (const pl of state.activePlacements) {
       const perPcbGroup = new THREE.Group();
-      state.pcbVisualGroups.set(pl.pcbId, perPcbGroup);
+      pcbVisualGroups.set(pl.pcbId, perPcbGroup);
       pcbRoot.add(perPcbGroup);
 
       const zBase = pl.z ?? pcbZ;
@@ -205,49 +221,49 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         perPcbGroup.add(hlWire);
       }
     }
-    state.sceneGroup.add(pcbRoot);
+    sceneGroup.add(pcbRoot);
     renderer.shadowMap.needsUpdate = true;
   }
 
   function syncLidDisplay() {
-    if (!state.lidGroupObj) return;
+    if (!lidGroupObj) return;
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    state.lidGroupObj.visible = state.showLid;
-    state.lidGroupObj.position.set(0, 0, 0);
-    state.lidGroupObj.rotation.set(0, 0, 0);
-    state.lidVisualOffset = { x: 0, y: 0 };
+    lidGroupObj.visible = state.showLid;
+    lidGroupObj.position.set(0, 0, 0);
+    lidGroupObj.rotation.set(0, 0, 0);
+    lidVisualOffset = { x: 0, y: 0 };
 
     const slope = getConsoleSlopeMetrics(state.model);
     if (slope.angleDeg > 0.1) {
       const rad = (slope.angleDeg * Math.PI) / 180;
-      state.lidGroupObj.rotation.x = Math.PI + rad;
-      state.lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
-      state.lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + (state.lidExploded ? 15 : 0);
+      lidGroupObj.rotation.x = Math.PI + rad;
+      lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
+      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + (state.lidExploded ? 15 : 0);
     } else if (state.model.lidClosure === "slide") {
       const entry = getSlideEntryWall(state.model);
       const { grooveZ } = getSlideGrooveMetrics(state.model);
       const slideOut = state.lidExploded ? 24 : 0;
-      state.lidGroupObj.position.z = grooveZ + 0.15;
-      if (entry === "right") state.lidGroupObj.position.x = slideOut;
-      else if (entry === "left") state.lidGroupObj.position.x = -slideOut;
-      else if (entry === "back") state.lidGroupObj.position.y = slideOut;
-      else state.lidGroupObj.position.y = -slideOut;
-      state.lidVisualOffset = { x: state.lidGroupObj.position.x, y: state.lidGroupObj.position.y };
+      lidGroupObj.position.z = grooveZ + 0.15;
+      if (entry === "right") lidGroupObj.position.x = slideOut;
+      else if (entry === "left") lidGroupObj.position.x = -slideOut;
+      else if (entry === "back") lidGroupObj.position.y = slideOut;
+      else lidGroupObj.position.y = -slideOut;
+      lidVisualOffset = { x: lidGroupObj.position.x, y: lidGroupObj.position.y };
     } else if (state.model.lidClosure === "clamshell") {
-      state.lidGroupObj.rotation.x = Math.PI;
-      state.lidGroupObj.position.y = state.model.depth;
-      state.lidGroupObj.position.z = state.model.height + (state.lidExploded ? 15 : 0);
+      lidGroupObj.rotation.x = Math.PI;
+      lidGroupObj.position.y = state.model.depth;
+      lidGroupObj.position.z = state.model.height + (state.lidExploded ? 15 : 0);
     } else {
-      state.lidGroupObj.rotation.x = Math.PI;
-      state.lidGroupObj.position.y = state.model.depth;
-      state.lidGroupObj.position.z = state.model.height + lidT + (state.lidExploded ? 15 : 0);
+      lidGroupObj.rotation.x = Math.PI;
+      lidGroupObj.position.y = state.model.depth;
+      lidGroupObj.position.z = state.model.height + lidT + (state.lidExploded ? 15 : 0);
     }
-    if (state.lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-      state.lidMeshObj.material.transparent = state.lidExploded;
-      state.lidMeshObj.material.opacity = state.lidExploded ? 0.72 : 1;
-      state.lidMeshObj.material.needsUpdate = true;
+    if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+      lidMeshObj.material.transparent = state.lidExploded;
+      lidMeshObj.material.opacity = state.lidExploded ? 0.72 : 1;
+      lidMeshObj.material.needsUpdate = true;
     }
-    if (state.lidGuidesGroupObj) state.lidGuidesGroupObj.visible = state.showLid && state.lidExploded;
+    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && state.lidExploded;
     deps.refreshCustomHighlight();
     renderer.shadowMap.needsUpdate = true;
   }
@@ -259,27 +275,27 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     totalVol: number,
     elapsedMs: number,
   ) {
-    if (state.sceneGroup) {
-      scene.remove(state.sceneGroup);
-      disposeSceneObject(state.sceneGroup);
+    if (sceneGroup) {
+      scene.remove(sceneGroup);
+      disposeSceneObject(sceneGroup);
     }
 
     const root = new THREE.Group();
     const boxGroup = meshDataToThreeGroup(boxMeshData, state.doc.boxColor, 1);
-    state.boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
-    state.lidMeshObj = null;
-    state.lidGroupObj = null;
-    state.dinGroupObj = null;
-    state.lidGuidesGroupObj = null;
-    state.pcbGroupObj = null;
-    state.lidVisualOffset = { x: 0, y: 0 };
+    boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+    lidMeshObj = null;
+    lidGroupObj = null;
+    dinGroupObj = null;
+    lidGuidesGroupObj = null;
+    pcbGroupObj = null;
+    lidVisualOffset = { x: 0, y: 0 };
     root.add(boxGroup);
 
     const lidAvailable = Boolean(lidMeshData);
     if (lidMeshData) {
       const lidGroup = meshDataToThreeGroup(lidMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
-      state.lidGroupObj = lidGroup;
-      state.lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+      lidGroupObj = lidGroup;
+      lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
       root.add(lidGroup);
 
       if (state.model.lidClosure === "screws") {
@@ -295,7 +311,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
           line.computeLineDistances();
           guidesGroup.add(line);
         }
-        state.lidGuidesGroupObj = guidesGroup;
+        lidGuidesGroupObj = guidesGroup;
         root.add(guidesGroup);
       }
       syncLidDisplay();
@@ -309,12 +325,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       dinPivot.add(dinGroup);
       dinPivot.rotation.z = Math.PI / 2;
       dinPivot.position.set(state.model.width / 2 + 10, state.model.depth / 2, state.lidExploded ? -12 : 0);
-      state.dinGroupObj = dinPivot;
+      dinGroupObj = dinPivot;
       root.add(dinPivot);
     }
 
     scene.add(root);
-    state.sceneGroup = root;
+    sceneGroup = root;
     refreshPcbPreviewGroup();
     renderer.shadowMap.needsUpdate = true;
     controls.target.set(state.model.width / 2, state.model.depth / 2, state.model.height / 2);
@@ -338,11 +354,19 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     deps.setSaveEnabled(hasBox);
     if (sidebarChanged) resize3D();
     if (!hasBox) {
-      if (state.sceneGroup) {
-        scene.remove(state.sceneGroup);
-        disposeSceneObject(state.sceneGroup);
-        state.sceneGroup = null;
+      if (sceneGroup) {
+        scene.remove(sceneGroup);
+        disposeSceneObject(sceneGroup);
+        sceneGroup = null;
       }
+      boxMeshObj = null;
+      lidMeshObj = null;
+      lidGroupObj = null;
+      dinGroupObj = null;
+      lidGuidesGroupObj = null;
+      pcbGroupObj = null;
+      pcbVisualGroups.clear();
+      lidVisualOffset = { x: 0, y: 0 };
       cadWorker.clear();
       metricsEl.textContent = t("status.noCircuit");
       status3d.textContent = t("status.importStart");
@@ -360,14 +384,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   quickLidBtn.addEventListener("click", () => {
     state.showLid = !state.showLid;
     quickLidBtn.classList.toggle("active", state.showLid);
-    if (state.lidGroupObj) syncLidDisplay();
+    if (lidGroupObj) syncLidDisplay();
     else rebuild3D();
   });
   quickPcbBtn.addEventListener("click", () => {
     state.showPcb = !state.showPcb;
     quickPcbBtn.classList.toggle("active", state.showPcb);
-    if (state.pcbGroupObj) {
-      state.pcbGroupObj.visible = state.showPcb;
+    if (pcbGroupObj) {
+      pcbGroupObj.visible = state.showPcb;
       renderer.shadowMap.needsUpdate = true;
     } else {
       rebuild3D();
@@ -377,8 +401,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     state.lidExploded = !state.lidExploded;
     toggleExplodedBtn.classList.toggle("active", state.lidExploded);
     toggleExplodedBtn.textContent = state.lidExploded ? t("view.exploded") : t("view.closed");
-    if (state.dinGroupObj) state.dinGroupObj.position.z = state.lidExploded ? -12 : 0;
-    if (state.lidGroupObj) syncLidDisplay();
+    if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
+    if (lidGroupObj) syncLidDisplay();
     else renderer.shadowMap.needsUpdate = true;
   });
 
@@ -414,13 +438,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       state.doc.lidColor = Number(btn.dataset.lid);
       document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
       btn.classList.add("active");
-      if (state.boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        state.boxMeshObj.material.color.setHex(state.doc.boxColor);
+      if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+        boxMeshObj.material.color.setHex(state.doc.boxColor);
       }
-      if (state.lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        state.lidMeshObj.material.color.setHex(state.doc.lidColor);
+      if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+        lidMeshObj.material.color.setHex(state.doc.lidColor);
       }
-      if (!state.boxMeshObj) rebuild3D();
+      if (!boxMeshObj) rebuild3D();
     });
   });
 
@@ -429,5 +453,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     rebuild3D,
     syncLidDisplay,
     warmUp: () => cadWorker.warmUp(),
+    getSceneGroup: () => sceneGroup,
+    getBoxMesh: () => boxMeshObj,
+    getLidMesh: () => lidMeshObj,
+    getLidVisualOffset: () => ({ ...lidVisualOffset }),
+    getPcbVisualGroups: () => [...pcbVisualGroups].map(([pcbId, group]) => ({ pcbId, group })),
+    setPcbVisualOffset: (pcbId, x, y) => pcbVisualGroups.get(pcbId)?.position.set(x, y, 0),
+    resetPcbVisualOffset: (pcbId) => pcbVisualGroups.get(pcbId)?.position.set(0, 0, 0),
   };
 }

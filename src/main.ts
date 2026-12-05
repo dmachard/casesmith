@@ -61,8 +61,9 @@ const { renderer, controls, resize: resize3D } = viewport;
 const placement = createPlacementTool(viewport, {
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   rebuild3D: () => sceneManager?.rebuild3D(),
+  getLidVisualOffset: () => sceneManager?.getLidVisualOffset() ?? { x: 0, y: 0 },
 });
-measureTool = createMeasureTool(viewport, placement.positionBadge);
+measureTool = createMeasureTool(viewport, placement.positionBadge, () => sceneManager?.getSceneGroup() ?? null);
 sceneManager = createSceneManager(viewport, {
   setSaveEnabled: (enabled) => projectIo?.setSaveEnabled(enabled),
   refreshCustomHighlight: placement.refreshCustomHighlight,
@@ -133,6 +134,7 @@ initElementsPanel();
 initCustomPanel();
 initViewportInteractions(viewport, {
   placement,
+  sceneManager,
   getMeasureTool: () => measureTool,
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   switchSidebarTab,

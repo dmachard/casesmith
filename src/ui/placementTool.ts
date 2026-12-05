@@ -44,6 +44,7 @@ import { localizeAutoElement, t } from "./i18n";
 export interface PlacementToolDeps {
   setMeasureMode: (active: boolean) => void;
   rebuild3D: () => void;
+  getLidVisualOffset: () => { x: number; y: number };
 }
 
 export interface PlacementTool {
@@ -119,16 +120,17 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   function updatePlacementDimensions(point: THREE.Vector3, normal: THREE.Vector3, onLid: boolean) {
     const p = point.clone().addScaledVector(normal, 0.3);
+    const lidOffset = deps.getLidVisualOffset();
     const localPt = onLid
-      ? { x: point.x - state.lidVisualOffset.x, y: point.y - state.lidVisualOffset.y, z: point.z }
+      ? { x: point.x - lidOffset.x, y: point.y - lidOffset.y, z: point.z }
       : { x: point.x, y: point.y, z: point.z };
     const dims = computeEdgeDistances(localPt, normal, onLid, state.model);
 
     let e1: THREE.Vector3;
     let e2: THREE.Vector3;
     if (dims.plane === "lid") {
-      e1 = new THREE.Vector3(dims.axis1.edgeCoord + state.lidVisualOffset.x, p.y, p.z);
-      e2 = new THREE.Vector3(p.x, dims.axis2.edgeCoord + state.lidVisualOffset.y, p.z);
+      e1 = new THREE.Vector3(dims.axis1.edgeCoord + lidOffset.x, p.y, p.z);
+      e2 = new THREE.Vector3(p.x, dims.axis2.edgeCoord + lidOffset.y, p.z);
     } else if (dims.plane === "lr") {
       e1 = new THREE.Vector3(p.x, dims.axis1.edgeCoord, p.z);
       e2 = new THREE.Vector3(p.x, p.y, dims.axis2.edgeCoord);
@@ -368,9 +370,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     isRound: boolean;
     onLid: boolean;
   } | null {
+    const lidOffset = deps.getLidVisualOffset();
     if (f.kind === "lid-cutout") {
       return {
-        center: new THREE.Vector3(f.x + state.lidVisualOffset.x, f.y + state.lidVisualOffset.y, getLidTopWorldZ()),
+        center: new THREE.Vector3(f.x + lidOffset.x, f.y + lidOffset.y, getLidTopWorldZ()),
         normal: new THREE.Vector3(0, 0, 1),
         w: f.width,
         h: f.height,
@@ -404,7 +407,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const h = Math.max(4, swapped ? measured.width : measured.height);
       if (f.face === "lid") {
         return {
-          center: new THREE.Vector3(f.u + state.lidVisualOffset.x, f.v + state.lidVisualOffset.y, getLidTopWorldZ()),
+          center: new THREE.Vector3(f.u + lidOffset.x, f.v + lidOffset.y, getLidTopWorldZ()),
           normal: new THREE.Vector3(0, 0, 1),
           w,
           h,
@@ -465,6 +468,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     if (state.movingRib) {
       const { cx, cy, z0, w, d, h } = state.movingRib.el.box;
+      const lidOffset = deps.getLidVisualOffset();
       const pad = 0.8;
       const boxGeom = new THREE.BoxGeometry(w + pad, d + pad, h + pad);
       const fill = new THREE.Mesh(
@@ -483,8 +487,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       );
       const basePx = state.movingRib.axis === "y" ? cx : state.movingRib.curX;
       const basePy = state.movingRib.axis === "x" ? cy : state.movingRib.curY;
-      const px = state.movingRib.el.onLid ? basePx + state.lidVisualOffset.x : basePx;
-      const py = state.movingRib.el.onLid ? basePy + state.lidVisualOffset.y : basePy;
+      const px = state.movingRib.el.onLid ? basePx + lidOffset.x : basePx;
+      const py = state.movingRib.el.onLid ? basePy + lidOffset.y : basePy;
       const pz = state.movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2;
       fill.position.set(px, py, pz);
       wire.position.set(px, py, pz);
@@ -505,6 +509,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       if (autoEl) {
         if (autoEl.onLid && (!state.showLid || !hasLid(state.model))) return;
         const { cx, cy, z0, w, d, h } = autoEl.box;
+        const lidOffset = deps.getLidVisualOffset();
         const pad = 0.8;
         const boxGeom = new THREE.BoxGeometry(w + pad, d + pad, h + pad);
         const fill = new THREE.Mesh(
@@ -521,8 +526,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           new THREE.EdgesGeometry(boxGeom),
           new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false }),
         );
-        const posX = autoEl.onLid ? cx + state.lidVisualOffset.x : cx;
-        const posY = autoEl.onLid ? cy + state.lidVisualOffset.y : cy;
+        const posX = autoEl.onLid ? cx + lidOffset.x : cx;
+        const posY = autoEl.onLid ? cy + lidOffset.y : cy;
         const posZ = autoEl.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2;
         fill.position.set(posX, posY, posZ);
         wire.position.set(posX, posY, posZ);

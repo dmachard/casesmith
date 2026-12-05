@@ -21,6 +21,7 @@ export interface MeasureTool {
 export function createMeasureTool(
   viewport: ThreeViewport,
   positionBadge: (el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) => void,
+  getSceneGroup: () => THREE.Group | null,
 ): MeasureTool {
   const { scene, camera, renderer } = viewport;
   const raycaster = new THREE.Raycaster();
@@ -96,12 +97,13 @@ export function createMeasureTool(
   }
 
   function collectSceneEdgeSegments(): Segment3D[] {
-    if (!state.sceneGroup) return [];
-    state.sceneGroup.updateMatrixWorld(true);
+    const sceneGroup = getSceneGroup();
+    if (!sceneGroup) return [];
+    sceneGroup.updateMatrixWorld(true);
     const segments: Segment3D[] = [];
     const va = new THREE.Vector3();
     const vb = new THREE.Vector3();
-    state.sceneGroup.traverse((obj) => {
+    sceneGroup.traverse((obj) => {
       if (!(obj instanceof THREE.LineSegments) || !isObjectVisible(obj)) return;
       const pos = obj.geometry.getAttribute("position");
       if (!pos) return;
@@ -123,13 +125,14 @@ export function createMeasureTool(
     snapped: "vertex" | "edge" | "none";
     segments: Segment3D[];
   } | null {
-    if (!state.sceneGroup) return null;
+    const sceneGroup = getSceneGroup();
+    if (!sceneGroup) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNdc, camera);
     const hits = raycaster
-      .intersectObjects(state.sceneGroup.children, true)
+      .intersectObjects(sceneGroup.children, true)
       .filter((h) => h.object instanceof THREE.Mesh && isObjectVisible(h.object));
     if (hits.length === 0) return null;
     const raw = hits[0].point;

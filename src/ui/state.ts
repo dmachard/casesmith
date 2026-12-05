@@ -73,17 +73,6 @@ export const state = {
   showLid: true,
   showPcb: true,
   lidExploded: true,
-  lidVisualOffset: { x: 0, y: 0 },
-
-  // --- Three.js scene objects ---
-  sceneGroup: null as THREE.Group | null,
-  boxMeshObj: null as THREE.Mesh | null,
-  lidMeshObj: null as THREE.Mesh | null,
-  lidGroupObj: null as THREE.Group | null,
-  dinGroupObj: null as THREE.Group | null,
-  lidGuidesGroupObj: null as THREE.Group | null,
-  pcbGroupObj: null as THREE.Group | null,
-  pcbVisualGroups: new Map<string, THREE.Group>(),
 };
 
 export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;

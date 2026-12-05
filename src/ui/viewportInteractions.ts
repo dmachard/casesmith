@@ -17,12 +17,14 @@ import { getAutoPortFeatures, renderBoxElements, startEditingAutoPort } from "./
 import type { MeasureTool } from "./measureTool";
 import { rotateMovingPcb, setMovingPcb } from "./pcbPanel";
 import type { PlacementTool } from "./placementTool";
+import type { SceneManager } from "./sceneManager";
 import { state } from "./state";
 import type { ThreeViewport } from "./threeViewport";
 import { t } from "./i18n";
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;
+  sceneManager: SceneManager;
   getMeasureTool: () => MeasureTool | null;
   setMeasureMode: (active: boolean) => void;
   switchSidebarTab: (tab: "circuits" | "box" | "lid" | "custom") => void;
@@ -53,8 +55,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
   function raycastEnclosure(e: MouseEvent) {
     const targets: THREE.Object3D[] = [];
-    if (state.boxMeshObj) targets.push(state.boxMeshObj);
-    if (state.lidMeshObj && state.showLid) targets.push(state.lidMeshObj);
+    const boxMesh = deps.sceneManager.getBoxMesh();
+    const lidMesh = deps.sceneManager.getLidMesh();
+    if (boxMesh) targets.push(boxMesh);
+    if (lidMesh && state.showLid) targets.push(lidMesh);
     if (targets.length === 0) return null;
 
     const rect = renderer.domElement.getBoundingClientRect();
@@ -64,7 +68,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     const hits = raycaster.intersectObjects(targets, false);
     const hit = hits[0];
     if (!hit?.face) return null;
-    const onLid = hit.object === state.lidMeshObj;
+    const onLid = hit.object === lidMesh;
     const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
     return { point: hit.point, normal: worldNormal, onLid };
   }
@@ -102,12 +106,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.movingRib) {
       const { cx, cy, z0, h } = state.movingRib.el.box;
       const isLid = Boolean(state.movingRib.el.onLid);
+      const lidOffset = deps.sceneManager.getLidVisualOffset();
       const zPlane = isLid ? placement.getLidTopWorldZ() : z0 + h / 2;
       const hit = raycastHorizontalPlane(e, zPlane);
       if (hit) {
         const wall = state.model.wallThickness;
-        const rawX = isLid ? hit.x - state.lidVisualOffset.x : hit.x;
-        const rawY = isLid ? hit.y - state.lidVisualOffset.y : hit.y;
+        const rawX = isLid ? hit.x - lidOffset.x : hit.x;
+        const rawY = isLid ? hit.y - lidOffset.y : hit.y;
         const minX = wall + 4;
         const maxX = Math.max(minX, state.model.width - wall - 4);
         const minY = wall + 4;
@@ -118,14 +123,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
           state.movingRib.curX = clampedX;
           state.movingRib.curY = clampedY;
           placement.refreshCustomHighlight();
-          const wx = isLid ? clampedX + state.lidVisualOffset.x : clampedX;
-          const wy = isLid ? clampedY + state.lidVisualOffset.y : clampedY;
+          const wx = isLid ? clampedX + lidOffset.x : clampedX;
+          const wy = isLid ? clampedY + lidOffset.y : clampedY;
           const dx1 = clampedX - wall;
           const dx2 = state.model.width - wall - clampedX;
-          const nearX = (dx1 <= dx2 ? wall : state.model.width - wall) + (isLid ? state.lidVisualOffset.x : 0);
+          const nearX = (dx1 <= dx2 ? wall : state.model.width - wall) + (isLid ? lidOffset.x : 0);
           const dy1 = clampedY - wall;
           const dy2 = state.model.depth - wall - clampedY;
-          const nearY = (dy1 <= dy2 ? wall : state.model.depth - wall) + (isLid ? state.lidVisualOffset.y : 0);
+          const nearY = (dy1 <= dy2 ? wall : state.model.depth - wall) + (isLid ? lidOffset.y : 0);
           const zGuide = zPlane + 0.5;
           const pA = new THREE.Vector3(wx, wy, zGuide);
           const pBX = new THREE.Vector3(nearX, wy, zGuide);
@@ -143,8 +148,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
           const d1 = pos - wall;
           const d2 = (isX ? state.model.width : state.model.depth) - wall - pos;
           const nearWallCoord = d1 <= d2 ? wall : (isX ? state.model.width : state.model.depth) - wall;
-          const offX = isLid ? state.lidVisualOffset.x : 0;
-          const offY = isLid ? state.lidVisualOffset.y : 0;
+          const offX = isLid ? lidOffset.x : 0;
+          const offY = isLid ? lidOffset.y : 0;
           const zGuide = isLid ? zPlane + 0.5 : z0 + h + 0.5;
           const pA = new THREE.Vector3((isX ? pos : cx) + offX, (isX ? cy : pos) + offY, zGuide);
           const pB = new THREE.Vector3((isX ? nearWallCoord : cx) + offX, (isX ? cy : nearWallCoord) + offY, zGuide);
@@ -177,7 +182,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         );
         state.pcbDrag.curDx = clamped.x - state.pcbDrag.startPlX;
         state.pcbDrag.curDy = clamped.y - state.pcbDrag.startPlY;
-        state.pcbVisualGroups.get(state.pcbDrag.pcbId)?.position.set(state.pcbDrag.curDx, state.pcbDrag.curDy, 0);
+        deps.sceneManager.setPcbVisualOffset(state.pcbDrag.pcbId, state.pcbDrag.curDx, state.pcbDrag.curDy);
         placement.updatePcbDragDimensions(clamped.x, clamped.y, pl.width, pl.depth, state.pcbDrag.zPlane + 1.8);
         placeBarLabelEl.textContent = t("status.positionXY", { x: clamped.x.toFixed(1), y: clamped.y.toFixed(1) });
       }
@@ -313,20 +318,21 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
     // 2. Double-click on a PCB -> select and start 3D move
     if (!state.showPcb || state.doc.boxForm === "tower") return;
-    if (state.pcbVisualGroups.size === 0) return;
+    const pcbVisualGroups = deps.sceneManager.getPcbVisualGroups();
+    if (pcbVisualGroups.length === 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNdc, camera);
-    const groups = Array.from(state.pcbVisualGroups.values());
+    const groups = pcbVisualGroups.map(({ group }) => group);
     const hits = raycaster.intersectObjects(groups, true);
     for (const hit of hits) {
       let cur: THREE.Object3D | null = hit.object;
       while (cur) {
-        for (const [id, grp] of state.pcbVisualGroups.entries()) {
-          if (cur === grp) {
+        for (const { pcbId, group } of pcbVisualGroups) {
+          if (cur === group) {
             deps.switchSidebarTab("circuits");
-            setMovingPcb(state.movingPcbId === id ? null : id);
+            setMovingPcb(state.movingPcbId === pcbId ? null : pcbId);
             return;
           }
         }
@@ -348,7 +354,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === pcbId ? { ...p, manualPos: nextPos } : p));
         deps.recomputeProposals(true);
       } else {
-        state.pcbVisualGroups.get(pcbId)?.position.set(0, 0, 0);
+        deps.sceneManager.resetPcbVisualOffset(pcbId);
       }
       return;
     }
@@ -384,8 +390,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (!res) return;
 
     const id = `user_hole_${++state.customHoleSeq}`;
-    const hitX = res.onLid ? res.point.x - state.lidVisualOffset.x : res.point.x;
-    const hitY = res.onLid ? res.point.y - state.lidVisualOffset.y : res.point.y;
+    const lidOffset = deps.sceneManager.getLidVisualOffset();
+    const hitX = res.onLid ? res.point.x - lidOffset.x : res.point.x;
+    const hitY = res.onLid ? res.point.y - lidOffset.y : res.point.y;
     const hitData = {
       x: hitX,
       y: hitY,
