@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module from "manifold-3d";
 import { buildEnclosure, setManifold } from "../src/cad/enclosure";
-import { parseEasyEdaJson, enclosureFromEasyEda } from "../src/cad/easyeda";
+import { parseEasyEdaJson } from "../src/cad/easyeda";
+import { buildEnclosureConfig } from "../src/cad/pcbLayout";
 
 const MM_TO_EASY = 1 / 0.254; // 1 EasyEDA unit = 10 mil = 0.254 mm
 
@@ -38,9 +39,25 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
     expect(parsed.holes[0].diameter).toBeCloseTo(3.2, 1);
     expect(parsed.holes[0].x).toBeCloseTo(4, 1);
 
-    const proposal = enclosureFromEasyEda(parsed, { name: "MonPCB", height: 14 });
-    expect(proposal.model.width).toBeCloseTo(50 + 4 + 2, 1);
-    expect(proposal.model.depth).toBeCloseTo(30 + 4 + 2, 1);
+    const proposal = buildEnclosureConfig(
+      [
+        {
+          id: "eda_1",
+          name: "MonPCB",
+          width: parsed.width,
+          depth: parsed.depth,
+          height: 14,
+          holeInset: 0,
+          holes: parsed.holes,
+          ports: parsed.usbPorts,
+        },
+      ],
+      "box",
+      "col",
+      "snap",
+    );
+    expect(proposal.model.width).toBeGreaterThanOrEqual(50 + 4 + 2);
+    expect(proposal.model.depth).toBeGreaterThanOrEqual(30 + 4 + 2);
     const standoffs = proposal.model.features.filter((f) => f.kind === "standoff");
     expect(standoffs.length).toBe(4);
 
@@ -77,7 +94,23 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
     expect(parsed.usbPorts.length).toBe(1);
     expect(parsed.usbPorts[0].wall).toBe("left");
 
-    const proposal = enclosureFromEasyEda(parsed);
+    const proposal = buildEnclosureConfig(
+      [
+        {
+          id: "eda_1",
+          name: "Board",
+          width: parsed.width,
+          depth: parsed.depth,
+          height: 18,
+          holeInset: 0,
+          holes: parsed.holes,
+          ports: parsed.usbPorts,
+        },
+      ],
+      "box",
+      "col",
+      "snap",
+    );
     const wallCutouts = proposal.model.features.filter((f) => f.kind === "wall-cutout");
     expect(wallCutouts.length).toBe(1);
     expect(wallCutouts[0].kind === "wall-cutout" && wallCutouts[0].wall).toBe("left");

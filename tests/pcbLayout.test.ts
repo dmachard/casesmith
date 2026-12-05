@@ -15,8 +15,8 @@ import {
   buildEnclosureConfig,
   clampPcbPosition,
   flipPcbSpecX,
-  generateEnclosureProposals,
   rotatePcbSpec90,
+  type LidStyle,
   type PcbSpec,
 } from "../src/cad/pcbLayout";
 
@@ -29,10 +29,7 @@ describe("PCB Layout & Enclosure Generator", () => {
 
   it("proposes fitted enclosures for 1 PCB with 4 corner standoffs", () => {
     const pcbs: PcbSpec[] = [{ id: "esp", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 }];
-    const proposals = generateEnclosureProposals(pcbs);
-    expect(proposals.length).toBeGreaterThanOrEqual(2);
-
-    const compact = proposals[0];
+    const compact = buildEnclosureConfig(pcbs, "box", "col", "snap");
     // Outer width >= PCB + 2*wall(2) + 2*margin(3)
     expect(compact.model.width).toBeGreaterThanOrEqual(52 + 4 + 6);
     expect(compact.model.depth).toBeGreaterThanOrEqual(28 + 4 + 6);
@@ -42,11 +39,9 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(standoffs.length).toBe(4);
     expect(compact.placements.length).toBe(1);
 
-    // The 4 M3 screws proposal expands to fit posts without overlapping the PCB
-    const screws = proposals.find((p) => p.id === "screws");
-    expect(screws).toBeDefined();
-    expect(screws!.model.width).toBeGreaterThan(compact.model.width);
-    expect(proposals.map((p) => p.id)).toEqual(["snap", "slide", "screws", "clamshell", "tower", "cylinder", "open"]);
+    // The 4 M3 screws configuration expands to fit posts without overlapping the PCB
+    const screws = buildEnclosureConfig(pcbs, "box", "col", "screws");
+    expect(screws.model.width).toBeGreaterThan(compact.model.width);
   });
 
   it("places 2 PCBs without overlap inside the enclosure walls", () => {
@@ -54,31 +49,24 @@ describe("PCB Layout & Enclosure Generator", () => {
       { id: "p1", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 },
       { id: "p2", name: "Relais", width: 50, depth: 26, height: 18, holeInset: 3 },
     ];
-    const proposals = generateEnclosureProposals(pcbs);
-    expect(proposals.length).toBeGreaterThanOrEqual(2);
+    const lids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "open"];
 
-    for (const prop of proposals) {
+    for (const lid of lids) {
+      const prop = buildEnclosureConfig(pcbs, "box", "col", lid);
       const { width, depth, wallThickness } = prop.model;
       expect(prop.placements.length).toBe(2);
 
-      // All PCBs fit inside the inner cavity (in tower/cylinder mode, axes are rotated into Z)
       for (const pl of prop.placements) {
-        if (!pl.vertical && !pl.cylinderVertical) {
-          expect(pl.x).toBeGreaterThanOrEqual(wallThickness);
-          expect(pl.x + pl.width).toBeLessThanOrEqual(width - wallThickness + 1e-6);
-          expect(pl.y).toBeGreaterThanOrEqual(wallThickness);
-          expect(pl.y + pl.depth).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
-        }
+        expect(pl.x).toBeGreaterThanOrEqual(wallThickness);
+        expect(pl.x + pl.width).toBeLessThanOrEqual(width - wallThickness + 1e-6);
+        expect(pl.y).toBeGreaterThanOrEqual(wallThickness);
+        expect(pl.y + pl.depth).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
       }
 
-      // No 2D overlap between the 2 PCBs (except in tower/cylinder mode where they are stacked vertically)
-      if (prop.id !== "tower" && prop.id !== "cylinder") {
-        const [a, b] = prop.placements;
-        const separated = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.depth <= b.y || b.y + b.depth <= a.y;
-        expect(separated).toBe(true);
-      }
+      const [a, b] = prop.placements;
+      const separated = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.depth <= b.y || b.y + b.depth <= a.y;
+      expect(separated).toBe(true);
 
-      // The 3D solid builds cleanly
       const built = buildEnclosure(prop.model);
       expect(built.volume).toBeGreaterThan(0);
       built.solid.delete();
@@ -115,9 +103,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const proposals = generateEnclosureProposals(pcbs);
-    expect(proposals.length).toBeGreaterThanOrEqual(2);
-    const col = proposals[0];
+    const col = buildEnclosureConfig(pcbs, "box", "col", "snap");
     expect(col.placements.length).toBe(2);
     // With EasyEDA ports, PCBs sit 1 mm from the wall (wall=2 -> x=3, y=3)
     expect(col.placements[0].x).toBe(3);
@@ -144,7 +130,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const compact = generateEnclosureProposals(pcbs)[0];
+    const compact = buildEnclosureConfig(pcbs, "box", "col", "snap");
     expect(compact.model.lidClosure).toBe("snap");
     const origW = compact.model.width;
     const origD = compact.model.depth;
@@ -179,8 +165,8 @@ describe("PCB Layout & Enclosure Generator", () => {
       { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
       { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
     ];
-    const colSnap = generateEnclosureProposals(pcbs, "col")[0];
-    const stackSnap = generateEnclosureProposals(pcbs, "stack")[0];
+    const colSnap = buildEnclosureConfig(pcbs, "box", "col", "snap");
+    const stackSnap = buildEnclosureConfig(pcbs, "box", "stack", "snap");
     expect(stackSnap.model.depth).toBeLessThan(colSnap.model.depth);
     expect(stackSnap.model.height).toBeGreaterThan(colSnap.model.height);
     expect(stackSnap.placements[1].z!).toBeGreaterThan(stackSnap.placements[0].z! + 18);
@@ -195,25 +181,22 @@ describe("PCB Layout & Enclosure Generator", () => {
     built.solid.delete();
   });
 
-  it("generates vertical guide rails for each PCB in tower and cylinder modes", () => {
+  it("generates vertical guide rails for each PCB in tower mode", () => {
     const pcbs: PcbSpec[] = [
       { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
       { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
     ];
-    const proposals = generateEnclosureProposals(pcbs);
-    const tower = proposals.find((p) => p.id === "tower")!;
-    const cylinder = proposals.find((p) => p.id === "cylinder")!;
+    const tower = buildEnclosureConfig(pcbs, "tower", "col", "snap");
     expect(tower.model.verticalGuides?.length).toBe(2);
-    expect(cylinder.model.verticalGuides?.length).toBe(2);
 
-    const cylPlain = buildEnclosure({ ...cylinder.model, verticalGuides: [] });
-    const cylGuided = buildEnclosure(cylinder.model);
-    expect(cylGuided.volume).toBeGreaterThan(cylPlain.volume);
-    cylPlain.solid.delete();
-    cylGuided.solid.delete();
+    const towerPlain = buildEnclosure({ ...tower.model, verticalGuides: [] });
+    const towerGuided = buildEnclosure(tower.model);
+    expect(towerGuided.volume).toBeGreaterThan(towerPlain.volume);
+    towerPlain.solid.delete();
+    towerGuided.solid.delete();
   });
 
-  it("auto-flips the PCB in tower/cylinder mode to point ports upward and cuts all openings", () => {
+  it("auto-flips the PCB in tower mode to point ports upward and cuts all openings", () => {
     const pcbs: PcbSpec[] = [
       {
         id: "pwr",
@@ -228,17 +211,11 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const proposals = generateEnclosureProposals(pcbs);
-    const tower = proposals.find((p) => p.id === "tower")!;
-    const cylinder = proposals.find((p) => p.id === "cylinder")!;
+    const tower = buildEnclosureConfig(pcbs, "tower", "col", "snap");
 
     // Tower: front -> rotated upward (lid-cutout) + left on wall (wall-cutout) -> 2 cutouts for 2 ports
     expect(tower.placements[0].flipped).toBe(true);
     expect(tower.model.features.filter((f) => f.kind === "wall-cutout" || f.kind === "lid-cutout").length).toBe(2);
-
-    // Cylinder: left -> rotated upward (lid-cutout) + front on curved wall (wall-cutout) -> 2 cutouts for 2 ports
-    expect(cylinder.placements[0].flipped).toBe(true);
-    expect(cylinder.model.features.filter((f) => f.kind === "wall-cutout" || f.kind === "lid-cutout").length).toBe(2);
 
     // In Tower mode with 2 boards of different heights having top-facing ports, both align within <=1.5 mm of the lid with a bottom stop
     const pcbs2: PcbSpec[] = [
@@ -274,15 +251,14 @@ describe("PCB Layout & Enclosure Generator", () => {
       { id: "p2", name: "ESP32_LoRa", width: 52, depth: 30, height: 12, holeInset: 0 },
     ];
     for (const layout of ["col", "row", "stack"] as const) {
-      const proposals = generateEnclosureProposals(pcbs, layout);
-      for (const prop of proposals) {
-        if (prop.id === "tower" || prop.id === "cylinder") continue;
+      for (const lid of ["snap", "slide", "screws", "clamshell", "open"] as const) {
+        const prop = buildEnclosureConfig(pcbs, "box", layout, lid);
         const { width, depth, wallThickness } = prop.model;
         for (const pl of prop.placements) {
-          expect(pl.x, `${layout}/${prop.id}`).toBeGreaterThanOrEqual(wallThickness);
-          expect(pl.y, `${layout}/${prop.id}`).toBeGreaterThanOrEqual(wallThickness);
-          expect(pl.x + pl.width, `${layout}/${prop.id}`).toBeLessThanOrEqual(width - wallThickness + 1e-6);
-          expect(pl.y + pl.depth, `${layout}/${prop.id}`).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
+          expect(pl.x, `${layout}/${lid}`).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.y, `${layout}/${lid}`).toBeGreaterThanOrEqual(wallThickness);
+          expect(pl.x + pl.width, `${layout}/${lid}`).toBeLessThanOrEqual(width - wallThickness + 1e-6);
+          expect(pl.y + pl.depth, `${layout}/${lid}`).toBeLessThanOrEqual(depth - wallThickness + 1e-6);
         }
         const [a, b] = prop.placements;
         const separated3D =
@@ -292,7 +268,7 @@ describe("PCB Layout & Enclosure Generator", () => {
           b.y + b.depth <= a.y ||
           (a.z ?? 7) + 18 <= (b.z ?? 7) ||
           (b.z ?? 7) + 12 <= (a.z ?? 7);
-        expect(separated3D, `${layout}/${prop.id} sans collision 3D`).toBe(true);
+        expect(separated3D, `${layout}/${lid} 3D collision-free`).toBe(true);
       }
     }
   });
@@ -323,7 +299,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const screws = generateEnclosureProposals(pcbs, "col").find((p) => p.id === "screws")!;
+    const screws = buildEnclosureConfig(pcbs, "box", "col", "screws");
     const [pl1, pl2] = screws.placements;
     const { depth, wallThickness } = screws.model;
 

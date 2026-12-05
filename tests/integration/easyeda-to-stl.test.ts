@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module from "manifold-3d";
-import { parseEasyEdaJson, enclosureFromEasyEda } from "../../src/cad/easyeda";
+import { parseEasyEdaJson } from "../../src/cad/easyeda";
 import { buildEnclosure, buildLid, manifoldToBinaryStl, setManifold } from "../../src/cad/enclosure";
+import { buildEnclosureConfig } from "../../src/cad/pcbLayout";
 
 const MM_TO_EASY = 1 / 0.254;
 
@@ -31,7 +32,23 @@ describe("Integration: EasyEDA JSON -> 3D Enclosure + Lid -> STL Export", () => 
     };
 
     const pcb = parseEasyEdaJson(doc);
-    const proposal = enclosureFromEasyEda(pcb, { name: "ProjetTest" });
+    const proposal = buildEnclosureConfig(
+      [
+        {
+          id: "eda_1",
+          name: "ProjetTest",
+          width: pcb.width,
+          depth: pcb.depth,
+          height: 18,
+          holeInset: 0,
+          holes: pcb.holes,
+          ports: pcb.usbPorts,
+        },
+      ],
+      "box",
+      "col",
+      "screws",
+    );
     proposal.model.ventilation = "lid";
     proposal.model.mountingTabs = true;
 
