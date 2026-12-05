@@ -24,7 +24,16 @@ docker compose run --rm test
 
 # Run integration tests only
 docker compose run --rm test-integration
+
+# Check linting and formatting
+docker compose run --rm test npm run lint
+docker compose run --rm test npm run format:check
+
+# Apply formatting
+docker compose run --rm test npm run format
 ```
+
+GitHub Actions runs the audit, lint, formatting check, production build, and full test suite on every push and pull request.
 
 ## Architecture
 

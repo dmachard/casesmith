@@ -113,8 +113,12 @@ registerActions({
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   hidePlacementGuides: placement.hidePlacementGuides,
   refreshPcbPreviewGroup: () => sceneManager?.refreshPcbPreviewGroup(),
-  setOrbitEnabled: (enabled) => { controls.enabled = enabled; },
-  setCanvasCursor: (cursor) => { renderer.domElement.style.cursor = cursor; },
+  setOrbitEnabled: (enabled) => {
+    controls.enabled = enabled;
+  },
+  setCanvasCursor: (cursor) => {
+    renderer.domElement.style.cursor = cursor;
+  },
 });
 
 // --- Initialize UI Panels & Canvas Interactions ---
@@ -132,7 +136,11 @@ initViewportInteractions(viewport, {
 
 // --- EasyEDA / Photo Import Modal ---
 function nextUniquePcbId(prefix: string): string {
-  const res = nextUniqueId(prefix, state.doc.pcbs.map((p) => p.id), state.pcbSeq);
+  const res = nextUniqueId(
+    prefix,
+    state.doc.pcbs.map((p) => p.id),
+    state.pcbSeq,
+  );
   state.pcbSeq = res.nextSeq;
   return res.id;
 }
@@ -163,9 +171,10 @@ initImportModal({
 projectIo = initProjectIo({
   hasActiveEnclosure,
   getDefaultName: () => state.doc.pcbs[0]?.name || t("save.defaultName"),
-  setStatus: (text) => { status3d.textContent = text; },
-  buildProjectJson: () =>
-    serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources.entries())),
+  setStatus: (text) => {
+    status3d.textContent = text;
+  },
+  buildProjectJson: () => serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources.entries())),
   applyLoadedProject: async (data: ProjectFileData) => {
     state.doc = projectDataToConfig(data);
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);

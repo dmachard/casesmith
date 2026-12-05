@@ -1,5 +1,38 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../cad/pcbLayout";
-import { proposalsSection, layoutSection, formPillBtns, lidPillBtns, layoutColBtn, layoutRowBtn, layoutStackBtn, screwOptsEl, screwSizeBtns, screwCountBtns, wallThickBtns, lidThickBtns, cornerOptsRow, cornerStyleBtns, cornerSizeWrap, cornerSizeInput, lidThickSection, slideOptsEl, slideLockBtn, slideScrewSizeRow, ventPillBtns, reinforcedBtn, mountingTabsBtn, keyholeMountsBtn, gasketGrooveBtn, freeWidthRow, freeWidthLabel, freeDepthRow, boxWidthInput, boxDepthInput, boxHeightInput, resetBoxHeightBtn } from "./dom";
+import {
+  proposalsSection,
+  layoutSection,
+  formPillBtns,
+  lidPillBtns,
+  layoutColBtn,
+  layoutRowBtn,
+  layoutStackBtn,
+  screwOptsEl,
+  screwSizeBtns,
+  screwCountBtns,
+  wallThickBtns,
+  lidThickBtns,
+  cornerOptsRow,
+  cornerStyleBtns,
+  cornerSizeWrap,
+  cornerSizeInput,
+  lidThickSection,
+  slideOptsEl,
+  slideLockBtn,
+  slideScrewSizeRow,
+  ventPillBtns,
+  reinforcedBtn,
+  mountingTabsBtn,
+  keyholeMountsBtn,
+  gasketGrooveBtn,
+  freeWidthRow,
+  freeWidthLabel,
+  freeDepthRow,
+  boxWidthInput,
+  boxDepthInput,
+  boxHeightInput,
+  resetBoxHeightBtn,
+} from "./dom";
 import { hasActiveEnclosure, state } from "./state";
 import { type ScrewSize, type VentilationMode } from "../cad/enclosure";
 import { renderBoxElements } from "./elementsPanel";

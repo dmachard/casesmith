@@ -30,12 +30,7 @@ function isInsideAnyLowerPcb(x: number, y: number, z: number, placements: PcbPla
   return false;
 }
 
-function buildStandoffs(
-  placements: PcbPlacement[],
-  pcbs: PcbSpec[],
-  standoffH: number,
-  floor = 2
-): EnclosureFeature[] {
+function buildStandoffs(placements: PcbPlacement[], pcbs: PcbSpec[], standoffH: number, floor = 2): EnclosureFeature[] {
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   const features: EnclosureFeature[] = [];
   let idx = 1;
@@ -98,7 +93,7 @@ function buildUpperShelfLedges(
   depth: number,
   wall: number,
   floor: number,
-  standoffH: number
+  standoffH: number,
 ): WallShelfLedge[] {
   const ledges: WallShelfLedge[] = [];
   for (const pl of placements) {
@@ -126,7 +121,7 @@ function buildHolelessCradles(
   placements: PcbPlacement[],
   pcbs: PcbSpec[],
   floor: number,
-  standoffH: number
+  standoffH: number,
 ): PcbCornerCradle[] {
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   const cradles: PcbCornerCradle[] = [];
@@ -157,7 +152,7 @@ export function makeProposal(
     extraHeight: number;
     screws?: boolean;
     wallThickness?: number;
-  }
+  },
 ): EnclosureProposal {
   const wall = Math.max(1.2, opts.wallThickness ?? 2);
   const floor = wall;
@@ -191,7 +186,14 @@ export function makeProposal(
     const minY = wall + opts.marginY;
     maxCross = Math.max(0, ...pcbs.map((p) => (isRow ? p.depth : p.width)));
 
-    const fitsInEnvelope = (cx: number, cy: number, w: number, d: number, envMaxX: number, envMaxY: number): boolean => {
+    const fitsInEnvelope = (
+      cx: number,
+      cy: number,
+      w: number,
+      d: number,
+      envMaxX: number,
+      envMaxY: number,
+    ): boolean => {
       if (cx < minX || cy < minY || cx + w > envMaxX + 1e-6 || cy + d > envMaxY + 1e-6) return false;
       for (const p of placements) {
         const sep =
@@ -218,10 +220,7 @@ export function makeProposal(
         const envMaxY = isRow ? minY + maxCross : currentMainEnd;
         const candidates: { x: number; y: number }[] = [];
         for (const p of placements) {
-          candidates.push(
-            { x: p.x + p.width + opts.gap, y: p.y },
-            { x: p.x, y: p.y + p.depth + opts.gap }
-          );
+          candidates.push({ x: p.x + p.width + opts.gap, y: p.y }, { x: p.x, y: p.y + p.depth + opts.gap });
         }
         // Sort valid candidates to pack the existing bounding box as tightly as possible
         candidates.sort((a, b) => (isRow ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
@@ -280,18 +279,10 @@ export function makeProposal(
     const pos = byId.get(pl.pcbId)?.manualPos;
     if (!pos) continue;
     const others = placements.filter((o) => o !== pl);
-    const clamped = clampPcbPosition(
-      pos.x,
-      pos.y,
-      pl.width,
-      pl.depth,
-      width,
-      depth,
-      wall,
-      "rounded",
-      others,
-      { x: pl.x, y: pl.y }
-    );
+    const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, wall, "rounded", others, {
+      x: pl.x,
+      y: pl.y,
+    });
     pl.x = clamped.x;
     pl.y = clamped.y;
   }
@@ -313,7 +304,10 @@ export function makeProposal(
         (u.wall === "front" && pl.y <= wall + opts.marginY + 2) ||
         (u.wall === "back" && pl.y + pl.depth >= depth - wall - opts.marginY - 2);
       if (!touchesWall) continue;
-      const pos = u.wall === "front" || u.wall === "back" ? Math.round((pl.x + u.pos) * 10) / 10 : Math.round((pl.y + u.pos) * 10) / 10;
+      const pos =
+        u.wall === "front" || u.wall === "back"
+          ? Math.round((pl.x + u.pos) * 10) / 10
+          : Math.round((pl.y + u.pos) * 10) / 10;
       features.push({
         id: `port_${pl.pcbId}_${portIdx++}`,
         kind: "wall-cutout",
@@ -378,7 +372,7 @@ function isScrewSpotClear(
   model: EnclosureModel,
   placements: PcbPlacement[],
   chosen: [number, number][],
-  bossRadius: number
+  bossRadius: number,
 ): boolean {
   const minPcbDist = bossRadius + 2.2;
   for (const pl of placements) {
@@ -408,7 +402,7 @@ function isScrewSpotClear(
 export function findSmartScrewPositions(
   model: EnclosureModel,
   placements: PcbPlacement[],
-  targetCount: 2 | 4 | 6 = model.screwCount ?? 4
+  targetCount: 2 | 4 | 6 = model.screwCount ?? 4,
 ): [number, number][] {
   const spec = getScrewSpec(model.screwSize);
   const inset = model.wallThickness + spec.bossRadius - 0.4;
@@ -439,12 +433,20 @@ export function findSmartScrewPositions(
     const maxStep = Math.max(model.width, model.depth);
     for (let step = 3; step <= maxStep && !found; step += 3) {
       const cand1X = c.x + c.dx * step;
-      if (cand1X >= inset && cand1X <= maxX && isScrewSpotClear(cand1X, c.y, model, placements, chosen, spec.bossRadius)) {
+      if (
+        cand1X >= inset &&
+        cand1X <= maxX &&
+        isScrewSpotClear(cand1X, c.y, model, placements, chosen, spec.bossRadius)
+      ) {
         found = [Math.round(cand1X * 10) / 10, Math.round(c.y * 10) / 10];
         break;
       }
       const cand2Y = c.y + c.dy * step;
-      if (cand2Y >= inset && cand2Y <= maxY && isScrewSpotClear(c.x, cand2Y, model, placements, chosen, spec.bossRadius)) {
+      if (
+        cand2Y >= inset &&
+        cand2Y <= maxY &&
+        isScrewSpotClear(c.x, cand2Y, model, placements, chosen, spec.bossRadius)
+      ) {
         found = [Math.round(c.x * 10) / 10, Math.round(cand2Y * 10) / 10];
         break;
       }
@@ -469,9 +471,7 @@ export function findSmartScrewPositions(
       for (const [cx, cy] of candidates) {
         if (!isScrewSpotClear(cx, cy, model, placements, chosen, spec.bossRadius)) continue;
         const minD =
-          chosen.length === 0
-            ? Infinity
-            : Math.min(...chosen.map(([ox, oy]) => Math.hypot(cx - ox, cy - oy)));
+          chosen.length === 0 ? Infinity : Math.min(...chosen.map(([ox, oy]) => Math.hypot(cx - ox, cy - oy)));
         if (minD > bestDist) {
           bestDist = minD;
           best = [cx, cy];
@@ -494,7 +494,7 @@ export function adjustLayoutForLidClosure(
   model: EnclosureModel,
   placements: PcbPlacement[],
   target: LidClosure,
-  prevPad: BoxPadding | null = null
+  prevPad: BoxPadding | null = null,
 ): { model: EnclosureModel; placements: PcbPlacement[]; appliedPad: BoxPadding | null } {
   if (target === "screws") {
     const targetCount = model.screwCount ?? 4;
@@ -514,9 +514,7 @@ export function adjustLayoutForLidClosure(
     }
 
     // 2. Otherwise, expand only portless walls first to keep ports flush (1 mm)
-    const usedWalls = new Set<WallSide>(
-      model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall)
-    );
+    const usedWalls = new Set<WallSide>(model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall));
     const minX = Math.min(...placements.map((p) => p.x));
     const minY = Math.min(...placements.map((p) => p.y));
     const maxX = Math.max(...placements.map((p) => p.x + p.width));
@@ -575,7 +573,7 @@ export function adjustLayoutForLidClosure(
       -prevPad.left,
       -prevPad.front,
       -(prevPad.left + prevPad.right),
-      -(prevPad.front + prevPad.back)
+      -(prevPad.front + prevPad.back),
     );
     return {
       model: { ...shifted.model, lidClosure: target, screwPositions: undefined },

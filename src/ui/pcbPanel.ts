@@ -1,5 +1,13 @@
 import { state } from "./state";
-import { placeBarEl, placeRotateBtn, placeBarLabelEl, tabCountCircuits, pcbListEl, pcbInspectorSection, pcbInspectorEl } from "./dom";
+import {
+  placeBarEl,
+  placeRotateBtn,
+  placeBarLabelEl,
+  tabCountCircuits,
+  pcbListEl,
+  pcbInspectorSection,
+  pcbInspectorEl,
+} from "./dom";
 import { attachRowHoverActions } from "./sceneHelpers";
 import { rotatePcbSpec90, flipPcbSpecX } from "../cad/pcbLayout";
 import { actions } from "./actions";
@@ -101,7 +109,13 @@ export function renderPcbList() {
     const canMovePcb = state.doc.boxForm !== "tower";
     attachRowHoverActions(row, [
       ...(canMovePcb
-        ? [{ icon: "✥", title: t("circuits.move3d"), onClick: () => setMovingPcb(state.movingPcbId === pcb.id ? null : pcb.id) }]
+        ? [
+            {
+              icon: "✥",
+              title: t("circuits.move3d"),
+              onClick: () => setMovingPcb(state.movingPcbId === pcb.id ? null : pcb.id),
+            },
+          ]
         : []),
       {
         icon: "✎",
@@ -155,8 +169,12 @@ export function renderPcbList() {
   };
   nameInput.addEventListener("blur", commitName);
   nameInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { nameInput.blur(); }
-    else if (e.key === "Escape") { nameInput.value = selected.name; nameInput.blur(); }
+    if (e.key === "Enter") {
+      nameInput.blur();
+    } else if (e.key === "Escape") {
+      nameInput.value = selected.name;
+      nameInput.blur();
+    }
   });
   pcbInspectorEl.appendChild(nameInput);
 
@@ -190,9 +208,7 @@ export function renderPcbList() {
   moveBtn.style.padding = "6px 8px";
   moveBtn.style.fontSize = "11.5px";
   moveBtn.disabled = !canMove;
-  moveBtn.title = canMove
-    ? t("circuits.moveTooltipOk")
-    : t("circuits.moveTooltipDisabled");
+  moveBtn.title = canMove ? t("circuits.moveTooltipOk") : t("circuits.moveTooltipDisabled");
   moveBtn.textContent = isMoving ? t("circuits.moveDone") : t("circuits.moveBtn");
   moveBtn.addEventListener("click", () => {
     setMovingPcb(isMoving ? null : selected.id);
@@ -233,7 +249,10 @@ export function rotateMovingPcb() {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   let draggedPos: { x: number; y: number } | null = null;
   if (state.pcbDrag && state.pcbDrag.pcbId === id) {
-    draggedPos = { x: r1(state.pcbDrag.startPlX + state.pcbDrag.curDx), y: r1(state.pcbDrag.startPlY + state.pcbDrag.curDy) };
+    draggedPos = {
+      x: r1(state.pcbDrag.startPlX + state.pcbDrag.curDx),
+      y: r1(state.pcbDrag.startPlY + state.pcbDrag.curDy),
+    };
     state.pcbDrag = null;
     actions.setOrbitEnabled(true);
     actions.setCanvasCursor("grab");

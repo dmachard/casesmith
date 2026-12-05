@@ -64,7 +64,7 @@ export function makeProfile2D(
   d: number,
   r: number,
   shape: ProfileShape = "rounded",
-  _angleDeg = 0
+  _angleDeg = 0,
 ): CrossSection {
   const { CrossSection } = getApi();
   if (shape === "cylinder") {
@@ -116,7 +116,7 @@ export function extrudeProfileRing(
   z0: number,
   height: number,
   shape: ProfileShape = "rounded",
-  angleDeg = 0
+  angleDeg = 0,
 ): Manifold {
   const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg);
   const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg);
@@ -174,7 +174,7 @@ export function makeWallCutoutSolid(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" }>,
   width: number,
   depth: number,
-  wallT: number
+  wallT: number,
 ): Manifold {
   const { CrossSection } = getApi();
   const cutDepth = wallT + 2;
@@ -214,7 +214,7 @@ export function makeWallCutoutSolid(
 export function makeTextCutters(
   f: Extract<EnclosureFeature, { kind: "text" }>,
   model: EnclosureModel,
-  opts?: { lidThickness?: number; mirrorLidY?: boolean }
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
 ): Manifold[] {
   const { CrossSection } = getApi();
   const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center");
@@ -354,12 +354,22 @@ export function manifoldToMeshData(solid: Manifold): {
     const i0 = tv[t * 3] * numProp;
     const i1 = tv[t * 3 + 1] * numProp;
     const i2 = tv[t * 3 + 2] * numProp;
-    const ax = vp[i0], ay = vp[i0 + 1], az = vp[i0 + 2];
-    const bx = vp[i1], by = vp[i1 + 1], bz = vp[i1 + 2];
-    const cx = vp[i2], cy = vp[i2 + 1], cz = vp[i2 + 2];
+    const ax = vp[i0],
+      ay = vp[i0 + 1],
+      az = vp[i0 + 2];
+    const bx = vp[i1],
+      by = vp[i1 + 1],
+      bz = vp[i1 + 2];
+    const cx = vp[i2],
+      cy = vp[i2 + 1],
+      cz = vp[i2 + 2];
 
-    const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
-    const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+    const e1x = bx - ax,
+      e1y = by - ay,
+      e1z = bz - az;
+    const e2x = cx - ax,
+      e2y = cy - ay,
+      e2z = cz - az;
     let nx = e1y * e2z - e1z * e2y;
     let ny = e1z * e2x - e1x * e2z;
     let nz = e1x * e2y - e1y * e2x;
@@ -369,9 +379,15 @@ export function manifoldToMeshData(solid: Manifold): {
     nz /= nLen;
 
     const base = t * 9;
-    vertices[base] = ax; vertices[base + 1] = ay; vertices[base + 2] = az;
-    vertices[base + 3] = bx; vertices[base + 4] = by; vertices[base + 5] = bz;
-    vertices[base + 6] = cx; vertices[base + 7] = cy; vertices[base + 8] = cz;
+    vertices[base] = ax;
+    vertices[base + 1] = ay;
+    vertices[base + 2] = az;
+    vertices[base + 3] = bx;
+    vertices[base + 4] = by;
+    vertices[base + 5] = bz;
+    vertices[base + 6] = cx;
+    vertices[base + 7] = cy;
+    vertices[base + 8] = cz;
     for (let k = 0; k < 3; k++) {
       normals[base + k * 3] = nx;
       normals[base + k * 3 + 1] = ny;
@@ -402,14 +418,24 @@ export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
     const i0 = tv[t * 3] * numProp;
     const i1 = tv[t * 3 + 1] * numProp;
     const i2 = tv[t * 3 + 2] * numProp;
-    const ax = vp[i0], ay = vp[i0 + 1], az = vp[i0 + 2];
-    const bx = vp[i1], by = vp[i1 + 1], bz = vp[i1 + 2];
-    const cx = vp[i2], cy = vp[i2 + 1], cz = vp[i2 + 2];
-    const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
-    const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
-    let nx = e1y * e2z - e1z * e2y;
-    let ny = e1z * e2x - e1x * e2z;
-    let nz = e1x * e2y - e1y * e2x;
+    const ax = vp[i0],
+      ay = vp[i0 + 1],
+      az = vp[i0 + 2];
+    const bx = vp[i1],
+      by = vp[i1 + 1],
+      bz = vp[i1 + 2];
+    const cx = vp[i2],
+      cy = vp[i2 + 1],
+      cz = vp[i2 + 2];
+    const e1x = bx - ax,
+      e1y = by - ay,
+      e1z = bz - az;
+    const e2x = cx - ax,
+      e2y = cy - ay,
+      e2z = cz - az;
+    const nx = e1y * e2z - e1z * e2y;
+    const ny = e1z * e2x - e1x * e2z;
+    const nz = e1x * e2y - e1y * e2x;
     const nLen = Math.hypot(nx, ny, nz) || 1;
     view.setFloat32(off, nx / nLen, true);
     view.setFloat32(off + 4, ny / nLen, true);

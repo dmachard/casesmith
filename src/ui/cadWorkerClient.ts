@@ -100,7 +100,12 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
     const reqId = ++seq;
     latestBuildId = reqId;
     inFlightBuildId = reqId;
-    w.postMessage({ type: "build", reqId, model: next.model, lidThickness: next.lidThickness } satisfies CadWorkerRequest);
+    w.postMessage({
+      type: "build",
+      reqId,
+      model: next.model,
+      lidThickness: next.lidThickness,
+    } satisfies CadWorkerRequest);
   }
 
   function warmUp() {

@@ -18,7 +18,7 @@ export const formPillBtns = Array.from(document.querySelectorAll<HTMLButtonEleme
 export const lidPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#lid-pills [data-lid]"));
 export const screwOptsEl = document.getElementById("screw-opts")!;
 export const screwSizeBtns = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("#screw-size-pills .seg-btn, #slide-screw-size-pills .seg-btn")
+  document.querySelectorAll<HTMLButtonElement>("#screw-size-pills .seg-btn, #slide-screw-size-pills .seg-btn"),
 );
 export const screwCountBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#screw-count-pills .seg-btn"));
 export const slideOptsEl = document.getElementById("slide-opts")!;
@@ -76,7 +76,9 @@ export const placeCustomRectBtn = document.getElementById("place-custom-rect") a
 export const customTextBtn = document.getElementById("custom-text-btn") as HTMLButtonElement;
 export const customTextRow = document.getElementById("custom-text-row")!;
 export const customTextInput = document.getElementById("custom-text-input") as HTMLTextAreaElement;
-export const customTextAlignBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#custom-text-align .seg-btn"));
+export const customTextAlignBtns = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("#custom-text-align .seg-btn"),
+);
 export const customTextSize = document.getElementById("custom-text-size") as HTMLInputElement;
 export const placeCustomTextBtn = document.getElementById("place-custom-text") as HTMLButtonElement;
 export const placeHintEl = document.getElementById("place-hint")!;

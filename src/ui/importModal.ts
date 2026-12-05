@@ -101,9 +101,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     photoTool = tool;
     for (const b of photoToolBtns) b.classList.toggle("selected", b.dataset.tool === tool);
     photoHintEl.textContent =
-      tool === "crop"
-        ? t("import.cropHint")
-        : t("import.holeHint", { count: photoHoles.length });
+      tool === "crop" ? t("import.cropHint") : t("import.holeHint", { count: photoHoles.length });
   };
 
   const drawPhotoCanvas = () => {
@@ -400,15 +398,13 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
         return;
       }
 
-      const parsedJson = pendingJsonFile
-        ? parseEasyEdaJson(JSON.parse(await pendingJsonFile.text()) as unknown)
-        : null;
+      const parsedJson = pendingJsonFile ? parseEasyEdaJson(JSON.parse(await pendingJsonFile.text()) as unknown) : null;
 
       let pcb3d: ImportedPcb3d | null = null;
       if (pendingObjFile) {
         pcb3d = await parseAndBuildPcb3d(
           pendingObjFile,
-          parsedJson ? { minX: parsedJson.originMinX, maxY: parsedJson.originMaxY } : undefined
+          parsedJson ? { minX: parsedJson.originMinX, maxY: parsedJson.originMaxY } : undefined,
         );
       }
 

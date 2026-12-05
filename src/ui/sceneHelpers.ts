@@ -8,7 +8,13 @@ import type { SavedPcb3dSource } from "../cad/project";
 import type { I18nKey } from "./i18n";
 
 /** Common connector and hardware cutout presets (dimensions in mm, including clearance). */
-export const CUTOUT_PRESETS: { labelKey: I18nKey; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }[] = [
+export const CUTOUT_PRESETS: {
+  labelKey: I18nKey;
+  label: string;
+  width: number;
+  height: number;
+  shape: "round" | "rect" | "slot";
+}[] = [
   { labelKey: "preset.usbc", label: "USB-C", width: 11.5, height: 5.2, shape: "slot" },
   { labelKey: "preset.microusb", label: "Micro-USB", width: 9.5, height: 4.5, shape: "slot" },
   { labelKey: "preset.usba", label: "USB-A", width: 14.5, height: 7.0, shape: "rect" },
@@ -17,13 +23,13 @@ export const CUTOUT_PRESETS: { labelKey: I18nKey; label: string; width: number; 
   { labelKey: "preset.led5", label: "5 mm LED", width: 5.2, height: 5.2, shape: "round" },
   { labelKey: "preset.btn12", label: "12 mm Button", width: 12.2, height: 12.2, shape: "round" },
   { labelKey: "preset.switch", label: "Toggle Switch", width: 13.2, height: 8.8, shape: "rect" },
-  { labelKey: "preset.oled096", label: "0.96\" OLED", width: 26.0, height: 14.5, shape: "rect" },
+  { labelKey: "preset.oled096", label: '0.96" OLED', width: 26.0, height: 14.5, shape: "rect" },
   { labelKey: "preset.rj45", label: "RJ45 Ethernet", width: 16.5, height: 14.0, shape: "rect" },
 ];
 
 export function attachRowHoverActions(
   row: HTMLElement,
-  actions: { icon: string; title: string; del?: boolean; onClick: () => void }[]
+  actions: { icon: string; title: string; del?: boolean; onClick: () => void }[],
 ): void {
   if (actions.length === 0) return;
   const bar = document.createElement("div");
@@ -56,15 +62,13 @@ export function downloadBlob(blob: Blob, filename: string): void {
 export function meshDataToThreeGroup(
   meshData: { vertices: ArrayLike<number>; normals: ArrayLike<number>; triangles: number[] | Uint32Array },
   color: number,
-  opacity = 1
+  opacity = 1,
 ): THREE.Group {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute("position", new THREE.Float32BufferAttribute(meshData.vertices, 3));
   geom.setAttribute("normal", new THREE.Float32BufferAttribute(meshData.normals, 3));
   geom.setIndex(
-    Array.isArray(meshData.triangles)
-      ? meshData.triangles
-      : new THREE.Uint32BufferAttribute(meshData.triangles, 1)
+    Array.isArray(meshData.triangles) ? meshData.triangles : new THREE.Uint32BufferAttribute(meshData.triangles, 1),
   );
 
   const g = new THREE.Group();
@@ -76,7 +80,7 @@ export function meshDataToThreeGroup(
       roughness: 0.56,
       transparent: opacity < 1,
       opacity,
-    })
+    }),
   );
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -84,8 +88,8 @@ export function meshDataToThreeGroup(
   g.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(geom, 28),
-      new THREE.LineBasicMaterial({ color: 0x090c10, transparent: true, opacity: 0.25 })
-    )
+      new THREE.LineBasicMaterial({ color: 0x090c10, transparent: true, opacity: 0.25 }),
+    ),
   );
   return g;
 }
@@ -100,7 +104,7 @@ export function makePhotoPcbGroup(
   origD: number,
   rotDeg: number,
   pcbMat: THREE.Material,
-  edgeMat: THREE.LineBasicMaterial
+  edgeMat: THREE.LineBasicMaterial,
 ): THREE.Group {
   const g = new THREE.Group();
   const pcbThick = 1.6;
@@ -172,7 +176,7 @@ export function buildPcb3dFromText(
   objText: string,
   mtlText: string | undefined,
   boardName: string,
-  jsonOrigin?: { minX: number; maxY: number }
+  jsonOrigin?: { minX: number; maxY: number },
 ): { group: THREE.Group; info: ObjBoundsInfo; name: string; alignedToJson: boolean; source: SavedPcb3dSource } {
   const info = analyzeEasyEdaObj(objText);
   const objLoader = new OBJLoader();
@@ -232,8 +236,14 @@ export function buildPcb3dFromText(
 
 export async function parseAndBuildPcb3d(
   file: File,
-  jsonOrigin?: { minX: number; maxY: number }
-): Promise<{ group: THREE.Group; info: ObjBoundsInfo; name: string; alignedToJson: boolean; source: SavedPcb3dSource }> {
+  jsonOrigin?: { minX: number; maxY: number },
+): Promise<{
+  group: THREE.Group;
+  info: ObjBoundsInfo;
+  name: string;
+  alignedToJson: boolean;
+  source: SavedPcb3dSource;
+}> {
   let objText: string;
   let mtlText: string | undefined;
   let boardName = file.name.replace(/\.(zip|obj)$/i, "");

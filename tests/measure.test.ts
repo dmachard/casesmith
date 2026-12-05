@@ -16,22 +16,12 @@ describe("3D Measurement & Real-Time Dimensions", () => {
   it("computes distances to the 2 nearest edges and detects centering on the lid", () => {
     const box = { width: 100, depth: 50, height: 30 };
 
-    const centered = computeEdgeDistances(
-      { x: 50.2, y: 24.8, z: 30 },
-      { x: 0, y: 0, z: 1 },
-      true,
-      box
-    );
+    const centered = computeEdgeDistances({ x: 50.2, y: 24.8, z: 30 }, { x: 0, y: 0, z: 1 }, true, box);
     expect(centered.plane).toBe("lid");
     expect(centered.axis1.centered).toBe(true);
     expect(centered.axis2.centered).toBe(true);
 
-    const offCenter = computeEdgeDistances(
-      { x: 12, y: 40, z: 30 },
-      { x: 0, y: 0, z: 1 },
-      true,
-      box
-    );
+    const offCenter = computeEdgeDistances({ x: 12, y: 40, z: 30 }, { x: 0, y: 0, z: 1 }, true, box);
     expect(offCenter.axis1.dist).toBe(12);
     expect(offCenter.axis1.edgeCoord).toBe(0);
     expect(offCenter.axis2.dist).toBe(10);
@@ -41,12 +31,7 @@ describe("3D Measurement & Real-Time Dimensions", () => {
 
   it("computes edge distances on a side wall", () => {
     const box = { width: 100, depth: 50, height: 30 };
-    const hit = computeEdgeDistances(
-      { x: 100, y: 15, z: 22 },
-      { x: 1, y: 0, z: 0 },
-      false,
-      box
-    );
+    const hit = computeEdgeDistances({ x: 100, y: 15, z: 22 }, { x: 1, y: 0, z: 0 }, false, box);
     expect(hit.plane).toBe("lr");
     expect(hit.axis1.dist).toBe(15);
     expect(hit.axis2.dist).toBe(8);

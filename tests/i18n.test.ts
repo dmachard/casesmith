@@ -41,9 +41,7 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(t("status.error3d", { msg: "boom" })).toContain("boom");
     setLang("en");
     expect(t("status.error3d", { msg: "boom" })).toContain("boom");
-    expect(t("status.error3d", { msg: "boom" })).not.toBe(
-      I18N_DICT.fr["status.error3d"].replace("{msg}", "boom")
-    );
+    expect(t("status.error3d", { msg: "boom" })).not.toBe(I18N_DICT.fr["status.error3d"].replace("{msg}", "boom"));
   });
 
   it("keeps EN and FR dictionaries strictly in sync with non-empty values", () => {
@@ -110,9 +108,7 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(html).toMatch(/<html\s+lang="en">/);
     expect(html).toContain('id="lang-pills"');
 
-    const keys = [
-      ...html.matchAll(/data-i18n(?:-title|-placeholder)?="([^"]+)"/g),
-    ].map((m) => m[1]);
+    const keys = [...html.matchAll(/data-i18n(?:-title|-placeholder)?="([^"]+)"/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(50);
     for (const k of keys) {
       expect(k in I18N_DICT.en, `missing i18n key in index.html: ${k}`).toBe(true);
@@ -132,7 +128,7 @@ describe("UI Internationalization (EN default / FR)", () => {
     const badJsonErr = catchErr(() => parseProject("not-json"));
     const schematicErr = catchErr(() => parseEasyEdaJson({ head: { docType: "1" }, shape: [] }));
     const photoDimsErr = catchErr(() =>
-      buildPcbFromPhoto({ id: "p1", name: "B", width: 2, depth: 2, height: 1, holes: [], photoDataUrl: "data:," })
+      buildPcbFromPhoto({ id: "p1", name: "B", width: 2, depth: 2, height: 1, holes: [], photoDataUrl: "data:," }),
     );
 
     setLang("en");
@@ -180,17 +176,26 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(enScrew.faceLabel).toBe("Lid");
 
     expect(
-      localizeFeatureFace({ id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 }, "Droite")
+      localizeFeatureFace(
+        { id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 },
+        "Droite",
+      ),
     ).toBe("Right");
     expect(
-      localizeFeatureFace({ id: "t1", kind: "text", face: "lid", text: "OK", u: 10, v: 10, fontSize: 6, depth: 0.6 }, "Couvercle")
+      localizeFeatureFace(
+        { id: "t1", kind: "text", face: "lid", text: "OK", u: 10, v: 10, fontSize: 6, depth: 0.6 },
+        "Couvercle",
+      ),
     ).toBe("Lid");
 
     setLang("fr");
     expect(localizeAutoElement(vents[0]).label).toBe("Aération paroi");
     expect(localizeAutoElement(vents[0]).sizeText).toMatch(/fentes$/);
     expect(
-      localizeFeatureFace({ id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 }, "Right")
+      localizeFeatureFace(
+        { id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 },
+        "Right",
+      ),
     ).toBe("Droite");
   });
 

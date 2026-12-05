@@ -187,9 +187,7 @@ export function hasLid(model: EnclosureModel): boolean {
 }
 
 export function getSlideEntryWall(model: EnclosureModel): WallSide {
-  const used = new Set(
-    model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall)
-  );
+  const used = new Set(model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall));
   for (const w of ["right", "back", "left", "front"] as WallSide[]) {
     if (!used.has(w)) return w;
   }
@@ -354,7 +352,7 @@ export function featureFromSurfaceHit(
   hit: SurfaceHit,
   model: EnclosureModel,
   height: number = width,
-  shape: "round" | "rect" | "slot" = "round"
+  shape: "round" | "rect" | "slot" = "round",
 ): { feature: EnclosureFeature; faceLabel: string } {
   const halfW = width / 2;
   const halfH = height / 2;
@@ -397,7 +395,7 @@ export function textFeatureFromSurfaceHit(
   hit: SurfaceHit,
   model: EnclosureModel,
   rotation = 0,
-  align: TextAlign = "center"
+  align: TextAlign = "center",
 ): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
   const measured = measureStrokeText(text, fontSize);
   const quarterTurn = Math.abs(rotation) % 180 === 90;

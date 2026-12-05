@@ -28,9 +28,7 @@ describe("PCB Layout & Enclosure Generator", () => {
   }, 30_000);
 
   it("proposes fitted enclosures for 1 PCB with 4 corner standoffs", () => {
-    const pcbs: PcbSpec[] = [
-      { id: "esp", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 },
-    ];
+    const pcbs: PcbSpec[] = [{ id: "esp", name: "ESP32", width: 52, depth: 28, height: 12, holeInset: 3 }];
     const proposals = generateEnclosureProposals(pcbs);
     expect(proposals.length).toBeGreaterThanOrEqual(2);
 
@@ -76,11 +74,7 @@ describe("PCB Layout & Enclosure Generator", () => {
       // No 2D overlap between the 2 PCBs (except in tower/cylinder mode where they are stacked vertically)
       if (prop.id !== "tower" && prop.id !== "cylinder") {
         const [a, b] = prop.placements;
-        const separated =
-          a.x + a.width <= b.x ||
-          b.x + b.width <= a.x ||
-          a.y + a.depth <= b.y ||
-          b.y + b.depth <= a.y;
+        const separated = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.depth <= b.y || b.y + b.depth <= a.y;
         expect(separated).toBe(true);
       }
 
@@ -104,7 +98,9 @@ describe("PCB Layout & Enclosure Generator", () => {
           { x: 4, y: 4, diameter: 3.2 },
           { x: 86, y: 36, diameter: 3.2 },
         ],
-        ports: [{ wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+        ports: [
+          { wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        ],
       },
       {
         id: "eda2",
@@ -143,7 +139,9 @@ describe("PCB Layout & Enclosure Generator", () => {
         height: 18,
         holeInset: 0,
         holes: [{ x: 4, y: 4, diameter: 3.2 }],
-        ports: [{ wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+        ports: [
+          { wall: "left", pos: 12, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        ],
       },
     ];
     const compact = generateEnclosureProposals(pcbs)[0];
@@ -252,7 +250,9 @@ describe("PCB Layout & Enclosure Generator", () => {
         depth: 34.6,
         height: 12,
         holeInset: 0,
-        ports: [{ wall: "back", pos: 27, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+        ports: [
+          { wall: "back", pos: 27, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        ],
       },
     ];
     const tower2 = buildEnclosureConfig(pcbs2, "tower", "col", "snap");
@@ -501,11 +501,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         for (let j = i + 1; j < cfg5.placements.length; j++) {
           const a = cfg5.placements[i];
           const b = cfg5.placements[j];
-          const sep =
-            a.x + a.width <= b.x ||
-            b.x + b.width <= a.x ||
-            a.y + a.depth <= b.y ||
-            b.y + b.depth <= a.y;
+          const sep = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.depth <= b.y || b.y + b.depth <= a.y;
           expect(sep, `${layout} ${a.pcbId}/${b.pcbId}`).toBe(true);
         }
       }
@@ -550,7 +546,7 @@ describe("PCB Layout & Enclosure Generator", () => {
 
     // The blue PCB standoff follows its manual position
     const blueStandoff = before.model.features.find(
-      (f) => f.kind === "standoff" && Math.abs(f.x - 63) < 0.2 && Math.abs(f.y - 48.5) < 0.2
+      (f) => f.kind === "standoff" && Math.abs(f.x - 63) < 0.2 && Math.abs(f.y - 48.5) < 0.2,
     );
     expect(blueStandoff).toBeDefined();
 
@@ -672,13 +668,20 @@ describe("PCB Layout & Enclosure Generator", () => {
   });
 
   it("builds a valid freeform enclosure with no PCB (dimensions, forms, lid, and 3D geometry)", () => {
-    const rect = buildEnclosureConfig([], "box", "col", "screws", { size: "M3", count: 4 }, {
-      customWidth: 110,
-      customDepth: 75,
-      customHeight: 40,
-      wall: 2.5,
-      lid: 2.4,
-    });
+    const rect = buildEnclosureConfig(
+      [],
+      "box",
+      "col",
+      "screws",
+      { size: "M3", count: 4 },
+      {
+        customWidth: 110,
+        customDepth: 75,
+        customHeight: 40,
+        wall: 2.5,
+        lid: 2.4,
+      },
+    );
     expect(rect.placements).toHaveLength(0);
     expect(rect.model.width).toBe(110);
     expect(rect.model.depth).toBe(75);

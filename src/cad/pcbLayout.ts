@@ -39,30 +39,20 @@ export {
   type PcbSpec,
 };
 
-export function generateEnclosureProposals(
-  pcbs: PcbSpec[],
-  layout: MultiLayout = "col"
-): EnclosureProposal[] {
+export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout = "col"): EnclosureProposal[] {
   if (pcbs.length === 0) return [];
   const hasRealPorts = pcbs.some((p) => p.ports && p.ports.length > 0);
   const tightMargin = hasRealPorts ? 1 : 3;
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
 
-  const base = makeProposal(
-    "snap",
-    "Emboîté",
-    "Compact, zéro vis, prises au ras",
-    pcbs,
-    effectiveLayout,
-    {
-      marginX: tightMargin,
-      marginY: tightMargin,
-      gap: 4,
-      extraWiringX: 0,
-      extraHeight: 0,
-      screws: false,
-    }
-  );
+  const base = makeProposal("snap", "Emboîté", "Compact, zéro vis, prises au ras", pcbs, effectiveLayout, {
+    marginX: tightMargin,
+    marginY: tightMargin,
+    gap: 4,
+    extraWiringX: 0,
+    extraHeight: 0,
+    screws: false,
+  });
 
   const slide: EnclosureProposal = {
     id: "slide",
@@ -88,7 +78,7 @@ export function generateEnclosureProposals(
     structuredClone(screwBase.model),
     structuredClone(screwBase.placements),
     "screws",
-    null
+    null,
   );
   const screws: EnclosureProposal = {
     id: "screws",
@@ -151,9 +141,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
     }
   }
   const height =
-    opts.customHeight && opts.customHeight > 0
-      ? Math.max(12, Math.round(opts.customHeight * 10) / 10)
-      : p.model.height;
+    opts.customHeight && opts.customHeight > 0 ? Math.max(12, Math.round(opts.customHeight * 10) / 10) : p.model.height;
   return {
     ...p,
     model: {
@@ -177,7 +165,7 @@ function buildFreeBoxConfig(
   form: BoxForm,
   lid: LidStyle,
   screwOpts: { size: ScrewSize; count: 2 | 4 | 6 } | undefined,
-  opts: ResolvedConfigOpts
+  opts: ResolvedConfigOpts,
 ): EnclosureProposal {
   const isRound = form === "round";
   const width = Math.max(20, Math.round((opts.customWidth ?? 80) * 10) / 10);
@@ -186,7 +174,9 @@ function buildFreeBoxConfig(
   const height = Math.max(12, Math.round((opts.customHeight ?? 35) * 10) / 10);
   const effLid: LidStyle =
     form === "console"
-      ? lid === "open" ? "open" : "snap"
+      ? lid === "open"
+        ? "open"
+        : "snap"
       : isRound && (lid === "slide" || lid === "clamshell")
         ? "snap"
         : form === "tower" && lid === "clamshell"
@@ -219,7 +209,7 @@ function buildFreeBoxConfig(
       placements: [],
       model: freeModel,
     },
-    opts
+    opts,
   );
 }
 
@@ -228,7 +218,7 @@ function buildTowerConfig(
   layout: MultiLayout,
   lid: LidStyle,
   screwOpts: { size: ScrewSize; count: 2 | 4 | 6 } | undefined,
-  opts: ResolvedConfigOpts
+  opts: ResolvedConfigOpts,
 ): EnclosureProposal {
   const tower = buildTowerProposal(pcbs, layout, opts.wallT);
   if (lid === "open") {
@@ -243,11 +233,11 @@ function buildTowerConfig(
           ...tower.model,
           height: tower.model.height + Math.ceil(opts.lidT + 1.6),
           lidClosure: "slide",
-          screwSize: opts.slideLockScrew ? screwOpts?.size ?? "M3" : undefined,
+          screwSize: opts.slideLockScrew ? (screwOpts?.size ?? "M3") : undefined,
           slideLockScrew: opts.slideLockScrew || undefined,
         },
       },
-      opts
+      opts,
     );
   }
   if (lid === "screws") {
@@ -286,7 +276,7 @@ function buildTowerConfig(
         placements: shiftedPlacements,
         model: shiftedModel,
       },
-      opts
+      opts,
     );
   }
   return applyEnclosureModifiers(tower, opts);
@@ -297,7 +287,7 @@ function buildScrewsBoxConfig(
   effectiveLayout: MultiLayout,
   tightMargin: number,
   screwOpts: { size: ScrewSize; count: 2 | 4 | 6 } | undefined,
-  wallT: number
+  wallT: number,
 ): EnclosureProposal {
   const size = screwOpts?.size ?? "M3";
   const count = screwOpts?.count ?? 4;
@@ -316,7 +306,7 @@ function buildScrewsBoxConfig(
     { ...structuredClone(base.model), screwSize: size, screwCount: count },
     structuredClone(base.placements),
     "screws",
-    null
+    null,
   );
   return {
     id: "screws",
@@ -331,13 +321,13 @@ function applySlideClosure(
   base: EnclosureProposal,
   lidT: number,
   slideLockScrew: boolean,
-  screwSize: ScrewSize | undefined
+  screwSize: ScrewSize | undefined,
 ): EnclosureProposal {
   let slideModel: EnclosureModel = {
     ...base.model,
     height: base.model.height + Math.ceil(lidT + 0.6),
     lidClosure: "slide",
-    screwSize: slideLockScrew ? screwSize ?? "M3" : undefined,
+    screwSize: slideLockScrew ? (screwSize ?? "M3") : undefined,
     slideLockScrew: slideLockScrew || undefined,
   };
   let slidePlacements = base.placements;
@@ -346,7 +336,8 @@ function applySlideClosure(
     const [sx, sy] = getSlideLockScrewPos(slideModel);
     const rClear = spec.bossRadius + 0.8;
     const hitsPcb = slidePlacements.some(
-      (pl) => sx + rClear > pl.x && sx - rClear < pl.x + pl.width && sy + rClear > pl.y && sy - rClear < pl.y + pl.depth
+      (pl) =>
+        sx + rClear > pl.x && sx - rClear < pl.x + pl.width && sy + rClear > pl.y && sy - rClear < pl.y + pl.depth,
     );
     if (hitsPcb) {
       const entry = getSlideEntryWall(slideModel);
@@ -388,7 +379,7 @@ export function buildEnclosureConfig(
     customHeight?: number;
     keyholeMounts?: boolean;
     gasketGroove?: boolean;
-  }
+  },
 ): EnclosureProposal {
   const gasketGroove = Boolean(thicknessOpts?.gasketGroove) && form !== "console";
   const opts: ResolvedConfigOpts = {
@@ -406,7 +397,8 @@ export function buildEnclosureConfig(
   };
 
   if (pcbs.length === 0) return buildFreeBoxConfig(form, lid, screwOpts, opts);
-  if (form === "round") return applyEnclosureModifiers(buildRoundFlatProposal(pcbs, layout, lid, screwOpts, opts.wallT), opts);
+  if (form === "round")
+    return applyEnclosureModifiers(buildRoundFlatProposal(pcbs, layout, lid, screwOpts, opts.wallT), opts);
 
   if (form === "console") {
     const consoleLid: LidStyle = lid === "open" ? "open" : "snap";
@@ -424,7 +416,14 @@ export function buildEnclosureConfig(
     let dinPlacements = rectCfg.placements;
     if (dinModel.depth < minDinD) {
       const extraD = minDinD - dinModel.depth;
-      const shifted = shiftModelAndPlacements(dinModel, dinPlacements, 0, Math.round((extraD / 2) * 10) / 10, 0, extraD);
+      const shifted = shiftModelAndPlacements(
+        dinModel,
+        dinPlacements,
+        0,
+        Math.round((extraD / 2) * 10) / 10,
+        0,
+        extraD,
+      );
       dinModel = { ...shifted.model, dinRailClip: true };
       dinPlacements = shifted.placements;
     }
@@ -438,7 +437,10 @@ export function buildEnclosureConfig(
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
 
   if (lid === "screws") {
-    return applyEnclosureModifiers(buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT), opts);
+    return applyEnclosureModifiers(
+      buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT),
+      opts,
+    );
   }
 
   const base = makeProposal("snap", "Emboîté", "Compact, zéro vis, prises au ras", pcbs, effectiveLayout, {
@@ -451,17 +453,30 @@ export function buildEnclosureConfig(
     wallThickness: opts.wallT,
   });
 
-  if (lid === "slide") return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
+  if (lid === "slide")
+    return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
   if (lid === "clamshell") {
     return applyEnclosureModifiers(
-      { ...base, id: "clamshell", title: "2 demi-coques", description: "S'ouvre en 2 coques, accès complet", model: { ...base.model, lidClosure: "clamshell" } },
-      opts
+      {
+        ...base,
+        id: "clamshell",
+        title: "2 demi-coques",
+        description: "S'ouvre en 2 coques, accès complet",
+        model: { ...base.model, lidClosure: "clamshell" },
+      },
+      opts,
     );
   }
   if (lid === "open") {
     return applyEnclosureModifiers(
-      { ...base, id: "open", title: "Sans couvercle", description: "Boîtier complet sans couvercle", model: { ...base.model, lidClosure: "open" } },
-      opts
+      {
+        ...base,
+        id: "open",
+        title: "Sans couvercle",
+        description: "Boîtier complet sans couvercle",
+        model: { ...base.model, lidClosure: "open" },
+      },
+      opts,
     );
   }
   return applyEnclosureModifiers(base, opts);

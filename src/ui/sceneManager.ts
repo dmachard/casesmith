@@ -21,12 +21,7 @@ import {
   toggleExplodedBtn,
   viewBarEl,
 } from "./dom";
-import {
-  disposeSceneObject,
-  downloadBlob,
-  makePhotoPcbGroup,
-  meshDataToThreeGroup,
-} from "./sceneHelpers";
+import { disposeSceneObject, downloadBlob, makePhotoPcbGroup, meshDataToThreeGroup } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
 import type { ThreeViewport } from "./threeViewport";
 import { t } from "./i18n";
@@ -86,7 +81,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
       const zBase = pl.z ?? pcbZ;
       const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
-      const rotDeg = ((spec?.rotationDeg ?? 0) % 360 + 360) % 360;
+      const rotDeg = (((spec?.rotationDeg ?? 0) % 360) + 360) % 360;
       const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
       if (mesh3d || spec?.photoDataUrl) {
         const origW = rotDeg === 90 || rotDeg === 270 ? pl.depth : pl.width;
@@ -195,7 +190,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         const hlGeom = new THREE.BoxGeometry(bx + pad, by + pad, bz + pad);
         const hlMesh = new THREE.Mesh(
           hlGeom,
-          new THREE.MeshBasicMaterial({ color: hlFillColor, transparent: true, opacity: 0.28, depthWrite: false })
+          new THREE.MeshBasicMaterial({ color: hlFillColor, transparent: true, opacity: 0.28, depthWrite: false }),
         );
         hlMesh.position.set(cx, cy, cz);
         hlMesh.renderOrder = 9;
@@ -203,7 +198,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
         const hlWire = new THREE.LineSegments(
           new THREE.EdgesGeometry(hlGeom),
-          new THREE.LineBasicMaterial({ color: hlEdgeColor, depthTest: false })
+          new THREE.LineBasicMaterial({ color: hlEdgeColor, depthTest: false }),
         );
         hlWire.position.set(cx, cy, cz);
         hlWire.renderOrder = 10;
@@ -262,7 +257,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     totalVol: number,
-    elapsedMs: number
+    elapsedMs: number,
   ) {
     if (state.sceneGroup) {
       scene.remove(state.sceneGroup);
@@ -392,19 +387,19 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (!hasActiveEnclosure()) return;
     const buf = await cadWorker.exportStl("box");
     if (!buf) return;
-      downloadBlob(
-        new Blob([buf], { type: "application/octet-stream" }),
-        t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height })
-      );
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
+    );
   });
   exportLidBtn.addEventListener("click", async () => {
     if (!hasActiveEnclosure() || !hasLid(state.model)) return;
     const buf = await cadWorker.exportStl("lid");
     if (!buf) return;
-      downloadBlob(
-        new Blob([buf], { type: "application/octet-stream" }),
-        t("export.lidFile", { w: state.model.width, d: state.model.depth })
-      );
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      t("export.lidFile", { w: state.model.width, d: state.model.depth }),
+    );
   });
   exportDinBtn.addEventListener("click", async () => {
     const buf = await cadWorker.exportStl("din");

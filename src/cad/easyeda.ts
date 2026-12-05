@@ -43,24 +43,32 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (
     doc.docType === "5" ||
     doc.docType === "1" ||
-    (typeof doc.head === "object" && doc.head !== null && ((doc.head as Record<string, unknown>).docType === "1" || (doc.head as Record<string, unknown>).docType === "5")) ||
+    (typeof doc.head === "object" &&
+      doc.head !== null &&
+      ((doc.head as Record<string, unknown>).docType === "1" ||
+        (doc.head as Record<string, unknown>).docType === "5")) ||
     (Array.isArray(doc.schematics) && !Array.isArray(doc.pcbs) && !Array.isArray(doc.shape))
   ) {
     throw new CadError(
       "ERR_EASYEDA_SCHEMATIC",
-      "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA..."
+      "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA...",
     );
   }
 
   // Unwrap if PCB is nested inside pcbs[0].dataStr or dataStr
   if (Array.isArray(doc.pcbs) && doc.pcbs.length > 0 && typeof doc.pcbs[0] === "object" && doc.pcbs[0] !== null) {
     const firstPcb = doc.pcbs[0] as Record<string, unknown>;
-    doc = (firstPcb.dataStr && typeof firstPcb.dataStr === "object" ? firstPcb.dataStr : firstPcb) as Record<string, unknown>;
+    doc = (firstPcb.dataStr && typeof firstPcb.dataStr === "object" ? firstPcb.dataStr : firstPcb) as Record<
+      string,
+      unknown
+    >;
   } else if (doc.dataStr && typeof doc.dataStr === "object") {
     doc = doc.dataStr as Record<string, unknown>;
   }
 
-  const shapes = Array.isArray(doc.shape) ? (doc.shape as unknown[]).filter((s): s is string => typeof s === "string") : [];
+  const shapes = Array.isArray(doc.shape)
+    ? (doc.shape as unknown[]).filter((s): s is string => typeof s === "string")
+    : [];
 
   const outlinePts: [number, number][] = [];
   const rawHoles: { x: number; y: number; dMm: number }[] = [];
@@ -81,7 +89,11 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
 
     // PCB outline (BoardOutLine = layer 10)
     if (kind === "TRACK" && parts[2] === "10" && parts[4]) {
-      const nums = parts[4].trim().split(/\s+/).map(Number).filter((n) => !Number.isNaN(n));
+      const nums = parts[4]
+        .trim()
+        .split(/\s+/)
+        .map(Number)
+        .filter((n) => !Number.isNaN(n));
       for (let i = 0; i + 1 < nums.length; i += 2) {
         outlinePts.push([nums[i], nums[i + 1]]);
       }
@@ -122,17 +134,62 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
         if (upper.includes("TYPE-C") || upper.includes("TYPEC") || upper.includes("USB-C") || upper.includes("USBC")) {
           rawPorts.push({ x, y, label: "USB-C", w: 11.5, h: 5.2, centerAbovePcb: 1.6, shape: "slot", maxEdgeDist: 9 });
         } else if (upper.includes("MICRO") && upper.includes("USB")) {
-          rawPorts.push({ x, y, label: "Micro-USB", w: 10.0, h: 5.0, centerAbovePcb: 1.5, shape: "slot", maxEdgeDist: 9 });
+          rawPorts.push({
+            x,
+            y,
+            label: "Micro-USB",
+            w: 10.0,
+            h: 5.0,
+            centerAbovePcb: 1.5,
+            shape: "slot",
+            maxEdgeDist: 9,
+          });
         } else if (upper.includes("MINI") && upper.includes("USB")) {
-          rawPorts.push({ x, y, label: "Mini-USB", w: 10.5, h: 5.8, centerAbovePcb: 2.0, shape: "slot", maxEdgeDist: 9 });
+          rawPorts.push({
+            x,
+            y,
+            label: "Mini-USB",
+            w: 10.5,
+            h: 5.8,
+            centerAbovePcb: 2.0,
+            shape: "slot",
+            maxEdgeDist: 9,
+          });
         } else if (upper.includes("USB")) {
           rawPorts.push({ x, y, label: "USB-A", w: 15.0, h: 7.5, centerAbovePcb: 3.5, shape: "rect", maxEdgeDist: 9 });
         } else if (upper.includes("S2B-PH") || upper.includes("JST") || upper.includes("CONN")) {
-          rawPorts.push({ x, y, label: "JST / Conn", w: 9.0, h: 6.0, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 });
+          rawPorts.push({
+            x,
+            y,
+            label: "JST / Conn",
+            w: 9.0,
+            h: 6.0,
+            centerAbovePcb: 2.8,
+            shape: "rect",
+            maxEdgeDist: 9,
+          });
         } else if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {
-          rawPorts.push({ x, y, label: "Alim / Bornier", w: 10.0, h: 8.0, centerAbovePcb: 4.0, shape: "rect", maxEdgeDist: 9 });
+          rawPorts.push({
+            x,
+            y,
+            label: "Alim / Bornier",
+            w: 10.0,
+            h: 8.0,
+            centerAbovePcb: 4.0,
+            shape: "rect",
+            maxEdgeDist: 9,
+          });
         } else if (upper.includes("SW-") || upper.includes("SWITCH") || upper.includes("SLIDE")) {
-          rawPorts.push({ x, y, label: "Interrupteur", w: 9.0, h: 5.0, centerAbovePcb: 2.5, shape: "rect", maxEdgeDist: 4 });
+          rawPorts.push({
+            x,
+            y,
+            label: "Interrupteur",
+            w: 9.0,
+            h: 5.0,
+            centerAbovePcb: 2.5,
+            shape: "rect",
+            maxEdgeDist: 4,
+          });
         }
       }
     }
@@ -162,7 +219,10 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     minY = by;
     maxY = by + bh;
   } else {
-    throw new CadError("ERR_EASYEDA_NOT_PCB", "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).");
+    throw new CadError(
+      "ERR_EASYEDA_NOT_PCB",
+      "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).",
+    );
   }
 
   const width = round1((maxX - minX) * EASY_TO_MM);
@@ -211,7 +271,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
 
 export function enclosureFromEasyEda(
   pcb: EasyEdaPcb,
-  opts: { name?: string; height?: number; margin?: number } = {}
+  opts: { name?: string; height?: number; margin?: number } = {},
 ): EnclosureProposal {
   const wall = 2;
   const floor = 2;

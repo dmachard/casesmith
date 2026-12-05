@@ -69,7 +69,7 @@ export function clampPcbPosition(
   profileShape: "rounded" | "cylinder" = "rounded",
   obstacles?: { x: number; y: number; width: number; depth: number }[],
   fallback?: { x: number; y: number },
-  gap: number = 1.5
+  gap: number = 1.5,
 ): { x: number; y: number } {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const pad = wall + 0.5;
@@ -95,7 +95,7 @@ export function clampPcbPosition(
     return [bx, by];
   };
 
-  let [cx, cy] = clampBox(x, y);
+  const [cx, cy] = clampBox(x, y);
   if (!obstacles || obstacles.length === 0) {
     return { x: r1(cx), y: r1(cy) };
   }
@@ -106,7 +106,7 @@ export function clampPcbPosition(
         ax < o.x + o.width + gap - 1e-4 &&
         ax + pcbW + gap - 1e-4 > o.x &&
         ay < o.y + o.depth + gap - 1e-4 &&
-        ay + pcbD + gap - 1e-4 > o.y
+        ay + pcbD + gap - 1e-4 > o.y,
     );
 
   if (!hitsAny(cx, cy)) {
@@ -128,7 +128,7 @@ export function clampPcbPosition(
       [left, below],
       [left, above],
       [right, below],
-      [right, above]
+      [right, above],
     );
   }
 
@@ -227,7 +227,7 @@ export function shiftModelAndPlacements(
   dx: number,
   dy: number,
   dw: number,
-  dd: number
+  dd: number,
 ): { model: EnclosureModel; placements: PcbPlacement[] } {
   const nextModel: EnclosureModel = {
     ...model,

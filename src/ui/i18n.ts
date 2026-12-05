@@ -49,7 +49,7 @@ const en = {
   "circuits.moveDone": "✓ Finish moving",
   "circuits.moveBtn": "✥ Move in 3D",
   "circuits.resetPos": "↺ Reset position",
-  "circuits.dragBar": "Drag \"{name}\" • R rotate • Esc finish",
+  "circuits.dragBar": 'Drag "{name}" • R rotate • Esc finish',
   "circuits.defaultName": "circuit",
 
   // Tab 2: Enclosure
@@ -134,7 +134,7 @@ const en = {
   "elem.wall.lid": "Lid",
   "elem.wall.floor": "Floor",
   "elem.edit": "Edit",
-  "elem.deleteNamed": "Delete \"{name}\"",
+  "elem.deleteNamed": 'Delete "{name}"',
   "elem.deleteBtn": "Delete this element",
   "elem.moveBtn": "✥ Move in 3D",
   "elem.moveDone": "✓ Finish moving",
@@ -177,7 +177,7 @@ const en = {
   "preset.led5": "5 mm LED",
   "preset.btn12": "12 mm Button",
   "preset.switch": "Toggle Switch",
-  "preset.oled096": "0.96\" OLED",
+  "preset.oled096": '0.96" OLED',
   "preset.rj45": "RJ45 Ethernet",
 
   // Footer & Export
@@ -207,7 +207,7 @@ const en = {
   "status.savedTo": "Saved to {name}",
   "status.readingProject": "Reading project…",
   "status.openError": "Open error: {msg}",
-  "status.placeElement": "Click to place \"{name}\" • Esc to cancel",
+  "status.placeElement": 'Click to place "{name}" • Esc to cancel',
   "status.placeHintBar": "Click on 3D • R rotate • Esc cancel",
   "status.positionXY": "Position: X {x} • Y {y} mm",
 
@@ -287,7 +287,8 @@ const en = {
   "err.boxDims": "Invalid enclosure dimensions.",
   "err.photoDims": "Invalid dimensions (minimum 5 × 5 × 1.6 mm).",
   "err.easyedaJson": "Invalid EasyEDA JSON file.",
-  "err.easyedaSchematic": "This file is an EasyEDA Schematic (not a PCB). Open the PCB tab in EasyEDA, then click File → Export → EasyEDA…",
+  "err.easyedaSchematic":
+    "This file is an EasyEDA Schematic (not a PCB). Open the PCB tab in EasyEDA, then click File → Export → EasyEDA…",
   "err.easyedaOutline": "EasyEDA PCB outline not found (layer 10 or BBox).",
   "err.easyedaNotPcb": "This file does not look like an EasyEDA PCB (neither layer 10 nor BBox found).",
   "err.easyedaDims": "EasyEDA PCB dimensions are too small or invalid.",
@@ -472,7 +473,7 @@ const fr: Record<I18nKey, string> = {
   "preset.led5": "LED 5 mm",
   "preset.btn12": "Bouton 12 mm",
   "preset.switch": "Interrupteur",
-  "preset.oled096": "OLED 0.96\"",
+  "preset.oled096": 'OLED 0.96"',
   "preset.rj45": "RJ45 Ethernet",
 
   // Footer & Export
@@ -582,7 +583,8 @@ const fr: Record<I18nKey, string> = {
   "err.boxDims": "Dimensions du boîtier invalides.",
   "err.photoDims": "Dimensions invalides (minimum 5 × 5 × 1,6 mm).",
   "err.easyedaJson": "Fichier JSON EasyEDA invalide.",
-  "err.easyedaSchematic": "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA...",
+  "err.easyedaSchematic":
+    "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA...",
   "err.easyedaOutline": "Contour PCB EasyEDA introuvable (layer 10 ou BBox).",
   "err.easyedaNotPcb": "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).",
   "err.easyedaDims": "Dimensions du PCB EasyEDA trop petites ou invalides.",

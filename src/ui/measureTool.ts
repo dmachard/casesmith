@@ -20,7 +20,7 @@ export interface MeasureTool {
  */
 export function createMeasureTool(
   viewport: ThreeViewport,
-  positionBadge: (el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) => void
+  positionBadge: (el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) => void,
 ): MeasureTool {
   const { scene, camera, renderer } = viewport;
   const raycaster = new THREE.Raycaster();
@@ -44,7 +44,7 @@ export function createMeasureTool(
   const measureLineGeom = new THREE.BufferGeometry();
   const measureLine = new THREE.Line(
     measureLineGeom,
-    new THREE.LineBasicMaterial({ color: 0xea580c, depthTest: false })
+    new THREE.LineBasicMaterial({ color: 0xea580c, depthTest: false }),
   );
   measureLine.renderOrder = 13;
   measureGroup.add(measureDotA, measureDotB, measureLine);
@@ -117,9 +117,12 @@ export function createMeasureTool(
     return segments;
   }
 
-  function raycastMeasurePoint(
-    e: PointerEvent
-  ): { point: THREE.Vector3; rawPoint: THREE.Vector3; snapped: "vertex" | "edge" | "none"; segments: Segment3D[] } | null {
+  function raycastMeasurePoint(e: PointerEvent): {
+    point: THREE.Vector3;
+    rawPoint: THREE.Vector3;
+    snapped: "vertex" | "edge" | "none";
+    segments: Segment3D[];
+  } | null {
     if (!state.sceneGroup) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -145,7 +148,12 @@ export function createMeasureTool(
   function onBeforeRender() {
     if (state.measureActive && state.measurePtA && state.measurePtB) {
       const res = measureDistance3D(state.measurePtA, state.measurePtB);
-      positionBadge(dimBadge1, state.measurePtA.clone().lerp(state.measurePtB, 0.5), `${res.distance.toFixed(1)} mm`, false);
+      positionBadge(
+        dimBadge1,
+        state.measurePtA.clone().lerp(state.measurePtB, 0.5),
+        `${res.distance.toFixed(1)} mm`,
+        false,
+      );
     }
   }
 

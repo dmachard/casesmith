@@ -29,7 +29,7 @@ function collectLidCutouts(
   thickness: number,
   depthCut: number,
   mirrorY: boolean,
-  skipText: boolean
+  skipText: boolean,
 ): Manifold[] {
   const out: Manifold[] = [];
   for (const f of model.features) {
@@ -59,7 +59,7 @@ function addLidVentIfEnabled(
   availW: number,
   availD: number,
   thickness: number,
-  mirrorY: boolean
+  mirrorY: boolean,
 ): void {
   if ((model.excludedElementIds ?? []).includes("vent_lid")) return;
   if (model.ventilation === "lid" || model.ventilation === "both") {
@@ -70,7 +70,7 @@ function addLidVentIfEnabled(
 function buildSlideLid(
   model: EnclosureModel,
   opts: LidOptions,
-  skipText: boolean
+  skipText: boolean,
 ): { solid: Manifold; volume: number } {
   const { width, depth, wallThickness } = model;
   const entry = getSlideEntryWall(model);
@@ -119,7 +119,7 @@ function buildSlideLid(
 function buildClamshellLid(
   model: EnclosureModel,
   opts: LidOptions,
-  skipText: boolean
+  skipText: boolean,
 ): { solid: Manifold; volume: number } {
   const { width, depth, height, wallThickness } = model;
   const r = model.cornerRadius ?? 0;
@@ -157,8 +157,8 @@ function buildClamshellLid(
           lipR,
           Math.max(0, lipR - lipWall),
           topH,
-          1.6
-        )
+          1.6,
+        ),
       );
     }
     for (const f of model.features) {
@@ -183,7 +183,7 @@ function buildSlopedLid(
   model: EnclosureModel,
   opts: LidOptions,
   slope: ReturnType<typeof getConsoleSlopeMetrics>,
-  skipText: boolean
+  skipText: boolean,
 ): { solid: Manifold; volume: number } {
   const { width, wallThickness } = model;
   const r = model.cornerRadius ?? 0;
@@ -216,11 +216,20 @@ function buildSlopedLid(
           opts.thickness,
           opts.lipHeight,
           shape,
-          0
-        )
+          0,
+        ),
       );
     }
-    addLidVentIfEnabled(model, cuts, width / 2, plateD / 2, width - 26, Math.min(34, plateD - 24), opts.thickness, false);
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      plateD / 2,
+      width - 26,
+      Math.min(34, plateD - 24),
+      opts.thickness,
+      false,
+    );
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + opts.lipHeight + 3, true, skipText));
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -234,7 +243,7 @@ function buildSlopedLid(
 function buildStandardLid(
   model: EnclosureModel,
   opts: LidOptions,
-  skipText: boolean
+  skipText: boolean,
 ): { solid: Manifold; volume: number } {
   const { width, depth, wallThickness } = model;
   const r = model.cornerRadius ?? 0;
@@ -267,8 +276,8 @@ function buildStandardLid(
             opts.thickness,
             0.8,
             shape,
-            angleDeg
-          )
+            angleDeg,
+          ),
         );
       }
     }
@@ -302,8 +311,8 @@ function buildStandardLid(
             opts.thickness,
             opts.lipHeight,
             shape,
-            angleDeg
-          )
+            angleDeg,
+          ),
         );
       }
       cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + opts.lipHeight + 3, true, skipText));
@@ -321,7 +330,7 @@ function buildStandardLid(
 export function buildLid(
   model: EnclosureModel,
   opts?: Partial<LidOptions>,
-  buildOpts?: { skipText?: boolean }
+  buildOpts?: { skipText?: boolean },
 ): { solid: Manifold; volume: number } {
   const resolvedOpts: LidOptions = {
     thickness: Math.max(1.2, opts?.thickness ?? model.lidThickness ?? 2.4),

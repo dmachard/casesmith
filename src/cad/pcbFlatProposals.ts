@@ -7,7 +7,7 @@ export function buildRoundFlatProposal(
   layout: MultiLayout,
   lid: LidStyle,
   screwOpts?: { size: ScrewSize; count: 2 | 4 | 6 },
-  wallThickness = 2
+  wallThickness = 2,
 ): EnclosureProposal {
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
   const base = makeProposal("round_base", "Rond", "", pcbs, effectiveLayout, {

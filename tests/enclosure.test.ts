@@ -96,9 +96,7 @@ describe("3D Enclosure CSG Engine", () => {
       hollow: true,
       wallThickness: 2,
       floorThickness: 2,
-      features: [
-        { id: "s1", kind: "standoff", x: 15, y: 15, outerDiameter: 6, holeDiameter: 3, height: 8 },
-      ],
+      features: [{ id: "s1", kind: "standoff", x: 15, y: 15, outerDiameter: 6, holeDiameter: 3, height: 8 }],
     };
     const res = buildEnclosure(model);
     const baseVol = 80 * 50 * 25 - 76 * 46 * 23;
@@ -141,9 +139,7 @@ describe("3D Enclosure CSG Engine", () => {
         hollow: true,
         wallThickness: 2,
         floorThickness: 2,
-        features: [
-          { id: "w1", kind: "wall-cutout", wall, pos, z: 10, width: 10, height: 4, shape: "rect" },
-        ],
+        features: [{ id: "w1", kind: "wall-cutout", wall, pos, z: 10, width: 10, height: 4, shape: "rect" }],
       };
       const res = buildEnclosure(model);
       expect(res.volume, `paroi ${wall}`).toBeCloseTo(baseVol - 10 * 4 * 2, 0);
@@ -343,17 +339,12 @@ describe("3D Enclosure CSG Engine", () => {
       "ant1",
       6.5,
       { x: 90, y: 25, z: 16, nx: 1, ny: 0, nz: 0, onLid: false },
-      model
+      model,
     );
     expect(wallHit.faceLabel).toBe("Droite");
     expect(wallHit.feature.kind).toBe("wall-cutout");
 
-    const lidHit = featureFromSurfaceHit(
-      "ant2",
-      6.5,
-      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
-      model
-    );
+    const lidHit = featureFromSurfaceHit("ant2", 6.5, { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true }, model);
     expect(lidHit.faceLabel).toBe("Couvercle");
     expect(lidHit.feature.kind).toBe("lid-cutout");
 
@@ -372,7 +363,7 @@ describe("3D Enclosure CSG Engine", () => {
       { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
       14,
-      "rect"
+      "rect",
     );
     expect(screenHit.feature.kind).toBe("lid-cutout");
     const screenLid = buildLid({ ...model, features: [screenHit.feature] });
@@ -402,7 +393,7 @@ describe("3D Enclosure CSG Engine", () => {
       "LORA",
       6,
       { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
-      model
+      model,
     );
     expect(lidText.faceLabel).toBe("Couvercle");
     expect(lidText.feature.face).toBe("lid");
@@ -413,7 +404,7 @@ describe("3D Enclosure CSG Engine", () => {
       6,
       { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
       model,
-      90
+      90,
     );
     expect(wallText.faceLabel).toBe("Avant");
     expect(wallText.feature.face).toBe("front");
@@ -464,8 +455,24 @@ describe("3D Enclosure CSG Engine", () => {
       cornerRadius: 3,
       features: [],
     };
-    const small = textFeatureFromSurfaceHit("t_s", "A\nB", 5, { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true }, model, 0, "left");
-    const big = textFeatureFromSurfaceHit("t_b", "A\nB", 10, { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true }, model, 0, "right");
+    const small = textFeatureFromSurfaceHit(
+      "t_s",
+      "A\nB",
+      5,
+      { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+      0,
+      "left",
+    );
+    const big = textFeatureFromSurfaceHit(
+      "t_b",
+      "A\nB",
+      10,
+      { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+      0,
+      "right",
+    );
     const lidSmall = buildLid({ ...model, features: [small.feature] });
     const lidBig = buildLid({ ...model, features: [big.feature] });
     expect(lidBig.volume).toBeLessThan(lidSmall.volume - 1);
@@ -659,7 +666,14 @@ describe("3D Enclosure CSG Engine", () => {
     // 0.00 mm³ collision with a PCB placed 1 mm from left/front wall when pcbZones is set
     const flushPcb = { x: 3, y: 3, width: 45, depth: 35 };
     const reinfSmart = buildEnclosure({ ...base, reinforced: true, pcbZones: [flushPcb] });
-    const pcbZone = probeBox(flushPcb.width, flushPcb.depth, flushPcb.x + flushPcb.width / 2, flushPcb.y + flushPcb.depth / 2, base.floorThickness + 5, 10);
+    const pcbZone = probeBox(
+      flushPcb.width,
+      flushPcb.depth,
+      flushPcb.x + flushPcb.width / 2,
+      flushPcb.y + flushPcb.depth / 2,
+      base.floorThickness + 5,
+      10,
+    );
     const pcbHit = reinfSmart.solid.intersect(pcbZone);
     expect(pcbHit.volume()).toBeLessThan(0.01);
 

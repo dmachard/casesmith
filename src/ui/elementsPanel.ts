@@ -1,4 +1,13 @@
-import { type BoxAutoElement, getSlideEntryWall, type EnclosureFeature, computeVentElements, computeReinforcementElements, computeLidElements, type ScrewSize, hasLid } from "../cad/enclosure";
+import {
+  type BoxAutoElement,
+  getSlideEntryWall,
+  type EnclosureFeature,
+  computeVentElements,
+  computeReinforcementElements,
+  computeLidElements,
+  type ScrewSize,
+  hasLid,
+} from "../cad/enclosure";
 import { state, hasActiveEnclosure } from "./state";
 import { attachRowHoverActions } from "./sceneHelpers";
 import { actions } from "./actions";
@@ -45,7 +54,7 @@ export function getAutoPortFeatures(): Extract<EnclosureFeature, { kind: "wall-c
   const customIds = new Set(state.doc.customHoles.map((h) => h.id));
   return state.model.features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> =>
-      (f.kind === "wall-cutout" || f.kind === "lid-cutout") && !customIds.has(f.id)
+      (f.kind === "wall-cutout" || f.kind === "lid-cutout") && !customIds.has(f.id),
   );
 }
 
@@ -61,7 +70,9 @@ export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-
 }
 
 function isLidElementId(id: string): boolean {
-  return id === "vent_lid" || id.startsWith("vent_lid_") || id.startsWith("lid_screw_") || id.startsWith("lid_slide_lock");
+  return (
+    id === "vent_lid" || id.startsWith("vent_lid_") || id.startsWith("lid_screw_") || id.startsWith("lid_slide_lock")
+  );
 }
 
 export function renderBoxElements() {
@@ -85,9 +96,22 @@ export function renderBoxElements() {
     lid: t("elem.wall.lid"),
   };
   type BoxElemItem =
-    | { id: string; kind: "port"; title: string; meta: string; tag: string; feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> }
+    | {
+        id: string;
+        kind: "port";
+        title: string;
+        meta: string;
+        tag: string;
+        feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
+      }
     | { id: string; kind: "autoEl"; title: string; meta: string; tag: string; el: BoxAutoElement }
-    | { id: "__tabs__" | "__din__" | "__keyhole__" | "__gasket__"; kind: "opt"; title: string; meta: string; tag: string };
+    | {
+        id: "__tabs__" | "__din__" | "__keyhole__" | "__gasket__";
+        kind: "opt";
+        title: string;
+        meta: string;
+        tag: string;
+      };
 
   const items: BoxElemItem[] = [];
   for (const f of boxPorts) {
@@ -109,7 +133,13 @@ export function renderBoxElements() {
     items.push({ id: "__tabs__", kind: "opt", title: t("elem.tabs"), meta: t("elem.tabsMeta"), tag: "M4" });
   }
   if (state.model.keyholeMounts) {
-    items.push({ id: "__keyhole__", kind: "opt", title: t("elem.keyholes"), meta: t("elem.keyholesMeta"), tag: t("elem.wall.floor") });
+    items.push({
+      id: "__keyhole__",
+      kind: "opt",
+      title: t("elem.keyholes"),
+      meta: t("elem.keyholesMeta"),
+      tag: t("elem.wall.floor"),
+    });
   }
   if (state.model.gasketGroove) {
     items.push({ id: "__gasket__", kind: "opt", title: t("elem.gasket"), meta: t("elem.gasketMeta"), tag: "TPU" });
@@ -195,7 +225,13 @@ export function renderBoxElements() {
       } else if (it.kind === "autoEl") {
         attachRowHoverActions(row, [
           ...(isMovableRib(it.el)
-            ? [{ icon: "✥", title: t("circuits.move3d"), onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el) }]
+            ? [
+                {
+                  icon: "✥",
+                  title: t("circuits.move3d"),
+                  onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
+                },
+              ]
             : []),
           {
             icon: "✕",
@@ -259,7 +295,8 @@ export function renderBoxElements() {
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "pcb-del-btn";
-        delBtn.textContent = sel.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
+        delBtn.textContent =
+          sel.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
         delBtn.addEventListener("click", () => {
           state.selectedBoxElemId = null;
           if (sel.id === "__tabs__") {
@@ -293,7 +330,7 @@ export function renderBoxElements() {
 
 function renderAutoPortInspector(
   container: HTMLElement,
-  f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>
+  f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
     state.autoFeatureOverrides.set(f.id, next);
@@ -308,21 +345,38 @@ function renderAutoPortInspector(
   if (f.shape === "round") {
     dimRow.innerHTML = `<span class="hint">Ø</span>`;
     const dInp = document.createElement("input");
-    dInp.type = "number"; dInp.min = "2"; dInp.max = "40"; dInp.step = "0.5"; dInp.value = String(f.width);
-    dInp.style.width = "58px"; dInp.style.textAlign = "center";
+    dInp.type = "number";
+    dInp.min = "2";
+    dInp.max = "40";
+    dInp.step = "0.5";
+    dInp.value = String(f.width);
+    dInp.style.width = "58px";
+    dInp.style.textAlign = "center";
     dInp.addEventListener("change", () => {
       const d = Math.max(2, Math.min(40, Number(dInp.value) || f.width));
       updatePort({ ...f, width: d, height: d });
     });
-    const mmSpan = document.createElement("span"); mmSpan.className = "hint"; mmSpan.textContent = "mm";
+    const mmSpan = document.createElement("span");
+    mmSpan.className = "hint";
+    mmSpan.textContent = "mm";
     dimRow.append(dInp, mmSpan);
   } else {
     const wInp = document.createElement("input");
-    wInp.type = "number"; wInp.min = "3"; wInp.max = "120"; wInp.step = "0.5"; wInp.value = String(f.width);
-    wInp.style.width = "54px"; wInp.style.textAlign = "center";
+    wInp.type = "number";
+    wInp.min = "3";
+    wInp.max = "120";
+    wInp.step = "0.5";
+    wInp.value = String(f.width);
+    wInp.style.width = "54px";
+    wInp.style.textAlign = "center";
     const hInp = document.createElement("input");
-    hInp.type = "number"; hInp.min = "3"; hInp.max = "120"; hInp.step = "0.5"; hInp.value = String(f.height);
-    hInp.style.width = "54px"; hInp.style.textAlign = "center";
+    hInp.type = "number";
+    hInp.min = "3";
+    hInp.max = "120";
+    hInp.step = "0.5";
+    hInp.value = String(f.height);
+    hInp.style.width = "54px";
+    hInp.style.textAlign = "center";
     const commit = () => {
       const w = Math.max(3, Math.min(120, Number(wInp.value) || f.width));
       const h = Math.max(3, Math.min(120, Number(hInp.value) || f.height));
@@ -330,9 +384,14 @@ function renderAutoPortInspector(
     };
     wInp.addEventListener("change", commit);
     hInp.addEventListener("change", commit);
-    const xSpan = document.createElement("span"); xSpan.className = "hint"; xSpan.textContent = "×";
+    const xSpan = document.createElement("span");
+    xSpan.className = "hint";
+    xSpan.textContent = "×";
     const rotBtn = document.createElement("button");
-    rotBtn.type = "button"; rotBtn.className = "small"; rotBtn.style.marginLeft = "auto"; rotBtn.textContent = "↻ 90°";
+    rotBtn.type = "button";
+    rotBtn.className = "small";
+    rotBtn.style.marginLeft = "auto";
+    rotBtn.textContent = "↻ 90°";
     rotBtn.addEventListener("click", () => updatePort({ ...f, width: f.height, height: f.width }));
     dimRow.append(wInp, xSpan, hInp, rotBtn);
   }
@@ -434,10 +493,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       xyRow.style.display = "flex";
       xyRow.style.gap = "8px";
       xyRow.style.flexWrap = "wrap";
-      xyRow.append(
-        makeCoordInput("x", `${el.id}_x`, el.box.cx),
-        makeCoordInput("y", `${el.id}_y`, el.box.cy)
-      );
+      xyRow.append(makeCoordInput("x", `${el.id}_x`, el.box.cx), makeCoordInput("y", `${el.id}_y`, el.box.cy));
       container.appendChild(xyRow);
     } else {
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
@@ -468,9 +524,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
   container.appendChild(delBtn);
 }
 
-function renderLidElements(
-  lidPorts: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>[]
-) {
+function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>[]) {
   const active = hasActiveEnclosure() && hasLid(state.model);
   lidElementsSection.style.display = active ? "flex" : "none";
   if (!active) {
@@ -480,13 +534,27 @@ function renderLidElements(
   }
 
   type LidElemItem =
-    | { id: string; kind: "port"; title: string; meta: string; tag: string; feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> }
+    | {
+        id: string;
+        kind: "port";
+        title: string;
+        meta: string;
+        tag: string;
+        feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
+      }
     | { id: string; kind: "autoEl"; title: string; meta: string; tag: string; el: BoxAutoElement };
 
   const items: LidElemItem[] = [];
   for (const f of lidPorts) {
     const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-    items.push({ id: f.id, kind: "port", title: t("elem.autoLidCutout"), meta: dim, tag: t("elem.wall.lid"), feature: f });
+    items.push({
+      id: f.id,
+      kind: "port",
+      title: t("elem.autoLidCutout"),
+      meta: dim,
+      tag: t("elem.wall.lid"),
+      feature: f,
+    });
   }
   for (const el of computeLidElements(state.model)) {
     const loc = localizeAutoElement(el);
@@ -562,7 +630,13 @@ function renderLidElements(
     } else {
       attachRowHoverActions(row, [
         ...(isMovableRib(it.el)
-          ? [{ icon: "✥", title: t("circuits.move3d"), onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el) }]
+          ? [
+              {
+                icon: "✥",
+                title: t("circuits.move3d"),
+                onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
+              },
+            ]
           : []),
         {
           icon: "✎",

@@ -76,7 +76,7 @@ export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
  */
 export function computeObjOffset(
   info: ObjBoundsInfo,
-  jsonOrigin?: { minX: number; maxY: number }
+  jsonOrigin?: { minX: number; maxY: number },
 ): { x: number; y: number; z: number; alignedToJson: boolean } {
   if (jsonOrigin && info.scale < 0.5) {
     const ox = -jsonOrigin.minX * info.scale;

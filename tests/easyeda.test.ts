@@ -101,7 +101,13 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
     const parsed = parseEasyEdaJson(easyEdaDoc);
     expect(parsed.usbPorts.length).toBe(2);
     expect(parsed.usbPorts[0]).toMatchObject({ label: "USB-C", wall: "left", width: 11.5, height: 5.2, shape: "slot" });
-    expect(parsed.usbPorts[1]).toMatchObject({ label: "JST / Conn", wall: "front", width: 9.0, height: 6.0, shape: "rect" });
+    expect(parsed.usbPorts[1]).toMatchObject({
+      label: "JST / Conn",
+      wall: "front",
+      width: 9.0,
+      height: 6.0,
+      shape: "rect",
+    });
   });
 
   it("rejects JSON containing no EasyEDA PCB geometry", () => {
@@ -110,7 +116,7 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
 
   it("clearly explains when the user imports an EasyEDA Schematic (docType 5) instead of a PCB", () => {
     expect(() =>
-      parseEasyEdaJson({ editorVersion: "6.5.54", docType: "5", schematics: [{ docType: "1", dataStr: {} }] })
+      parseEasyEdaJson({ editorVersion: "6.5.54", docType: "5", schematics: [{ docType: "1", dataStr: {} }] }),
     ).toThrow(/Schéma électrique EasyEDA/i);
   });
 });

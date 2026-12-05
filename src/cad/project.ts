@@ -133,7 +133,7 @@ export function buildProposalFromConfig(doc: ProjectConfig): EnclosureProposal {
       customHeight: doc.customHeight,
       keyholeMounts: doc.keyholeMounts,
       gasketGroove: doc.gasketGroove,
-    }
+    },
   );
   return {
     ...prop,
@@ -157,7 +157,7 @@ export function serializeProject(data: ProjectSerializeInput): string {
 /** Serializes a `ProjectConfig` and its 3D PCB sources without manual per-field copying. */
 export function serializeProjectConfig(
   doc: ProjectConfig,
-  pcb3dSources: Record<string, SavedPcb3dSource> = {}
+  pcb3dSources: Record<string, SavedPcb3dSource> = {},
 ): string {
   const isFreeOnly = doc.pcbs.length === 0;
   return serializeProject({
@@ -237,11 +237,13 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   };
 
   if (raw.rotationDeg !== undefined) {
-    if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Rotation PCB invalide dans le fichier projet.");
+    if (!isFiniteNum(raw.rotationDeg))
+      throw new CadError("ERR_PROJECT_PCB", "Rotation PCB invalide dans le fichier projet.");
     spec.rotationDeg = raw.rotationDeg;
   }
   if (raw.flippedFace !== undefined) {
-    if (typeof raw.flippedFace !== "boolean") throw new CadError("ERR_PROJECT_PCB", "Option miroir PCB invalide dans le fichier projet.");
+    if (typeof raw.flippedFace !== "boolean")
+      throw new CadError("ERR_PROJECT_PCB", "Option miroir PCB invalide dans le fichier projet.");
     spec.flippedFace = raw.flippedFace;
   }
   if (raw.holes !== undefined) {
@@ -280,7 +282,8 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     });
   }
   if (raw.photoDataUrl !== undefined) {
-    if (typeof raw.photoDataUrl !== "string") throw new CadError("ERR_PROJECT_PCB", "Photo PCB invalide dans le fichier projet.");
+    if (typeof raw.photoDataUrl !== "string")
+      throw new CadError("ERR_PROJECT_PCB", "Photo PCB invalide dans le fichier projet.");
     spec.photoDataUrl = raw.photoDataUrl;
   }
   if (raw.manualPos !== undefined) {
@@ -354,7 +357,15 @@ function parseEnclosureFeature(raw: unknown): EnclosureFeature {
       ) {
         break;
       }
-      return { id: raw.id, kind: "lid-cutout", x: raw.x, y: raw.y, width: raw.width, height: raw.height, shape: raw.shape };
+      return {
+        id: raw.id,
+        kind: "lid-cutout",
+        x: raw.x,
+        y: raw.y,
+        width: raw.width,
+        height: raw.height,
+        shape: raw.shape,
+      };
     case "text": {
       if (
         (raw.face !== "lid" && !isWallSide(raw.face)) ||
@@ -400,7 +411,10 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
     typeof raw.sizeText !== "string" ||
     typeof raw.faceLabel !== "string"
   ) {
-    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (customHole) invalide dans le fichier projet.");
+    throw new CadError(
+      "ERR_PROJECT_CUSTOM_HOLE",
+      "Découpe personnalisée (customHole) invalide dans le fichier projet.",
+    );
   }
   return {
     id: raw.id,
@@ -510,24 +524,19 @@ export function parseProject(rawText: string): ProjectFileData {
         ? obj.lidThickness
         : def.lidThickness,
     cornerStyle,
-    cornerSize:
-      isFiniteNum(obj.cornerSize) && obj.cornerSize >= 0 && obj.cornerSize <= 25
-        ? obj.cornerSize
-        : undefined,
+    cornerSize: isFiniteNum(obj.cornerSize) && obj.cornerSize >= 0 && obj.cornerSize <= 25 ? obj.cornerSize : undefined,
     customWidth:
-      isFiniteNum(obj.customWidth) && obj.customWidth >= 20 && obj.customWidth <= 300
-        ? obj.customWidth
-        : undefined,
+      isFiniteNum(obj.customWidth) && obj.customWidth >= 20 && obj.customWidth <= 300 ? obj.customWidth : undefined,
     customDepth:
-      isFiniteNum(obj.customDepth) && obj.customDepth >= 20 && obj.customDepth <= 300
-        ? obj.customDepth
-        : undefined,
+      isFiniteNum(obj.customDepth) && obj.customDepth >= 20 && obj.customDepth <= 300 ? obj.customDepth : undefined,
     customHeight:
-      isFiniteNum(obj.customHeight) && obj.customHeight >= 12 && obj.customHeight <= 300
-        ? obj.customHeight
-        : undefined,
-    multiLayout: validLayouts.includes(obj.multiLayout as MultiLayout) ? (obj.multiLayout as MultiLayout) : def.multiLayout,
-    ventilation: validVents.includes(obj.ventilation as VentilationMode) ? (obj.ventilation as VentilationMode) : def.ventilation,
+      isFiniteNum(obj.customHeight) && obj.customHeight >= 12 && obj.customHeight <= 300 ? obj.customHeight : undefined,
+    multiLayout: validLayouts.includes(obj.multiLayout as MultiLayout)
+      ? (obj.multiLayout as MultiLayout)
+      : def.multiLayout,
+    ventilation: validVents.includes(obj.ventilation as VentilationMode)
+      ? (obj.ventilation as VentilationMode)
+      : def.ventilation,
     mountingTabs: Boolean(obj.mountingTabs),
     keyholeMounts: Boolean(obj.keyholeMounts),
     gasketGroove: Boolean(obj.gasketGroove) || rawForm === "weatherproof",

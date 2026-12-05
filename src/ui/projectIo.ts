@@ -22,8 +22,7 @@ export interface ProjectIoCallbacks {
 }
 
 /** Yields past the next browser paint so loading overlays render before heavy sync work. */
-export const nextPaint = (): Promise<void> =>
-  new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+export const nextPaint = (): Promise<void> => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 /**
  * Wires project Save/Open controls and Ctrl+S shortcut.
@@ -63,7 +62,10 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
 
   const openSaveModal = () => {
     if (!cb.hasActiveEnclosure()) return;
-    const fallback = (currentProjectName || cb.getDefaultName() || t("save.defaultName")).replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const fallback = (currentProjectName || cb.getDefaultName() || t("save.defaultName")).replace(
+      /[^a-zA-Z0-9_-]+/g,
+      "_",
+    );
     saveNameInput.value = fallback;
     saveModal.classList.add("open");
     saveNameInput.focus();
@@ -106,7 +108,12 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
         const suggested = `${(currentProjectName || cb.getDefaultName() || t("save.defaultName")).replace(/[^a-zA-Z0-9_-]+/g, "_")}.casesmith.json`;
         const handle = await pickerWin.showSaveFilePicker({
           suggestedName: suggested,
-          types: [{ description: "Casesmith Project", accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] } }],
+          types: [
+            {
+              description: "Casesmith Project",
+              accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] },
+            },
+          ],
         });
         await writeToHandle(handle, json);
         currentFileHandle = handle;
@@ -140,7 +147,12 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
       try {
         const [handle] = await pickerWin.showOpenFilePicker({
           multiple: false,
-          types: [{ description: "Casesmith Project", accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] } }],
+          types: [
+            {
+              description: "Casesmith Project",
+              accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] },
+            },
+          ],
         });
         const file = await handle.getFile();
         await loadProjectFromText(await file.text(), file.name, handle);
@@ -155,7 +167,9 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     projectInput.click();
   };
 
-  saveProjectBtn.addEventListener("click", () => { void handleSaveProject(); });
+  saveProjectBtn.addEventListener("click", () => {
+    void handleSaveProject();
+  });
   document.getElementById("close-save")!.addEventListener("click", closeSaveModal);
   document.getElementById("cancel-save")!.addEventListener("click", closeSaveModal);
   saveModal.addEventListener("click", (e) => {
@@ -172,7 +186,9 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
       void handleSaveProject();
     }
   });
-  openProjectBtn.addEventListener("click", () => { void handleOpenProject(); });
+  openProjectBtn.addEventListener("click", () => {
+    void handleOpenProject();
+  });
   projectInput.addEventListener("change", async () => {
     const file = projectInput.files?.[0];
     if (!file) return;

@@ -3,10 +3,7 @@ import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/c
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   it("detects EasyEDA scale (10 mil = 0.254 mm) and computes exact dimensions in mm", () => {
-    const sampleObj = [
-      "v 4046.765 -3203.665 -3.386",
-      "v 4401.289 -3047.207 68.898",
-    ].join("\n");
+    const sampleObj = ["v 4046.765 -3203.665 -3.386", "v 4401.289 -3047.207 68.898"].join("\n");
 
     const info = analyzeEasyEdaObj(sampleObj);
     expect(info.scale).toBeCloseTo(0.254, 4);
@@ -16,10 +13,7 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   });
 
   it("preserves 1:1 scale for an OBJ file already in millimeters", () => {
-    const sampleObj = [
-      "v 0 0 0",
-      "v 50 30 12",
-    ].join("\n");
+    const sampleObj = ["v 0 0 0", "v 50 30 12"].join("\n");
 
     const info = analyzeEasyEdaObj(sampleObj);
     expect(info.scale).toBe(1);

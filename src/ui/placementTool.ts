@@ -190,11 +190,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           opacity: isText ? 0.42 : 0.22,
           side: THREE.DoubleSide,
           depthTest: false,
-        })
+        }),
       );
       const border = new THREE.LineSegments(
         new THREE.EdgesGeometry(planeGeom),
-        new THREE.LineBasicMaterial({ color: isText ? 0xfbbf24 : 0x2563eb, depthTest: false })
+        new THREE.LineBasicMaterial({ color: isText ? 0xfbbf24 : 0x2563eb, depthTest: false }),
       );
       fill.renderOrder = 10;
       border.renderOrder = 11;
@@ -215,7 +215,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           const len = Math.hypot(x2 - x1, y2 - y1);
           const segMesh = new THREE.Mesh(
             new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
-            strokeMat
+            strokeMat,
           );
           segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
           segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
@@ -227,11 +227,17 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const rad = item.width / 2;
       const fill = new THREE.Mesh(
         new THREE.CircleGeometry(rad, 32),
-        new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthTest: false })
+        new THREE.MeshBasicMaterial({
+          color: 0x2563eb,
+          transparent: true,
+          opacity: 0.35,
+          side: THREE.DoubleSide,
+          depthTest: false,
+        }),
       );
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(rad, rad + 0.65, 32),
-        new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false })
+        new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false }),
       );
       fill.renderOrder = 10;
       ring.renderOrder = 11;
@@ -241,11 +247,19 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   function rotateCurrentPlacement() {
     if (!state.placingHole) return;
-    if (state.placingHole.kind === "hole" && (state.placingHole.shape === "rect" || state.placingHole.shape === "slot")) {
+    if (
+      state.placingHole.kind === "hole" &&
+      (state.placingHole.shape === "rect" || state.placingHole.shape === "slot")
+    ) {
       setPlacingHole({ ...state.placingHole, width: state.placingHole.height, height: state.placingHole.width });
     } else if (state.placingHole.kind === "text") {
       const nextRot = (state.placingHole.rotation + 90) % 360;
-      setPlacingHole({ ...state.placingHole, width: state.placingHole.height, height: state.placingHole.width, rotation: nextRot });
+      setPlacingHole({
+        ...state.placingHole,
+        width: state.placingHole.height,
+        height: state.placingHole.width,
+        rotation: nextRot,
+      });
     }
   }
 
@@ -455,11 +469,17 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const boxGeom = new THREE.BoxGeometry(w + pad, d + pad, h + pad);
       const fill = new THREE.Mesh(
         boxGeom,
-        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.36, depthWrite: false, depthTest: false })
+        new THREE.MeshBasicMaterial({
+          color: 0x22c55e,
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false,
+          depthTest: false,
+        }),
       );
       const wire = new THREE.LineSegments(
         new THREE.EdgesGeometry(boxGeom),
-        new THREE.LineBasicMaterial({ color: 0x4ade80, depthTest: false })
+        new THREE.LineBasicMaterial({ color: 0x4ade80, depthTest: false }),
       );
       const basePx = state.movingRib.axis === "y" ? cx : state.movingRib.curX;
       const basePy = state.movingRib.axis === "x" ? cy : state.movingRib.curY;
@@ -489,11 +509,17 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         const boxGeom = new THREE.BoxGeometry(w + pad, d + pad, h + pad);
         const fill = new THREE.Mesh(
           boxGeom,
-          new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.34, depthWrite: false, depthTest: false })
+          new THREE.MeshBasicMaterial({
+            color: 0xf97316,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false,
+            depthTest: false,
+          }),
         );
         const wire = new THREE.LineSegments(
           new THREE.EdgesGeometry(boxGeom),
-          new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false })
+          new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false }),
         );
         const posX = autoEl.onLid ? cx + state.lidVisualOffset.x : cx;
         const posY = autoEl.onLid ? cy + state.lidVisualOffset.y : cy;
@@ -524,11 +550,18 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const r = box.w / 2 + 0.5;
       const fill = new THREE.Mesh(
         new THREE.CircleGeometry(r, 32),
-        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          depthTest: false,
+        }),
       );
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(r, r + 1.1, 32),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, depthTest: false })
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, depthTest: false }),
       );
       fill.renderOrder = 11;
       ring.renderOrder = 12;
@@ -537,15 +570,22 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const geom = new THREE.PlaneGeometry(box.w + pad, box.h + pad);
       const fill = new THREE.Mesh(
         geom,
-        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          depthTest: false,
+        }),
       );
       const border = new THREE.LineSegments(
         new THREE.EdgesGeometry(geom),
-        new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false })
+        new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false }),
       );
       const outerBorder = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.PlaneGeometry(box.w + pad + 1.2, box.h + pad + 1.2)),
-        new THREE.LineBasicMaterial({ color: 0xf97316, depthTest: false })
+        new THREE.LineBasicMaterial({ color: 0xf97316, depthTest: false }),
       );
       fill.renderOrder = 11;
       border.renderOrder = 12;

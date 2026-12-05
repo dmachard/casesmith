@@ -1,4 +1,27 @@
-import { tabCountCustom, customHolesListEl, customInspectorSection, customInspectorEl, customPresetRow, customDiamRow, customRectRow, customTextRow, customPresetBtn, customTextInput, customTextSize, customPresetGrid, customHoleBtn, placeCustomDiamBtn, customDiamInput, customRectBtn, placeCustomRectBtn, customRectW, customRectH, customTextBtn, customTextAlignBtns, placeCustomTextBtn } from "./dom";
+import {
+  tabCountCustom,
+  customHolesListEl,
+  customInspectorSection,
+  customInspectorEl,
+  customPresetRow,
+  customDiamRow,
+  customRectRow,
+  customTextRow,
+  customPresetBtn,
+  customTextInput,
+  customTextSize,
+  customPresetGrid,
+  customHoleBtn,
+  placeCustomDiamBtn,
+  customDiamInput,
+  customRectBtn,
+  placeCustomRectBtn,
+  customRectW,
+  customRectH,
+  customTextBtn,
+  customTextAlignBtns,
+  placeCustomTextBtn,
+} from "./dom";
 import { state } from "./state";
 import { attachRowHoverActions, CUTOUT_PRESETS } from "./sceneHelpers";
 import { type EnclosureFeature } from "../cad/enclosure";
@@ -105,7 +128,10 @@ export function renderCustomHoles() {
     ta.value = f.text;
     ta.addEventListener("change", () => {
       const txt = ta.value.trim();
-      if (!txt) { ta.value = f.text; return; }
+      if (!txt) {
+        ta.value = f.text;
+        return;
+      }
       applyFeatureUpdate({ ...f, text: txt }, `"${txt.replace(/\s+/g, " ").toUpperCase()}"`, `${f.fontSize} mm`);
     });
     customInspectorEl.appendChild(ta);
@@ -150,11 +176,21 @@ export function renderCustomHoles() {
     dimRow.style.alignItems = "center";
     dimRow.style.gap = "6px";
     const wInp = document.createElement("input");
-    wInp.type = "number"; wInp.min = "4"; wInp.max = "120"; wInp.step = "1"; wInp.value = String(f.width);
-    wInp.style.width = "54px"; wInp.style.textAlign = "center";
+    wInp.type = "number";
+    wInp.min = "4";
+    wInp.max = "120";
+    wInp.step = "1";
+    wInp.value = String(f.width);
+    wInp.style.width = "54px";
+    wInp.style.textAlign = "center";
     const hInp = document.createElement("input");
-    hInp.type = "number"; hInp.min = "4"; hInp.max = "120"; hInp.step = "1"; hInp.value = String(f.height);
-    hInp.style.width = "54px"; hInp.style.textAlign = "center";
+    hInp.type = "number";
+    hInp.min = "4";
+    hInp.max = "120";
+    hInp.step = "1";
+    hInp.value = String(f.height);
+    hInp.style.width = "54px";
+    hInp.style.textAlign = "center";
     const commitRect = () => {
       const w = Math.max(4, Math.min(120, Number(wInp.value) || f.width));
       const h = Math.max(4, Math.min(120, Number(hInp.value) || f.height));
@@ -162,9 +198,14 @@ export function renderCustomHoles() {
     };
     wInp.addEventListener("change", commitRect);
     hInp.addEventListener("change", commitRect);
-    const xSpan = document.createElement("span"); xSpan.className = "hint"; xSpan.textContent = "×";
+    const xSpan = document.createElement("span");
+    xSpan.className = "hint";
+    xSpan.textContent = "×";
     const rotBtn = document.createElement("button");
-    rotBtn.type = "button"; rotBtn.className = "small"; rotBtn.style.marginLeft = "auto"; rotBtn.textContent = "↻ 90°";
+    rotBtn.type = "button";
+    rotBtn.className = "small";
+    rotBtn.style.marginLeft = "auto";
+    rotBtn.textContent = "↻ 90°";
     rotBtn.addEventListener("click", () => {
       applyFeatureUpdate({ ...f, width: f.height, height: f.width }, selected.label, `${f.height}×${f.width} mm`);
     });
@@ -180,13 +221,20 @@ export function renderCustomHoles() {
     diamLabel.textContent = t("custom.diameterLabel");
     dimRow.appendChild(diamLabel);
     const dInp = document.createElement("input");
-    dInp.type = "number"; dInp.min = "2"; dInp.max = "40"; dInp.step = "0.5"; dInp.value = String(f.width);
-    dInp.style.width = "60px"; dInp.style.textAlign = "center";
+    dInp.type = "number";
+    dInp.min = "2";
+    dInp.max = "40";
+    dInp.step = "0.5";
+    dInp.value = String(f.width);
+    dInp.style.width = "60px";
+    dInp.style.textAlign = "center";
     dInp.addEventListener("change", () => {
       const d = Math.max(2, Math.min(40, Number(dInp.value) || f.width));
       applyFeatureUpdate({ ...f, width: d, height: d }, selected.label, `Ø${d} mm`);
     });
-    const mmSpan = document.createElement("span"); mmSpan.className = "hint"; mmSpan.textContent = "mm";
+    const mmSpan = document.createElement("span");
+    mmSpan.className = "hint";
+    mmSpan.textContent = "mm";
     dimRow.append(dInp, mmSpan);
     customInspectorEl.appendChild(dimRow);
   }
@@ -248,7 +296,13 @@ export function initCustomPanel(): void {
     const dimText = preset.shape === "round" ? `Ø${preset.width} mm` : `${preset.width}×${preset.height} mm`;
     btn.innerHTML = `<span class="pr-name" data-i18n="${preset.labelKey}">${t(preset.labelKey)}</span><span class="pr-dim">${dimText}</span>`;
     btn.addEventListener("click", () => {
-      actions.setPlacingHole({ kind: "hole", label: t(preset.labelKey), width: preset.width, height: preset.height, shape: preset.shape });
+      actions.setPlacingHole({
+        kind: "hole",
+        label: t(preset.labelKey),
+        width: preset.width,
+        height: preset.height,
+        shape: preset.shape,
+      });
     });
     customPresetGrid.appendChild(btn);
   }
@@ -263,7 +317,8 @@ export function initCustomPanel(): void {
     const opening = customDiamRow.style.display === "none";
     closeAllCustomEditors();
     customDiamRow.style.display = opening ? "flex" : "none";
-    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "round") actions.setPlacingHole(null);
+    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "round")
+      actions.setPlacingHole(null);
   });
   placeCustomDiamBtn.addEventListener("click", () => {
     const diam = Math.max(2, Math.min(40, Number(customDiamInput.value) || 6.5));
@@ -273,7 +328,8 @@ export function initCustomPanel(): void {
     const opening = customRectRow.style.display === "none";
     closeAllCustomEditors();
     customRectRow.style.display = opening ? "flex" : "none";
-    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "rect") actions.setPlacingHole(null);
+    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "rect")
+      actions.setPlacingHole(null);
   });
   placeCustomRectBtn.addEventListener("click", () => {
     const w = Math.max(4, Math.min(120, Number(customRectW.value) || 25));

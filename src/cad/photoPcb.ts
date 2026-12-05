@@ -97,7 +97,7 @@ export function unrotateHolePoint(
   y: number,
   origW: number,
   origD: number,
-  rotDeg: number
+  rotDeg: number,
 ): { x: number; y: number } {
   const deg = ((rotDeg % 360) + 360) % 360;
   if (deg === 90) return { x: y, y: origD - x };
@@ -112,7 +112,7 @@ export function unrotateHolePoint(
 export function nextUniqueId(
   prefix: string,
   existingIds: Iterable<string>,
-  currentSeq: number
+  currentSeq: number,
 ): { id: string; nextSeq: number } {
   const used = new Set(existingIds);
   let seq = currentSeq;

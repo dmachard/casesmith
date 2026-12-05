@@ -1,11 +1,7 @@
 import type { EnclosureFeature, VerticalPcbGuide } from "./enclosure";
 import type { EnclosureProposal, MultiLayout, PcbPlacement, PcbSpec } from "./pcbTransform";
 
-export function buildTowerProposal(
-  pcbs: PcbSpec[],
-  layout: MultiLayout = "col",
-  wallThickness = 2
-): EnclosureProposal {
+export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col", wallThickness = 2): EnclosureProposal {
   const wall = Math.max(1.2, wallThickness);
   const floor = wall;
   // 2 mm side clearance so a ~1.5 mm protruding USB-C can slide in from the top without snagging the wall
@@ -59,9 +55,7 @@ export function buildTowerProposal(
           ? Math.max(floor + 2, Math.round((height - topGap - pcb.depth) * 10) / 10)
           : floor + 2;
     const baseY = layout === "col" || pcbs.length === 1 ? yCursor : wall + 3;
-    const pcbY = flipped
-      ? Math.round(baseY * 10) / 10
-      : Math.round((baseY + pcb.height) * 10) / 10;
+    const pcbY = flipped ? Math.round(baseY * 10) / 10 : Math.round((baseY + pcb.height) * 10) / 10;
     const slotCenter = flipped ? pcbY + 0.8 : pcbY - 0.8;
 
     placements.push({
@@ -154,7 +148,7 @@ export function buildTowerProposal(
 export function buildCylinderProposal(
   pcbs: PcbSpec[],
   layout: MultiLayout = "col",
-  wallThickness = 2
+  wallThickness = 2,
 ): EnclosureProposal {
   const wall = Math.max(1.2, wallThickness);
   const floor = wall;
@@ -215,9 +209,7 @@ export function buildCylinderProposal(
       pcbX = Math.round((flipped ? startX : startX + pcb.height) * 10) / 10;
       dxMax = pcb.height / 2;
     } else {
-      pcbX = flipped
-        ? Math.round(xCursor * 10) / 10
-        : Math.round((xCursor + pcb.height) * 10) / 10;
+      pcbX = flipped ? Math.round(xCursor * 10) / 10 : Math.round((xCursor + pcb.height) * 10) / 10;
       dxMax = Math.max(Math.abs(xCursor - R), Math.abs(xCursor + pcb.height - R));
     }
     const halfChord = Math.sqrt(Math.max(0, (rIn - 0.8) ** 2 - dxMax ** 2));

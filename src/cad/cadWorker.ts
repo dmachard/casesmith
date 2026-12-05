@@ -150,8 +150,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
     }
 
     if (msg.type === "exportStl") {
-      const solid =
-        msg.part === "box" ? currentBoxSolid : msg.part === "lid" ? currentLidSolid : currentDinSolid;
+      const solid = msg.part === "box" ? currentBoxSolid : msg.part === "lid" ? currentLidSolid : currentDinSolid;
       if (!solid) {
         workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer: null });
         return;

@@ -73,7 +73,7 @@ describe("Calibrated Photo Breakout Import", () => {
         height: 4,
         holes: [],
         photoDataUrl: "",
-      })
+      }),
     ).toThrow();
   });
 

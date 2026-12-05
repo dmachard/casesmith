@@ -1,9 +1,5 @@
 import * as THREE from "three";
-import {
-  featureFromSurfaceHit,
-  textFeatureFromSurfaceHit,
-  type EnclosureFeature,
-} from "../cad/enclosure";
+import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../cad/enclosure";
 import { clampPcbPosition } from "../cad/pcbLayout";
 import type { SavedCustomItem } from "../cad/project";
 import {
@@ -69,10 +65,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     const hit = hits[0];
     if (!hit?.face) return null;
     const onLid = hit.object === state.lidMeshObj;
-    const worldNormal = hit.face.normal
-      .clone()
-      .transformDirection(hit.object.matrixWorld)
-      .normalize();
+    const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
     return { point: hit.point, normal: worldNormal, onLid };
   }
 
@@ -180,7 +173,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
           state.model.wallThickness,
           state.model.profileShape === "cylinder" ? "cylinder" : "rounded",
           otherPcbs,
-          { x: state.pcbDrag.startPlX + state.pcbDrag.curDx, y: state.pcbDrag.startPlY + state.pcbDrag.curDy }
+          { x: state.pcbDrag.startPlX + state.pcbDrag.curDx, y: state.pcbDrag.startPlY + state.pcbDrag.curDy },
         );
         state.pcbDrag.curDx = clamped.x - state.pcbDrag.startPlX;
         state.pcbDrag.curDy = clamped.y - state.pcbDrag.startPlY;
@@ -410,7 +403,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         hitData,
         state.model,
         state.placingHole.rotation,
-        state.placingHole.align
+        state.placingHole.align,
       );
       const rotSuffix = state.placingHole.rotation ? ` • ${state.placingHole.rotation}°` : "";
       const shortLabel = state.placingHole.text.replace(/\s+/g, " ").toUpperCase();
@@ -424,7 +417,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       state.model.features.push(created.feature);
     } else if (state.editingAutoPortBackup) {
       const autoId = state.editingAutoPortBackup.id;
-      const created = featureFromSurfaceHit(autoId, state.placingHole.width, hitData, state.model, state.placingHole.height, state.placingHole.shape);
+      const created = featureFromSurfaceHit(
+        autoId,
+        state.placingHole.width,
+        hitData,
+        state.model,
+        state.placingHole.height,
+        state.placingHole.shape,
+      );
       state.autoFeatureOverrides.set(autoId, created.feature);
       state.model.features.push(created.feature);
       state.editingAutoPortBackup = null;
@@ -434,7 +434,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       deps.rebuild3D();
       return;
     } else {
-      const created = featureFromSurfaceHit(id, state.placingHole.width, hitData, state.model, state.placingHole.height, state.placingHole.shape);
+      const created = featureFromSurfaceHit(
+        id,
+        state.placingHole.width,
+        hitData,
+        state.model,
+        state.placingHole.height,
+        state.placingHole.shape,
+      );
       const sizeText =
         state.placingHole.shape === "rect" || state.placingHole.shape === "slot"
           ? `${state.placingHole.width}×${state.placingHole.height} mm`

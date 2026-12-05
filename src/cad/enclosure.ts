@@ -1,9 +1,5 @@
 import type { Manifold } from "manifold-3d";
-import {
-  computeKeyholePositions,
-  computeReinforcementElements,
-  computeWallVentSlotXs,
-} from "./enclosureElements";
+import { computeKeyholePositions, computeReinforcementElements, computeWallVentSlotXs } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
@@ -60,12 +56,7 @@ export {
   type WallShelfLedge,
   type WallSide,
 } from "./enclosureTypes";
-export {
-  buildDinClip,
-  manifoldToBinaryStl,
-  manifoldToMeshData,
-  setManifold,
-} from "./manifoldPrimitives";
+export { buildDinClip, manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
 export {
   computeKeyholePositions,
   computeLidElements,
@@ -109,7 +100,7 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
   const ribT = 1.8;
   const overlapOnPcb = 2.2;
   const wallCutouts = features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout"
+    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
 
   for (const g of model.verticalGuides) {
@@ -156,7 +147,10 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
           wallStart = depth / 2 - wallHalf;
           wallEnd = depth / 2 + wallHalf;
         } else {
-          if (perpPos - ribT / 2 < wallThickness || perpPos + ribT / 2 > (g.axis === "x" ? depth : width) - wallThickness) {
+          if (
+            perpPos - ribT / 2 < wallThickness ||
+            perpPos + ribT / 2 > (g.axis === "x" ? depth : width) - wallThickness
+          ) {
             continue;
           }
           const maxAxis = g.axis === "x" ? width : depth;
@@ -261,7 +255,11 @@ function addSlideGroove(ctx: EnclosureBuildCtx): void {
   }
 
   // Locking screw post at the end of the slide groove (stops directly beneath the lid at grooveZ)
-  if (model.slideLockScrew && !(model.excludedElementIds ?? []).includes("lid_slide_lock") && grooveZ > floorThickness + 3) {
+  if (
+    model.slideLockScrew &&
+    !(model.excludedElementIds ?? []).includes("lid_slide_lock") &&
+    grooveZ > floorThickness + 3
+  ) {
     const spec = getScrewSpec(model.screwSize);
     const [sx, sy] = getSlideLockScrewPos(model);
     const bossH = grooveZ - floorThickness;
@@ -285,7 +283,8 @@ function addShelfLedges(ctx: EnclosureBuildCtx): void {
     const mid = (s.spanStart + s.spanEnd) / 2;
     const d = s.depth + 0.5;
     if (s.wall === "left") adds.push(boxAt(wallThickness - 0.5 + d / 2, mid, s.zTop - ledgeH, d, len, ledgeH));
-    else if (s.wall === "right") adds.push(boxAt(width - wallThickness + 0.5 - d / 2, mid, s.zTop - ledgeH, d, len, ledgeH));
+    else if (s.wall === "right")
+      adds.push(boxAt(width - wallThickness + 0.5 - d / 2, mid, s.zTop - ledgeH, d, len, ledgeH));
     else if (s.wall === "front") adds.push(boxAt(mid, wallThickness - 0.5 + d / 2, s.zTop - ledgeH, len, d, ledgeH));
     else adds.push(boxAt(mid, depth - wallThickness + 0.5 - d / 2, s.zTop - ledgeH, len, d, ledgeH));
   }
@@ -318,7 +317,14 @@ function addPcbCradles(ctx: EnclosureBuildCtx): void {
       for (const sy of [-1, 1] as const) {
         const cx = sx < 0 ? c.x : c.x + c.width;
         const cy = sy < 0 ? c.y : c.y + c.depth;
-        addRect(cx + sx * (gap + rimT), cx - sx * seatIn, cy + sy * (gap + rimT), cy - sy * seatIn, floorThickness, seatH);
+        addRect(
+          cx + sx * (gap + rimT),
+          cx - sx * seatIn,
+          cy + sy * (gap + rimT),
+          cy - sy * seatIn,
+          floorThickness,
+          seatH,
+        );
         if (rimH >= 0.8) {
           addRect(cx + sx * (gap + rimT), cx - sx * leg, cy + sy * gap, cy + sy * (gap + rimT), c.z, rimH);
           addRect(cx + sx * gap, cx + sx * (gap + rimT), cy + sy * (gap + rimT), cy - sy * leg, c.z, rimH);
@@ -418,8 +424,8 @@ function addGasketGroove(ctx: EnclosureBuildCtx): void {
       effectiveHeight - grooveD,
       grooveD + 0.5,
       shape,
-      angleDeg
-    )
+      angleDeg,
+    ),
   );
 }
 
@@ -460,13 +466,11 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, cuts } = ctx;
   const { width, depth, wallThickness, floorThickness, features } = model;
-  if (
-    !(
-      model.hollow &&
-      model.lidClosure !== "clamshell" &&
-      (model.ventilation === "sides" || model.ventilation === "both")
-    )
-  ) {
+  if (!(
+    model.hollow &&
+    model.lidClosure !== "clamshell" &&
+    (model.ventilation === "sides" || model.ventilation === "both")
+  )) {
     return;
   }
   const slotW = 2.0;
@@ -500,7 +504,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
 
 export function buildEnclosure(
   model: EnclosureModel,
-  buildOpts?: { skipText?: boolean }
+  buildOpts?: { skipText?: boolean },
 ): { solid: Manifold; volume: number } {
   const { width, depth, height, hollow, wallThickness, floorThickness } = model;
   if (!(width > 0 && depth > 0 && height > 0)) {

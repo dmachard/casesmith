@@ -46,7 +46,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
       : 2.4;
   const vertH = Math.max(0, effectiveHeight - topClear - floorThickness);
   const wallCutouts = features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout"
+    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
 
   if (shape !== "rounded") {
@@ -112,7 +112,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         cx - bw / 2 < z.x + z.width + clear &&
         cx + bw / 2 > z.x - clear &&
         cy - bd / 2 < z.y + z.depth + clear &&
-        cy + bd / 2 > z.y - clear
+        cy + bd / 2 > z.y - clear,
     );
 
   // Existing screw posts (screw mode or slide locking screw) that must never be overlapped
@@ -148,12 +148,12 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         wallCutouts.some(
           (p) =>
             ((p.wall === "front" && cy < depth / 2) || (p.wall === "back" && cy > depth / 2)) &&
-            Math.abs(cx - p.pos) < p.width / 2 + gSize / 2 + 1.5
+            Math.abs(cx - p.pos) < p.width / 2 + gSize / 2 + 1.5,
         ) ||
         wallCutouts.some(
           (p) =>
             ((p.wall === "left" && cx < width / 2) || (p.wall === "right" && cx > width / 2)) &&
-            Math.abs(cy - p.pos) < p.width / 2 + gSize / 2 + 1.5
+            Math.abs(cy - p.pos) < p.width / 2 + gSize / 2 + 1.5,
         );
       if (!hitsPort && !hitsPcb(cx, cy, gSize, gSize) && !hitsBoss(cx, cy, gSize, gSize)) {
         pushIf({
@@ -192,7 +192,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         const bw = isHoriz ? ribW : ribD;
         const bd = isHoriz ? ribD : ribW;
         const blockedPort = wallCutouts.some(
-          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + ribW / 2 + 3.5
+          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + ribW / 2 + 3.5,
         );
         if (!blockedPort && !hitsPcb(cx, cy, bw, bd) && !hitsBoss(cx, cy, bw, bd)) {
           candidates.push(pos);
@@ -219,7 +219,14 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
               ? { cx: pos, cy: depth - wallThickness + 0.3 - ribD / 2, z0: floorThickness, w: ribW, d: ribD, h: vertH }
               : wallSide === "left"
                 ? { cx: wallThickness - 0.3 + ribD / 2, cy: pos, z0: floorThickness, w: ribD, d: ribW, h: vertH }
-                : { cx: width - wallThickness + 0.3 - ribD / 2, cy: pos, z0: floorThickness, w: ribD, d: ribW, h: vertH };
+                : {
+                    cx: width - wallThickness + 0.3 - ribD / 2,
+                    cy: pos,
+                    z0: floorThickness,
+                    w: ribD,
+                    d: ribW,
+                    h: vertH,
+                  };
         pushIf({
           id,
           kind: "rib",
@@ -269,7 +276,7 @@ export function computeWallVentSlotXs(
   pitch: number,
   slotW: number,
   centerZ: number,
-  slotH: number
+  slotH: number,
 ): number[] {
   const wallPorts = features.filter((f) => f.kind === "wall-cutout" && f.wall === wallSide);
   const wallTexts = features
@@ -288,7 +295,7 @@ export function computeWallVentSlotXs(
           sx + slotW / 2 + textMargin > tb.uMin &&
           sx - slotW / 2 - textMargin < tb.uMax &&
           centerZ + slotH / 2 + textMargin > tb.vMin &&
-          centerZ - slotH / 2 - textMargin < tb.vMax
+          centerZ - slotH / 2 - textMargin < tb.vMax,
       )
     ) {
       continue;
@@ -304,7 +311,7 @@ function computeLidVentSlotXs(
   cy: number,
   availW: number,
   slotLen: number,
-  mirrorY: boolean
+  mirrorY: boolean,
 ): { xs: number[]; slotW: number } {
   const slotW = 2.4;
   const pitch = 5.5;
@@ -313,7 +320,8 @@ function computeLidVentSlotXs(
   const startX = cx - ((count - 1) * pitch) / 2;
   const margin = 2.0;
   const lidCutouts = model.features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "lid-cutout" }> => f.kind === "lid-cutout" && f.width > 0 && f.height > 0
+    (f): f is Extract<EnclosureFeature, { kind: "lid-cutout" }> =>
+      f.kind === "lid-cutout" && f.width > 0 && f.height > 0,
   );
   const lidTexts = model.features
     .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === "lid")
@@ -324,8 +332,7 @@ function computeLidVentSlotXs(
     const hitCutout = lidCutouts.some((c) => {
       const ly = mirrorY ? model.depth - c.y : c.y;
       return (
-        Math.abs(sx - c.x) < c.width / 2 + slotW / 2 + margin &&
-        Math.abs(cy - ly) < c.height / 2 + slotLen / 2 + margin
+        Math.abs(sx - c.x) < c.width / 2 + slotW / 2 + margin && Math.abs(cy - ly) < c.height / 2 + slotLen / 2 + margin
       );
     });
     if (hitCutout) continue;
@@ -350,7 +357,7 @@ function getLidVentCenter(
   defCx: number,
   defCy: number,
   availW: number,
-  slotLen: number
+  slotLen: number,
 ): [number, number] {
   const ov = model.elementPositionOverrides;
   if (!ov) return [defCx, defCy];
@@ -379,10 +386,7 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
   const out: BoxAutoElement[] = [];
 
-  if (
-    model.lidClosure !== "clamshell" &&
-    (model.ventilation === "sides" || model.ventilation === "both")
-  ) {
+  if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
     const slotW = 2.0;
     const pitch = 4.8;
     const availW = width - 22;
@@ -510,7 +514,7 @@ export function makeLidVentCutters(
   availW: number,
   slotLen: number,
   thickness: number,
-  mirrorY: boolean
+  mirrorY: boolean,
 ): Manifold[] {
   const [vcx, rawVcy] = getLidVentCenter(model, cx, cy, availW, slotLen);
   const vcy = mirrorY ? model.depth - rawVcy : rawVcy;
@@ -562,7 +566,11 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
       circles.push({ x: sx, y: sy, r: spec.bossRadius + margin });
     }
   }
-  if (model.lidClosure === "slide" && model.slideLockScrew && !(model.excludedElementIds ?? []).includes("lid_slide_lock")) {
+  if (
+    model.lidClosure === "slide" &&
+    model.slideLockScrew &&
+    !(model.excludedElementIds ?? []).includes("lid_slide_lock")
+  ) {
     const spec = getScrewSpec(model.screwSize);
     const [sx, sy] = getSlideLockScrewPos(model);
     circles.push({ x: sx, y: sy, r: spec.bossRadius + margin });

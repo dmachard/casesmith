@@ -67,7 +67,11 @@ class FakeElement {
   }
   removeEventListener(ev: string, fn: (e: unknown) => void) {
     const arr = this.listeners.get(ev);
-    if (arr) this.listeners.set(ev, arr.filter((f) => f !== fn));
+    if (arr)
+      this.listeners.set(
+        ev,
+        arr.filter((f) => f !== fn),
+      );
   }
   dispatchEvent(ev: string, payload: Record<string, unknown> = {}) {
     const event = {
@@ -195,7 +199,11 @@ function installFakeDomFromIndexHtml() {
     },
     removeEventListener(ev: string, fn: (e: unknown) => void) {
       const arr = winListeners.get(ev);
-      if (arr) winListeners.set(ev, arr.filter((f) => f !== fn));
+      if (arr)
+        winListeners.set(
+          ev,
+          arr.filter((f) => f !== fn),
+        );
     },
   };
 
@@ -309,7 +317,15 @@ describe("UI boot smoke test", () => {
       const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
       // Build 1 finishes (stale since build 100 is queued) -> must not call onBuilt, must start build width=100
       workerInstance!.onmessage!({
-        data: { type: "built", reqId: posted[0].reqId, box: dummyMesh, lid: null, din: null, totalVol: 111, elapsedMs: 5 },
+        data: {
+          type: "built",
+          reqId: posted[0].reqId,
+          box: dummyMesh,
+          lid: null,
+          din: null,
+          totalVol: 111,
+          elapsedMs: 5,
+        },
       });
       expect(builtVols).toEqual([]);
       expect(posted).toHaveLength(2);
@@ -317,7 +333,15 @@ describe("UI boot smoke test", () => {
 
       // Build 2 finishes (latest) -> calls onBuilt
       workerInstance!.onmessage!({
-        data: { type: "built", reqId: posted[1].reqId, box: dummyMesh, lid: null, din: null, totalVol: 222, elapsedMs: 4 },
+        data: {
+          type: "built",
+          reqId: posted[1].reqId,
+          box: dummyMesh,
+          lid: null,
+          din: null,
+          totalVol: 222,
+          elapsedMs: 4,
+        },
       });
       expect(builtVols).toEqual([222]);
     } finally {

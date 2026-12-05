@@ -33,7 +33,7 @@ export interface Segment3D {
 export function snapPointToSegments(
   point: Point3D,
   segments: Segment3D[],
-  maxSnapDist = 2.5
+  maxSnapDist = 2.5,
 ): { point: Point3D; snapped: "vertex" | "edge" | "none" } {
   let bestVertex: Point3D | null = null;
   let bestVertexDist = maxSnapDist;
@@ -57,10 +57,7 @@ export function snapPointToSegments(
     const abz = b.z - a.z;
     const lenSq = abx * abx + aby * aby + abz * abz;
     if (lenSq < 1e-6) continue;
-    const t = Math.max(
-      0,
-      Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby + (point.z - a.z) * abz) / lenSq)
-    );
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby + (point.z - a.z) * abz) / lenSq));
     const px = a.x + t * abx;
     const py = a.y + t * aby;
     const pz = a.z + t * abz;
@@ -86,11 +83,7 @@ export interface HoveredEdgeResult {
  * Finds the full straight edge closest to a 3D point (within maxDist mm),
  * merging contiguous collinear sub-segments produced by tessellation.
  */
-export function findHoveredEdge(
-  point: Point3D,
-  segments: Segment3D[],
-  maxDist = 2.5
-): HoveredEdgeResult | null {
+export function findHoveredEdge(point: Point3D, segments: Segment3D[], maxDist = 2.5): HoveredEdgeResult | null {
   let best: Segment3D | null = null;
   let bestDist = maxDist;
 
@@ -102,7 +95,7 @@ export function findHoveredEdge(
     if (lenSq < 0.04) continue; // ignore micro-segments < 0.2 mm
     const t = Math.max(
       0,
-      Math.min(1, ((point.x - seg.a.x) * abx + (point.y - seg.a.y) * aby + (point.z - seg.a.z) * abz) / lenSq)
+      Math.min(1, ((point.x - seg.a.x) * abx + (point.y - seg.a.y) * aby + (point.z - seg.a.z) * abz) / lenSq),
     );
     const px = seg.a.x + t * abx;
     const py = seg.a.y + t * aby;
@@ -186,7 +179,7 @@ export function computeEdgeDistances(
   point: Point3D,
   normal: Point3D,
   onLid: boolean,
-  box: { width: number; depth: number; height: number }
+  box: { width: number; depth: number; height: number },
 ): EdgeDimensionsResult {
   if (onLid || (Math.abs(normal.z) > 0.7 && point.z > box.height * 0.5)) {
     const edgeX = point.x <= box.width - point.x ? 0 : box.width;

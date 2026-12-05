@@ -56,10 +56,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   scene.add(fillLight);
 
   // Offset shadow plane and grid slightly below z=0 to avoid z-fighting with the enclosure floor
-  const shadowFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(600, 600),
-    new THREE.ShadowMaterial({ opacity: 0.28 })
-  );
+  const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.28 }));
   shadowFloor.position.z = -0.05;
   shadowFloor.receiveShadow = true;
   scene.add(shadowFloor);

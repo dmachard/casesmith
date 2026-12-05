@@ -26,7 +26,17 @@ describe("Casesmith Project Save / Load", () => {
           label: '"LORA"',
           sizeText: "6 mm • 90°",
           faceLabel: "Couvercle",
-          feature: { id: "user_hole_1", kind: "text", face: "lid", text: "LORA", u: 45, v: 20, fontSize: 6, depth: 0.6, rotation: 90 },
+          feature: {
+            id: "user_hole_1",
+            kind: "text",
+            face: "lid",
+            text: "LORA",
+            u: 45,
+            v: 20,
+            fontSize: 6,
+            depth: 0.6,
+            rotation: 90,
+          },
         },
       ],
       pcb3dSources: {
@@ -212,11 +222,17 @@ describe("Casesmith Project Save / Load", () => {
       });
 
     // Non-numeric width
-    expect(() => parseProject(makeRaw({ id: "p1", name: "Board", width: "abc", depth: 40, height: 15, holeInset: 0 }))).toThrow(/PCB/i);
+    expect(() =>
+      parseProject(makeRaw({ id: "p1", name: "Board", width: "abc", depth: 40, height: 15, holeInset: 0 })),
+    ).toThrow(/PCB/i);
     // Zero or negative dimension
-    expect(() => parseProject(makeRaw({ id: "p1", name: "Board", width: 50, depth: -5, height: 15, holeInset: 0 }))).toThrow(/PCB/i);
+    expect(() =>
+      parseProject(makeRaw({ id: "p1", name: "Board", width: 50, depth: -5, height: 15, holeInset: 0 })),
+    ).toThrow(/PCB/i);
     // Missing id or name
-    expect(() => parseProject(makeRaw({ id: "", name: "Board", width: 50, depth: 40, height: 15, holeInset: 0 }))).toThrow(/PCB/i);
+    expect(() =>
+      parseProject(makeRaw({ id: "", name: "Board", width: 50, depth: 40, height: 15, holeInset: 0 })),
+    ).toThrow(/PCB/i);
     // Invalid mounting hole inside PCB
     expect(() =>
       parseProject(
@@ -228,8 +244,8 @@ describe("Casesmith Project Save / Load", () => {
           height: 15,
           holeInset: 0,
           holes: [{ x: 3, y: 3, diameter: -2 }],
-        })
-      )
+        }),
+      ),
     ).toThrow(/PCB/i);
     // Invalid manualPos
     expect(() =>
@@ -242,8 +258,8 @@ describe("Casesmith Project Save / Load", () => {
           height: 15,
           holeInset: 0,
           manualPos: { x: "left", y: 10 },
-        })
-      )
+        }),
+      ),
     ).toThrow(/PCB/i);
   });
 
@@ -274,11 +290,20 @@ describe("Casesmith Project Save / Load", () => {
               label: "USB",
               sizeText: "12×6 mm",
               faceLabel: "Avant",
-              feature: { id: "h1", kind: "wall-cutout", wall: "front", shape: "rect", pos: 10, z: 5, width: -12, height: 6 },
+              feature: {
+                id: "h1",
+                kind: "wall-cutout",
+                wall: "front",
+                shape: "rect",
+                pos: 10,
+                z: 5,
+                width: -12,
+                height: 6,
+              },
             },
           ],
-        })
-      )
+        }),
+      ),
     ).toThrow(/découpe|customHole|feature/i);
 
     // Invalid wall side
@@ -292,11 +317,20 @@ describe("Casesmith Project Save / Load", () => {
               label: "USB",
               sizeText: "12×6 mm",
               faceLabel: "Dessous",
-              feature: { id: "h1", kind: "wall-cutout", wall: "bottom", shape: "rect", pos: 10, z: 5, width: 12, height: 6 },
+              feature: {
+                id: "h1",
+                kind: "wall-cutout",
+                wall: "bottom",
+                shape: "rect",
+                pos: 10,
+                z: 5,
+                width: 12,
+                height: 6,
+              },
             },
           ],
-        })
-      )
+        }),
+      ),
     ).toThrow(/découpe|customHole|feature/i);
 
     // Empty engraved text
@@ -313,8 +347,8 @@ describe("Casesmith Project Save / Load", () => {
               feature: { id: "t1", kind: "text", face: "lid", text: "   ", u: 20, v: 20, fontSize: 6, depth: 0.6 },
             },
           ],
-        })
-      )
+        }),
+      ),
     ).toThrow(/découpe|customHole|feature/i);
 
     // pcb3dSources passed as an array instead of a record
@@ -322,7 +356,7 @@ describe("Casesmith Project Save / Load", () => {
 
     // pcb3dSources entry with non-string objText
     expect(() =>
-      parseProject(JSON.stringify({ ...base, pcb3dSources: { p1: { name: "Board", objText: 123 } } }))
+      parseProject(JSON.stringify({ ...base, pcb3dSources: { p1: { name: "Board", objText: 123 } } })),
     ).toThrow(/3D|pcb3dSources/i);
   });
 });
