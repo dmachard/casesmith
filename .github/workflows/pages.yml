@@ -26,16 +26,13 @@ jobs:
         with:
           ref: "main"
 
-      - name: Build site in Docker
+      - name: Build site in Docker and disable Jekyll
         env:
           PAGES_BASE_PATH: "/${{ github.event.repository.name }}/"
         run: >-
           docker compose run --build --rm
           -e PAGES_BASE_PATH="$PAGES_BASE_PATH"
-          test npm run build
-
-      - name: Disable Jekyll
-        run: touch dist/.nojekyll
+          test sh -c 'npm run build && touch dist/.nojekyll'
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
