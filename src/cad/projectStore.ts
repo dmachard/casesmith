@@ -57,6 +57,13 @@ export class ProjectStore {
     return this.future.length > 0;
   }
 
+  referencesPcb(id: string): boolean {
+    const snapshotContainsPcb = (project: ProjectSnapshot) => project.pcbs.some((pcb) => pcb.id === id);
+    return (
+      snapshotContainsPcb(this.current) || this.past.some(snapshotContainsPcb) || this.future.some(snapshotContainsPcb)
+    );
+  }
+
   dispatch(command: ProjectCommand): boolean {
     const next = command.reduce(this.current);
     if (areEqual(next, this.current)) return false;

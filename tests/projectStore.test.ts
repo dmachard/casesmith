@@ -27,6 +27,37 @@ describe("ProjectStore", () => {
     expect(store.getSnapshot().customWidth).toBe(120);
   });
 
+  it("reports PCB IDs retained by current, undo, and redo snapshots", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    const pcb = { id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 };
+
+    store.dispatch({ label: "Import PCB", reduce: (project) => ({ ...project, pcbs: [pcb] }) });
+    expect(store.referencesPcb("pcb-1")).toBe(true);
+
+    store.dispatch({ label: "Delete PCB", reduce: (project) => ({ ...project, pcbs: [] }) });
+    expect(store.referencesPcb("pcb-1")).toBe(true);
+
+    store.undo();
+    expect(store.referencesPcb("pcb-1")).toBe(true);
+    store.redo();
+    expect(store.referencesPcb("pcb-1")).toBe(true);
+
+    store.replace(createDefaultProjectConfig());
+    expect(store.referencesPcb("pcb-1")).toBe(false);
+  });
+
+  it("releases PCB IDs when a new command discards the redo branch", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    const pcb = { id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 };
+    store.dispatch({ label: "Import PCB", reduce: (project) => ({ ...project, pcbs: [pcb] }) });
+    store.undo();
+    expect(store.referencesPcb("pcb-1")).toBe(true);
+
+    store.dispatch({ label: "Set width", reduce: (project) => ({ ...project, customWidth: 100 }) });
+
+    expect(store.referencesPcb("pcb-1")).toBe(false);
+  });
+
   it("clears the redo branch after a new command", () => {
     const store = new ProjectStore(createDefaultProjectConfig());
     store.dispatch({ label: "Set width", reduce: (project) => ({ ...project, customWidth: 100 }) });

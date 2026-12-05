@@ -419,6 +419,31 @@ describe("UI boot smoke test", () => {
 
     const resetAutoPortsBtn = byId.get("reset-auto-ports")!;
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
+
+    const { actions } = await import("../src/ui/actions");
+    const { createDefaultProjectConfig, parseProject, serializeProjectConfig } = await import("../src/cad/project");
+    const THREE = await import("three");
+    projectStore.replace(createDefaultProjectConfig());
+
+    const pcb = { id: "history-pcb", name: "History PCB", width: 50, depth: 30, height: 10, holeInset: 0 };
+    state.loadedPcb3dMap.set("history-pcb", {
+      group: new THREE.Group(),
+      info: { scale: 1, minX: 0, minY: 0, minZ: 0, widthMm: 50, depthMm: 30, heightMm: 10 },
+      alignedToJson: false,
+    });
+    state.loadedPcb3dSources.set("history-pcb", {
+      name: "History PCB",
+      objText: "v 0 0 0\nv 50 30 10\n",
+    });
+    actions.dispatchProject({ label: "Import PCB", reduce: (doc) => ({ ...doc, pcbs: [pcb] }) });
+    actions.dispatchProject({ label: "Delete PCB", reduce: (doc) => ({ ...doc, pcbs: [] }) });
+    actions.evictPcb3dCache("history-pcb");
+
+    expect(projectStore.undo()).toBe(true);
+    expect(state.doc.pcbs.map((item) => item.id)).toContain("history-pcb");
+    expect(state.loadedPcb3dMap.has("history-pcb")).toBe(true);
+    const saved = serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources));
+    expect(parseProject(saved).pcb3dSources["history-pcb"].objText).toContain("v 50 30 10");
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

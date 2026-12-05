@@ -73,19 +73,32 @@ sceneManager = createSceneManager(viewport, {
 });
 
 function clearLoadedPcb3dCache(): void {
-  const cachedModels = [...state.loadedPcb3dMap.values()];
-  state.loadedPcb3dMap.clear();
-  state.loadedPcb3dSources.clear();
-  sceneManager?.refreshPcbPreviewGroup();
+  removeLoadedPcb3dCache([...new Set([...state.loadedPcb3dMap.keys(), ...state.loadedPcb3dSources.keys()])]);
+}
+
+function removeLoadedPcb3dCache(ids: readonly string[]): void {
+  const cachedModels = ids.flatMap((id) => {
+    const cached = state.loadedPcb3dMap.get(id);
+    return cached ? [cached] : [];
+  });
+  for (const id of ids) {
+    state.loadedPcb3dMap.delete(id);
+    state.loadedPcb3dSources.delete(id);
+  }
+  if (ids.length > 0) sceneManager?.refreshPcbPreviewGroup();
   for (const { group } of cachedModels) disposePcb3dModel(group);
 }
 
+function pruneUnreferencedPcb3dCache(): void {
+  const staleIds = [...new Set([...state.loadedPcb3dMap.keys(), ...state.loadedPcb3dSources.keys()])].filter(
+    (id) => !projectStore.referencesPcb(id),
+  );
+  removeLoadedPcb3dCache(staleIds);
+}
+
 function evictLoadedPcb3dCache(id: string): void {
-  const cached = state.loadedPcb3dMap.get(id);
-  state.loadedPcb3dMap.delete(id);
-  state.loadedPcb3dSources.delete(id);
-  sceneManager?.refreshPcbPreviewGroup();
-  if (cached) disposePcb3dModel(cached.group);
+  if (projectStore.referencesPcb(id)) return;
+  removeLoadedPcb3dCache([id]);
 }
 
 // --- Proposal Recomputation ---
@@ -135,15 +148,18 @@ function refreshAfterHistoryTravel() {
 
 // --- Register Cross-Module UI Actions ---
 registerActions({
-  dispatchProject: (command) =>
-    projectStore.dispatch({
+  dispatchProject: (command) => {
+    const changed = projectStore.dispatch({
       ...command,
       reduce: (doc) => {
         const next = command.reduce(doc);
         const allowed = getAllowedLids(next.boxForm);
         return allowed.includes(next.lidStyle) ? next : { ...next, lidStyle: allowed[0] };
       },
-    }),
+    });
+    if (changed) pruneUnreferencedPcb3dCache();
+    return changed;
+  },
   undoProject: () => {
     const changed = projectStore.undo();
     if (changed) refreshAfterHistoryTravel();
@@ -227,7 +243,6 @@ initImportModal({
   hasExistingPcbs: () => state.hasImportedEasyEda,
   nextPcbId: nextUniquePcbId,
   onImportComplete: ({ appendMode, pcb, pcb3d, statusText }) => {
-    if (!appendMode) clearLoadedPcb3dCache();
     if (pcb3d) {
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
