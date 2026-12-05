@@ -202,7 +202,6 @@ export function renderPcbList() {
       }),
     });
     actions.recomputeProposals(true);
-    actions.evictPcb3dCache(selected.id);
   });
   const flipBtn = document.createElement("button");
   flipBtn.type = "button";
@@ -268,6 +267,7 @@ export function renderPcbList() {
       reduce: (doc) => ({ ...doc, pcbs: doc.pcbs.filter((p) => p.id !== selected.id) }),
     });
     actions.recomputeProposals(true);
+    actions.evictPcb3dCache(selected.id);
   });
   pcbInspectorEl.appendChild(delBtn);
 }
