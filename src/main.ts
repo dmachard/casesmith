@@ -16,6 +16,7 @@ import { actions, registerActions } from "./ui/actions";
 import { getAllowedLids, initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/customPanel";
 import {
+  appVersionEl,
   pane3d,
   quickPcbBtn,
   redoProjectBtn,
@@ -36,6 +37,8 @@ import { createSceneManager, type SceneManager } from "./ui/sceneManager";
 import { hasActiveEnclosure, projectStore, snapshotAutoElementEdits, state } from "./ui/state";
 import { createThreeViewport } from "./ui/threeViewport";
 import { initViewportInteractions } from "./ui/viewportInteractions";
+
+declare const __APP_VERSION__: string;
 
 function switchSidebarTab(tab: "circuits" | "box" | "lid" | "custom") {
   for (const btn of sidebarTabBtns) {
@@ -327,9 +330,10 @@ onLangChange(() => {
 });
 
 // Boot
+appVersionEl.textContent = `v${__APP_VERSION__}`;
 applyI18n();
 renderCustomHoles();
-switchSidebarTab("box");
+switchSidebarTab("circuits");
 sceneManager.warmUp();
 recomputeProposals(true);
 resize3D();

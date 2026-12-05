@@ -55,6 +55,12 @@ describe("UI boot smoke test", () => {
     expect(dom.lidPillBtns).toHaveLength(5);
     expect(dom.wallThickBtns).toHaveLength(4);
     expect(dom.ventPillBtns).toHaveLength(4);
+    expect(byId.get("tab-pane-circuits")!.classList.contains("active")).toBe(true);
+    expect(byId.get("app-version")!.textContent).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect(byId.get("github-link")!.attributes.get("href")).toBe("https://github.com/dmachard/casesmith");
+    expect(byId.has("github-icon")).toBe(true);
+    expect(byId.has("brand-tagline")).toBe(true);
+    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain("Design your own 3D-printable enclosures.");
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);

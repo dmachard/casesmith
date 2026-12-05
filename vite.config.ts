@@ -1,7 +1,13 @@
 import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+
+const packageJson: { version: string } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 export default defineConfig({
   base: process.env.PAGES_BASE_PATH ?? "/",
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+  },
   worker: {
     format: "es",
   },

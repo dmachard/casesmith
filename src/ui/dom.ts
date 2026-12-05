@@ -1,5 +1,6 @@
 // Static DOM references (index.html). Evaluated at module load.
 export const pane3d = document.getElementById("pane-3d")!;
+export const appVersionEl = document.getElementById("app-version")!;
 export const sidebarEl = document.getElementById("sidebar")!;
 export const sidebarTabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>(".sidebar-tabs .tab-btn"));
 export const tabCountCircuits = document.getElementById("tab-count-circuits")!;
