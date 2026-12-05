@@ -1,0 +1,438 @@
+import * as THREE from "three";
+import {
+  getConsoleSlopeMetrics,
+  getLidScrewPositions,
+  getSlideEntryWall,
+  getSlideGrooveMetrics,
+  hasLid,
+} from "../cad/enclosure";
+import { hasActiveEnclosure, state } from "./state";
+import {
+  boxSection,
+  exportBoxBtn,
+  exportDinBtn,
+  exportLidBtn,
+  exportSection,
+  metricsEl,
+  quickLidBtn,
+  quickPcbBtn,
+  sidebarEl,
+  status3d,
+  toggleExplodedBtn,
+  viewBarEl,
+} from "./dom";
+import {
+  disposeSceneObject,
+  downloadBlob,
+  makePhotoPcbGroup,
+  meshDataToThreeGroup,
+} from "./sceneHelpers";
+import { createCadWorkerClient } from "./cadWorkerClient";
+import type { ThreeViewport } from "./threeViewport";
+import { t } from "./i18n";
+
+export interface SceneManagerDeps {
+  setSaveEnabled: (enabled: boolean) => void;
+  refreshCustomHighlight: () => void;
+}
+
+export interface SceneManager {
+  refreshPcbPreviewGroup: () => void;
+  rebuild3D: () => void;
+  syncLidDisplay: () => void;
+  warmUp: () => void;
+}
+
+/**
+ * Manages the Three.js enclosure/lid/DIN/PCB scene graph, the Manifold CSG worker,
+ * exploded-view display, color swatches, and binary STL exports.
+ */
+export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDeps): SceneManager {
+  const { scene, renderer, controls, resize: resize3D } = viewport;
+
+  const cadWorker = createCadWorkerClient({
+    onBuilt: ({ box, lid, din, totalVol, elapsedMs }) => {
+      applyBuiltScene(box, lid, din, totalVol, elapsedMs);
+    },
+    onError: (msg) => {
+      status3d.textContent = t("status.error3d", { msg });
+    },
+  });
+
+  function refreshPcbPreviewGroup() {
+    if (!state.sceneGroup) return;
+    if (state.pcbGroupObj) {
+      state.sceneGroup.remove(state.pcbGroupObj);
+      disposeSceneObject(state.pcbGroupObj);
+      state.pcbGroupObj = null;
+    }
+    state.pcbVisualGroups.clear();
+    if (state.activePlacements.length === 0) return;
+
+    const pcbRoot = new THREE.Group();
+    pcbRoot.visible = state.showPcb;
+    state.pcbGroupObj = pcbRoot;
+    const firstStandoff = state.model.features.find((f) => f.kind === "standoff");
+    const standoffH = firstStandoff && firstStandoff.kind === "standoff" ? firstStandoff.height : 4;
+    const pcbZ = (state.model.hollow ? state.model.floorThickness : state.model.height) + standoffH;
+    const pcbThick = 1.6;
+    const pcbMat = new THREE.MeshStandardMaterial({ color: 0x164273, roughness: 0.45, metalness: 0.1 });
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b223d });
+
+    for (const pl of state.activePlacements) {
+      const perPcbGroup = new THREE.Group();
+      state.pcbVisualGroups.set(pl.pcbId, perPcbGroup);
+      pcbRoot.add(perPcbGroup);
+
+      const zBase = pl.z ?? pcbZ;
+      const spec = state.pcbs.find((p) => p.id === pl.pcbId);
+      const rotDeg = ((spec?.rotationDeg ?? 0) % 360 + 360) % 360;
+      const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
+      if (mesh3d || spec?.photoDataUrl) {
+        const origW = rotDeg === 90 || rotDeg === 270 ? pl.depth : pl.width;
+        const origD = rotDeg === 90 || rotDeg === 270 ? pl.width : pl.depth;
+        const innerClone = mesh3d
+          ? mesh3d.group.clone(true)
+          : makePhotoPcbGroup(spec!, origW, origD, rotDeg, pcbMat, edgeMat);
+        const rotWrapper = new THREE.Group();
+        if (mesh3d && !mesh3d.alignedToJson) {
+          innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
+        }
+        if (mesh3d && spec?.flippedFace) {
+          innerClone.scale.x = -1;
+          innerClone.position.x = origW - innerClone.position.x;
+        }
+        if (rotDeg === 90) {
+          innerClone.rotation.z = Math.PI / 2;
+          innerClone.position.x += origD;
+        } else if (rotDeg === 180) {
+          innerClone.rotation.z = Math.PI;
+          innerClone.position.x += origW;
+          innerClone.position.y += origD;
+        } else if (rotDeg === 270) {
+          innerClone.rotation.z = -Math.PI / 2;
+          innerClone.position.y += origW;
+        }
+        rotWrapper.add(innerClone);
+
+        if (pl.cylinderVertical) {
+          if (pl.flipped) {
+            rotWrapper.rotation.y = Math.PI / 2;
+            rotWrapper.position.set(pl.x, pl.y, zBase + pl.width);
+          } else {
+            rotWrapper.rotation.y = -Math.PI / 2;
+            rotWrapper.position.set(pl.x, pl.y, zBase);
+          }
+        } else if (pl.vertical) {
+          if (pl.flipped) {
+            rotWrapper.rotation.x = -Math.PI / 2;
+            rotWrapper.position.set(pl.x, pl.y, zBase + pl.depth);
+          } else {
+            rotWrapper.rotation.x = Math.PI / 2;
+            rotWrapper.position.set(pl.x, pl.y, zBase);
+          }
+        } else {
+          rotWrapper.position.set(pl.x, pl.y, zBase);
+        }
+        perPcbGroup.add(rotWrapper);
+      } else if (pl.cylinderVertical) {
+        const pcbGeom = new THREE.BoxGeometry(pcbThick, pl.depth, pl.width);
+        const pcbMesh = new THREE.Mesh(pcbGeom, pcbMat);
+        const cx = pl.flipped ? pl.x + pcbThick / 2 : pl.x - pcbThick / 2;
+        pcbMesh.position.set(cx, pl.y + pl.depth / 2, zBase + pl.width / 2);
+        perPcbGroup.add(pcbMesh);
+        const pcbEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pcbGeom), edgeMat);
+        pcbEdges.position.copy(pcbMesh.position);
+        perPcbGroup.add(pcbEdges);
+      } else if (pl.vertical) {
+        const pcbGeom = new THREE.BoxGeometry(pl.width, pcbThick, pl.depth);
+        const pcbMesh = new THREE.Mesh(pcbGeom, pcbMat);
+        const cy = pl.flipped ? pl.y + pcbThick / 2 : pl.y - pcbThick / 2;
+        pcbMesh.position.set(pl.x + pl.width / 2, cy, zBase + pl.depth / 2);
+        perPcbGroup.add(pcbMesh);
+        const pcbEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pcbGeom), edgeMat);
+        pcbEdges.position.copy(pcbMesh.position);
+        perPcbGroup.add(pcbEdges);
+      } else {
+        const pcbGeom = new THREE.BoxGeometry(pl.width, pl.depth, pcbThick);
+        const pcbMesh = new THREE.Mesh(pcbGeom, pcbMat);
+        pcbMesh.position.set(pl.x + pl.width / 2, pl.y + pl.depth / 2, zBase + pcbThick / 2);
+        perPcbGroup.add(pcbMesh);
+        const pcbEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pcbGeom), edgeMat);
+        pcbEdges.position.copy(pcbMesh.position);
+        perPcbGroup.add(pcbEdges);
+      }
+
+      if (state.selectedPcbId && pl.pcbId === state.selectedPcbId) {
+        const pad = 0.8;
+        const hMm = Math.max(pcbThick, spec?.height ?? 4);
+        let bx: number, by: number, bz: number, cx: number, cy: number, cz: number;
+        if (pl.cylinderVertical) {
+          bx = hMm;
+          by = pl.depth;
+          bz = pl.width;
+          cx = pl.flipped ? pl.x + bx / 2 : pl.x - bx / 2;
+          cy = pl.y + pl.depth / 2;
+          cz = zBase + pl.width / 2;
+        } else if (pl.vertical) {
+          bx = pl.width;
+          by = hMm;
+          bz = pl.depth;
+          cx = pl.x + pl.width / 2;
+          cy = pl.flipped ? pl.y + by / 2 : pl.y - by / 2;
+          cz = zBase + pl.depth / 2;
+        } else {
+          bx = pl.width;
+          by = pl.depth;
+          bz = hMm;
+          cx = pl.x + pl.width / 2;
+          cy = pl.y + pl.depth / 2;
+          cz = zBase + bz / 2;
+        }
+        const isMoveTarget = state.movingPcbId === pl.pcbId;
+        const hlFillColor = isMoveTarget ? 0x22c55e : 0xf97316;
+        const hlEdgeColor = isMoveTarget ? 0x4ade80 : 0xfacc15;
+        const hlGeom = new THREE.BoxGeometry(bx + pad, by + pad, bz + pad);
+        const hlMesh = new THREE.Mesh(
+          hlGeom,
+          new THREE.MeshBasicMaterial({ color: hlFillColor, transparent: true, opacity: 0.28, depthWrite: false })
+        );
+        hlMesh.position.set(cx, cy, cz);
+        hlMesh.renderOrder = 9;
+        perPcbGroup.add(hlMesh);
+
+        const hlWire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(hlGeom),
+          new THREE.LineBasicMaterial({ color: hlEdgeColor, depthTest: false })
+        );
+        hlWire.position.set(cx, cy, cz);
+        hlWire.renderOrder = 10;
+        perPcbGroup.add(hlWire);
+      }
+    }
+    state.sceneGroup.add(pcbRoot);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function syncLidDisplay() {
+    if (!state.lidGroupObj) return;
+    const lidT = state.model.lidThickness ?? state.lidThickness;
+    state.lidGroupObj.visible = state.showLid;
+    state.lidGroupObj.position.set(0, 0, 0);
+    state.lidGroupObj.rotation.set(0, 0, 0);
+    state.lidVisualOffset = { x: 0, y: 0 };
+
+    const slope = getConsoleSlopeMetrics(state.model);
+    if (slope.angleDeg > 0.1) {
+      const rad = (slope.angleDeg * Math.PI) / 180;
+      state.lidGroupObj.rotation.x = Math.PI + rad;
+      state.lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
+      state.lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + (state.lidExploded ? 15 : 0);
+    } else if (state.model.lidClosure === "slide") {
+      const entry = getSlideEntryWall(state.model);
+      const { grooveZ } = getSlideGrooveMetrics(state.model);
+      const slideOut = state.lidExploded ? 24 : 0;
+      state.lidGroupObj.position.z = grooveZ + 0.15;
+      if (entry === "right") state.lidGroupObj.position.x = slideOut;
+      else if (entry === "left") state.lidGroupObj.position.x = -slideOut;
+      else if (entry === "back") state.lidGroupObj.position.y = slideOut;
+      else state.lidGroupObj.position.y = -slideOut;
+      state.lidVisualOffset = { x: state.lidGroupObj.position.x, y: state.lidGroupObj.position.y };
+    } else if (state.model.lidClosure === "clamshell") {
+      state.lidGroupObj.rotation.x = Math.PI;
+      state.lidGroupObj.position.y = state.model.depth;
+      state.lidGroupObj.position.z = state.model.height + (state.lidExploded ? 15 : 0);
+    } else {
+      state.lidGroupObj.rotation.x = Math.PI;
+      state.lidGroupObj.position.y = state.model.depth;
+      state.lidGroupObj.position.z = state.model.height + lidT + (state.lidExploded ? 15 : 0);
+    }
+    if (state.lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+      state.lidMeshObj.material.transparent = state.lidExploded;
+      state.lidMeshObj.material.opacity = state.lidExploded ? 0.72 : 1;
+      state.lidMeshObj.material.needsUpdate = true;
+    }
+    if (state.lidGuidesGroupObj) state.lidGuidesGroupObj.visible = state.showLid && state.lidExploded;
+    deps.refreshCustomHighlight();
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function applyBuiltScene(
+    boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
+    lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    totalVol: number,
+    elapsedMs: number
+  ) {
+    if (state.sceneGroup) {
+      scene.remove(state.sceneGroup);
+      disposeSceneObject(state.sceneGroup);
+    }
+
+    const root = new THREE.Group();
+    const boxGroup = meshDataToThreeGroup(boxMeshData, state.boxColor, 1);
+    state.boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+    state.lidMeshObj = null;
+    state.lidGroupObj = null;
+    state.dinGroupObj = null;
+    state.lidGuidesGroupObj = null;
+    state.pcbGroupObj = null;
+    state.lidVisualOffset = { x: 0, y: 0 };
+    root.add(boxGroup);
+
+    const lidAvailable = Boolean(lidMeshData);
+    if (lidMeshData) {
+      const lidGroup = meshDataToThreeGroup(lidMeshData, state.lidColor, state.lidExploded ? 0.72 : 1);
+      state.lidGroupObj = lidGroup;
+      state.lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+      root.add(lidGroup);
+
+      if (state.model.lidClosure === "screws") {
+        const lift = 15;
+        const guidesGroup = new THREE.Group();
+        const dashMat = new THREE.LineDashedMaterial({ color: 0xf59e0b, dashSize: 2, gapSize: 1.5 });
+        for (const [sx, sy] of getLidScrewPositions(state.model)) {
+          const lineGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(sx, sy, state.model.height),
+            new THREE.Vector3(sx, sy, state.model.height + lift),
+          ]);
+          const line = new THREE.Line(lineGeom, dashMat);
+          line.computeLineDistances();
+          guidesGroup.add(line);
+        }
+        state.lidGuidesGroupObj = guidesGroup;
+        root.add(guidesGroup);
+      }
+      syncLidDisplay();
+    }
+
+    if (dinMeshData) {
+      const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
+      const dinPivot = new THREE.Group();
+      // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview
+      dinGroup.rotation.x = -Math.PI / 2;
+      dinPivot.add(dinGroup);
+      dinPivot.rotation.z = Math.PI / 2;
+      dinPivot.position.set(state.model.width / 2 + 10, state.model.depth / 2, state.lidExploded ? -12 : 0);
+      state.dinGroupObj = dinPivot;
+      root.add(dinPivot);
+    }
+
+    scene.add(root);
+    state.sceneGroup = root;
+    refreshPcbPreviewGroup();
+    renderer.shadowMap.needsUpdate = true;
+    controls.target.set(state.model.width / 2, state.model.depth / 2, state.model.height / 2);
+
+    const gramsPLA = (totalVol * 0.00124).toFixed(1);
+    metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
+    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+    exportBoxBtn.disabled = false;
+    exportLidBtn.disabled = !lidAvailable;
+    exportDinBtn.style.display = dinMeshData ? "block" : "none";
+  }
+
+  function rebuild3D() {
+    const hasBox = hasActiveEnclosure();
+    const sidebarChanged = (sidebarEl.style.display === "none") === hasBox;
+    sidebarEl.style.display = hasBox ? "flex" : "none";
+    viewBarEl.style.display = hasBox ? "flex" : "none";
+    quickPcbBtn.style.display = state.pcbs.length > 0 ? "inline-flex" : "none";
+    boxSection.style.display = hasBox ? "flex" : "none";
+    exportSection.style.display = hasBox ? "flex" : "none";
+    deps.setSaveEnabled(hasBox);
+    if (sidebarChanged) resize3D();
+    if (!hasBox) {
+      if (state.sceneGroup) {
+        scene.remove(state.sceneGroup);
+        disposeSceneObject(state.sceneGroup);
+        state.sceneGroup = null;
+      }
+      cadWorker.clear();
+      metricsEl.textContent = t("status.noCircuit");
+      status3d.textContent = t("status.importStart");
+      exportBoxBtn.disabled = true;
+      exportLidBtn.disabled = true;
+      exportDinBtn.style.display = "none";
+      return;
+    }
+
+    status3d.textContent = t("status.computing3d");
+    cadWorker.requestBuild(state.model, state.lidThickness);
+  }
+
+  // Quick view toggles
+  quickLidBtn.addEventListener("click", () => {
+    state.showLid = !state.showLid;
+    quickLidBtn.classList.toggle("active", state.showLid);
+    if (state.lidGroupObj) syncLidDisplay();
+    else rebuild3D();
+  });
+  quickPcbBtn.addEventListener("click", () => {
+    state.showPcb = !state.showPcb;
+    quickPcbBtn.classList.toggle("active", state.showPcb);
+    if (state.pcbGroupObj) {
+      state.pcbGroupObj.visible = state.showPcb;
+      renderer.shadowMap.needsUpdate = true;
+    } else {
+      rebuild3D();
+    }
+  });
+  toggleExplodedBtn.addEventListener("click", () => {
+    state.lidExploded = !state.lidExploded;
+    toggleExplodedBtn.classList.toggle("active", state.lidExploded);
+    toggleExplodedBtn.textContent = state.lidExploded ? t("view.exploded") : t("view.closed");
+    if (state.dinGroupObj) state.dinGroupObj.position.z = state.lidExploded ? -12 : 0;
+    if (state.lidGroupObj) syncLidDisplay();
+    else renderer.shadowMap.needsUpdate = true;
+  });
+
+  // Binary STL exports
+  exportBoxBtn.addEventListener("click", async () => {
+    if (!hasActiveEnclosure()) return;
+    const buf = await cadWorker.exportStl("box");
+    if (!buf) return;
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      `boitier-${state.model.width}x${state.model.depth}x${state.model.height}.stl`
+    );
+  });
+  exportLidBtn.addEventListener("click", async () => {
+    if (!hasActiveEnclosure() || !hasLid(state.model)) return;
+    const buf = await cadWorker.exportStl("lid");
+    if (!buf) return;
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      `couvercle-${state.model.width}x${state.model.depth}.stl`
+    );
+  });
+  exportDinBtn.addEventListener("click", async () => {
+    const buf = await cadWorker.exportStl("din");
+    if (!buf) return;
+    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), `clip-rail-din-35mm.stl`);
+  });
+
+  // 3D material color swatches
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.boxColor = Number(btn.dataset.box);
+      state.lidColor = Number(btn.dataset.lid);
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      btn.classList.add("active");
+      if (state.boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+        state.boxMeshObj.material.color.setHex(state.boxColor);
+      }
+      if (state.lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+        state.lidMeshObj.material.color.setHex(state.lidColor);
+      }
+      if (!state.boxMeshObj) rebuild3D();
+    });
+  });
+
+  return {
+    refreshPcbPreviewGroup,
+    rebuild3D,
+    syncLidDisplay,
+    warmUp: () => cadWorker.warmUp(),
+  };
+}
