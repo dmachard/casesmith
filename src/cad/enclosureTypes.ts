@@ -1,0 +1,438 @@
+import { measureStrokeText, type TextAlign } from "./strokeFont";
+
+export type WallSide = "front" | "back" | "left" | "right";
+export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "open" | "tower";
+export type ProfileShape = "rounded" | "cylinder" | "octagon";
+export type VentilationMode = "none" | "lid" | "sides" | "both";
+
+export type EnclosureFeature =
+  | { id: string; kind: "hole"; x: number; y: number; diameter: number }
+  | { id: string; kind: "cutout"; x: number; y: number; width: number; height: number }
+  | {
+      id: string;
+      kind: "standoff";
+      x: number;
+      y: number;
+      outerDiameter: number;
+      holeDiameter: number;
+      height: number;
+    }
+  | {
+      id: string;
+      kind: "wall-cutout";
+      wall: WallSide;
+      pos: number;
+      z: number;
+      width: number;
+      height: number;
+      shape: "rect" | "round" | "slot";
+    }
+  | {
+      id: string;
+      kind: "lid-cutout";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      shape: "rect" | "round" | "slot";
+    }
+  | {
+      id: string;
+      kind: "text";
+      face: "lid" | WallSide;
+      text: string;
+      u: number;
+      v: number;
+      fontSize: number;
+      depth: number;
+      rotation?: number;
+      align?: TextAlign;
+    };
+
+export interface VerticalPcbGuide {
+  /** "x" = PCB spanning X (tower), "y" = PCB spanning Y (cylinder) */
+  axis: "x" | "y";
+  /** Center position of the slot (Y if axis="x", X if axis="y") */
+  slotCenter: number;
+  spanStart: number;
+  spanEnd: number;
+  /** Starting Z height of the guide rail (defaults to floorThickness; > floor for an upper tier) */
+  zStart?: number;
+  zEnd: number;
+  /** Support Z height beneath the PCB (fills the bottom of the U-channel to hold a raised PCB flush with the lid) */
+  pcbBottomZ?: number;
+}
+
+export type ScrewSize = "M2" | "M3" | "M4";
+
+export interface ScrewSpec {
+  bossRadius: number;
+  pilotRadius: number;
+  throughRadius: number;
+  counterboreRadius: number;
+  minPcbMargin: number;
+}
+
+export function getScrewSpec(size: ScrewSize = "M3"): ScrewSpec {
+  if (size === "M2") {
+    return { bossRadius: 2.4, pilotRadius: 0.95, throughRadius: 1.2, counterboreRadius: 2.1, minPcbMargin: 7.5 };
+  }
+  if (size === "M4") {
+    return { bossRadius: 4.0, pilotRadius: 1.85, throughRadius: 2.2, counterboreRadius: 3.8, minPcbMargin: 11 };
+  }
+  return { bossRadius: 3.0, pilotRadius: 1.4, throughRadius: 1.7, counterboreRadius: 2.9, minPcbMargin: 9 };
+}
+
+export interface WallShelfLedge {
+  wall: WallSide;
+  /** Start and end along the wall (X for front/back, Y for left/right) */
+  spanStart: number;
+  spanEnd: number;
+  /** Top surface Z height on which the upper PCB rests */
+  zTop: number;
+  /** Inward support depth (mm, e.g. 3.2 mm) */
+  depth: number;
+}
+
+export interface PcbCornerCradle {
+  /** Holeless PCB rectangle held horizontally by 4 L-shaped corner cradles */
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  /** Support Z height under the PCB (the 4 L-corners rise from the floor up to z + 2.4 mm) */
+  z: number;
+}
+
+export interface EnclosureModel {
+  width: number;
+  depth: number;
+  height: number;
+  hollow: boolean;
+  wallThickness: number;
+  floorThickness: number;
+  lidThickness?: number;
+  cornerRadius?: number;
+  profileShape?: ProfileShape;
+  /** 2D profile rotation angle in degrees (e.g. 30° to align a hexagon with left/right ports) */
+  profileAngleDeg?: number;
+  lidClosure?: LidClosure;
+  stabilizerFoot?: boolean;
+  screwSize?: ScrewSize;
+  screwCount?: 2 | 4 | 6;
+  screwPositions?: [number, number][];
+  /** Locking screw at the end of the slide rail to secure the sliding lid */
+  slideLockScrew?: boolean;
+  verticalGuides?: VerticalPcbGuide[];
+  shelfLedges?: WallShelfLedge[];
+  pcbCradles?: PcbCornerCradle[];
+  ventilation?: VentilationMode;
+  mountingTabs?: boolean;
+  /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
+  keyholeMounts?: boolean;
+  dinRailClip?: boolean;
+  /** Top face slope angle in degrees (e.g. 20° for a sloped console) */
+  slopeAngleDeg?: number;
+  /** O-ring / TPU filament gasket groove on the top rim (outdoor enclosure) */
+  gasketGroove?: boolean;
+  reinforced?: boolean;
+  /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */
+  pcbZones?: { x: number; y: number; width: number; depth: number }[];
+  /** IDs of auto-generated elements (ribs, gussets, vent grilles) individually deleted by the user */
+  excludedElementIds?: string[];
+  /** Manual positions (mm) of ribs moved by the user (id -> coordinate along its free axis) */
+  elementPositionOverrides?: Record<string, number>;
+  features: EnclosureFeature[];
+}
+
+export interface LidOptions {
+  thickness: number;
+  lipHeight: number;
+  clearance: number;
+}
+
+export interface SurfaceHit {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  onLid: boolean;
+}
+
+export interface BoxAutoElement {
+  id: string;
+  kind: "rib" | "vent" | "screw";
+  label: string;
+  faceLabel: string;
+  sizeText: string;
+  box: { cx: number; cy: number; z0: number; w: number; d: number; h: number };
+  onLid?: boolean;
+}
+
+export const SCREW_BOSS_RADIUS = 3.0;
+export const SCREW_MIN_PCB_MARGIN = 9;
+
+export function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function r1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+export function hasLid(model: EnclosureModel): boolean {
+  return model.hollow && model.lidClosure !== "open";
+}
+
+export function getSlideEntryWall(model: EnclosureModel): WallSide {
+  const used = new Set(
+    model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall)
+  );
+  for (const w of ["right", "back", "left", "front"] as WallSide[]) {
+    if (!used.has(w)) return w;
+  }
+  return "right";
+}
+
+export function getSlideGrooveMetrics(model: EnclosureModel): {
+  lidThickness: number;
+  grooveH: number;
+  topRail: number;
+  grooveZ: number;
+} {
+  const lidThickness = Math.max(1.2, model.lidThickness ?? 2.4);
+  const grooveH = Math.round((lidThickness + 0.3) * 100) / 100;
+  const topRail = 1.2;
+  const grooveZ = model.height - topRail - grooveH;
+  return { lidThickness, grooveH, topRail, grooveZ };
+}
+
+export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {
+  const entry = getSlideEntryWall(model);
+  const spec = getScrewSpec(model.screwSize);
+  const inset = model.wallThickness + spec.bossRadius - 0.5;
+  const ov = model.elementPositionOverrides?.["lid_slide_lock"];
+  const minSpan = model.wallThickness + spec.bossRadius + 1;
+  if (entry === "right") {
+    const y = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.depth - minSpan)) : model.depth / 2;
+    return [r1(model.width - inset), r1(y)];
+  }
+  if (entry === "left") {
+    const y = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.depth - minSpan)) : model.depth / 2;
+    return [r1(inset), r1(y)];
+  }
+  if (entry === "back") {
+    const x = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.width - minSpan)) : model.width / 2;
+    return [r1(x), r1(model.depth - inset)];
+  }
+  const x = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.width - minSpan)) : model.width / 2;
+  return [r1(x), r1(inset)];
+}
+
+export function getClamshellSplitZ(model: EnclosureModel): number {
+  const minZ = model.floorThickness + 6;
+  const maxZ = Math.max(minZ, model.height - 6);
+  return Math.min(maxZ, Math.max(minZ, model.floorThickness + 8));
+}
+
+export function getConsoleSlopeMetrics(model: EnclosureModel): {
+  angleDeg: number;
+  frontH: number;
+  backH: number;
+  slopeLen: number;
+} {
+  const angleDeg = Math.max(0, Math.min(35, model.slopeAngleDeg ?? 0));
+  const rad = (angleDeg * Math.PI) / 180;
+  const frontH = model.height;
+  const backH = frontH + model.depth * Math.tan(rad);
+  const slopeLen = model.depth / Math.cos(rad);
+  return { angleDeg, frontH, backH, slopeLen };
+}
+
+export function getBaseLidScrewPositions(model: EnclosureModel): [number, number][] {
+  if (model.screwPositions && model.screwPositions.length > 0) {
+    return model.screwPositions;
+  }
+  const spec = getScrewSpec(model.screwSize);
+  const count = model.screwCount ?? 4;
+
+  // Cylinder: N posts evenly distributed along the inner inscribed circle
+  if (model.profileShape === "cylinder") {
+    const R = Math.min(model.width, model.depth) / 2;
+    const rScrew = Math.max(4, R - model.wallThickness - spec.bossRadius + 0.2);
+    const rotRad = ((model.profileAngleDeg ?? 0) * Math.PI) / 180;
+    const startAngle = (count === 4 ? Math.PI / 4 : 0) + rotRad;
+    const pts: [number, number][] = [];
+    for (let i = 0; i < count; i++) {
+      const a = startAngle + (i * 2 * Math.PI) / count;
+      pts.push([
+        Math.round((model.width / 2 + Math.cos(a) * rScrew) * 10) / 10,
+        Math.round((model.depth / 2 + Math.sin(a) * rScrew) * 10) / 10,
+      ]);
+    }
+    return pts;
+  }
+
+  // Octagon: slight extra inset to stay within the flat edge zone
+  if (model.profileShape === "octagon") {
+    const inset = model.wallThickness + spec.bossRadius - 0.3;
+    const extra = Math.min(model.width, model.depth) * 0.14;
+    const ix = Math.min(model.width / 2 - 4, inset + extra);
+    const iy = Math.min(model.depth / 2 - 4, inset + extra);
+    if (count === 2) {
+      return [
+        [ix, iy],
+        [model.width - ix, model.depth - iy],
+      ];
+    }
+    return [
+      [ix, iy],
+      [model.width - ix, iy],
+      [ix, model.depth - iy],
+      [model.width - ix, model.depth - iy],
+    ];
+  }
+
+  const inset = model.wallThickness + spec.bossRadius - 0.4;
+  if (count === 2) {
+    return [
+      [inset, inset],
+      [model.width - inset, model.depth - inset],
+    ];
+  }
+  if (count === 6) {
+    const midX = model.width / 2;
+    return [
+      [inset, inset],
+      [midX, inset],
+      [model.width - inset, inset],
+      [inset, model.depth - inset],
+      [midX, model.depth - inset],
+      [model.width - inset, model.depth - inset],
+    ];
+  }
+  return [
+    [inset, inset],
+    [model.width - inset, inset],
+    [inset, model.depth - inset],
+    [model.width - inset, model.depth - inset],
+  ];
+}
+
+export function getLidScrewPositions(model: EnclosureModel): [number, number][] {
+  const base = getBaseLidScrewPositions(model);
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const overrides = model.elementPositionOverrides;
+  const spec = getScrewSpec(model.screwSize);
+  const minMargin = model.wallThickness + spec.bossRadius - 0.5;
+  const out: [number, number][] = [];
+  for (let i = 0; i < base.length; i++) {
+    const id = `lid_screw_${i}`;
+    if (excluded.has(id)) continue;
+    let [sx, sy] = base[i];
+    if (overrides) {
+      if (overrides[`${id}_x`] !== undefined) {
+        sx = r1(clamp(overrides[`${id}_x`], minMargin, Math.max(minMargin, model.width - minMargin)));
+      }
+      if (overrides[`${id}_y`] !== undefined) {
+        sy = r1(clamp(overrides[`${id}_y`], minMargin, Math.max(minMargin, model.depth - minMargin)));
+      }
+    }
+    out.push([sx, sy]);
+  }
+  return out;
+}
+
+/**
+ * Converts a 3D surface hit (wall or lid) into a round or rectangular cutout (wall-cutout or lid-cutout).
+ */
+export function featureFromSurfaceHit(
+  id: string,
+  width: number,
+  hit: SurfaceHit,
+  model: EnclosureModel,
+  height: number = width,
+  shape: "round" | "rect" | "slot" = "round"
+): { feature: EnclosureFeature; faceLabel: string } {
+  const halfW = width / 2;
+  const halfH = height / 2;
+  const padX = model.wallThickness + halfW + 1;
+  const padY = model.wallThickness + halfH + 1;
+  const minZ = model.floorThickness + halfH + 1;
+  const maxZ = Math.max(minZ, model.height - halfH - 1);
+
+  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
+    const x = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
+    const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
+    return {
+      feature: { id, kind: "lid-cutout", x, y, width, height, shape },
+      faceLabel: "Couvercle",
+    };
+  }
+
+  const z = r1(clamp(hit.z, minZ, maxZ));
+  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
+    const wall: WallSide = hit.x < model.width / 2 ? "left" : "right";
+    const pos = r1(clamp(hit.y, padX, Math.max(padX, model.depth - padX)));
+    return {
+      feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
+      faceLabel: wall === "left" ? "Gauche" : "Droite",
+    };
+  }
+
+  const wall: WallSide = hit.y < model.depth / 2 ? "front" : "back";
+  const pos = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
+  return {
+    feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
+    faceLabel: wall === "front" ? "Avant" : "Arrière",
+  };
+}
+
+export function textFeatureFromSurfaceHit(
+  id: string,
+  text: string,
+  fontSize: number,
+  hit: SurfaceHit,
+  model: EnclosureModel,
+  rotation = 0,
+  align: TextAlign = "center"
+): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
+  const measured = measureStrokeText(text, fontSize);
+  const quarterTurn = Math.abs(rotation) % 180 === 90;
+  const width = quarterTurn ? measured.height : measured.width;
+  const height = quarterTurn ? measured.width : measured.height;
+  const halfW = width / 2;
+  const halfH = height / 2;
+  const padU = model.wallThickness + halfW + 1;
+  const padV = model.wallThickness + halfH + 1;
+  const minZ = model.floorThickness + halfH + 1;
+  const maxZ = Math.max(minZ, model.height - halfH - 1);
+
+  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
+    const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
+    const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
+    return {
+      feature: { id, kind: "text", face: "lid", text, u, v, fontSize, depth: 0.6, rotation, align },
+      faceLabel: "Couvercle",
+    };
+  }
+
+  const v = r1(clamp(hit.z, minZ, maxZ));
+  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
+    const face: WallSide = hit.x < model.width / 2 ? "left" : "right";
+    const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
+    return {
+      feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
+      faceLabel: face === "left" ? "Gauche" : "Droite",
+    };
+  }
+
+  const face: WallSide = hit.y < model.depth / 2 ? "front" : "back";
+  const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
+  return {
+    feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
+    faceLabel: face === "front" ? "Avant" : "Arrière",
+  };
+}

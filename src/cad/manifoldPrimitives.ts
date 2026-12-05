@@ -1,0 +1,430 @@
+import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
+import type { EnclosureFeature, EnclosureModel, ProfileShape } from "./enclosureTypes";
+import { CadError } from "./errors";
+import { layoutStrokeText } from "./strokeFont";
+
+let manifoldApi: ManifoldToplevel | null = null;
+
+export function setManifold(api: ManifoldToplevel): void {
+  manifoldApi = api;
+}
+
+export function getApi(): ManifoldToplevel {
+  if (!manifoldApi) throw new CadError("ERR_MANIFOLD_NOT_INIT", "Moteur Manifold non initialisé.");
+  return manifoldApi;
+}
+
+export function roundedRectPolygon(w: number, d: number, r: number, arcSegs = 8): Vec2[] {
+  const hw = w / 2;
+  const hd = d / 2;
+  const cr = Math.max(0, Math.min(r, hw - 0.05, hd - 0.05));
+  if (cr < 0.05) {
+    return [
+      [-hw, -hd],
+      [hw, -hd],
+      [hw, hd],
+      [-hw, hd],
+    ];
+  }
+  const pts: Vec2[] = [];
+  const corners: [number, number, number][] = [
+    [hw - cr, -hd + cr, -Math.PI / 2],
+    [hw - cr, hd - cr, 0],
+    [-hw + cr, hd - cr, Math.PI / 2],
+    [-hw + cr, -hd + cr, Math.PI],
+  ];
+  for (const [cx, cy, a0] of corners) {
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = a0 + (i / arcSegs) * (Math.PI / 2);
+      pts.push([cx + cr * Math.cos(a), cy + cr * Math.sin(a)]);
+    }
+  }
+  return pts;
+}
+
+export function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
+  const hw = w / 2;
+  const hd = d / 2;
+  const maxC = Math.min(w, d) * 0.32;
+  const c = chamfer && chamfer > 0 ? Math.min(maxC, chamfer) : Math.max(1.5, Math.min(w, d) * 0.16);
+  return [
+    [-hw + c, -hd],
+    [hw - c, -hd],
+    [hw, -hd + c],
+    [hw, hd - c],
+    [hw - c, hd],
+    [-hw + c, hd],
+    [-hw, hd - c],
+    [-hw, -hd + c],
+  ];
+}
+
+export function makeProfile2D(
+  w: number,
+  d: number,
+  r: number,
+  shape: ProfileShape = "rounded",
+  _angleDeg = 0
+): CrossSection {
+  const { CrossSection } = getApi();
+  if (shape === "cylinder") {
+    return CrossSection.circle(Math.min(w, d) / 2, 64);
+  }
+  if (shape === "octagon") {
+    return CrossSection.ofPolygons([octagonPolygon(w, d, r > 0 ? r : undefined)]);
+  }
+  return CrossSection.ofPolygons([roundedRectPolygon(w, d, r)]);
+}
+
+/** Safely frees a list of WASM resources (Manifold / CrossSection), idempotent. */
+export function safeDelete(...objs: ({ delete: () => void } | null | undefined)[]): void {
+  for (const o of objs) {
+    if (!o) continue;
+    try {
+      o.delete();
+    } catch {
+      // Already freed
+    }
+  }
+}
+
+export function extrude2D(cs: CrossSection, h: number, z0 = 0): Manifold {
+  const { Manifold } = getApi();
+  let m: Manifold;
+  try {
+    m = Manifold.extrude(cs, h);
+  } finally {
+    safeDelete(cs);
+  }
+  if (z0 === 0) return m;
+  try {
+    return m.translate([0, 0, z0]);
+  } finally {
+    safeDelete(m);
+  }
+}
+
+export function extrudeProfileRing(
+  cx: number,
+  cy: number,
+  outerW: number,
+  outerD: number,
+  innerW: number,
+  innerD: number,
+  rOut: number,
+  rIn: number,
+  z0: number,
+  height: number,
+  shape: ProfileShape = "rounded",
+  angleDeg = 0
+): Manifold {
+  const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg);
+  const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg);
+  const ring = outer.subtract(inner);
+  outer.delete();
+  inner.delete();
+  const centered = ring.translate([cx, cy]);
+  ring.delete();
+  return extrude2D(centered, height, z0);
+}
+
+export function boxAt(cx: number, cy: number, z0: number, w: number, d: number, h: number): Manifold {
+  const { Manifold } = getApi();
+  const b = Manifold.cube([w, d, h], true);
+  try {
+    return b.translate([cx, cy, z0 + h / 2]);
+  } finally {
+    safeDelete(b);
+  }
+}
+
+export function cylAt(cx: number, cy: number, z0: number, r: number, h: number, segs = 32): Manifold {
+  const { Manifold } = getApi();
+  const c = Manifold.cylinder(h, r, r, segs, false);
+  try {
+    return c.translate([cx, cy, z0]);
+  } finally {
+    safeDelete(c);
+  }
+}
+
+export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
+  if (parts.length === 0) return base;
+  const { Manifold } = getApi();
+  try {
+    return Manifold.union([base, ...parts]);
+  } finally {
+    safeDelete(base, ...parts);
+    parts.length = 0;
+  }
+}
+
+export function diffAll(base: Manifold, cutters: Manifold[]): Manifold {
+  if (cutters.length === 0) return base;
+  const { Manifold } = getApi();
+  try {
+    return Manifold.difference([base, ...cutters]);
+  } finally {
+    safeDelete(base, ...cutters);
+    cutters.length = 0;
+  }
+}
+
+export function makeWallCutoutSolid(
+  f: Extract<EnclosureFeature, { kind: "wall-cutout" }>,
+  width: number,
+  depth: number,
+  wallT: number
+): Manifold {
+  const { CrossSection } = getApi();
+  const cutDepth = wallT + 2;
+  const prof =
+    f.shape === "round"
+      ? CrossSection.circle(Math.min(f.width, f.height) / 2, 32)
+      : f.shape === "slot"
+        ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
+        : CrossSection.square([f.width, f.height], true);
+  const raw = extrude2D(prof, cutDepth, -cutDepth / 2);
+
+  let oriented: Manifold;
+  if (f.wall === "front") {
+    const r = raw.rotate([90, 0, 0]);
+    raw.delete();
+    oriented = r.translate([f.pos, wallT / 2, f.z]);
+    r.delete();
+  } else if (f.wall === "back") {
+    const r = raw.rotate([90, 0, 0]);
+    raw.delete();
+    oriented = r.translate([f.pos, depth - wallT / 2, f.z]);
+    r.delete();
+  } else if (f.wall === "left") {
+    const r = raw.rotate([90, 0, 90]);
+    raw.delete();
+    oriented = r.translate([wallT / 2, f.pos, f.z]);
+    r.delete();
+  } else {
+    const r = raw.rotate([90, 0, 90]);
+    raw.delete();
+    oriented = r.translate([width - wallT / 2, f.pos, f.z]);
+    r.delete();
+  }
+  return oriented;
+}
+
+export function makeTextCutters(
+  f: Extract<EnclosureFeature, { kind: "text" }>,
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean }
+): Manifold[] {
+  const { CrossSection } = getApi();
+  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center");
+  if (segments.length === 0) return [];
+  const d = Math.max(0.3, Math.min(1.2, f.depth));
+  const rad = ((f.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const cutters: Manifold[] = [];
+  for (const [ox1, oy1, ox2, oy2] of segments) {
+    const x1 = ox1 * cos - oy1 * sin;
+    const y1 = ox1 * sin + oy1 * cos;
+    const x2 = ox2 * cos - oy2 * sin;
+    const y2 = ox2 * sin + oy2 * cos;
+
+    const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection => {
+      const len = Math.hypot(bx - ax, by - ay);
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      if (len < 0.05) {
+        const c = CrossSection.circle(strokeWidth / 2, 12);
+        const res = c.translate([mx, my]);
+        c.delete();
+        return res;
+      }
+      const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+      const base = CrossSection.ofPolygons([roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4)]);
+      const rot = base.rotate(angleDeg);
+      base.delete();
+      const res = rot.translate([mx, my]);
+      rot.delete();
+      return res;
+    };
+
+    if (f.face === "lid") {
+      const mirrorY = opts?.mirrorLidY ?? true;
+      const t = opts?.lidThickness ?? 2.4;
+      const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
+      const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
+      const zStart = mirrorY ? -0.2 : t - d;
+      cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), d + 0.2, zStart));
+    } else if (f.face === "front") {
+      const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
+      const r = raw.rotate([90, 0, 0]);
+      raw.delete();
+      const t = r.translate([0, d, 0]);
+      r.delete();
+      cutters.push(t);
+    } else if (f.face === "back") {
+      const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
+      const r = raw.rotate([90, 0, 0]);
+      raw.delete();
+      const t = r.translate([0, model.depth + 0.2, 0]);
+      r.delete();
+      cutters.push(t);
+    } else if (f.face === "left") {
+      const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
+      const r = raw.rotate([90, 0, 90]);
+      raw.delete();
+      const t = r.translate([-0.2, 0, 0]);
+      r.delete();
+      cutters.push(t);
+    } else {
+      const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
+      const r = raw.rotate([90, 0, 90]);
+      raw.delete();
+      const t = r.translate([model.width - d, 0, 0]);
+      r.delete();
+      cutters.push(t);
+    }
+  }
+  return cutters;
+}
+
+/**
+ * Builds the separate 35 mm DIN rail clip (EN 60715), laid flat on its side (z = 0..20 mm):
+ * support-free, layers aligned with the C-profile (5x stronger clip flex), with 2 M3 pilot holes (20 mm pitch).
+ */
+export function buildDinClip(): { solid: Manifold; volume: number } {
+  const { CrossSection, Manifold } = getApi();
+  const clipWidth = 20;
+  // 2D profile in the XY plane: X = rail axis (box Y, -26..+22 mm), Y = depth under box (0 = box mounting face, +11 = rail side)
+  // 35 mm DIN rail: 35.4 mm opening (-17.7 to +17.7), 1.2 mm thickness at y = 5..7.2 mm
+  const poly: Vec2[] = [
+    [-25, 0], // screwdriver release tab on spring side
+    [21.5, 0], // top base edge
+    [21.5, 10.5], // top fixed hook (outer)
+    [14.8, 10.5], // top fixed hook lip
+    [14.8, 8.2], // top rail underside seat
+    [17.7, 8.2], // top rail groove bottom
+    [17.7, 4.0], // rail back (4 mm base)
+    [-17.7, 4.0], // rail back on spring side
+    [-17.7, 8.0], // bottom rail groove bottom
+    [-15.2, 8.0], // bottom spring hook lip
+    [-15.2, 9.8], // 45° snap-in ramp
+    [-17.5, 11.2],
+    [-21.2, 11.2], // spring arm
+    [-21.2, 3.2], // tab junction
+    [-25, 3.2], // release tab tip
+  ];
+  const cs = CrossSection.ofPolygons([poly]);
+  let clip = extrude2D(cs, clipWidth, 0);
+
+  // 2 M3 pilot holes (Ø2.8 mm) at x = ±10 mm, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
+  const cuts: Manifold[] = [];
+  for (const hx of [-10, 10]) {
+    const raw = Manifold.cylinder(6, 1.4, 1.4, 24, true);
+    const rot = raw.rotate([90, 0, 0]);
+    raw.delete();
+    const pos = rot.translate([hx, 2.0, clipWidth / 2]);
+    rot.delete();
+    cuts.push(pos);
+  }
+  clip = diffAll(clip, cuts);
+  return { solid: clip, volume: clip.volume() };
+}
+
+/**
+ * Converts a Manifold into flat buffers (unindexed triangles + per-face normals) for crisp CAD shading in Three.js.
+ */
+export function manifoldToMeshData(solid: Manifold): {
+  vertices: Float32Array;
+  normals: Float32Array;
+  triangles: Uint32Array;
+} {
+  const mesh = solid.getMesh();
+  const numProp = mesh.numProp;
+  const vp = mesh.vertProperties;
+  const tv = mesh.triVerts;
+  const triCount = tv.length / 3;
+  const vertices = new Float32Array(triCount * 9);
+  const normals = new Float32Array(triCount * 9);
+  const triangles = new Uint32Array(triCount * 3);
+
+  for (let t = 0; t < triCount; t++) {
+    const i0 = tv[t * 3] * numProp;
+    const i1 = tv[t * 3 + 1] * numProp;
+    const i2 = tv[t * 3 + 2] * numProp;
+    const ax = vp[i0], ay = vp[i0 + 1], az = vp[i0 + 2];
+    const bx = vp[i1], by = vp[i1 + 1], bz = vp[i1 + 2];
+    const cx = vp[i2], cy = vp[i2 + 1], cz = vp[i2 + 2];
+
+    const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+    const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen;
+    ny /= nLen;
+    nz /= nLen;
+
+    const base = t * 9;
+    vertices[base] = ax; vertices[base + 1] = ay; vertices[base + 2] = az;
+    vertices[base + 3] = bx; vertices[base + 4] = by; vertices[base + 5] = bz;
+    vertices[base + 6] = cx; vertices[base + 7] = cy; vertices[base + 8] = cz;
+    for (let k = 0; k < 3; k++) {
+      normals[base + k * 3] = nx;
+      normals[base + k * 3 + 1] = ny;
+      normals[base + k * 3 + 2] = nz;
+    }
+    triangles[t * 3] = t * 3;
+    triangles[t * 3 + 1] = t * 3 + 1;
+    triangles[t * 3 + 2] = t * 3 + 2;
+  }
+  return { vertices, normals, triangles };
+}
+
+/**
+ * Exports a Manifold directly to binary STL (standard 3D printer format, in mm).
+ */
+export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
+  const mesh = solid.getMesh();
+  const numProp = mesh.numProp;
+  const vp = mesh.vertProperties;
+  const tv = mesh.triVerts;
+  const triCount = tv.length / 3;
+  const buf = new ArrayBuffer(84 + triCount * 50);
+  const view = new DataView(buf);
+  view.setUint32(80, triCount, true);
+
+  let off = 84;
+  for (let t = 0; t < triCount; t++) {
+    const i0 = tv[t * 3] * numProp;
+    const i1 = tv[t * 3 + 1] * numProp;
+    const i2 = tv[t * 3 + 2] * numProp;
+    const ax = vp[i0], ay = vp[i0 + 1], az = vp[i0 + 2];
+    const bx = vp[i1], by = vp[i1 + 1], bz = vp[i1 + 2];
+    const cx = vp[i2], cy = vp[i2 + 1], cz = vp[i2 + 2];
+    const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+    const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    view.setFloat32(off, nx / nLen, true);
+    view.setFloat32(off + 4, ny / nLen, true);
+    view.setFloat32(off + 8, nz / nLen, true);
+    view.setFloat32(off + 12, ax, true);
+    view.setFloat32(off + 16, ay, true);
+    view.setFloat32(off + 20, az, true);
+    view.setFloat32(off + 24, bx, true);
+    view.setFloat32(off + 28, by, true);
+    view.setFloat32(off + 32, bz, true);
+    view.setFloat32(off + 36, cx, true);
+    view.setFloat32(off + 40, cy, true);
+    view.setFloat32(off + 44, cz, true);
+    view.setUint16(off + 48, 0, true);
+    off += 50;
+  }
+  return buf;
+}
