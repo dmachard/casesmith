@@ -1,6 +1,10 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../cad/pcbLayout";
+import { isVerticalPcbMount } from "../cad/project";
 import {
   proposalsSection,
+  pcbMountSection,
+  mountFlatBtn,
+  mountVerticalBtn,
   layoutSection,
   formPillBtns,
   lidPillBtns,
@@ -40,10 +44,10 @@ import { actions } from "./actions";
 import { t } from "./i18n";
 
 /** Returns the lid closure styles geometrically compatible with a given enclosure form. */
-export function getAllowedLids(form: BoxForm): LidStyle[] {
+export function getAllowedLids(form: BoxForm, verticalMount = false): LidStyle[] {
   if (form === "round") return ["snap", "screws", "open"];
   if (form === "console") return ["snap", "open"];
-  if (form === "tower") return ["snap", "slide", "screws", "open"];
+  if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
   return ["snap", "slide", "screws", "clamshell", "open"];
 }
 
@@ -55,13 +59,16 @@ function dispatchConfig(label: string, reduce: Parameters<typeof actions.dispatc
 export function renderConfigSelectors() {
   const { doc } = state;
   proposalsSection.style.display = hasActiveEnclosure() ? "flex" : "none";
+  pcbMountSection.style.display = doc.boxForm === "box" && doc.pcbs.length > 0 ? "flex" : "none";
+  mountFlatBtn.classList.toggle("selected", !doc.verticalMount);
+  mountVerticalBtn.classList.toggle("selected", doc.verticalMount);
   layoutSection.style.display = doc.pcbs.length > 1 ? "flex" : "none";
 
   for (const btn of formPillBtns) {
     btn.classList.toggle("selected", btn.dataset.form === doc.boxForm);
   }
 
-  const allowed = getAllowedLids(doc.boxForm);
+  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc));
   for (const btn of lidPillBtns) {
     const lid = btn.dataset.lid as LidStyle;
     const ok = allowed.includes(lid);
@@ -166,6 +173,14 @@ export function initBoxConfigPanel(): void {
       actions.recomputeProposals(true);
     });
   }
+  mountFlatBtn.addEventListener("click", () => {
+    dispatchConfig("Set flat PCB mounting", (doc) => ({ ...doc, verticalMount: false }));
+    actions.recomputeProposals(true);
+  });
+  mountVerticalBtn.addEventListener("click", () => {
+    dispatchConfig("Set vertical PCB mounting", (doc) => ({ ...doc, verticalMount: true }));
+    actions.recomputeProposals(true);
+  });
   layoutColBtn.addEventListener("click", () => {
     dispatchConfig("Set column layout", (doc) => ({ ...doc, multiLayout: "col" }));
     actions.recomputeProposals(true);

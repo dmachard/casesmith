@@ -10,7 +10,7 @@ import {
   type PhotoHoleClick,
 } from "../cad/photoPcb";
 import type { SavedPcb3dSource } from "../cad/project";
-import { localizeError, t } from "./i18n";
+import { localizeError, onLangChange, t } from "./i18n";
 import { parseAndBuildPcb3d } from "./sceneHelpers";
 
 export interface ImportedPcb3d {
@@ -32,15 +32,17 @@ export interface ImportModalCallbacks {
   }) => void;
 }
 
+type ImportType = "easyeda" | "photo";
+
 /**
- * Wires the PCB Import modal supporting two workflows:
+ * Wires the inline PCB Import panel inside the PCB sidebar tab supporting two workflows:
  * 1. EasyEDA JSON + optional 3D OBJ/ZIP model (drag-and-drop or file picker)
  * 2. Calibrated breakout photo with interactive crop rectangle and mounting-hole clicks
  */
-export function initImportModal(cb: ImportModalCallbacks): { open: () => void; close: () => void } {
-  const importModal = document.getElementById("import-modal")!;
-  const importDropzone = document.getElementById("import-dropzone")!;
-  const importTabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#import-tabs .seg-btn"));
+export function initImportModal(cb: ImportModalCallbacks): { collapse: () => void } {
+  const tabPaneCircuits = document.getElementById("tab-pane-circuits")!;
+  const importOptionsSection = document.getElementById("import-options-section")!;
+  const importPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#import-pills [data-import]"));
   const importPaneEasyEda = document.getElementById("import-pane-easyeda")!;
   const importPanePhoto = document.getElementById("import-pane-photo")!;
   const slotJson = document.getElementById("slot-json")!;
@@ -66,7 +68,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
   const importAppendInput = document.getElementById("import-append") as HTMLInputElement;
   const importErrorEl = document.getElementById("import-error")!;
 
-  let importTab: "easyeda" | "photo" = "easyeda";
+  let importTab: ImportType | null = null;
   let pendingJsonFile: File | null = null;
   let pendingObjFile: File | null = null;
   let photoImg: HTMLImageElement | null = null;
@@ -85,13 +87,21 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     slotPhotoFileEl.textContent = photoImg
       ? t("import.photoLoaded", { name: photoFileName, count: photoHoles.length })
       : "";
-    runImportBtn.disabled = importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
+    runImportBtn.disabled =
+      importTab === null ? true : importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
     importErrorEl.style.display = "none";
   };
 
-  const setImportTab = (tab: "easyeda" | "photo") => {
+  const setImportTab = (tab: ImportType | null) => {
+    const wasClosed = importTab === null;
     importTab = tab;
-    for (const b of importTabBtns) b.classList.toggle("selected", b.dataset.tab === tab);
+    for (const b of importPillBtns) b.classList.toggle("selected", b.dataset.import === tab);
+    if (tab === null) {
+      importOptionsSection.style.display = "none";
+      return;
+    }
+    if (wasClosed) importAppendInput.checked = cb.hasExistingPcbs();
+    importOptionsSection.style.display = "flex";
     importPaneEasyEda.style.display = tab === "easyeda" ? "flex" : "none";
     importPanePhoto.style.display = tab === "photo" ? "flex" : "none";
     refreshImportModal();
@@ -106,8 +116,8 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
 
   const drawPhotoCanvas = () => {
     if (!photoImg) return;
-    const maxW = 390;
-    const maxH = 210;
+    const maxW = 256;
+    const maxH = 180;
     const scale = Math.min(maxW / photoImg.naturalWidth, maxH / photoImg.naturalHeight, 1);
     const cw = Math.max(1, Math.round(photoImg.naturalWidth * scale));
     const ch = Math.max(1, Math.round(photoImg.naturalHeight * scale));
@@ -221,7 +231,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     return out.toDataURL("image/jpeg", 0.85);
   };
 
-  const open = () => {
+  const resetAndCollapse = () => {
     pendingJsonFile = null;
     pendingObjFile = null;
     photoImg = null;
@@ -234,26 +244,18 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     easyedaInput.value = "";
     objInput.value = "";
     photoInput.value = "";
-    importAppendInput.checked = cb.hasExistingPcbs();
-    setImportTab("easyeda");
-    importModal.classList.add("open");
+    refreshImportModal();
+    setImportTab(null);
   };
 
-  const close = () => {
-    importModal.classList.remove("open");
-  };
-
-  document.getElementById("open-import")!.addEventListener("click", open);
-  document.getElementById("close-import")!.addEventListener("click", close);
-  document.getElementById("cancel-import")!.addEventListener("click", close);
-  importModal.addEventListener("click", (e) => {
-    if (e.target === importModal) close();
-  });
   slotJson.addEventListener("click", () => easyedaInput.click());
   slotObj.addEventListener("click", () => objInput.click());
   slotPhoto.addEventListener("click", () => photoInput.click());
-  for (const btn of importTabBtns) {
-    btn.addEventListener("click", () => setImportTab(btn.dataset.tab === "photo" ? "photo" : "easyeda"));
+  for (const btn of importPillBtns) {
+    btn.addEventListener("click", () => {
+      const target: ImportType = btn.dataset.import === "photo" ? "photo" : "easyeda";
+      setImportTab(importTab === target ? null : target);
+    });
   }
   for (const btn of photoToolBtns) {
     btn.addEventListener("click", () => setPhotoTool(btn.dataset.tool === "hole" ? "hole" : "crop"));
@@ -322,7 +324,10 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
   });
 
   window.addEventListener("paste", (e) => {
-    if (!importModal.classList.contains("open")) return;
+    if (!tabPaneCircuits.classList.contains("active")) return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName.toLowerCase();
+    if (target?.isContentEditable || tag === "input" || tag === "textarea") return;
     for (const item of Array.from(e.clipboardData?.items ?? [])) {
       if (item.type.startsWith("image/")) {
         const file = item.getAsFile();
@@ -348,19 +353,26 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     }
   });
 
-  importDropzone.addEventListener("dragover", (e) => e.preventDefault());
-  importDropzone.addEventListener("drop", (e) => {
+  tabPaneCircuits.addEventListener("dragover", (e) => e.preventDefault());
+  tabPaneCircuits.addEventListener("drop", (e) => {
     e.preventDefault();
+    let sawEasyEda = false;
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {
       const lower = file.name.toLowerCase();
       if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(lower)) {
         loadPhotoFile(file);
         return;
       }
-      if (lower.endsWith(".json")) pendingJsonFile = file;
-      else if (lower.endsWith(".zip") || lower.endsWith(".obj")) pendingObjFile = file;
+      if (lower.endsWith(".json")) {
+        pendingJsonFile = file;
+        sawEasyEda = true;
+      } else if (lower.endsWith(".zip") || lower.endsWith(".obj")) {
+        pendingObjFile = file;
+        sawEasyEda = true;
+      }
     }
-    refreshImportModal();
+    if (sawEasyEda) setImportTab("easyeda");
+    else refreshImportModal();
   });
 
   runImportBtn.addEventListener("click", async () => {
@@ -394,7 +406,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
             posts: photoSpec.holes?.length ?? 0,
           }),
         });
-        close();
+        resetAndCollapse();
         return;
       }
 
@@ -446,15 +458,22 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
           }),
         });
       }
-      close();
+      resetAndCollapse();
     } catch (err) {
       importErrorEl.textContent = localizeError(err);
       importErrorEl.style.display = "block";
     } finally {
       runImportBtn.textContent = t("import.run");
-      runImportBtn.disabled = importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
+      runImportBtn.disabled =
+        importTab === null ? true : importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
     }
   });
 
-  return { open, close };
+  onLangChange(() => {
+    if (photoImg) setPhotoTool(photoTool);
+    if (importTab !== null) refreshImportModal();
+  });
+
+  setImportTab(null);
+  return { collapse: resetAndCollapse };
 }

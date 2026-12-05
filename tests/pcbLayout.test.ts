@@ -186,7 +186,7 @@ describe("PCB Layout & Enclosure Generator", () => {
       { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
       { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
     ];
-    const tower = buildEnclosureConfig(pcbs, "tower", "col", "snap");
+    const tower = buildEnclosureConfig(pcbs, "box", "col", "snap", undefined, { verticalMount: true });
     expect(tower.model.verticalGuides?.length).toBe(2);
 
     const towerPlain = buildEnclosure({ ...tower.model, verticalGuides: [] });
@@ -211,7 +211,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const tower = buildEnclosureConfig(pcbs, "tower", "col", "snap");
+    const tower = buildEnclosureConfig(pcbs, "box", "col", "snap", undefined, { verticalMount: true });
 
     // Tower: front -> rotated upward (lid-cutout) + left on wall (wall-cutout) -> 2 cutouts for 2 ports
     expect(tower.placements[0].flipped).toBe(true);
@@ -232,7 +232,7 @@ describe("PCB Layout & Enclosure Generator", () => {
         ],
       },
     ];
-    const tower2 = buildEnclosureConfig(pcbs2, "tower", "col", "snap");
+    const tower2 = buildEnclosureConfig(pcbs2, "box", "col", "snap", undefined, { verticalMount: true });
     for (const pl of tower2.placements) {
       const topGap = tower2.model.height - ((pl.z ?? 0) + pl.depth);
       expect(topGap).toBeGreaterThanOrEqual(0.5);
@@ -386,17 +386,17 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(rf.flippedFace).toBe(true);
   });
 
-  it("independently combines form (box/tower/cylinder), layout (col/row/stack), and lid via buildEnclosureConfig", () => {
+  it("independently combines form, verticalMount, layout (col/row/stack), and lid via buildEnclosureConfig", () => {
     const pcbs: PcbSpec[] = [
       { id: "p1", name: "Power", width: 90, depth: 40, height: 18, holeInset: 3 },
       { id: "p2", name: "ESP32", width: 52, depth: 30, height: 12, holeInset: 3 },
     ];
-    const towerSlide = buildEnclosureConfig(pcbs, "tower", "col", "slide");
+    const towerSlide = buildEnclosureConfig(pcbs, "box", "col", "slide", undefined, { verticalMount: true });
     expect(towerSlide.model.lidClosure).toBe("slide");
     expect(towerSlide.model.stabilizerFoot).toBe(true);
 
-    const towerRow = buildEnclosureConfig(pcbs, "tower", "row", "snap");
-    const towerStack = buildEnclosureConfig(pcbs, "tower", "stack", "snap");
+    const towerRow = buildEnclosureConfig(pcbs, "box", "row", "snap", undefined, { verticalMount: true });
+    const towerStack = buildEnclosureConfig(pcbs, "box", "stack", "snap", undefined, { verticalMount: true });
     expect(towerRow.model.width).toBeGreaterThan(towerSlide.model.width);
     expect(towerStack.model.height).toBeGreaterThan(towerSlide.model.height);
 
@@ -413,8 +413,15 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(sixM4.model.screwSize).toBe("M4");
     expect(getLidScrewPositions(sixM4.model).length).toBe(6);
 
-    // Tower + screwed lid (4 M3 screws) with base preserved
-    const towerScrews = buildEnclosureConfig(pcbs, "tower", "col", "screws", { size: "M3", count: 4 });
+    // Vertical mount + screwed lid (4 M3 screws) with base preserved
+    const towerScrews = buildEnclosureConfig(
+      pcbs,
+      "box",
+      "col",
+      "screws",
+      { size: "M3", count: 4 },
+      { verticalMount: true },
+    );
     expect(towerScrews.model.lidClosure).toBe("screws");
     expect(towerScrews.model.stabilizerFoot).toBe(true);
     expect(getLidScrewPositions(towerScrews.model).length).toBe(4);

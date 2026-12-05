@@ -155,6 +155,14 @@ export class FakeElement {
     };
   }
 
+  getAttributeNames(): string[] {
+    return [...this.attributes.keys()];
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
   querySelector(selector: string): FakeElement | null {
     return this.querySelectorAll(selector)[0] ?? null;
   }

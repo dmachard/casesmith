@@ -28,31 +28,32 @@ const en = {
   "color.orange": "Orange",
 
   // Sidebar Tabs
-  "tab.circuits": "Circuits",
+  "tab.circuits": "PCB",
   "tab.box": "Enclosure",
   "tab.lid": "Lid",
   "tab.custom": "Cutouts",
 
-  // Tab 1: Circuits
-  "circuits.title": "Imported Circuits",
-  "circuits.import": "+ Import",
-  "circuits.options": "Circuit Options",
-  "circuits.emptyFree": "Freeform enclosure active. Import a PCB if you want to fit around a board.",
-  "circuits.emptyNone": "Import an EasyEDA PCB or photo to generate the enclosure.",
+  // Tab 1: PCB
+  "circuits.importTitle": "Import PCB",
+  "circuits.importOptionsTitle": "Import Options",
+  "circuits.title": "Imported PCBs",
+  "circuits.options": "PCB Options",
+  "circuits.emptyFree": "Freeform enclosure active. Import a PCB above if you want to fit around a board.",
+  "circuits.emptyNone": "Choose an import type above to generate the enclosure.",
   "circuits.mirrorTag": "Mirrored",
   "circuits.movedTag": "Moved",
   "circuits.move3d": "Move in 3D",
   "circuits.editOptions": "Edit options",
-  "circuits.delete": "Delete this circuit",
+  "circuits.delete": "Delete this PCB",
   "circuits.rotate90": "↻ Rotate 90°",
   "circuits.flip": "⇄ Mirror",
-  "circuits.moveTooltipOk": "Drag this circuit freely inside the 3D enclosure",
+  "circuits.moveTooltipOk": "Drag this PCB freely inside the 3D enclosure",
   "circuits.moveTooltipDisabled": "Free drag is available in Rectangular or Round mode",
   "circuits.moveDone": "✓ Finish moving",
   "circuits.moveBtn": "✥ Move in 3D",
   "circuits.resetPos": "↺ Reset position",
   "circuits.dragBar": 'Drag "{name}" • R rotate • Esc finish',
-  "circuits.defaultName": "circuit",
+  "circuits.defaultName": "PCB",
 
   // Tab 2: Enclosure
   "box.formTitle": "Enclosure Form",
@@ -64,9 +65,10 @@ const en = {
   "box.form.consoleMeta": "20° face for screen/buttons",
   "box.form.din": "DIN Rail",
   "box.form.dinMeta": "35 mm panel clip",
-  "box.form.tower": "Tower",
-  "box.form.towerMeta": "Vertical rails",
   "box.optionsTitle": "Enclosure Options",
+  "box.pcbMount": "PCB mounting",
+  "box.mount.flat": "Flat",
+  "box.mount.vertical": "Vertical (rails)",
   "box.layout": "Layout",
   "box.layout.col": "Column",
   "box.layout.row": "Row",
@@ -190,7 +192,7 @@ const en = {
 
   // Viewport & View Bar
   "view.lid": "Lid",
-  "view.circuits": "Circuits",
+  "view.circuits": "PCB",
   "view.exploded": "Exploded",
   "view.closed": "Closed",
   "view.measure": "Measure",
@@ -218,10 +220,11 @@ const en = {
   "measure.edge": "Edge: {len} mm",
   "measure.secondPoint": "Ruler: click 2nd point",
 
-  // Import Modal
-  "import.title": "Import a Circuit",
-  "import.tabEasyeda": "EasyEDA (.json / .zip)",
-  "import.tabPhoto": "Breakout Photo (.jpg / .png)",
+  // PCB Import
+  "import.type.easyeda": "EasyEDA",
+  "import.type.easyedaMeta": ".json / .zip / .obj",
+  "import.type.photo": "Photo",
+  "import.type.photoMeta": ".jpg / .png / Ctrl+V",
   "import.easyedaHint": "Select or drag-and-drop your EasyEDA files (both together = best result).",
   "import.slotJsonTitle": "1. EasyEDA PCB (.json)",
   "import.slotJsonSub": "PCB tab → File → Export → EasyEDA…",
@@ -243,7 +246,7 @@ const en = {
   "import.heightTitle": "Total height including components / pins",
   "import.append": "Add to current enclosure (multi-PCB)",
   "import.cancel": "Cancel",
-  "import.run": "Generate Enclosure",
+  "import.run": "Import PCB",
   "import.running": "Importing…",
   "import.noPhotoErr": "Select or paste a breakout photo.",
   "import.photoLoaded": "✓ {name} ({count} hole(s))",
@@ -262,7 +265,7 @@ const en = {
   "export.dinFile": "din-rail-clip-35mm.stl",
 
   // Extra Dynamic Labels
-  "circuits.namePlaceholder": "Circuit name",
+  "circuits.namePlaceholder": "PCB name",
   "elem.backToRect": "Switch back to Rectangular",
   "elem.disableOpt": "Disable {name}",
   "elem.autoLidCutout": "Lid Cutout (auto)",
@@ -327,31 +330,32 @@ const fr: Record<I18nKey, string> = {
   "color.orange": "Orange",
 
   // Sidebar Tabs
-  "tab.circuits": "Circuits",
+  "tab.circuits": "PCB",
   "tab.box": "Boîtier",
   "tab.lid": "Couvercle",
   "tab.custom": "Ajouts",
 
-  // Tab 1: Circuits
-  "circuits.title": "Circuits importés",
-  "circuits.import": "+ Importer",
-  "circuits.options": "Options du circuit",
-  "circuits.emptyFree": "Boîtier libre actif. Importe un PCB si tu veux l'ajuster autour d'une carte.",
-  "circuits.emptyNone": "Importe un PCB EasyEDA ou une photo pour générer le boîtier.",
+  // Tab 1: PCB
+  "circuits.importTitle": "Importer un PCB",
+  "circuits.importOptionsTitle": "Options d'import",
+  "circuits.title": "PCB importés",
+  "circuits.options": "Options du PCB",
+  "circuits.emptyFree": "Boîtier libre actif. Importe un PCB ci-dessus si tu veux l'ajuster autour d'une carte.",
+  "circuits.emptyNone": "Choisis un type d'import ci-dessus pour générer le boîtier.",
   "circuits.mirrorTag": "Miroir",
   "circuits.movedTag": "Déplacé",
   "circuits.move3d": "Déplacer sur la 3D",
   "circuits.editOptions": "Éditer les options",
-  "circuits.delete": "Supprimer ce circuit",
+  "circuits.delete": "Supprimer ce PCB",
   "circuits.rotate90": "↻ Pivoter 90°",
   "circuits.flip": "⇄ Miroir",
-  "circuits.moveTooltipOk": "Glisser ce circuit librement dans le boîtier 3D",
+  "circuits.moveTooltipOk": "Glisser ce PCB librement dans le boîtier 3D",
   "circuits.moveTooltipDisabled": "Déplacement libre disponible en mode Rect. ou Rond",
   "circuits.moveDone": "✓ Terminer le déplacement",
   "circuits.moveBtn": "✥ Déplacer sur la 3D",
   "circuits.resetPos": "↺ Réinitialiser la position",
   "circuits.dragBar": "Glisse « {name} » • R pivoter • Échap terminer",
-  "circuits.defaultName": "circuit",
+  "circuits.defaultName": "PCB",
 
   // Tab 2: Enclosure
   "box.formTitle": "Forme du boîtier",
@@ -363,9 +367,10 @@ const fr: Record<I18nKey, string> = {
   "box.form.consoleMeta": "Face 20° écran/boutons",
   "box.form.din": "Rail DIN",
   "box.form.dinMeta": "Clip 35 mm tableau",
-  "box.form.tower": "Tour",
-  "box.form.towerMeta": "Rails verticaux",
   "box.optionsTitle": "Options du boîtier",
+  "box.pcbMount": "Montage PCB",
+  "box.mount.flat": "À plat",
+  "box.mount.vertical": "Vertical (rails)",
   "box.layout": "Agencement",
   "box.layout.col": "Colonne",
   "box.layout.row": "Ligne",
@@ -489,7 +494,7 @@ const fr: Record<I18nKey, string> = {
 
   // Viewport & View Bar
   "view.lid": "Couvercle",
-  "view.circuits": "Circuits",
+  "view.circuits": "PCB",
   "view.exploded": "Éclaté",
   "view.closed": "Fermé",
   "view.measure": "Mesurer",
@@ -517,10 +522,11 @@ const fr: Record<I18nKey, string> = {
   "measure.edge": "Arête : {len} mm",
   "measure.secondPoint": "Règle : clique le 2e point",
 
-  // Import Modal
-  "import.title": "Importer un circuit",
-  "import.tabEasyeda": "EasyEDA (.json / .zip)",
-  "import.tabPhoto": "Photo breakout (.jpg / .png)",
+  // PCB Import
+  "import.type.easyeda": "EasyEDA",
+  "import.type.easyedaMeta": ".json / .zip / .obj",
+  "import.type.photo": "Photo",
+  "import.type.photoMeta": ".jpg / .png / Ctrl+V",
   "import.easyedaHint": "Sélectionne ou glisse-dépose tes fichiers EasyEDA (les 2 ensemble = résultat optimal).",
   "import.slotJsonTitle": "1. PCB EasyEDA (.json)",
   "import.slotJsonSub": "Onglet PCB → Fichier → Exporter → EasyEDA…",
@@ -542,7 +548,7 @@ const fr: Record<I18nKey, string> = {
   "import.heightTitle": "Hauteur totale avec composants / pins",
   "import.append": "Ajouter au boîtier actuel (multi-PCB)",
   "import.cancel": "Annuler",
-  "import.run": "Générer le boîtier",
+  "import.run": "Importer le PCB",
   "import.running": "Import en cours…",
   "import.noPhotoErr": "Sélectionne ou colle une photo de breakout.",
   "import.photoLoaded": "✓ {name} ({count} trou(s))",
@@ -561,7 +567,7 @@ const fr: Record<I18nKey, string> = {
   "export.dinFile": "clip-rail-din-35mm.stl",
 
   // Extra Dynamic Labels
-  "circuits.namePlaceholder": "Nom du circuit",
+  "circuits.namePlaceholder": "Nom du PCB",
   "elem.backToRect": "Revenir en Rectangulaire",
   "elem.disableOpt": "Désactiver {name}",
   "elem.autoLidCutout": "Ouverture couvercle (auto)",

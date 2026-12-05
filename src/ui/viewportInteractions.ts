@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../cad/enclosure";
 import { clampPcbPosition } from "../cad/pcbLayout";
-import type { SavedCustomItem } from "../cad/project";
+import { isVerticalPcbMount, type SavedCustomItem } from "../cad/project";
 import {
   customDiamRow,
   customRectRow,
@@ -337,7 +337,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
 
     // 2. Double-click on a PCB -> select and start 3D move
-    if (!state.showPcb || state.doc.boxForm === "tower") return;
+    if (!state.showPcb || isVerticalPcbMount(state.doc)) return;
     const pcbVisualGroups = deps.sceneManager.getPcbVisualGroups();
     if (pcbVisualGroups.length === 0) return;
     const rect = renderer.domElement.getBoundingClientRect();

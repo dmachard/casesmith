@@ -51,13 +51,15 @@ describe("UI boot smoke test", () => {
     const dom = await import("../src/ui/dom");
 
     expect(dom.sidebarTabBtns).toHaveLength(4);
-    expect(dom.formPillBtns).toHaveLength(5);
+    expect(dom.formPillBtns).toHaveLength(4);
     expect(dom.lidPillBtns).toHaveLength(5);
     expect(dom.wallThickBtns).toHaveLength(4);
     expect(dom.ventPillBtns).toHaveLength(4);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);
+    expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "console", "din"]);
+    expect(byId.get("pcb-mount-section")!.style.display).toBe("none");
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "round")!.click();
     expect(projectStore.getSnapshot().boxForm).toBe("round");
@@ -150,6 +152,13 @@ describe("UI boot smoke test", () => {
     expect(state.loadedPcb3dMap.has("history-pcb")).toBe(true);
     const saved = serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources));
     expect(parseProject(saved).pcb3dSources["history-pcb"].objText).toContain("v 50 30 10");
+
+    actions.recomputeProposals(true);
+    expect(byId.get("pcb-mount-section")!.style.display).toBe("flex");
+    byId.get("mount-vertical")!.click();
+    expect(state.doc.verticalMount).toBe(true);
+    expect(state.model.stabilizerFoot).toBe(true);
+    expect(state.model.verticalGuides?.length).toBe(1);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

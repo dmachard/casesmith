@@ -55,6 +55,7 @@ export interface ProjectConfig {
   keyholeMounts: boolean;
   gasketGroove: boolean;
   reinforced: boolean;
+  verticalMount: boolean;
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];
@@ -88,6 +89,7 @@ type OptionalSerializeKeys =
   | "keyholeMounts"
   | "gasketGroove"
   | "reinforced"
+  | "verticalMount"
   | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
@@ -126,6 +128,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     keyholeMounts: false,
     gasketGroove: false,
     reinforced: false,
+    verticalMount: false,
     boxColor: 0x4a6fa5,
     lidColor: 0x7c9bc9,
     customHoles: [],
@@ -139,6 +142,14 @@ export function createEmptyAutoElementEdits(): AutoElementEdits {
     featureOverrides: {},
     ribPositionOverrides: {},
   };
+}
+
+export function isVerticalPcbMount(doc: {
+  boxForm: string;
+  verticalMount?: boolean;
+  pcbs: readonly unknown[];
+}): boolean {
+  return doc.boxForm === "box" && Boolean(doc.verticalMount) && doc.pcbs.length > 0;
 }
 
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
@@ -162,6 +173,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       customHeight: doc.customHeight,
       keyholeMounts: doc.keyholeMounts,
       gasketGroove: doc.gasketGroove,
+      verticalMount: doc.verticalMount,
     },
   );
   return {
@@ -529,35 +541,9 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   };
 }
 
-type RawProjectData = Record<string, unknown> & { pcbs: unknown[] };
-
-function migrateV1ToCurrent(obj: RawProjectData): RawProjectData {
-  const rawForm = obj.boxForm;
-  return {
-    ...obj,
-    app: "casesmith",
-    boxForm: rawForm === "octagon" || rawForm === "weatherproof" ? "box" : rawForm === "cylinder" ? "round" : rawForm,
-    cornerStyle: rawForm === "octagon" ? "chamfer" : obj.cornerStyle,
-    gasketGroove: Boolean(obj.gasketGroove) || rawForm === "weatherproof",
-  };
-}
-
-function migrateProjectToCurrent(obj: Record<string, unknown>): RawProjectData {
-  const validApp = obj.app === "casesmith" || obj.app === "mini-cad-elec";
-  if (!validApp || !Array.isArray(obj.pcbs)) {
-    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
-  }
-  switch (obj.version) {
-    case 1:
-      return migrateV1ToCurrent({ ...obj, pcbs: obj.pcbs });
-    default:
-      throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
-  }
-}
-
 /**
- * Parses and validates a `.casesmith.json` (or legacy `.minicad.json`) project file,
- * clamping numeric fields to safe bounds after applying versioned migrations.
+ * Parses and validates a `.casesmith.json` project file,
+ * clamping numeric fields to safe bounds.
  */
 export function parseProject(rawText: string): ProjectFileData {
   let parsed: unknown;
@@ -569,7 +555,10 @@ export function parseProject(rawText: string): ProjectFileData {
   if (!isRecord(parsed)) {
     throw new CadError("ERR_PROJECT_FORMAT", "Unrecognized project format.");
   }
-  const obj = migrateProjectToCurrent(parsed);
+  const obj = parsed;
+  if (obj.app !== "casesmith" || obj.version !== 1 || !Array.isArray(obj.pcbs)) {
+    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
+  }
   const pcbs = obj.pcbs.map(parsePcbSpec);
   if (obj.customHoles !== undefined && !Array.isArray(obj.customHoles)) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
@@ -581,7 +570,7 @@ export function parseProject(rawText: string): ProjectFileData {
   const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
-  const validForms: BoxForm[] = ["box", "round", "din", "console", "tower"];
+  const validForms: BoxForm[] = ["box", "round", "din", "console"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
   const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
@@ -629,6 +618,7 @@ export function parseProject(rawText: string): ProjectFileData {
     keyholeMounts: Boolean(obj.keyholeMounts),
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
+    verticalMount: Boolean(obj.verticalMount),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
     customHoles,

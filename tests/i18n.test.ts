@@ -33,11 +33,15 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(getLang()).toBe("en");
     expect(t("hdr.open")).toBe("Open");
     expect(t("hdr.save")).toBe("Save");
+    expect(t("tab.circuits")).toBe("PCB");
+    expect(t("circuits.title")).toBe("Imported PCBs");
 
     setLang("fr");
     expect(getLang()).toBe("fr");
     expect(t("hdr.open")).toBe("Ouvrir");
     expect(t("hdr.save")).toBe("Sauvegarder");
+    expect(t("tab.circuits")).toBe("PCB");
+    expect(t("circuits.title")).toBe("PCB importés");
 
     expect(t("status.error3d", { msg: "boom" })).toContain("boom");
     setLang("en");

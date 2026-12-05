@@ -58,7 +58,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(loaded.pcb3dSources.eda_1.objText).toContain("v 90 40 18");
   });
 
-  it("serializes/reloads a freeform enclosure without PCBs and stays backward-compatible with .minicad.json", () => {
+  it("serializes and reloads a freeform enclosure without PCBs", () => {
     const freeRaw = serializeProject({
       freeBox: true,
       pcbs: [],
@@ -80,48 +80,11 @@ describe("Casesmith Project Save / Load", () => {
     expect(freeLoaded.pcbs).toHaveLength(0);
     expect(freeLoaded.customWidth).toBe(95);
     expect(freeLoaded.customHeight).toBe(42);
-
-    const legacyRaw = JSON.stringify({
-      app: "mini-cad-elec",
-      version: 1,
-      pcbs: [],
-      boxForm: "box",
-      lidStyle: "snap",
-      multiLayout: "col",
-      ventilation: "none",
-      mountingTabs: false,
-      boxColor: 0x4a6fa5,
-      lidColor: 0x7c9bc9,
-      customHoles: [],
-      pcb3dSources: {},
-    });
-    expect(parseProject(legacyRaw).app).toBe("casesmith");
-    expect(parseProject(legacyRaw).autoElementEdits).toEqual({
+    expect(freeLoaded.autoElementEdits).toEqual({
       suppressedIds: [],
       featureOverrides: {},
       ribPositionOverrides: {},
     });
-  });
-
-  it("migrates retired enclosure forms from version 1 projects", () => {
-    const makeProject = (boxForm: string) =>
-      JSON.stringify({
-        app: "casesmith",
-        version: 1,
-        pcbs: [],
-        boxForm,
-        customHoles: [],
-      });
-
-    const octagon = parseProject(makeProject("octagon"));
-    expect(octagon.boxForm).toBe("box");
-    expect(octagon.cornerStyle).toBe("chamfer");
-
-    const weatherproof = parseProject(makeProject("weatherproof"));
-    expect(weatherproof.boxForm).toBe("box");
-    expect(weatherproof.gasketGroove).toBe(true);
-
-    expect(parseProject(makeProject("cylinder")).boxForm).toBe("round");
   });
 
   it("rejects a JSON file that is not a Casesmith project", () => {
@@ -142,6 +105,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.customDepth).toBe(60);
     expect(a.ventilation).toBe("none");
     expect(a.mountingTabs).toBe(false);
+    expect(a.verticalMount).toBe(false);
     a.pcbs.push({ id: "p1", name: "Test", width: 30, depth: 20, height: 10, holeInset: 0 });
     expect(b.pcbs).toHaveLength(0);
   });

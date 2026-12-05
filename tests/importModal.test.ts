@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeDom } from "./helpers/fakeDom";
 
@@ -16,16 +18,66 @@ vi.mock("../src/ui/sceneHelpers", () => ({ parseAndBuildPcb3d: mocks.parseAndBui
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
   localizeError: (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  onLangChange: vi.fn(),
 }));
 
-describe("PCB import modal", () => {
+const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+
+describe("Inline PCB import panel", () => {
   beforeEach(() => {
     mocks.parseEasyEdaJson.mockReset();
     mocks.parseAndBuildPcb3d.mockReset();
   });
 
-  it("reports invalid JSON and can still import the next valid file", async () => {
-    const { getElementById } = installFakeDom();
+  it("removes the popup import modal and toggles inline import options directly inside the PCB tab", async () => {
+    const { getElementById } = installFakeDom({ html: indexHtml });
+
+    expect(document.getElementById("import-modal")).toBeNull();
+    expect(document.getElementById("open-import")).toBeNull();
+
+    const pcbPane = getElementById("tab-pane-circuits")!;
+    const importPills = getElementById("import-pills")!;
+    const optionsSection = getElementById("import-options-section")!;
+    const pcbList = getElementById("pcb-list")!;
+    expect(pcbPane.querySelector("#import-pills")?.id).toBe(importPills.id);
+    expect(pcbPane.querySelector("#import-options-section")?.id).toBe(optionsSection.id);
+    expect(pcbPane.querySelector("#pcb-list")?.id).toBe(pcbList.id);
+
+    const { initImportModal } = await import("../src/ui/importModal");
+    initImportModal({
+      hasExistingPcbs: () => true,
+      nextPcbId: () => "eda_7",
+      onImportComplete: vi.fn(),
+    });
+    expect(optionsSection.style.display).toBe("none");
+
+    const easyedaCard = importPills.querySelector('[data-import="easyeda"]')!;
+    const photoCard = importPills.querySelector('[data-import="photo"]')!;
+    expect(easyedaCard).not.toBeNull();
+    expect(photoCard).not.toBeNull();
+
+    easyedaCard.click();
+    expect(optionsSection.style.display).toBe("flex");
+    expect(easyedaCard.classList.contains("selected")).toBe(true);
+    expect(photoCard.classList.contains("selected")).toBe(false);
+    expect(getElementById("import-pane-easyeda")!.style.display).toBe("flex");
+    expect(getElementById("import-pane-photo")!.style.display).toBe("none");
+    expect(getElementById("import-append")!.checked).toBe(true);
+
+    photoCard.click();
+    expect(optionsSection.style.display).toBe("flex");
+    expect(photoCard.classList.contains("selected")).toBe(true);
+    expect(easyedaCard.classList.contains("selected")).toBe(false);
+    expect(getElementById("import-pane-easyeda")!.style.display).toBe("none");
+    expect(getElementById("import-pane-photo")!.style.display).toBe("flex");
+
+    photoCard.click();
+    expect(optionsSection.style.display).toBe("none");
+    expect(photoCard.classList.contains("selected")).toBe(false);
+  });
+
+  it("reports invalid JSON and collapses inline options after importing a valid file", async () => {
+    const { getElementById } = installFakeDom({ html: indexHtml });
 
     mocks.parseEasyEdaJson.mockReturnValue({
       width: 42,
@@ -37,26 +89,29 @@ describe("PCB import modal", () => {
     });
     const onImportComplete = vi.fn();
     const { initImportModal } = await import("../src/ui/importModal");
-    const modal = initImportModal({
+    initImportModal({
       hasExistingPcbs: () => true,
       nextPcbId: () => "eda_7",
       onImportComplete,
     });
-    modal.open();
-    expect(getElementById("import-append").checked).toBe(true);
 
-    const input = getElementById("easyeda-input");
+    const easyedaCard = getElementById("import-pills")!.querySelector('[data-import="easyeda"]')!;
+    easyedaCard.click();
+    expect(getElementById("import-append")!.checked).toBe(true);
+
+    const input = getElementById("easyeda-input")!;
     input.files = [{ name: "board.json", text: async () => "{" }];
     await input.dispatch("change");
-    await getElementById("run-import").dispatch("click");
+    await getElementById("run-import")!.dispatch("click");
 
-    expect(getElementById("import-error").style.display).toBe("block");
+    expect(getElementById("import-error")!.style.display).toBe("block");
     expect(onImportComplete).not.toHaveBeenCalled();
-    expect(getElementById("run-import").disabled).toBe(false);
+    expect(getElementById("run-import")!.disabled).toBe(false);
+    expect(getElementById("import-options-section")!.style.display).toBe("flex");
 
     input.files = [{ name: "board.json", text: async () => "{}" }];
     await input.dispatch("change");
-    await getElementById("run-import").dispatch("click");
+    await getElementById("run-import")!.dispatch("click");
 
     expect(onImportComplete).toHaveBeenCalledOnce();
     expect(onImportComplete.mock.calls[0][0]).toMatchObject({
@@ -72,7 +127,8 @@ describe("PCB import modal", () => {
       },
       statusText: "import.statusEda",
     });
-    expect(getElementById("import-error").style.display).toBe("none");
-    expect(getElementById("import-modal").classList.contains("open")).toBe(false);
+    expect(getElementById("import-error")!.style.display).toBe("none");
+    expect(getElementById("import-options-section")!.style.display).toBe("none");
+    expect(easyedaCard.classList.contains("selected")).toBe(false);
   });
 });

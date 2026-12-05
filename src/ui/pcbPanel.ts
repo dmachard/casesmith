@@ -10,14 +10,14 @@ import {
 } from "./dom";
 import { attachRowHoverActions } from "./sceneHelpers";
 import { rotatePcbSpec90, flipPcbSpecX } from "../cad/pcbLayout";
-import { clonePcbSpec } from "../cad/project";
+import { clonePcbSpec, isVerticalPcbMount } from "../cad/project";
 import { actions } from "./actions";
 import { t } from "./i18n";
 
-/** Enters or exits interactive 3D drag mode for a PCB (disabled in vertical tower mode). */
+/** Enters or exits interactive 3D drag mode for a PCB (disabled in vertical rail mount mode). */
 export function setMovingPcb(id: string | null) {
   if (id && !state.doc.pcbs.some((p) => p.id === id)) id = null;
-  if (id && state.doc.boxForm === "tower") id = null;
+  if (id && isVerticalPcbMount(state.doc)) id = null;
   if (id) {
     if (state.measureActive) actions.setMeasureMode(false);
     if (state.placingHole) actions.setPlacingHole(null);
@@ -49,7 +49,7 @@ export function renderPcbList() {
   if (state.selectedPcbId && !state.doc.pcbs.some((p) => p.id === state.selectedPcbId)) {
     state.selectedPcbId = null;
   }
-  if (state.movingPcbId && (!state.doc.pcbs.some((p) => p.id === state.movingPcbId) || state.doc.boxForm === "tower")) {
+  if (state.movingPcbId && (!state.doc.pcbs.some((p) => p.id === state.movingPcbId) || isVerticalPcbMount(state.doc))) {
     state.movingPcbId = null;
     state.pcbDrag = null;
     actions.setOrbitEnabled(true);
@@ -107,7 +107,7 @@ export function renderPcbList() {
       meta.appendChild(tag);
     }
     row.appendChild(meta);
-    const canMovePcb = state.doc.boxForm !== "tower";
+    const canMovePcb = !isVerticalPcbMount(state.doc);
     attachRowHoverActions(row, [
       ...(canMovePcb
         ? [
@@ -221,7 +221,7 @@ export function renderPcbList() {
   actionsEl.appendChild(flipBtn);
   pcbInspectorEl.appendChild(actionsEl);
 
-  const canMove = state.doc.boxForm !== "tower";
+  const canMove = !isVerticalPcbMount(state.doc);
   const isMoving = state.movingPcbId === selected.id;
   const moveBtn = document.createElement("button");
   moveBtn.type = "button";

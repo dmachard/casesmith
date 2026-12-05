@@ -742,7 +742,6 @@ select:focus {
   color: var(--muted);
   line-height: 1.45;
 }
-#import-modal,
 #save-modal {
   position: fixed;
   inset: 0;
@@ -753,7 +752,6 @@ select:focus {
   justify-content: center;
   z-index: 50;
 }
-#import-modal.open,
 #save-modal.open {
   display: flex;
 }
@@ -776,13 +774,13 @@ select:focus {
   align-items: center;
 }
 .drop-slot {
-  background: var(--card);
+  background: var(--panel);
   border: 1px dashed var(--border-strong);
-  border-radius: 8px;
-  padding: 13px;
+  border-radius: 7px;
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   cursor: pointer;
   transition: border-color 0.15s;
 }
@@ -795,7 +793,7 @@ select:focus {
   background: rgba(34, 197, 94, 0.08);
 }
 .drop-slot .slot-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text);
 }

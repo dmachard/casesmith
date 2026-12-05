@@ -51,6 +51,7 @@ interface ResolvedConfigOpts {
   customHeight?: number;
   keyholeMounts: boolean;
   gasketGroove: boolean;
+  verticalMount: boolean;
 }
 
 function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
@@ -108,9 +109,7 @@ function buildFreeBoxConfig(
         : "snap"
       : isRound && (lid === "slide" || lid === "clamshell")
         ? "snap"
-        : form === "tower" && lid === "clamshell"
-          ? "snap"
-          : lid;
+        : lid;
   const screwSize = screwOpts?.size ?? "M3";
   const screwCount = screwOpts?.count ?? 4;
   const freeModel: EnclosureModel = {
@@ -295,6 +294,7 @@ export function buildEnclosureConfig(
     customHeight?: number;
     keyholeMounts?: boolean;
     gasketGroove?: boolean;
+    verticalMount?: boolean;
   },
 ): EnclosureProposal {
   const gasketGroove = Boolean(thicknessOpts?.gasketGroove) && form !== "console";
@@ -310,6 +310,7 @@ export function buildEnclosureConfig(
     customHeight: thicknessOpts?.customHeight,
     keyholeMounts: Boolean(thicknessOpts?.keyholeMounts),
     gasketGroove,
+    verticalMount: Boolean(thicknessOpts?.verticalMount),
   };
 
   if (pcbs.length === 0) return buildFreeBoxConfig(form, lid, screwOpts, opts);
@@ -321,12 +322,16 @@ export function buildEnclosureConfig(
     const rectCfg = buildEnclosureConfig(pcbs, "box", layout, consoleLid, screwOpts, {
       ...thicknessOpts,
       gasketGroove: false,
+      verticalMount: false,
     });
     return { ...rectCfg, model: { ...rectCfg.model, slopeAngleDeg: 20 } };
   }
 
   if (form === "din") {
-    const rectCfg = buildEnclosureConfig(pcbs, "box", layout, lid, screwOpts, thicknessOpts);
+    const rectCfg = buildEnclosureConfig(pcbs, "box", layout, lid, screwOpts, {
+      ...thicknessOpts,
+      verticalMount: false,
+    });
     const minDinD = 44;
     let dinModel: EnclosureModel = { ...rectCfg.model, dinRailClip: true };
     let dinPlacements = rectCfg.placements;
@@ -346,7 +351,7 @@ export function buildEnclosureConfig(
     return { placements: dinPlacements, model: dinModel };
   }
 
-  if (form === "tower") return buildTowerConfig(pcbs, layout, lid, screwOpts, opts);
+  if (opts.verticalMount) return buildTowerConfig(pcbs, layout, lid, screwOpts, opts);
 
   const hasRealPorts = pcbs.some((p) => p.ports && p.ports.length > 0);
   const tightMargin = hasRealPorts ? 1 : 3;

@@ -80,7 +80,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     if (!cb.hasActiveEnclosure()) return;
     const rawName = saveNameInput.value.trim() || cb.getDefaultName() || t("save.defaultName");
     const cleanName = rawName
-      .replace(/\.(casesmith|minicad)\.json$/i, "")
+      .replace(/\.casesmith\.json$/i, "")
       .replace(/\.json$/i, "")
       .replace(/[^a-zA-Z0-9._-]+/g, "_");
     currentProjectName = cleanName;
@@ -111,13 +111,13 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
           types: [
             {
               description: "Casesmith Project",
-              accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] },
+              accept: { "application/json": [".casesmith.json", ".json"] },
             },
           ],
         });
         await writeToHandle(handle, json);
         currentFileHandle = handle;
-        currentProjectName = handle.name.replace(/\.(casesmith|minicad)\.json$/i, "").replace(/\.json$/i, "");
+        currentProjectName = handle.name.replace(/\.casesmith\.json$/i, "").replace(/\.json$/i, "");
         cb.setStatus(t("status.savedTo", { name: handle.name }));
         return;
       } catch (err) {
@@ -134,7 +134,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     try {
       const data = parseProject(rawText);
       currentFileHandle = handle;
-      currentProjectName = fileName.replace(/\.(casesmith|minicad)\.json$/i, "").replace(/\.json$/i, "");
+      currentProjectName = fileName.replace(/\.casesmith\.json$/i, "").replace(/\.json$/i, "");
       await cb.applyLoadedProject(data);
     } finally {
       setLoadingProgress(null);
@@ -150,7 +150,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
           types: [
             {
               description: "Casesmith Project",
-              accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] },
+              accept: { "application/json": [".casesmith.json", ".json"] },
             },
           ],
         });
