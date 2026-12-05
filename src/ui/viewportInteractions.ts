@@ -249,12 +249,12 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.placingHole || state.measureActive) return;
 
     // 1. Double-click on a cutout or engraved text -> select and start 3D move
-    if (state.customHoles.length > 0) {
+    if (state.doc.customHoles.length > 0) {
       const hit = raycastEnclosure(e);
       if (hit) {
         let bestItem: SavedCustomItem | null = null;
         let bestDist = Infinity;
-        for (const item of state.customHoles) {
+        for (const item of state.doc.customHoles) {
           const box = placement.getCustomFeatureBox3D(item.feature);
           if (!box) continue;
           if (box.onLid !== hit.onLid) continue;
@@ -319,7 +319,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
 
     // 2. Double-click on a PCB -> select and start 3D move
-    if (!state.showPcb || state.boxForm === "tower") return;
+    if (!state.showPcb || state.doc.boxForm === "tower") return;
     if (state.pcbVisualGroups.size === 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -352,7 +352,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (Math.hypot(curDx, curDy) >= 0.2) {
         const r1 = (v: number) => Math.round(v * 10) / 10;
         const nextPos = { x: r1(startPlX + curDx), y: r1(startPlY + curDy) };
-        state.pcbs = state.pcbs.map((p) => (p.id === pcbId ? { ...p, manualPos: nextPos } : p));
+        state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === pcbId ? { ...p, manualPos: nextPos } : p));
         deps.recomputeProposals(true);
       } else {
         state.pcbVisualGroups.get(pcbId)?.position.set(0, 0, 0);
@@ -414,7 +414,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       );
       const rotSuffix = state.placingHole.rotation ? ` • ${state.placingHole.rotation}°` : "";
       const shortLabel = state.placingHole.text.replace(/\s+/g, " ").toUpperCase();
-      state.customHoles.push({
+      state.doc.customHoles.push({
         id,
         label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
         sizeText: `${state.placingHole.fontSize} mm${rotSuffix}`,
@@ -439,7 +439,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         state.placingHole.shape === "rect" || state.placingHole.shape === "slot"
           ? `${state.placingHole.width}×${state.placingHole.height} mm`
           : `Ø${state.placingHole.width} mm`;
-      state.customHoles.push({
+      state.doc.customHoles.push({
         id,
         label: state.placingHole.label,
         sizeText,

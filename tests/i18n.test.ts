@@ -1,10 +1,22 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseEasyEdaJson } from "../src/cad/easyeda";
+import {
+  computeLidElements,
+  computeReinforcementElements,
+  computeVentElements,
+  type EnclosureModel,
+} from "../src/cad/enclosure";
+import { buildPcbFromPhoto } from "../src/cad/photoPcb";
+import { parseProject } from "../src/cad/project";
 import {
   applyI18n,
   getLang,
   I18N_DICT,
+  localizeAutoElement,
+  localizeError,
+  localizeFeatureFace,
   onLangChange,
   setLang,
   t,
@@ -104,6 +116,109 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(keys.length).toBeGreaterThan(50);
     for (const k of keys) {
       expect(k in I18N_DICT.en, `missing i18n key in index.html: ${k}`).toBe(true);
+    }
+  });
+
+  it("localizes CAD errors into English and French via localizeError", () => {
+    const catchErr = (fn: () => unknown): unknown => {
+      try {
+        fn();
+      } catch (e) {
+        return e;
+      }
+      throw new Error("Expected function to throw");
+    };
+
+    const badJsonErr = catchErr(() => parseProject("not-json"));
+    const schematicErr = catchErr(() => parseEasyEdaJson({ head: { docType: "1" }, shape: [] }));
+    const photoDimsErr = catchErr(() =>
+      buildPcbFromPhoto({ id: "p1", name: "B", width: 2, depth: 2, height: 1, holes: [], photoDataUrl: "data:," })
+    );
+
+    setLang("en");
+    expect(localizeError(badJsonErr)).toMatch(/Invalid project JSON/i);
+    expect(localizeError(schematicErr)).toMatch(/EasyEDA Schematic/i);
+    expect(localizeError(photoDimsErr)).toMatch(/Invalid dimensions/i);
+
+    setLang("fr");
+    expect(localizeError(badJsonErr)).toMatch(/JSON invalide/i);
+    expect(localizeError(schematicErr)).toMatch(/Schéma électrique EasyEDA/i);
+    expect(localizeError(photoDimsErr)).toMatch(/Dimensions invalides/i);
+  });
+
+  it("localizes auto-generated elements and feature faces dynamically across EN and FR", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 65,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "screws",
+      screwSize: "M3",
+      ventilation: "both",
+      reinforced: true,
+      features: [],
+    };
+    const vents = computeVentElements(model);
+    const ribs = computeReinforcementElements(model);
+    const lidEls = computeLidElements(model);
+
+    setLang("en");
+    const enVent = localizeAutoElement(vents[0]);
+    expect(enVent.label).toBe("Wall vent");
+    expect(enVent.sizeText).toMatch(/slots$/);
+    expect(enVent.faceLabel).toBe("Front");
+
+    const enRib = localizeAutoElement(ribs.find((r) => r.id.startsWith("rib_floor_x_"))!);
+    expect(enRib.label).toMatch(/^Floor rib X/);
+    expect(enRib.faceLabel).toBe("Floor");
+
+    const enScrew = localizeAutoElement(lidEls.find((e) => e.id === "lid_screw_0")!);
+    expect(enScrew.label).toBe("Lid screw #1");
+    expect(enScrew.faceLabel).toBe("Lid");
+
+    expect(
+      localizeFeatureFace({ id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 }, "Droite")
+    ).toBe("Right");
+    expect(
+      localizeFeatureFace({ id: "t1", kind: "text", face: "lid", text: "OK", u: 10, v: 10, fontSize: 6, depth: 0.6 }, "Couvercle")
+    ).toBe("Lid");
+
+    setLang("fr");
+    expect(localizeAutoElement(vents[0]).label).toBe("Aération paroi");
+    expect(localizeAutoElement(vents[0]).sizeText).toMatch(/fentes$/);
+    expect(
+      localizeFeatureFace({ id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 }, "Right")
+    ).toBe("Droite");
+  });
+
+  it("leaves no hardcoded French user-facing literals in src/ui/ (outside i18n.ts) or src/main.ts", () => {
+    const uiDir = resolve(process.cwd(), "src/ui");
+    const files = [
+      resolve(process.cwd(), "src/main.ts"),
+      ...readdirSync(uiDir)
+        .filter((f) => f.endsWith(".ts") && f !== "i18n.ts")
+        .map((f) => resolve(uiDir, f)),
+    ];
+    const forbidden = [
+      "Nom du circuit",
+      "Revenir en Rectangulaire",
+      "Désactiver ",
+      "Ouverture couvercle",
+      "Erreur Web Worker",
+      "plot(s)",
+      "prise(s)",
+      '"boitier"',
+      "`boitier-",
+      "`couvercle-",
+    ];
+    for (const file of files) {
+      const src = readFileSync(file, "utf8");
+      for (const lit of forbidden) {
+        expect(src, `${file} still contains hardcoded French literal: ${lit}`).not.toContain(lit);
+      }
     }
   });
 });

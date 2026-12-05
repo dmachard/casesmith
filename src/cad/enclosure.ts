@@ -1,4 +1,5 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
+import { CadError } from "./errors";
 import { layoutStrokeText, measureStrokeText, type TextAlign } from "./strokeFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
@@ -172,7 +173,7 @@ export function setManifold(api: ManifoldToplevel): void {
 }
 
 function getApi(): ManifoldToplevel {
-  if (!manifoldApi) throw new Error("Moteur Manifold non initialisé.");
+  if (!manifoldApi) throw new CadError("ERR_MANIFOLD_NOT_INIT", "Moteur Manifold non initialisé.");
   return manifoldApi;
 }
 
@@ -1799,7 +1800,7 @@ export function buildEnclosure(
 ): { solid: Manifold; volume: number } {
   const { width, depth, height, hollow, wallThickness, floorThickness } = model;
   if (!(width > 0 && depth > 0 && height > 0)) {
-    throw new Error("Dimensions du boîtier invalides.");
+    throw new CadError("ERR_BOX_DIMS", "Dimensions du boîtier invalides.");
   }
 
   const r = model.cornerRadius ?? 0;

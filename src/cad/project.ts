@@ -1,5 +1,16 @@
-import type { EnclosureFeature, ScrewSize, VentilationMode } from "./enclosure";
-import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbSpec } from "./pcbLayout";
+import type { EasyEdaHole, EasyEdaUsbPort } from "./easyeda";
+import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "./enclosure";
+import { CadError } from "./errors";
+import {
+  buildEnclosureConfig,
+  type BoxForm,
+  type CornerStyle,
+  type EnclosureProposal,
+  type LidStyle,
+  type MultiLayout,
+  type PcbSpec,
+} from "./pcbLayout";
+import type { TextAlign } from "./strokeFont";
 
 export interface SavedCustomItem {
   id: string;
@@ -16,43 +27,416 @@ export interface SavedPcb3dSource {
   jsonOrigin?: { minX: number; maxY: number };
 }
 
-export interface ProjectFileData {
-  app: "casesmith";
-  version: 1;
-  freeBox?: boolean;
+/** Single source of truth for serializable enclosure & circuit document settings. */
+export interface ProjectConfig {
+  freeBox: boolean;
   pcbs: PcbSpec[];
   boxForm: BoxForm;
   lidStyle: LidStyle;
-  screwSize?: ScrewSize;
-  screwCount?: 2 | 4 | 6;
-  slideLockScrew?: boolean;
-  wallThickness?: number;
-  lidThickness?: number;
-  cornerStyle?: CornerStyle;
+  screwSize: ScrewSize;
+  screwCount: 2 | 4 | 6;
+  slideLockScrew: boolean;
+  wallThickness: number;
+  lidThickness: number;
+  cornerStyle: CornerStyle;
   cornerSize?: number;
-  customWidth?: number;
-  customDepth?: number;
+  customWidth: number;
+  customDepth: number;
   customHeight?: number;
   multiLayout: MultiLayout;
   ventilation: VentilationMode;
   mountingTabs: boolean;
-  keyholeMounts?: boolean;
-  gasketGroove?: boolean;
-  reinforced?: boolean;
+  keyholeMounts: boolean;
+  gasketGroove: boolean;
+  reinforced: boolean;
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];
+}
+
+type OptionalSerializeKeys =
+  | "freeBox"
+  | "screwSize"
+  | "screwCount"
+  | "slideLockScrew"
+  | "wallThickness"
+  | "lidThickness"
+  | "cornerStyle"
+  | "cornerSize"
+  | "customWidth"
+  | "customDepth"
+  | "customHeight"
+  | "keyholeMounts"
+  | "gasketGroove"
+  | "reinforced";
+
+export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
+  Partial<Pick<ProjectConfig, OptionalSerializeKeys>> & {
+    pcb3dSources: Record<string, SavedPcb3dSource>;
+  };
+
+export interface ProjectFileData extends Omit<ProjectConfig, "customWidth" | "customDepth"> {
+  app: "casesmith";
+  version: 1;
+  customWidth?: number;
+  customDepth?: number;
   pcb3dSources: Record<string, SavedPcb3dSource>;
 }
 
+/** Creates a fresh default `ProjectConfig` instance with isolated arrays. */
+export function createDefaultProjectConfig(): ProjectConfig {
+  return {
+    freeBox: true,
+    pcbs: [],
+    boxForm: "box",
+    lidStyle: "snap",
+    screwSize: "M3",
+    screwCount: 4,
+    slideLockScrew: false,
+    wallThickness: 2,
+    lidThickness: 2.4,
+    cornerStyle: "rounded",
+    cornerSize: undefined,
+    customWidth: 80,
+    customDepth: 60,
+    customHeight: undefined,
+    multiLayout: "col",
+    ventilation: "none",
+    mountingTabs: false,
+    keyholeMounts: false,
+    gasketGroove: false,
+    reinforced: false,
+    boxColor: 0x4a6fa5,
+    lidColor: 0x7c9bc9,
+    customHoles: [],
+  };
+}
+
+/** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
+export function buildProposalFromConfig(doc: ProjectConfig): EnclosureProposal {
+  const isFreeOnly = doc.pcbs.length === 0;
+  const prop = buildEnclosureConfig(
+    doc.pcbs,
+    doc.boxForm,
+    doc.multiLayout,
+    doc.lidStyle,
+    { size: doc.screwSize, count: doc.screwCount },
+    {
+      wall: doc.wallThickness,
+      lid: doc.lidThickness,
+      reinforced: doc.reinforced,
+      slideLockScrew: doc.slideLockScrew,
+      cornerStyle: doc.cornerStyle,
+      cornerSize: doc.cornerSize,
+      customWidth: isFreeOnly ? doc.customWidth : undefined,
+      customDepth: isFreeOnly ? doc.customDepth : undefined,
+      customHeight: doc.customHeight,
+      keyholeMounts: doc.keyholeMounts,
+      gasketGroove: doc.gasketGroove,
+    }
+  );
+  return {
+    ...prop,
+    model: {
+      ...prop.model,
+      ventilation: doc.ventilation,
+      mountingTabs: doc.mountingTabs,
+    },
+  };
+}
+
 /** Serializes the current enclosure state into a versioned `.casesmith.json` string. */
-export function serializeProject(data: Omit<ProjectFileData, "app" | "version">): string {
-  const payload: ProjectFileData = {
+export function serializeProject(data: ProjectSerializeInput): string {
+  return JSON.stringify({
     app: "casesmith",
     version: 1,
     ...data,
+  });
+}
+
+/** Serializes a `ProjectConfig` and its 3D PCB sources without manual per-field copying. */
+export function serializeProjectConfig(
+  doc: ProjectConfig,
+  pcb3dSources: Record<string, SavedPcb3dSource> = {}
+): string {
+  const isFreeOnly = doc.pcbs.length === 0;
+  return serializeProject({
+    ...doc,
+    freeBox: doc.freeBox && isFreeOnly ? true : undefined,
+    customWidth: isFreeOnly ? doc.customWidth : undefined,
+    customDepth: isFreeOnly ? doc.customDepth : undefined,
+    pcb3dSources,
+  });
+}
+
+/** Converts parsed `ProjectFileData` into a complete `ProjectConfig` using default fallbacks. */
+export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
+  const def = createDefaultProjectConfig();
+  const { app: _app, version: _version, pcb3dSources: _sources, ...rest } = data;
+  return {
+    ...def,
+    ...rest,
+    freeBox: Boolean(data.freeBox) || data.pcbs.length === 0,
+    customWidth: data.customWidth ?? def.customWidth,
+    customDepth: data.customDepth ?? def.customDepth,
+    pcbs: structuredClone(data.pcbs),
+    customHoles: structuredClone(data.customHoles),
   };
-  return JSON.stringify(payload);
+}
+
+const WALL_SIDES: readonly WallSide[] = ["front", "back", "left", "right"];
+const CUTOUT_SHAPES = ["rect", "round", "slot"] as const;
+const TEXT_ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+}
+
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+function isPositiveNum(v: unknown): v is number {
+  return isFiniteNum(v) && v > 0;
+}
+
+function isWallSide(v: unknown): v is WallSide {
+  return WALL_SIDES.includes(v as WallSide);
+}
+
+function isCutoutShape(v: unknown): v is "rect" | "round" | "slot" {
+  return (CUTOUT_SHAPES as readonly unknown[]).includes(v);
+}
+
+function parsePcbSpec(raw: unknown): PcbSpec {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== "string" ||
+    raw.id.length === 0 ||
+    typeof raw.name !== "string" ||
+    raw.name.length === 0 ||
+    !isPositiveNum(raw.width) ||
+    raw.width > 1000 ||
+    !isPositiveNum(raw.depth) ||
+    raw.depth > 1000 ||
+    !isPositiveNum(raw.height) ||
+    raw.height > 500 ||
+    !isFiniteNum(raw.holeInset) ||
+    raw.holeInset < 0
+  ) {
+    throw new CadError("ERR_PROJECT_PCB", "Circuit PCB invalide dans le fichier projet.");
+  }
+
+  const spec: PcbSpec = {
+    id: raw.id,
+    name: raw.name,
+    width: raw.width,
+    depth: raw.depth,
+    height: raw.height,
+    holeInset: raw.holeInset,
+  };
+
+  if (raw.rotationDeg !== undefined) {
+    if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Rotation PCB invalide dans le fichier projet.");
+    spec.rotationDeg = raw.rotationDeg;
+  }
+  if (raw.flippedFace !== undefined) {
+    if (typeof raw.flippedFace !== "boolean") throw new CadError("ERR_PROJECT_PCB", "Option miroir PCB invalide dans le fichier projet.");
+    spec.flippedFace = raw.flippedFace;
+  }
+  if (raw.holes !== undefined) {
+    if (!Array.isArray(raw.holes)) throw new CadError("ERR_PROJECT_PCB", "Trous PCB invalides dans le fichier projet.");
+    spec.holes = raw.holes.map((h): EasyEdaHole => {
+      if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
+        throw new CadError("ERR_PROJECT_PCB", "Trou de fixation PCB invalide dans le fichier projet.");
+      }
+      return { x: h.x, y: h.y, diameter: h.diameter };
+    });
+  }
+  if (raw.ports !== undefined) {
+    if (!Array.isArray(raw.ports)) throw new CadError("ERR_PROJECT_PCB", "Ports PCB invalides dans le fichier projet.");
+    spec.ports = raw.ports.map((p): EasyEdaUsbPort => {
+      if (
+        !isRecord(p) ||
+        !isWallSide(p.wall) ||
+        !isFiniteNum(p.pos) ||
+        typeof p.label !== "string" ||
+        !isPositiveNum(p.width) ||
+        !isPositiveNum(p.height) ||
+        !isFiniteNum(p.centerAbovePcb) ||
+        (p.shape !== "rect" && p.shape !== "slot")
+      ) {
+        throw new CadError("ERR_PROJECT_PCB", "Port PCB invalide dans le fichier projet.");
+      }
+      return {
+        wall: p.wall,
+        pos: p.pos,
+        label: p.label,
+        width: p.width,
+        height: p.height,
+        centerAbovePcb: p.centerAbovePcb,
+        shape: p.shape,
+      };
+    });
+  }
+  if (raw.photoDataUrl !== undefined) {
+    if (typeof raw.photoDataUrl !== "string") throw new CadError("ERR_PROJECT_PCB", "Photo PCB invalide dans le fichier projet.");
+    spec.photoDataUrl = raw.photoDataUrl;
+  }
+  if (raw.manualPos !== undefined) {
+    if (!isRecord(raw.manualPos) || !isFiniteNum(raw.manualPos.x) || !isFiniteNum(raw.manualPos.y)) {
+      throw new CadError("ERR_PROJECT_PCB", "Position manuelle PCB invalide dans le fichier projet.");
+    }
+    spec.manualPos = { x: raw.manualPos.x, y: raw.manualPos.y };
+  }
+  return spec;
+}
+
+function parseEnclosureFeature(raw: unknown): EnclosureFeature {
+  if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.length === 0) {
+    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (feature) invalide dans le fichier projet.");
+  }
+  switch (raw.kind) {
+    case "hole":
+      if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.diameter)) break;
+      return { id: raw.id, kind: "hole", x: raw.x, y: raw.y, diameter: raw.diameter };
+    case "cutout":
+      if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.width) || !isPositiveNum(raw.height)) break;
+      return { id: raw.id, kind: "cutout", x: raw.x, y: raw.y, width: raw.width, height: raw.height };
+    case "standoff":
+      if (
+        !isFiniteNum(raw.x) ||
+        !isFiniteNum(raw.y) ||
+        !isPositiveNum(raw.outerDiameter) ||
+        !isFiniteNum(raw.holeDiameter) ||
+        raw.holeDiameter < 0 ||
+        !isPositiveNum(raw.height)
+      ) {
+        break;
+      }
+      return {
+        id: raw.id,
+        kind: "standoff",
+        x: raw.x,
+        y: raw.y,
+        outerDiameter: raw.outerDiameter,
+        holeDiameter: raw.holeDiameter,
+        height: raw.height,
+      };
+    case "wall-cutout":
+      if (
+        !isWallSide(raw.wall) ||
+        !isFiniteNum(raw.pos) ||
+        !isFiniteNum(raw.z) ||
+        !isPositiveNum(raw.width) ||
+        !isPositiveNum(raw.height) ||
+        !isCutoutShape(raw.shape)
+      ) {
+        break;
+      }
+      return {
+        id: raw.id,
+        kind: "wall-cutout",
+        wall: raw.wall,
+        pos: raw.pos,
+        z: raw.z,
+        width: raw.width,
+        height: raw.height,
+        shape: raw.shape,
+      };
+    case "lid-cutout":
+      if (
+        !isFiniteNum(raw.x) ||
+        !isFiniteNum(raw.y) ||
+        !isPositiveNum(raw.width) ||
+        !isPositiveNum(raw.height) ||
+        !isCutoutShape(raw.shape)
+      ) {
+        break;
+      }
+      return { id: raw.id, kind: "lid-cutout", x: raw.x, y: raw.y, width: raw.width, height: raw.height, shape: raw.shape };
+    case "text": {
+      if (
+        (raw.face !== "lid" && !isWallSide(raw.face)) ||
+        typeof raw.text !== "string" ||
+        raw.text.trim().length === 0 ||
+        !isFiniteNum(raw.u) ||
+        !isFiniteNum(raw.v) ||
+        !isPositiveNum(raw.fontSize) ||
+        !isPositiveNum(raw.depth)
+      ) {
+        break;
+      }
+      const feat: Extract<EnclosureFeature, { kind: "text" }> = {
+        id: raw.id,
+        kind: "text",
+        face: raw.face,
+        text: raw.text,
+        u: raw.u,
+        v: raw.v,
+        fontSize: raw.fontSize,
+        depth: raw.depth,
+      };
+      if (raw.rotation !== undefined) {
+        if (!isFiniteNum(raw.rotation)) break;
+        feat.rotation = raw.rotation;
+      }
+      if (raw.align !== undefined) {
+        if (!TEXT_ALIGNS.includes(raw.align as TextAlign)) break;
+        feat.align = raw.align as TextAlign;
+      }
+      return feat;
+    }
+  }
+  throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (feature) invalide dans le fichier projet.");
+}
+
+function parseSavedCustomItem(raw: unknown): SavedCustomItem {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== "string" ||
+    raw.id.length === 0 ||
+    typeof raw.label !== "string" ||
+    typeof raw.sizeText !== "string" ||
+    typeof raw.faceLabel !== "string"
+  ) {
+    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Découpe personnalisée (customHole) invalide dans le fichier projet.");
+  }
+  return {
+    id: raw.id,
+    label: raw.label,
+    sizeText: raw.sizeText,
+    faceLabel: raw.faceLabel,
+    feature: parseEnclosureFeature(raw.feature),
+  };
+}
+
+function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
+  if (raw === undefined) return {};
+  if (!isRecord(raw)) {
+    throw new CadError("ERR_PROJECT_3D_SOURCE", "Sources 3D (pcb3dSources) invalides dans le fichier projet.");
+  }
+  const out: Record<string, SavedPcb3dSource> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    if (!isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
+      throw new CadError("ERR_PROJECT_3D_SOURCE", "Modèle 3D (pcb3dSources) invalide dans le fichier projet.");
+    }
+    const entry: SavedPcb3dSource = { name: val.name, objText: val.objText };
+    if (val.mtlText !== undefined) {
+      if (typeof val.mtlText !== "string") {
+        throw new CadError("ERR_PROJECT_3D_SOURCE", "Matériau 3D (pcb3dSources) invalide dans le fichier projet.");
+      }
+      entry.mtlText = val.mtlText;
+    }
+    if (val.jsonOrigin !== undefined) {
+      if (!isRecord(val.jsonOrigin) || !isFiniteNum(val.jsonOrigin.minX) || !isFiniteNum(val.jsonOrigin.maxY)) {
+        throw new CadError("ERR_PROJECT_3D_SOURCE", "Origine 3D (pcb3dSources) invalide dans le fichier projet.");
+      }
+      entry.jsonOrigin = { minX: val.jsonOrigin.minX, maxY: val.jsonOrigin.maxY };
+    }
+    out[key] = entry;
+  }
+  return out;
 }
 
 /**
@@ -64,16 +448,24 @@ export function parseProject(rawText: string): ProjectFileData {
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new Error("Fichier projet JSON invalide.");
+    throw new CadError("ERR_PROJECT_JSON", "Fichier projet JSON invalide.");
   }
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error("Format de projet non reconnu.");
+  if (!isRecord(parsed)) {
+    throw new CadError("ERR_PROJECT_FORMAT", "Format de projet non reconnu.");
   }
-  const obj = parsed as Record<string, unknown>;
+  const obj = parsed;
   const validApp = obj.app === "casesmith" || obj.app === "mini-cad-elec";
   if (!validApp || obj.version !== 1 || !Array.isArray(obj.pcbs)) {
-    throw new Error("Ce fichier n'est pas un projet Casesmith (.casesmith.json).");
+    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "Ce fichier n'est pas un projet Casesmith (.casesmith.json).");
   }
+  const pcbs = obj.pcbs.map(parsePcbSpec);
+  if (obj.customHoles !== undefined && !Array.isArray(obj.customHoles)) {
+    throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Liste de découpes personnalisées (customHoles) invalide.");
+  }
+  const customHoles = obj.customHoles ? obj.customHoles.map(parseSavedCustomItem) : [];
+  const pcb3dSources = parsePcb3dSources(obj.pcb3dSources);
+
+  const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
   const validForms: BoxForm[] = ["box", "round", "din", "console", "tower"];
@@ -91,61 +483,58 @@ export function parseProject(rawText: string): ProjectFileData {
         ? "round"
         : validForms.includes(rawForm as BoxForm)
           ? (rawForm as BoxForm)
-          : "box";
+          : def.boxForm;
   const cornerStyle: CornerStyle =
     rawForm === "octagon"
       ? "chamfer"
       : validCorners.includes(obj.cornerStyle as CornerStyle)
         ? (obj.cornerStyle as CornerStyle)
-        : "rounded";
+        : def.cornerStyle;
 
   return {
     app: "casesmith",
     version: 1,
-    freeBox: Boolean(obj.freeBox) || (obj.pcbs as PcbSpec[]).length === 0,
-    pcbs: obj.pcbs as PcbSpec[],
+    freeBox: Boolean(obj.freeBox) || pcbs.length === 0,
+    pcbs,
     boxForm,
-    lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : "snap",
-    screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : "M3",
-    screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : 4,
+    lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : def.lidStyle,
+    screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
+    screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     slideLockScrew: Boolean(obj.slideLockScrew),
     wallThickness:
-      typeof obj.wallThickness === "number" && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
+      isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
         ? obj.wallThickness
-        : 2,
+        : def.wallThickness,
     lidThickness:
-      typeof obj.lidThickness === "number" && obj.lidThickness >= 1.2 && obj.lidThickness <= 6
+      isFiniteNum(obj.lidThickness) && obj.lidThickness >= 1.2 && obj.lidThickness <= 6
         ? obj.lidThickness
-        : 2.4,
+        : def.lidThickness,
     cornerStyle,
     cornerSize:
-      typeof obj.cornerSize === "number" && obj.cornerSize >= 0 && obj.cornerSize <= 25
+      isFiniteNum(obj.cornerSize) && obj.cornerSize >= 0 && obj.cornerSize <= 25
         ? obj.cornerSize
         : undefined,
     customWidth:
-      typeof obj.customWidth === "number" && obj.customWidth >= 20 && obj.customWidth <= 300
+      isFiniteNum(obj.customWidth) && obj.customWidth >= 20 && obj.customWidth <= 300
         ? obj.customWidth
         : undefined,
     customDepth:
-      typeof obj.customDepth === "number" && obj.customDepth >= 20 && obj.customDepth <= 300
+      isFiniteNum(obj.customDepth) && obj.customDepth >= 20 && obj.customDepth <= 300
         ? obj.customDepth
         : undefined,
     customHeight:
-      typeof obj.customHeight === "number" && obj.customHeight >= 12 && obj.customHeight <= 300
+      isFiniteNum(obj.customHeight) && obj.customHeight >= 12 && obj.customHeight <= 300
         ? obj.customHeight
         : undefined,
-    multiLayout: validLayouts.includes(obj.multiLayout as MultiLayout) ? (obj.multiLayout as MultiLayout) : "col",
-    ventilation: validVents.includes(obj.ventilation as VentilationMode) ? (obj.ventilation as VentilationMode) : "none",
+    multiLayout: validLayouts.includes(obj.multiLayout as MultiLayout) ? (obj.multiLayout as MultiLayout) : def.multiLayout,
+    ventilation: validVents.includes(obj.ventilation as VentilationMode) ? (obj.ventilation as VentilationMode) : def.ventilation,
     mountingTabs: Boolean(obj.mountingTabs),
     keyholeMounts: Boolean(obj.keyholeMounts),
     gasketGroove: Boolean(obj.gasketGroove) || rawForm === "weatherproof",
     reinforced: Boolean(obj.reinforced),
-    boxColor: typeof obj.boxColor === "number" ? obj.boxColor : 0x4a6fa5,
-    lidColor: typeof obj.lidColor === "number" ? obj.lidColor : 0x7c9bc9,
-    customHoles: Array.isArray(obj.customHoles) ? (obj.customHoles as SavedCustomItem[]) : [],
-    pcb3dSources:
-      obj.pcb3dSources && typeof obj.pcb3dSources === "object"
-        ? (obj.pcb3dSources as Record<string, SavedPcb3dSource>)
-        : {},
+    boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
+    lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
+    customHoles,
+    pcb3dSources,
   };
 }

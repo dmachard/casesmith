@@ -5,6 +5,7 @@
  */
 import ManifoldModule, { type Manifold } from "manifold-3d";
 import manifoldWasmUrl from "manifold-3d/manifold.wasm?url";
+import { CadError, type CadErrorCode } from "./errors";
 import {
   buildDinClip,
   buildEnclosure,
@@ -40,7 +41,7 @@ export type CadWorkerResponse =
       elapsedMs: number;
     }
   | { type: "stl"; reqId: number; part: "box" | "lid" | "din"; buffer: ArrayBuffer | null }
-  | { type: "error"; reqId?: number; message: string };
+  | { type: "error"; reqId?: number; code?: CadErrorCode; message: string };
 
 let initPromise: Promise<void> | null = null;
 // Live WASM solids retained for subsequent STL export requests
@@ -51,10 +52,15 @@ let currentDinSolid: Manifold | null = null;
 /** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
 function ensureManifold(): Promise<void> {
   if (!initPromise) {
-    initPromise = ManifoldModule({ locateFile: () => manifoldWasmUrl }).then((wasm) => {
-      wasm.setup();
-      setManifold(wasm);
-    });
+    initPromise = ManifoldModule({ locateFile: () => manifoldWasmUrl })
+      .then((wasm) => {
+        wasm.setup();
+        setManifold(wasm);
+      })
+      .catch((err) => {
+        initPromise = null;
+        throw err;
+      });
   }
   return initPromise;
 }
@@ -158,6 +164,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
     workerSelf.postMessage({
       type: "error",
       reqId,
+      code: err instanceof CadError ? err.code : undefined,
       message: err instanceof Error ? err.message : String(err),
     });
   }

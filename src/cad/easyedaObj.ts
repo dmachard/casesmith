@@ -1,3 +1,5 @@
+import { CadError } from "./errors";
+
 export interface ObjBoundsInfo {
   scale: number;
   minX: number;
@@ -45,7 +47,7 @@ export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
   }
 
   if (count === 0) {
-    throw new Error("Aucun sommet 3D trouvé dans le fichier .obj.");
+    throw new CadError("ERR_OBJ_NO_VERTICES", "Aucun sommet 3D trouvé dans le fichier .obj.");
   }
 
   const spanX = maxX - minX;
@@ -113,7 +115,7 @@ export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedO
     }
   }
   if (eocdPos === -1) {
-    throw new Error("Archive ZIP invalide.");
+    throw new CadError("ERR_ZIP_INVALID", "Archive ZIP invalide.");
   }
 
   const entryCount = dv.getUint16(eocdPos + 10, true);
@@ -149,7 +151,7 @@ export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedO
     } else if (method === 8) {
       contentBytes = await inflateRaw(rawSlice);
     } else {
-      throw new Error(`Méthode de compression ZIP non supportée (${method}).`);
+      throw new CadError("ERR_ZIP_METHOD", `Méthode de compression ZIP non supportée (${method}).`, { method });
     }
 
     const text = decoder.decode(contentBytes);
@@ -162,7 +164,7 @@ export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedO
   }
 
   if (!objText) {
-    throw new Error("Aucun fichier .obj trouvé dans l'archive ZIP.");
+    throw new CadError("ERR_ZIP_NO_OBJ", "Aucun fichier .obj trouvé dans l'archive ZIP.");
   }
 
   return { name: objName, objText, mtlText };

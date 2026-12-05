@@ -5,19 +5,19 @@ import { type EnclosureFeature } from "../cad/enclosure";
 import { type SavedCustomItem } from "../cad/project";
 import { measureStrokeText, type TextAlign } from "../cad/strokeFont";
 import { actions } from "./actions";
-import { t } from "./i18n";
+import { localizeFeatureFace, t } from "./i18n";
 
 /**
  * Custom Cutouts & Text Engraving panel: renders user-placed cutouts/texts,
  * inline dimension/position inspectors, and placement tool toggles.
  */
 export function renderCustomHoles() {
-  tabCountCustom.textContent = String(state.customHoles.length);
-  if (state.selectedCustomId && !state.customHoles.some((h) => h.id === state.selectedCustomId)) {
+  tabCountCustom.textContent = String(state.doc.customHoles.length);
+  if (state.selectedCustomId && !state.doc.customHoles.some((h) => h.id === state.selectedCustomId)) {
     state.selectedCustomId = null;
   }
   customHolesListEl.innerHTML = "";
-  if (state.customHoles.length === 0) {
+  if (state.doc.customHoles.length === 0) {
     const hint = document.createElement("span");
     hint.className = "hint";
     hint.textContent = t("custom.none");
@@ -26,7 +26,7 @@ export function renderCustomHoles() {
     actions.refreshCustomHighlight();
     return;
   }
-  for (const item of state.customHoles) {
+  for (const item of state.doc.customHoles) {
     const isSelected = item.id === state.selectedCustomId;
     const row = document.createElement("div");
     row.className = isSelected ? "pcb-row selected" : "pcb-row";
@@ -46,7 +46,7 @@ export function renderCustomHoles() {
     meta.textContent = item.sizeText;
     const faceTag = document.createElement("span");
     faceTag.className = "pcb-tag";
-    faceTag.textContent = item.faceLabel;
+    faceTag.textContent = localizeFeatureFace(item.feature, item.faceLabel);
     meta.appendChild(faceTag);
     row.appendChild(meta);
     attachRowHoverActions(row, [
@@ -67,7 +67,7 @@ export function renderCustomHoles() {
         del: true,
         onClick: () => {
           if (state.selectedCustomId === item.id) state.selectedCustomId = null;
-          state.customHoles = state.customHoles.filter((h) => h.id !== item.id);
+          state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== item.id);
           state.model.features = state.model.features.filter((mf) => mf.id !== item.id);
           renderCustomHoles();
           actions.rebuild3D();
@@ -79,7 +79,7 @@ export function renderCustomHoles() {
 
   actions.refreshCustomHighlight();
 
-  const selected = state.customHoles.find((h) => h.id === state.selectedCustomId);
+  const selected = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
   if (!selected) {
     customInspectorSection.style.display = "none";
     return;
@@ -90,7 +90,7 @@ export function renderCustomHoles() {
   const f = selected.feature;
   const applyFeatureUpdate = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => {
     const updated: SavedCustomItem = { ...selected, label: nextLabel, sizeText: nextSizeText, feature: nextFeature };
-    state.customHoles = state.customHoles.map((h) => (h.id === selected.id ? updated : h));
+    state.doc.customHoles = state.doc.customHoles.map((h) => (h.id === selected.id ? updated : h));
     state.model.features = state.model.features.map((mf) => (mf.id === selected.id ? nextFeature : mf));
     renderCustomHoles();
     actions.rebuild3D();
@@ -205,7 +205,7 @@ export function renderCustomHoles() {
   delBtn.textContent = t("elem.deleteBtn");
   delBtn.addEventListener("click", () => {
     state.selectedCustomId = null;
-    state.customHoles = state.customHoles.filter((h) => h.id !== selected.id);
+    state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== selected.id);
     state.model.features = state.model.features.filter((mf) => mf.id !== selected.id);
     renderCustomHoles();
     actions.rebuild3D();

@@ -39,7 +39,7 @@ import { setMovingPcb } from "./pcbPanel";
 import { disposeSceneObject } from "./sceneHelpers";
 import { state, type PlacingItem } from "./state";
 import type { ThreeViewport } from "./threeViewport";
-import { t } from "./i18n";
+import { localizeAutoElement, t } from "./i18n";
 
 export interface PlacementToolDeps {
   setMeasureMode: (active: boolean) => void;
@@ -259,7 +259,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     if (!next && restoreBackupOnCancel && state.editingBackup) {
       // Cancelling an edit -> restore original item in place
-      state.customHoles.push(state.editingBackup);
+      state.doc.customHoles.push(state.editingBackup);
       state.model.features.push(state.editingBackup.feature);
       state.editingBackup = null;
       renderCustomHoles();
@@ -291,7 +291,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   function startEditingItem(item: SavedCustomItem) {
     if (state.editingBackup) setPlacingHole(null, true);
     state.editingBackup = item;
-    state.customHoles = state.customHoles.filter((h) => h.id !== item.id);
+    state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== item.id);
     state.model.features = state.model.features.filter((f) => f.id !== item.id);
     renderCustomHoles();
     deps.rebuild3D();
@@ -332,7 +332,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function getLidTopWorldZ(): number {
-    const lidT = state.model.lidThickness ?? state.lidThickness;
+    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     const slope = getConsoleSlopeMetrics(state.model);
     if (slope.angleDeg > 0.1) {
       return (slope.frontH + slope.backH) / 2 + lidT + (state.lidExploded ? 15 : 0);
@@ -430,7 +430,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       state.selectedBoxElemId = el.id;
       placeBarEl.style.display = "flex";
       placeRotateBtn.style.display = "none";
-      placeBarLabelEl.textContent = t("status.placeElement", { name: el.label });
+      placeBarLabelEl.textContent = t("status.placeElement", { name: localizeAutoElement(el).label });
       renderer.domElement.style.cursor = "crosshair";
     } else {
       state.movingRib = null;
@@ -509,7 +509,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     let targetFeature: EnclosureFeature | undefined;
     if (state.selectedCustomId) {
-      targetFeature = state.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
+      targetFeature = state.doc.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
     } else if (state.selectedBoxElemId) {
       targetFeature = state.model.features.find((f) => f.id === state.selectedBoxElemId);
     }

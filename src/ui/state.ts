@@ -1,9 +1,9 @@
 import type * as THREE from "three";
-import type { BoxAutoElement, EnclosureFeature, EnclosureModel, ScrewSize } from "../cad/enclosure";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../cad/enclosure";
 import type { TextAlign } from "../cad/strokeFont";
-import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbPlacement, PcbSpec } from "../cad/pcbLayout";
+import type { PcbPlacement } from "../cad/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
-import type { SavedCustomItem, SavedPcb3dSource } from "../cad/project";
+import { createDefaultProjectConfig, type SavedCustomItem, type SavedPcb3dSource } from "../cad/project";
 
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
@@ -12,29 +12,9 @@ export type PlacingItem =
 /** Single mutable application state (singleton shared across UI modules). */
 export const state = {
   // --- Document: circuits & enclosure parameters (serialized in project) ---
+  doc: createDefaultProjectConfig(),
   pcbSeq: 0,
-  pcbs: [] as PcbSpec[],
-  freeBoxActive: true,
-  customWidth: 80,
-  customDepth: 60,
-  customHeight: undefined as number | undefined,
-  boxForm: "box" as BoxForm,
-  lidStyle: "snap" as LidStyle,
-  screwSize: "M3" as ScrewSize,
-  screwCount: 4 as 2 | 4 | 6,
-  slideLockScrew: false,
-  wallThickness: 2,
-  lidThickness: 2.4,
-  cornerStyle: "rounded" as CornerStyle,
-  cornerSize: undefined as number | undefined,
-  keyholeMounts: false,
-  gasketGroove: false,
-  reinforced: false,
-  multiLayout: "col" as MultiLayout,
-  boxColor: 0x4a6fa5,
-  lidColor: 0x7c9bc9,
   customHoleSeq: 0,
-  customHoles: [] as SavedCustomItem[],
   loadedPcb3dMap: new Map<string, { group: THREE.Group; info: ObjBoundsInfo; alignedToJson: boolean }>(),
   loadedPcb3dSources: new Map<string, SavedPcb3dSource>(),
   hasImportedEasyEda: false,
@@ -100,4 +80,4 @@ export const state = {
   pcbVisualGroups: new Map<string, THREE.Group>(),
 };
 
-export const hasActiveEnclosure = (): boolean => state.pcbs.length > 0 || state.freeBoxActive;
+export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;

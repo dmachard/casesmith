@@ -10,7 +10,7 @@ import {
   type PhotoHoleClick,
 } from "../cad/photoPcb";
 import type { SavedPcb3dSource } from "../cad/project";
-import { t } from "./i18n";
+import { localizeError, t } from "./i18n";
 import { parseAndBuildPcb3d } from "./sceneHelpers";
 
 export interface ImportedPcb3d {
@@ -83,7 +83,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
     slotObjFileEl.textContent = pendingObjFile ? `✓ ${pendingObjFile.name}` : "";
     slotPhoto.classList.toggle("loaded", Boolean(photoImg));
     slotPhotoFileEl.textContent = photoImg
-      ? `✓ ${photoFileName} (${photoHoles.length} trou${photoHoles.length > 1 ? "s" : ""})`
+      ? t("import.photoLoaded", { name: photoFileName, count: photoHoles.length })
       : "";
     runImportBtn.disabled = importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
     importErrorEl.style.display = "none";
@@ -388,7 +388,13 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
         cb.onImportComplete({
           appendMode,
           pcb: photoSpec,
-          statusText: `${photoSpec.name} (${photoSpec.width}×${photoSpec.depth}×${photoSpec.height} mm • ${photoSpec.holes?.length ?? 0} plot(s))`,
+          statusText: t("import.statusPhoto", {
+            name: photoSpec.name,
+            w: photoSpec.width,
+            d: photoSpec.depth,
+            h: photoSpec.height,
+            posts: photoSpec.holes?.length ?? 0,
+          }),
         });
         close();
         return;
@@ -423,7 +429,7 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
             ports: parsedJson.usbPorts,
           },
           pcb3d,
-          statusText: `${parsedJson.holes.length} plots • ${parsedJson.usbPorts.length} prise(s)`,
+          statusText: t("import.statusEda", { posts: parsedJson.holes.length, ports: parsedJson.usbPorts.length }),
         });
       } else if (pcb3d) {
         cb.onImportComplete({
@@ -437,12 +443,16 @@ export function initImportModal(cb: ImportModalCallbacks): { open: () => void; c
             holeInset: 0,
           },
           pcb3d,
-          statusText: `PCB 3D (${pcb3d.info.widthMm}×${pcb3d.info.depthMm}×${pcb3d.info.heightMm} mm)`,
+          statusText: t("import.status3d", {
+            w: pcb3d.info.widthMm,
+            d: pcb3d.info.depthMm,
+            h: pcb3d.info.heightMm,
+          }),
         });
       }
       close();
     } catch (err) {
-      importErrorEl.textContent = err instanceof Error ? err.message : String(err);
+      importErrorEl.textContent = localizeError(err);
       importErrorEl.style.display = "block";
     } finally {
       runImportBtn.textContent = t("import.run");

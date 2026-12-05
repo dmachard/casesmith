@@ -7,8 +7,8 @@ import { t } from "./i18n";
 
 /** Enters or exits interactive 3D drag mode for a PCB (disabled in vertical tower mode). */
 export function setMovingPcb(id: string | null) {
-  if (id && !state.pcbs.some((p) => p.id === id)) id = null;
-  if (id && state.boxForm === "tower") id = null;
+  if (id && !state.doc.pcbs.some((p) => p.id === id)) id = null;
+  if (id && state.doc.boxForm === "tower") id = null;
   if (id) {
     if (state.measureActive) actions.setMeasureMode(false);
     if (state.placingHole) actions.setPlacingHole(null);
@@ -18,7 +18,7 @@ export function setMovingPcb(id: string | null) {
   state.pcbDrag = null;
   actions.setOrbitEnabled(true);
   if (id) {
-    const spec = state.pcbs.find((p) => p.id === id);
+    const spec = state.doc.pcbs.find((p) => p.id === id);
     placeBarEl.style.display = "flex";
     placeRotateBtn.style.display = "inline-flex";
     placeBarLabelEl.textContent = t("circuits.dragBar", { name: spec?.name ?? t("circuits.defaultName") });
@@ -36,11 +36,11 @@ export function setMovingPcb(id: string | null) {
 
 // --- Circuits & Layouts Panel ---
 export function renderPcbList() {
-  tabCountCircuits.textContent = String(state.pcbs.length);
-  if (state.selectedPcbId && !state.pcbs.some((p) => p.id === state.selectedPcbId)) {
+  tabCountCircuits.textContent = String(state.doc.pcbs.length);
+  if (state.selectedPcbId && !state.doc.pcbs.some((p) => p.id === state.selectedPcbId)) {
     state.selectedPcbId = null;
   }
-  if (state.movingPcbId && (!state.pcbs.some((p) => p.id === state.movingPcbId) || state.boxForm === "tower")) {
+  if (state.movingPcbId && (!state.doc.pcbs.some((p) => p.id === state.movingPcbId) || state.doc.boxForm === "tower")) {
     state.movingPcbId = null;
     state.pcbDrag = null;
     actions.setOrbitEnabled(true);
@@ -50,15 +50,15 @@ export function renderPcbList() {
     }
   }
   pcbListEl.innerHTML = "";
-  if (state.pcbs.length === 0) {
+  if (state.doc.pcbs.length === 0) {
     const hint = document.createElement("span");
     hint.className = "hint";
-    hint.textContent = state.freeBoxActive ? t("circuits.emptyFree") : t("circuits.emptyNone");
+    hint.textContent = state.doc.freeBox ? t("circuits.emptyFree") : t("circuits.emptyNone");
     pcbListEl.appendChild(hint);
     pcbInspectorSection.style.display = "none";
     return;
   }
-  for (const pcb of state.pcbs) {
+  for (const pcb of state.doc.pcbs) {
     const isSelected = pcb.id === state.selectedPcbId;
     const row = document.createElement("div");
     row.className = isSelected ? "pcb-row selected" : "pcb-row";
@@ -98,7 +98,7 @@ export function renderPcbList() {
       meta.appendChild(tag);
     }
     row.appendChild(meta);
-    const canMovePcb = state.boxForm !== "tower";
+    const canMovePcb = state.doc.boxForm !== "tower";
     attachRowHoverActions(row, [
       ...(canMovePcb
         ? [{ icon: "✥", title: t("circuits.move3d"), onClick: () => setMovingPcb(state.movingPcbId === pcb.id ? null : pcb.id) }]
@@ -120,7 +120,7 @@ export function renderPcbList() {
         onClick: () => {
           if (state.movingPcbId === pcb.id) setMovingPcb(null);
           if (state.selectedPcbId === pcb.id) state.selectedPcbId = null;
-          state.pcbs = state.pcbs.filter((p) => p.id !== pcb.id);
+          state.doc.pcbs = state.doc.pcbs.filter((p) => p.id !== pcb.id);
           state.loadedPcb3dMap.delete(pcb.id);
           state.loadedPcb3dSources.delete(pcb.id);
           actions.recomputeProposals(true);
@@ -131,7 +131,7 @@ export function renderPcbList() {
   }
 
   // Options block below the circuit list (prevents list jumping)
-  const selected = state.pcbs.find((p) => p.id === state.selectedPcbId);
+  const selected = state.doc.pcbs.find((p) => p.id === state.selectedPcbId);
   if (!selected) {
     pcbInspectorSection.style.display = "none";
     return;
@@ -143,11 +143,11 @@ export function renderPcbList() {
   nameInput.type = "text";
   nameInput.className = "pcb-name-input";
   nameInput.value = selected.name;
-  nameInput.placeholder = "Nom du circuit";
+  nameInput.placeholder = t("circuits.namePlaceholder");
   const commitName = () => {
     const next = nameInput.value.trim();
     if (next && next !== selected.name) {
-      state.pcbs = state.pcbs.map((p) => (p.id === selected.id ? { ...p, name: next } : p));
+      state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === selected.id ? { ...p, name: next } : p));
       renderPcbList();
     } else {
       nameInput.value = selected.name;
@@ -167,7 +167,7 @@ export function renderPcbList() {
   rotBtn.textContent = t("circuits.rotate90");
   if (selected.rotationDeg) rotBtn.classList.add("active");
   rotBtn.addEventListener("click", () => {
-    state.pcbs = state.pcbs.map((p) => (p.id === selected.id ? rotatePcbSpec90(p) : p));
+    state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === selected.id ? rotatePcbSpec90(p) : p));
     actions.recomputeProposals(true);
   });
   const flipBtn = document.createElement("button");
@@ -175,14 +175,14 @@ export function renderPcbList() {
   flipBtn.textContent = t("circuits.flip");
   if (selected.flippedFace) flipBtn.classList.add("active");
   flipBtn.addEventListener("click", () => {
-    state.pcbs = state.pcbs.map((p) => (p.id === selected.id ? flipPcbSpecX(p) : p));
+    state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === selected.id ? flipPcbSpecX(p) : p));
     actions.recomputeProposals(true);
   });
   actionsEl.appendChild(rotBtn);
   actionsEl.appendChild(flipBtn);
   pcbInspectorEl.appendChild(actionsEl);
 
-  const canMove = state.boxForm !== "tower";
+  const canMove = state.doc.boxForm !== "tower";
   const isMoving = state.movingPcbId === selected.id;
   const moveBtn = document.createElement("button");
   moveBtn.type = "button";
@@ -206,7 +206,7 @@ export function renderPcbList() {
     resetPosBtn.style.fontSize = "11px";
     resetPosBtn.textContent = t("circuits.resetPos");
     resetPosBtn.addEventListener("click", () => {
-      state.pcbs = state.pcbs.map((p) => (p.id === selected.id ? { ...p, manualPos: undefined } : p));
+      state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === selected.id ? { ...p, manualPos: undefined } : p));
       actions.recomputeProposals(true);
     });
     pcbInspectorEl.appendChild(resetPosBtn);
@@ -219,7 +219,7 @@ export function renderPcbList() {
   delBtn.addEventListener("click", () => {
     if (state.movingPcbId === selected.id) setMovingPcb(null);
     state.selectedPcbId = null;
-    state.pcbs = state.pcbs.filter((p) => p.id !== selected.id);
+    state.doc.pcbs = state.doc.pcbs.filter((p) => p.id !== selected.id);
     state.loadedPcb3dMap.delete(selected.id);
     state.loadedPcb3dSources.delete(selected.id);
     actions.recomputeProposals(true);
@@ -239,7 +239,7 @@ export function rotateMovingPcb() {
     actions.setCanvasCursor("grab");
     actions.hidePlacementGuides();
   }
-  state.pcbs = state.pcbs.map((p) => {
+  state.doc.pcbs = state.doc.pcbs.map((p) => {
     if (p.id !== id) return p;
     const base = draggedPos ? { ...p, manualPos: draggedPos } : p;
     return rotatePcbSpec90(base);

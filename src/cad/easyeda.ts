@@ -1,4 +1,5 @@
 import type { EnclosureFeature, WallSide } from "./enclosure";
+import { CadError } from "./errors";
 import type { EnclosureProposal } from "./pcbLayout";
 
 const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
@@ -34,7 +35,7 @@ function round1(v: number): number {
 
 export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Fichier JSON EasyEDA invalide.");
+    throw new CadError("ERR_EASYEDA_JSON", "Fichier JSON EasyEDA invalide.");
   }
   let doc = raw as Record<string, unknown>;
 
@@ -42,9 +43,11 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (
     doc.docType === "5" ||
     doc.docType === "1" ||
+    (typeof doc.head === "object" && doc.head !== null && ((doc.head as Record<string, unknown>).docType === "1" || (doc.head as Record<string, unknown>).docType === "5")) ||
     (Array.isArray(doc.schematics) && !Array.isArray(doc.pcbs) && !Array.isArray(doc.shape))
   ) {
-    throw new Error(
+    throw new CadError(
+      "ERR_EASYEDA_SCHEMATIC",
       "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA..."
     );
   }
@@ -152,20 +155,20 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     const bw = Number(bb.width);
     const bh = Number(bb.height);
     if ([bx, by, bw, bh].some(Number.isNaN) || bw <= 0 || bh <= 0) {
-      throw new Error("Contour PCB EasyEDA introuvable (layer 10 ou BBox).");
+      throw new CadError("ERR_EASYEDA_OUTLINE", "Contour PCB EasyEDA introuvable (layer 10 ou BBox).");
     }
     minX = bx;
     maxX = bx + bw;
     minY = by;
     maxY = by + bh;
   } else {
-    throw new Error("Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).");
+    throw new CadError("ERR_EASYEDA_NOT_PCB", "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).");
   }
 
   const width = round1((maxX - minX) * EASY_TO_MM);
   const depth = round1((maxY - minY) * EASY_TO_MM);
   if (width < 5 || depth < 5) {
-    throw new Error("Dimensions du PCB EasyEDA trop petites ou invalides.");
+    throw new CadError("ERR_EASYEDA_DIMS", "Dimensions du PCB EasyEDA trop petites ou invalides.");
   }
 
   // Convert holes to local CAD coordinates (bottom-left PCB origin, Y pointing up)

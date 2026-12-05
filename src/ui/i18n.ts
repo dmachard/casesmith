@@ -3,6 +3,9 @@
  * Persists user preference in localStorage and updates static `[data-i18n*]` DOM nodes live.
  */
 
+import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure";
+import { CadError, type CadErrorCode } from "../cad/errors";
+
 export type Lang = "en" | "fr";
 
 const STORAGE_KEY = "casesmith.lang";
@@ -242,12 +245,62 @@ const en = {
   "import.run": "Generate Enclosure",
   "import.running": "Importing…",
   "import.noPhotoErr": "Select or paste a breakout photo.",
+  "import.photoLoaded": "✓ {name} ({count} hole(s))",
+  "import.statusPhoto": "{name} ({w}×{d}×{h} mm • {posts} post(s))",
+  "import.statusEda": "{posts} posts • {ports} port(s)",
+  "import.status3d": "3D PCB ({w}×{d}×{h} mm)",
 
-  // Save Modal
+  // Save Modal & File Names
   "save.title": "Save Project",
   "save.filename": "File name",
   "save.placeholder": "my-enclosure",
   "save.confirm": "Save",
+  "save.defaultName": "enclosure",
+  "export.boxFile": "enclosure-{w}x{d}x{h}.stl",
+  "export.lidFile": "lid-{w}x{d}.stl",
+  "export.dinFile": "din-rail-clip-35mm.stl",
+
+  // Extra Dynamic Labels
+  "circuits.namePlaceholder": "Circuit name",
+  "elem.backToRect": "Switch back to Rectangular",
+  "elem.disableOpt": "Disable {name}",
+  "elem.autoLidCutout": "Lid Cutout (auto)",
+  "elem.ribFloorX": "Floor rib X",
+  "elem.ribFloorY": "Floor rib Y",
+  "elem.ribFloorRoundX": "Floor rib (X)",
+  "elem.ribFloorRoundY": "Floor rib (Y)",
+  "elem.gusset": "Corner gusset",
+  "elem.corner.fl": "Front-Left",
+  "elem.corner.fr": "Front-Right",
+  "elem.corner.bl": "Back-Left",
+  "elem.corner.br": "Back-Right",
+  "elem.ribWall": "Wall rib",
+  "elem.ventWall": "Wall vent",
+  "elem.ventLid": "Lid vent",
+  "elem.ventSlots": "{count} slots",
+  "elem.lidScrew": "Lid screw #{index}",
+  "elem.slideLockScrew": "Locking screw",
+
+  // Errors
+  "err.worker": "3D Web Worker error",
+  "err.manifoldNotInit": "Manifold 3D engine is not initialized.",
+  "err.boxDims": "Invalid enclosure dimensions.",
+  "err.photoDims": "Invalid dimensions (minimum 5 × 5 × 1.6 mm).",
+  "err.easyedaJson": "Invalid EasyEDA JSON file.",
+  "err.easyedaSchematic": "This file is an EasyEDA Schematic (not a PCB). Open the PCB tab in EasyEDA, then click File → Export → EasyEDA…",
+  "err.easyedaOutline": "EasyEDA PCB outline not found (layer 10 or BBox).",
+  "err.easyedaNotPcb": "This file does not look like an EasyEDA PCB (neither layer 10 nor BBox found).",
+  "err.easyedaDims": "EasyEDA PCB dimensions are too small or invalid.",
+  "err.objNoVertices": "No 3D vertices found in the .obj file.",
+  "err.zipInvalid": "Invalid ZIP archive.",
+  "err.zipMethod": "Unsupported ZIP compression method ({method}).",
+  "err.zipNoObj": "No .obj file found inside the ZIP archive.",
+  "err.projectJson": "Invalid project JSON file.",
+  "err.projectFormat": "Unrecognized project format.",
+  "err.projectNotCasesmith": "This file is not a Casesmith project (.casesmith.json).",
+  "err.projectPcb": "Invalid PCB specification in project file.",
+  "err.projectCustomHole": "Invalid custom cutout or engraving in project file.",
+  "err.project3dSource": "Invalid 3D model data in project file.",
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -487,12 +540,62 @@ const fr: Record<I18nKey, string> = {
   "import.run": "Générer le boîtier",
   "import.running": "Import en cours…",
   "import.noPhotoErr": "Sélectionne ou colle une photo de breakout.",
+  "import.photoLoaded": "✓ {name} ({count} trou(s))",
+  "import.statusPhoto": "{name} ({w}×{d}×{h} mm • {posts} plot(s))",
+  "import.statusEda": "{posts} plots • {ports} prise(s)",
+  "import.status3d": "PCB 3D ({w}×{d}×{h} mm)",
 
-  // Save Modal
+  // Save Modal & File Names
   "save.title": "Sauvegarder le projet",
   "save.filename": "Nom du fichier",
   "save.placeholder": "mon-boitier",
   "save.confirm": "Enregistrer",
+  "save.defaultName": "boitier",
+  "export.boxFile": "boitier-{w}x{d}x{h}.stl",
+  "export.lidFile": "couvercle-{w}x{d}.stl",
+  "export.dinFile": "clip-rail-din-35mm.stl",
+
+  // Extra Dynamic Labels
+  "circuits.namePlaceholder": "Nom du circuit",
+  "elem.backToRect": "Revenir en Rectangulaire",
+  "elem.disableOpt": "Désactiver {name}",
+  "elem.autoLidCutout": "Ouverture couvercle (auto)",
+  "elem.ribFloorX": "Renfort fond X",
+  "elem.ribFloorY": "Renfort fond Y",
+  "elem.ribFloorRoundX": "Renfort fond (X)",
+  "elem.ribFloorRoundY": "Renfort fond (Y)",
+  "elem.gusset": "Renfort angle",
+  "elem.corner.fl": "Avant-Gauche",
+  "elem.corner.fr": "Avant-Droite",
+  "elem.corner.bl": "Arrière-Gauche",
+  "elem.corner.br": "Arrière-Droite",
+  "elem.ribWall": "Renfort paroi",
+  "elem.ventWall": "Aération paroi",
+  "elem.ventLid": "Aération couvercle",
+  "elem.ventSlots": "{count} fentes",
+  "elem.lidScrew": "Vis couvercle #{index}",
+  "elem.slideLockScrew": "Vis de blocage",
+
+  // Errors
+  "err.worker": "Erreur Web Worker 3D",
+  "err.manifoldNotInit": "Moteur Manifold non initialisé.",
+  "err.boxDims": "Dimensions du boîtier invalides.",
+  "err.photoDims": "Dimensions invalides (minimum 5 × 5 × 1,6 mm).",
+  "err.easyedaJson": "Fichier JSON EasyEDA invalide.",
+  "err.easyedaSchematic": "Ce fichier est un Schéma électrique EasyEDA (pas un PCB). Ouvre l'onglet PCB dans EasyEDA puis fais Fichier → Exporter → EasyEDA...",
+  "err.easyedaOutline": "Contour PCB EasyEDA introuvable (layer 10 ou BBox).",
+  "err.easyedaNotPcb": "Ce fichier ne semble pas être un PCB EasyEDA (ni layer 10 ni BBox détectés).",
+  "err.easyedaDims": "Dimensions du PCB EasyEDA trop petites ou invalides.",
+  "err.objNoVertices": "Aucun sommet 3D trouvé dans le fichier .obj.",
+  "err.zipInvalid": "Archive ZIP invalide.",
+  "err.zipMethod": "Méthode de compression ZIP non supportée ({method}).",
+  "err.zipNoObj": "Aucun fichier .obj trouvé dans l'archive ZIP.",
+  "err.projectJson": "Fichier projet JSON invalide.",
+  "err.projectFormat": "Format de projet non reconnu.",
+  "err.projectNotCasesmith": "Ce fichier n'est pas un projet Casesmith (.casesmith.json).",
+  "err.projectPcb": "Circuit PCB invalide dans le fichier projet.",
+  "err.projectCustomHole": "Découpe personnalisée invalide dans le fichier projet.",
+  "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",
 };
 
 export const I18N_DICT: Record<Lang, Record<I18nKey, string>> = { en, fr };
@@ -570,4 +673,95 @@ export function applyI18n(root?: ParentNode): void {
     const key = el.dataset.i18nPlaceholder as I18nKey | undefined;
     if (key && key in I18N_DICT.en) el.placeholder = t(key);
   }
+}
+
+const CAD_ERROR_KEY_MAP: Record<CadErrorCode, I18nKey> = {
+  ERR_MANIFOLD_NOT_INIT: "err.manifoldNotInit",
+  ERR_BOX_DIMS: "err.boxDims",
+  ERR_PHOTO_DIMS: "err.photoDims",
+  ERR_EASYEDA_JSON: "err.easyedaJson",
+  ERR_EASYEDA_SCHEMATIC: "err.easyedaSchematic",
+  ERR_EASYEDA_OUTLINE: "err.easyedaOutline",
+  ERR_EASYEDA_NOT_PCB: "err.easyedaNotPcb",
+  ERR_EASYEDA_DIMS: "err.easyedaDims",
+  ERR_OBJ_NO_VERTICES: "err.objNoVertices",
+  ERR_ZIP_INVALID: "err.zipInvalid",
+  ERR_ZIP_METHOD: "err.zipMethod",
+  ERR_ZIP_NO_OBJ: "err.zipNoObj",
+  ERR_PROJECT_JSON: "err.projectJson",
+  ERR_PROJECT_FORMAT: "err.projectFormat",
+  ERR_PROJECT_NOT_CASESMITH: "err.projectNotCasesmith",
+  ERR_PROJECT_PCB: "err.projectPcb",
+  ERR_PROJECT_CUSTOM_HOLE: "err.projectCustomHole",
+  ERR_PROJECT_3D_SOURCE: "err.project3dSource",
+};
+
+/** Translates a `CadError` (or structured-cloned worker error code) into the active UI language. */
+export function localizeError(err: unknown, code?: CadErrorCode): string {
+  if (err instanceof CadError) {
+    return t(CAD_ERROR_KEY_MAP[err.code], err.params);
+  }
+  if (code && code in CAD_ERROR_KEY_MAP) {
+    return t(CAD_ERROR_KEY_MAP[code]);
+  }
+  if (err instanceof SyntaxError) {
+    return t("err.easyedaJson");
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Dynamically localizes the face badge of an `EnclosureFeature` (`Front`/`Avant`, `Lid`/`Couvercle`, etc.). */
+export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): string {
+  if (feature.kind === "wall-cutout") return t(`elem.wall.${feature.wall}`);
+  if (feature.kind === "lid-cutout") return t("elem.wall.lid");
+  if (feature.kind === "text") {
+    return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
+  }
+  return fallback;
+}
+
+/** Dynamically localizes `label`, `sizeText`, and `faceLabel` of an auto-generated CAD element. */
+export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeText: string; faceLabel: string } {
+  const numSuffix = el.label.match(/ #\d+$/)?.[0] ?? "";
+  let label = el.label;
+  let sizeText = el.sizeText;
+  let faceLabel = el.faceLabel;
+
+  if (el.id.startsWith("rib_floor_x_")) {
+    label = el.label.includes("(X)") ? t("elem.ribFloorRoundX") : `${t("elem.ribFloorX")}${numSuffix}`;
+    faceLabel = t("elem.wall.floor");
+  } else if (el.id.startsWith("rib_floor_y_")) {
+    label = el.label.includes("(Y)") ? t("elem.ribFloorRoundY") : `${t("elem.ribFloorY")}${numSuffix}`;
+    faceLabel = t("elem.wall.floor");
+  } else if (el.id === "gusset_fl" || el.id === "gusset_fr" || el.id === "gusset_bl" || el.id === "gusset_br") {
+    const cKey = el.id.slice("gusset_".length) as "fl" | "fr" | "bl" | "br";
+    label = t("elem.gusset");
+    faceLabel = t(`elem.corner.${cKey}`);
+  } else if (el.id.startsWith("rib_")) {
+    const wall = el.id.split("_")[1] as "front" | "back" | "left" | "right";
+    label = `${t("elem.ribWall")}${numSuffix}`;
+    if (wall === "front" || wall === "back" || wall === "left" || wall === "right") {
+      faceLabel = t(`elem.wall.${wall}`);
+    }
+  } else if (el.id === "vent_front" || el.id === "vent_back") {
+    const wall = el.id === "vent_front" ? "front" : "back";
+    label = t("elem.ventWall");
+    faceLabel = t(`elem.wall.${wall}`);
+    const count = parseInt(el.sizeText, 10);
+    if (Number.isFinite(count)) sizeText = t("elem.ventSlots", { count });
+  } else if (el.id === "vent_lid") {
+    label = t("elem.ventLid");
+    faceLabel = t("elem.wall.lid");
+    const count = parseInt(el.sizeText, 10);
+    if (Number.isFinite(count)) sizeText = t("elem.ventSlots", { count });
+  } else if (el.id.startsWith("lid_screw_")) {
+    const idx = Number(el.id.slice("lid_screw_".length)) + 1;
+    label = t("elem.lidScrew", { index: idx });
+    faceLabel = t("elem.wall.lid");
+  } else if (el.id === "lid_slide_lock") {
+    label = t("elem.slideLockScrew");
+    faceLabel = t("elem.wall.lid");
+  }
+
+  return { label, sizeText, faceLabel };
 }

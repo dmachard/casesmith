@@ -1,5 +1,6 @@
 import type { EnclosureModel } from "../cad/enclosure";
 import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer } from "../cad/cadWorker";
+import { localizeError, t } from "./i18n";
 
 export interface CadBuildResult {
   box: MeshTransfer;
@@ -26,6 +27,23 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
   let latestBuildId = 0;
   let pendingBuild: { model: EnclosureModel; lidThickness: number } | null = null;
   const stlResolvers = new Map<number, (buf: ArrayBuffer | null) => void>();
+
+  function drainStlResolvers() {
+    for (const resolve of stlResolvers.values()) {
+      resolve(null);
+    }
+    stlResolvers.clear();
+  }
+
+  function handleWorkerCrash(message: string) {
+    const dead = worker;
+    worker = null;
+    inFlightBuildId = null;
+    dead?.terminate();
+    drainStlResolvers();
+    cb.onError(message);
+    flushPendingBuild();
+  }
 
   function getWorker(): Worker | null {
     if (typeof Worker === "undefined") return null;
@@ -56,16 +74,18 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
             const resolve = stlResolvers.get(msg.reqId)!;
             stlResolvers.delete(msg.reqId);
             resolve(null);
-          } else if (msg.reqId === inFlightBuildId) {
+          } else if (msg.reqId === inFlightBuildId || msg.reqId === undefined) {
             inFlightBuildId = null;
             flushPendingBuild();
           }
-          cb.onError(msg.message);
+          cb.onError(localizeError(msg.message, msg.code));
         }
       };
       worker.onerror = (err) => {
-        inFlightBuildId = null;
-        cb.onError(err.message || "Erreur Web Worker 3D");
+        handleWorkerCrash(err.message || t("err.worker"));
+      };
+      worker.onmessageerror = () => {
+        handleWorkerCrash(t("err.worker"));
       };
     }
     return worker;
@@ -98,6 +118,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
   function clear() {
     pendingBuild = null;
     latestBuildId = ++seq;
+    drainStlResolvers();
     worker?.postMessage({ type: "clear" } satisfies CadWorkerRequest);
   }
 

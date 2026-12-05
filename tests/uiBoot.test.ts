@@ -324,4 +324,93 @@ describe("UI boot smoke test", () => {
       (globalThis as { Worker?: unknown }).Worker = prevWorker;
     }
   });
+
+  it("cadWorkerClient unblocks pending STL exports, terminates dead worker, and flushes queued build on crash", async () => {
+    const instances: {
+      onmessage: ((ev: { data: unknown }) => void) | null;
+      onerror: ((ev: { message?: string }) => void) | null;
+      onmessageerror: (() => void) | null;
+      terminated: boolean;
+      posted: { type: string; reqId?: number; model?: { width: number } }[];
+    }[] = [];
+
+    class CrashableWorker {
+      onmessage: ((ev: { data: unknown }) => void) | null = null;
+      onerror: ((ev: { message?: string }) => void) | null = null;
+      onmessageerror: (() => void) | null = null;
+      terminated = false;
+      posted: { type: string; reqId?: number; model?: { width: number } }[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(msg: { type: string; reqId?: number; model?: { width: number } }) {
+        this.posted.push(msg);
+      }
+      terminate() {
+        this.terminated = true;
+      }
+    }
+
+    const prevWorker = (globalThis as { Worker?: unknown }).Worker;
+    (globalThis as { Worker?: unknown }).Worker = CrashableWorker;
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/cadWorkerClient");
+      const errors: string[] = [];
+      const builtVols: number[] = [];
+      const client = createCadWorkerClient({
+        onBuilt: (r) => builtVols.push(r.totalVol),
+        onError: (msg) => errors.push(msg),
+      });
+      const mkModel = (width: number) => ({
+        width,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 3,
+        lidClosure: "snap" as const,
+        features: [],
+      });
+
+      // Build 1 starts in worker #1, build 2 queues behind it, and two STL exports are requested
+      client.requestBuild(mkModel(60), 2.4);
+      client.requestBuild(mkModel(90), 2.4);
+      const stlBoxPromise = client.exportStl("box");
+      const stlLidPromise = client.exportStl("lid");
+      expect(instances).toHaveLength(1);
+
+      // Worker #1 crashes with WASM trap
+      instances[0].onerror!({ message: "RuntimeError: unreachable" });
+
+      // Pending STL promises must resolve to null instead of hanging forever
+      const raceTimeout = new Promise<"timeout">((r) => setTimeout(() => r("timeout"), 50));
+      await expect(Promise.race([stlBoxPromise, raceTimeout])).resolves.toBeNull();
+      await expect(Promise.race([stlLidPromise, raceTimeout])).resolves.toBeNull();
+
+      expect(errors).toEqual(["RuntimeError: unreachable"]);
+      expect(instances[0].terminated).toBe(true);
+
+      // Queued build (width=90) must be dispatched on a fresh worker #2
+      expect(instances).toHaveLength(2);
+      expect(instances[1].posted).toHaveLength(1);
+      expect(instances[1].posted[0].model?.width).toBe(90);
+
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      instances[1].onmessage!({
+        data: {
+          type: "built",
+          reqId: instances[1].posted[0].reqId,
+          box: dummyMesh,
+          lid: null,
+          din: null,
+          totalVol: 333,
+          elapsedMs: 6,
+        },
+      });
+      expect(builtVols).toEqual([333]);
+    } finally {
+      (globalThis as { Worker?: unknown }).Worker = prevWorker;
+    }
+  });
 });

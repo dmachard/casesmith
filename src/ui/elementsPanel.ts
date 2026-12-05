@@ -2,7 +2,7 @@ import { type BoxAutoElement, getSlideEntryWall, type EnclosureFeature, computeV
 import { state, hasActiveEnclosure } from "./state";
 import { attachRowHoverActions } from "./sceneHelpers";
 import { actions } from "./actions";
-import { t } from "./i18n";
+import { localizeAutoElement, t } from "./i18n";
 import {
   tabCountBox,
   tabCountLid,
@@ -42,7 +42,7 @@ export function getRibMoveAxis(id: string): "x" | "y" | "xy" {
 
 /** Returns auto-generated wall/lid port cutouts (excluding user-placed custom holes). */
 export function getAutoPortFeatures(): Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>[] {
-  const customIds = new Set(state.customHoles.map((h) => h.id));
+  const customIds = new Set(state.doc.customHoles.map((h) => h.id));
   return state.model.features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> =>
       (f.kind === "wall-cutout" || f.kind === "lid-cutout") && !customIds.has(f.id)
@@ -98,10 +98,12 @@ export function renderBoxElements() {
   }
   for (const v of computeVentElements(state.model)) {
     if (v.onLid) continue;
-    items.push({ id: v.id, kind: "autoEl", title: v.label, meta: v.sizeText, tag: v.faceLabel, el: v });
+    const loc = localizeAutoElement(v);
+    items.push({ id: v.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: v });
   }
   for (const r of computeReinforcementElements(state.model)) {
-    items.push({ id: r.id, kind: "autoEl", title: r.label, meta: r.sizeText, tag: r.faceLabel, el: r });
+    const loc = localizeAutoElement(r);
+    items.push({ id: r.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: r });
   }
   if (state.model.mountingTabs) {
     items.push({ id: "__tabs__", kind: "opt", title: t("elem.tabs"), meta: t("elem.tabsMeta"), tag: "M4" });
@@ -213,26 +215,27 @@ export function renderBoxElements() {
         attachRowHoverActions(row, [
           {
             icon: "✕",
-            title: it.id === "__din__" ? "Revenir en Rectangulaire" : `Désactiver ${it.title.toLowerCase()}`,
+            title: it.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: it.title.toLowerCase() }),
             del: true,
             onClick: () => {
               if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
               if (it.id === "__tabs__") {
+                state.doc.mountingTabs = false;
                 state.model.mountingTabs = false;
                 actions.syncBoxInputs();
                 renderBoxElements();
                 actions.rebuild3D();
               } else if (it.id === "__keyhole__") {
-                state.keyholeMounts = false;
+                state.doc.keyholeMounts = false;
                 state.model.keyholeMounts = undefined;
                 actions.syncBoxInputs();
                 renderBoxElements();
                 actions.rebuild3D();
               } else if (it.id === "__gasket__") {
-                state.gasketGroove = false;
+                state.doc.gasketGroove = false;
                 actions.recomputeProposals(true);
               } else if (it.id === "__din__") {
-                state.boxForm = "box";
+                state.doc.boxForm = "box";
                 actions.recomputeProposals(true);
               }
             },
@@ -256,25 +259,26 @@ export function renderBoxElements() {
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "pcb-del-btn";
-        delBtn.textContent = sel.id === "__din__" ? "Revenir en Rectangulaire" : `Désactiver ${sel.title.toLowerCase()}`;
+        delBtn.textContent = sel.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
         delBtn.addEventListener("click", () => {
           state.selectedBoxElemId = null;
           if (sel.id === "__tabs__") {
+            state.doc.mountingTabs = false;
             state.model.mountingTabs = false;
             actions.syncBoxInputs();
             renderBoxElements();
             actions.rebuild3D();
           } else if (sel.id === "__keyhole__") {
-            state.keyholeMounts = false;
+            state.doc.keyholeMounts = false;
             state.model.keyholeMounts = undefined;
             actions.syncBoxInputs();
             renderBoxElements();
             actions.rebuild3D();
           } else if (sel.id === "__gasket__") {
-            state.gasketGroove = false;
+            state.doc.gasketGroove = false;
             actions.recomputeProposals(true);
           } else if (sel.id === "__din__") {
-            state.boxForm = "box";
+            state.doc.boxForm = "box";
             actions.recomputeProposals(true);
           }
         });
@@ -374,11 +378,11 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
     for (const sz of ["M2", "M3", "M4"] as ScrewSize[]) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = state.screwSize === sz ? "seg-btn selected" : "seg-btn";
+      b.className = state.doc.screwSize === sz ? "seg-btn selected" : "seg-btn";
       b.textContent = sz;
       b.addEventListener("click", () => {
-        if (state.screwSize === sz) return;
-        state.screwSize = sz;
+        if (state.doc.screwSize === sz) return;
+        state.doc.screwSize = sz;
         state.model.screwSize = sz;
         actions.renderConfigSelectors();
         renderBoxElements();
@@ -482,10 +486,11 @@ function renderLidElements(
   const items: LidElemItem[] = [];
   for (const f of lidPorts) {
     const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-    items.push({ id: f.id, kind: "port", title: "Ouverture couvercle (auto)", meta: dim, tag: "Couvercle", feature: f });
+    items.push({ id: f.id, kind: "port", title: t("elem.autoLidCutout"), meta: dim, tag: t("elem.wall.lid"), feature: f });
   }
   for (const el of computeLidElements(state.model)) {
-    items.push({ id: el.id, kind: "autoEl", title: el.label, meta: el.sizeText, tag: el.faceLabel, el });
+    const loc = localizeAutoElement(el);
+    items.push({ id: el.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el });
   }
 
   tabCountLid.textContent = String(items.length);

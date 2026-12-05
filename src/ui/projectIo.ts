@@ -1,5 +1,5 @@
 import { parseProject, type ProjectFileData } from "../cad/project";
-import { t } from "./i18n";
+import { localizeError, t } from "./i18n";
 import { downloadBlob } from "./sceneHelpers";
 
 interface FilePickerWindow extends Window {
@@ -63,7 +63,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
 
   const openSaveModal = () => {
     if (!cb.hasActiveEnclosure()) return;
-    const fallback = (currentProjectName || cb.getDefaultName() || "boitier").replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const fallback = (currentProjectName || cb.getDefaultName() || t("save.defaultName")).replace(/[^a-zA-Z0-9_-]+/g, "_");
     saveNameInput.value = fallback;
     saveModal.classList.add("open");
     saveNameInput.focus();
@@ -76,7 +76,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
 
   const performSaveProjectDownload = () => {
     if (!cb.hasActiveEnclosure()) return;
-    const rawName = saveNameInput.value.trim() || cb.getDefaultName() || "boitier";
+    const rawName = saveNameInput.value.trim() || cb.getDefaultName() || t("save.defaultName");
     const cleanName = rawName
       .replace(/\.(casesmith|minicad)\.json$/i, "")
       .replace(/\.json$/i, "")
@@ -103,7 +103,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
 
     if (pickerWin.showSaveFilePicker) {
       try {
-        const suggested = `${(currentProjectName || cb.getDefaultName() || "boitier").replace(/[^a-zA-Z0-9_-]+/g, "_")}.casesmith.json`;
+        const suggested = `${(currentProjectName || cb.getDefaultName() || t("save.defaultName")).replace(/[^a-zA-Z0-9_-]+/g, "_")}.casesmith.json`;
         const handle = await pickerWin.showSaveFilePicker({
           suggestedName: suggested,
           types: [{ description: "Casesmith Project", accept: { "application/json": [".casesmith.json", ".minicad.json", ".json"] } }],
@@ -147,7 +147,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        cb.setStatus(t("status.openError", { msg: err instanceof Error ? err.message : String(err) }));
+        cb.setStatus(t("status.openError", { msg: localizeError(err) }));
         return;
       }
     }

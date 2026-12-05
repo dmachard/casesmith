@@ -2,8 +2,13 @@
  * Application composition root: wires the Three.js viewport, CAD scene manager,
  * 3D placement/measurement tools, UI panels, import modal, project I/O, and i18n.
  */
-import { buildEnclosureConfig, type EnclosureProposal } from "./cad/pcbLayout";
-import { serializeProject, type ProjectFileData, type SavedPcb3dSource } from "./cad/project";
+import type { EnclosureProposal } from "./cad/pcbLayout";
+import {
+  buildProposalFromConfig,
+  projectDataToConfig,
+  serializeProjectConfig,
+  type ProjectFileData,
+} from "./cad/project";
 import { nextUniqueId } from "./cad/photoPcb";
 import { registerActions } from "./ui/actions";
 import { getAllowedLids, initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/boxConfigPanel";
@@ -59,12 +64,8 @@ sceneManager = createSceneManager(viewport, {
 
 // --- Proposal Recomputation ---
 function applyProposal(prop: EnclosureProposal) {
-  const prevVent = state.model.ventilation;
-  const prevTabs = state.model.mountingTabs;
   state.activePlacements = prop.placements;
   state.model = structuredClone(prop.model);
-  state.model.ventilation = prevVent;
-  state.model.mountingTabs = prevTabs;
   // Apply manual deletions and moves made on auto ports, ribs, and vents
   state.model.excludedElementIds = state.suppressedAutoIds.size > 0 ? Array.from(state.suppressedAutoIds) : undefined;
   state.model.elementPositionOverrides =
@@ -72,8 +73,8 @@ function applyProposal(prop: EnclosureProposal) {
   state.model.features = state.model.features
     .filter((f) => !state.suppressedAutoIds.has(f.id))
     .map((f) => state.autoFeatureOverrides.get(f.id) ?? f);
-  if (state.customHoles.length > 0) {
-    state.model.features = [...state.model.features, ...state.customHoles.map((h) => h.feature)];
+  if (state.doc.customHoles.length > 0) {
+    state.model.features = [...state.model.features, ...state.doc.customHoles.map((h) => h.feature)];
   }
   syncBoxInputs();
   renderConfigSelectors();
@@ -84,37 +85,16 @@ function applyProposal(prop: EnclosureProposal) {
 function recomputeProposals(autoApply: boolean) {
   renderPcbList();
   renderConfigSelectors();
-  if (state.pcbs.length === 0) {
+  if (state.doc.pcbs.length === 0) {
     state.activePlacements = [];
     state.loadedPcb3dMap.clear();
     state.loadedPcb3dSources.clear();
     state.hasImportedEasyEda = false;
   }
   if (hasActiveEnclosure() && autoApply) {
-    const allowed = getAllowedLids(state.boxForm);
-    if (!allowed.includes(state.lidStyle)) state.lidStyle = allowed[0];
-    applyProposal(
-      buildEnclosureConfig(
-        state.pcbs,
-        state.boxForm,
-        state.multiLayout,
-        state.lidStyle,
-        { size: state.screwSize, count: state.screwCount },
-        {
-          wall: state.wallThickness,
-          lid: state.lidThickness,
-          reinforced: state.reinforced,
-          slideLockScrew: state.slideLockScrew,
-          cornerStyle: state.cornerStyle,
-          cornerSize: state.cornerSize,
-          customWidth: state.pcbs.length === 0 ? state.customWidth : undefined,
-          customDepth: state.pcbs.length === 0 ? state.customDepth : undefined,
-          customHeight: state.customHeight,
-          keyholeMounts: state.keyholeMounts,
-          gasketGroove: state.gasketGroove,
-        }
-      )
-    );
+    const allowed = getAllowedLids(state.doc.boxForm);
+    if (!allowed.includes(state.doc.lidStyle)) state.doc.lidStyle = allowed[0];
+    applyProposal(buildProposalFromConfig(state.doc));
   } else if (!hasActiveEnclosure()) {
     sceneManager?.rebuild3D();
   }
@@ -152,7 +132,7 @@ initViewportInteractions(viewport, {
 
 // --- EasyEDA / Photo Import Modal ---
 function nextUniquePcbId(prefix: string): string {
-  const res = nextUniqueId(prefix, state.pcbs.map((p) => p.id), state.pcbSeq);
+  const res = nextUniqueId(prefix, state.doc.pcbs.map((p) => p.id), state.pcbSeq);
   state.pcbSeq = res.nextSeq;
   return res.id;
 }
@@ -162,7 +142,7 @@ initImportModal({
   nextPcbId: nextUniquePcbId,
   onImportComplete: ({ appendMode, pcb, pcb3d, statusText }) => {
     if (!appendMode) {
-      state.pcbs = [];
+      state.doc.pcbs = [];
       state.loadedPcb3dMap.clear();
       state.loadedPcb3dSources.clear();
     }
@@ -170,83 +150,33 @@ initImportModal({
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
     }
-    state.pcbs.push(pcb);
+    state.doc.pcbs.push(pcb);
     state.hasImportedEasyEda = true;
     state.showPcb = true;
     quickPcbBtn.classList.add("active");
     recomputeProposals(true);
-    status3d.textContent = `${state.pcbs.length} PCB • ${statusText}`;
+    status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
   },
 });
 
 // --- Project Save / Open ---
 projectIo = initProjectIo({
   hasActiveEnclosure,
-  getDefaultName: () => state.pcbs[0]?.name || "boitier",
+  getDefaultName: () => state.doc.pcbs[0]?.name || t("save.defaultName"),
   setStatus: (text) => { status3d.textContent = text; },
-  buildProjectJson: () => {
-    const pcb3dSources: Record<string, SavedPcb3dSource> = {};
-    for (const [k, v] of state.loadedPcb3dSources.entries()) pcb3dSources[k] = v;
-    return serializeProject({
-      freeBox: state.freeBoxActive && state.pcbs.length === 0 ? true : undefined,
-      pcbs: state.pcbs,
-      boxForm: state.boxForm,
-      lidStyle: state.lidStyle,
-      screwSize: state.screwSize,
-      screwCount: state.screwCount,
-      slideLockScrew: state.slideLockScrew,
-      wallThickness: state.wallThickness,
-      lidThickness: state.lidThickness,
-      cornerStyle: state.cornerStyle,
-      cornerSize: state.cornerSize,
-      customWidth: state.pcbs.length === 0 ? state.customWidth : undefined,
-      customDepth: state.pcbs.length === 0 ? state.customDepth : undefined,
-      customHeight: state.customHeight,
-      multiLayout: state.multiLayout,
-      ventilation: state.model.ventilation ?? "none",
-      mountingTabs: Boolean(state.model.mountingTabs),
-      keyholeMounts: state.keyholeMounts,
-      gasketGroove: state.gasketGroove,
-      reinforced: state.reinforced,
-      boxColor: state.boxColor,
-      lidColor: state.lidColor,
-      customHoles: state.customHoles,
-      pcb3dSources,
-    });
-  },
+  buildProjectJson: () =>
+    serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources.entries())),
   applyLoadedProject: async (data: ProjectFileData) => {
-    state.pcbs = data.pcbs;
-    state.freeBoxActive = Boolean(data.freeBox) || state.pcbs.length === 0;
-    const maxPcbNum = state.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
-    state.pcbSeq = Math.max(state.pcbSeq, state.pcbs.length, maxPcbNum);
-    state.boxForm = data.boxForm;
-    state.lidStyle = data.lidStyle;
-    state.screwSize = data.screwSize ?? "M3";
-    state.screwCount = data.screwCount ?? 4;
-    state.slideLockScrew = Boolean(data.slideLockScrew);
-    state.wallThickness = data.wallThickness ?? 2;
-    state.lidThickness = data.lidThickness ?? 2.4;
-    state.cornerStyle = data.cornerStyle ?? "rounded";
-    state.cornerSize = data.cornerSize;
-    state.customWidth = data.customWidth ?? 80;
-    state.customDepth = data.customDepth ?? 60;
-    state.customHeight = data.customHeight;
-    state.keyholeMounts = Boolean(data.keyholeMounts);
-    state.gasketGroove = Boolean(data.gasketGroove);
-    state.reinforced = Boolean(data.reinforced);
-    state.multiLayout = data.multiLayout;
-    state.boxColor = data.boxColor;
-    state.lidColor = data.lidColor;
-    state.model.ventilation = data.ventilation;
-    state.model.mountingTabs = data.mountingTabs;
-    state.customHoles = data.customHoles;
-    state.customHoleSeq = Math.max(state.customHoleSeq, state.customHoles.length);
-    state.hasImportedEasyEda = state.pcbs.length > 0;
+    state.doc = projectDataToConfig(data);
+    const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+    state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
+    state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);
+    state.hasImportedEasyEda = state.doc.pcbs.length > 0;
 
     state.loadedPcb3dMap.clear();
     state.loadedPcb3dSources.clear();
     document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((s) => {
-      s.classList.toggle("active", Number(s.dataset.box) === state.boxColor);
+      s.classList.toggle("active", Number(s.dataset.box) === state.doc.boxColor);
     });
     placement.setPlacingHole(null);
     renderCustomHoles();

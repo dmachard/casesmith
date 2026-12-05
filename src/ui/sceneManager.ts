@@ -85,7 +85,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       pcbRoot.add(perPcbGroup);
 
       const zBase = pl.z ?? pcbZ;
-      const spec = state.pcbs.find((p) => p.id === pl.pcbId);
+      const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
       const rotDeg = ((spec?.rotationDeg ?? 0) % 360 + 360) % 360;
       const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
       if (mesh3d || spec?.photoDataUrl) {
@@ -216,7 +216,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   function syncLidDisplay() {
     if (!state.lidGroupObj) return;
-    const lidT = state.model.lidThickness ?? state.lidThickness;
+    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     state.lidGroupObj.visible = state.showLid;
     state.lidGroupObj.position.set(0, 0, 0);
     state.lidGroupObj.rotation.set(0, 0, 0);
@@ -270,7 +270,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
 
     const root = new THREE.Group();
-    const boxGroup = meshDataToThreeGroup(boxMeshData, state.boxColor, 1);
+    const boxGroup = meshDataToThreeGroup(boxMeshData, state.doc.boxColor, 1);
     state.boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
     state.lidMeshObj = null;
     state.lidGroupObj = null;
@@ -282,7 +282,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
     const lidAvailable = Boolean(lidMeshData);
     if (lidMeshData) {
-      const lidGroup = meshDataToThreeGroup(lidMeshData, state.lidColor, state.lidExploded ? 0.72 : 1);
+      const lidGroup = meshDataToThreeGroup(lidMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
       state.lidGroupObj = lidGroup;
       state.lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
       root.add(lidGroup);
@@ -337,7 +337,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const sidebarChanged = (sidebarEl.style.display === "none") === hasBox;
     sidebarEl.style.display = hasBox ? "flex" : "none";
     viewBarEl.style.display = hasBox ? "flex" : "none";
-    quickPcbBtn.style.display = state.pcbs.length > 0 ? "inline-flex" : "none";
+    quickPcbBtn.style.display = state.doc.pcbs.length > 0 ? "inline-flex" : "none";
     boxSection.style.display = hasBox ? "flex" : "none";
     exportSection.style.display = hasBox ? "flex" : "none";
     deps.setSaveEnabled(hasBox);
@@ -358,7 +358,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
 
     status3d.textContent = t("status.computing3d");
-    cadWorker.requestBuild(state.model, state.lidThickness);
+    cadWorker.requestBuild(state.model, state.doc.lidThickness);
   }
 
   // Quick view toggles
@@ -392,38 +392,38 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (!hasActiveEnclosure()) return;
     const buf = await cadWorker.exportStl("box");
     if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      `boitier-${state.model.width}x${state.model.depth}x${state.model.height}.stl`
-    );
+      downloadBlob(
+        new Blob([buf], { type: "application/octet-stream" }),
+        t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height })
+      );
   });
   exportLidBtn.addEventListener("click", async () => {
     if (!hasActiveEnclosure() || !hasLid(state.model)) return;
     const buf = await cadWorker.exportStl("lid");
     if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      `couvercle-${state.model.width}x${state.model.depth}.stl`
-    );
+      downloadBlob(
+        new Blob([buf], { type: "application/octet-stream" }),
+        t("export.lidFile", { w: state.model.width, d: state.model.depth })
+      );
   });
   exportDinBtn.addEventListener("click", async () => {
     const buf = await cadWorker.exportStl("din");
     if (!buf) return;
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), `clip-rail-din-35mm.stl`);
+    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), t("export.dinFile"));
   });
 
   // 3D material color swatches
   document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.boxColor = Number(btn.dataset.box);
-      state.lidColor = Number(btn.dataset.lid);
+      state.doc.boxColor = Number(btn.dataset.box);
+      state.doc.lidColor = Number(btn.dataset.lid);
       document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
       btn.classList.add("active");
       if (state.boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        state.boxMeshObj.material.color.setHex(state.boxColor);
+        state.boxMeshObj.material.color.setHex(state.doc.boxColor);
       }
       if (state.lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        state.lidMeshObj.material.color.setHex(state.lidColor);
+        state.lidMeshObj.material.color.setHex(state.doc.lidColor);
       }
       if (!state.boxMeshObj) rebuild3D();
     });
