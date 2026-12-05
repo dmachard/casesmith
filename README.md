@@ -32,16 +32,3 @@ docker compose run --rm test npm run format:check
 # Apply formatting
 docker compose run --rm test npm run format
 ```
-
-GitHub Actions runs the audit, lint, formatting check, production build, and full test suite on every push and pull request.
-
-## Architecture
-
-- `src/cad/enclosure.ts` — 3D CSG kernel (`manifold-3d`): enclosure, lid, cutouts, engraving, ventilation, DIN clip, binary STL export.
-- `src/cad/pcbLayout.ts` — Freeform enclosure configuration & multi-PCB placement.
-- `src/cad/easyeda.ts` & `src/cad/easyedaObj.ts` — EasyEDA JSON & 3D OBJ/ZIP model import.
-- `src/cad/photoPcb.ts` — PCB generation from a cropped photo.
-- `src/cad/measure.ts` — 3D measurement and edge snapping.
-- `src/cad/strokeFont.ts` — Vector stroke font for 3D engraving.
-- `src/cad/project.ts` — `.casesmith.json` serialization and loading.
-- `src/main.ts` — UI coordination, Three.js 3D scene, raycasting, import/export.
