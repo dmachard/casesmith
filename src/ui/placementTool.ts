@@ -275,7 +275,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     if (!next && restoreBackupOnCancel && state.editingBackup) {
       // Cancelling an edit -> restore original item in place
-      state.doc.customHoles.push(state.editingBackup);
       state.model.features.push(state.editingBackup.feature);
       state.editingBackup = null;
       renderCustomHoles();
@@ -307,7 +306,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   function startEditingItem(item: SavedCustomItem) {
     if (state.editingBackup) setPlacingHole(null, true);
     state.editingBackup = item;
-    state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== item.id);
     state.model.features = state.model.features.filter((f) => f.id !== item.id);
     renderCustomHoles();
     deps.rebuild3D();

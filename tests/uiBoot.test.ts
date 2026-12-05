@@ -197,6 +197,16 @@ function installFakeDomFromIndexHtml() {
       arr.push(fn);
       winListeners.set(ev, arr);
     },
+    dispatchEvent(ev: string, payload: Record<string, unknown> = {}) {
+      const event = {
+        type: ev,
+        target: body,
+        preventDefault: () => {},
+        stopPropagation: () => {},
+        ...payload,
+      };
+      for (const fn of winListeners.get(ev) ?? []) fn(event);
+    },
     removeEventListener(ev: string, fn: (e: unknown) => void) {
       const arr = winListeners.get(ev);
       if (arr)
@@ -221,7 +231,7 @@ function installFakeDomFromIndexHtml() {
     },
   });
 
-  return { byId, fakeDocument };
+  return { byId, fakeDocument, fakeWindow };
 }
 
 vi.mock("manifold-3d", () => ({
@@ -254,9 +264,10 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
 
 describe("UI boot smoke test", () => {
   it("loads src/main.ts without runtime errors and validates basic interactions", async () => {
-    const { byId } = installFakeDomFromIndexHtml();
+    const { byId, fakeWindow } = installFakeDomFromIndexHtml();
 
     await expect(import("../src/main")).resolves.toBeDefined();
+    const { projectStore, state } = await import("../src/ui/state");
 
     // All critical elements were found in index.html and wired up
     const toggleMeasure = byId.get("toggle-measure")!;
@@ -268,6 +279,42 @@ describe("UI boot smoke test", () => {
 
     const reinforcedBtn = byId.get("reinforced-btn")!;
     expect(() => reinforcedBtn.click()).not.toThrow();
+    expect(projectStore.getSnapshot().reinforced).toBe(true);
+    expect(state.model.reinforced).toBe(true);
+
+    const undoBtn = byId.get("undo-project")!;
+    const redoBtn = byId.get("redo-project")!;
+    expect(undoBtn.disabled).toBe(false);
+    undoBtn.click();
+    expect(projectStore.getSnapshot().reinforced).toBe(false);
+    expect(state.model.reinforced).toBeFalsy();
+    expect(redoBtn.disabled).toBe(false);
+    redoBtn.click();
+    expect(projectStore.getSnapshot().reinforced).toBe(true);
+    expect(state.model.reinforced).toBe(true);
+
+    fakeWindow.dispatchEvent("keydown", {
+      key: "z",
+      ctrlKey: true,
+      shiftKey: false,
+      target: byId.get("reinforced-btn"),
+    });
+    expect(projectStore.getSnapshot().reinforced).toBe(false);
+    fakeWindow.dispatchEvent("keydown", {
+      key: "z",
+      ctrlKey: true,
+      shiftKey: true,
+      target: byId.get("reinforced-btn"),
+    });
+    expect(projectStore.getSnapshot().reinforced).toBe(true);
+
+    fakeWindow.dispatchEvent("keydown", {
+      key: "z",
+      ctrlKey: true,
+      shiftKey: false,
+      target: byId.get("project-input"),
+    });
+    expect(projectStore.getSnapshot().reinforced).toBe(true);
 
     const resetAutoPortsBtn = byId.get("reset-auto-ports")!;
     expect(() => resetAutoPortsBtn.click()).not.toThrow();

@@ -21,6 +21,7 @@ import type { SceneManager } from "./sceneManager";
 import { state } from "./state";
 import type { ThreeViewport } from "./threeViewport";
 import { t } from "./i18n";
+import { actions } from "./actions";
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;
@@ -41,6 +42,24 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   const { placement } = deps;
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
+
+  function saveCustomItem(item: SavedCustomItem): void {
+    const isEditing = state.editingBackup !== null;
+    const savedItem = structuredClone(item);
+    actions.dispatchProject({
+      label: isEditing ? "Move custom feature" : "Add custom feature",
+      reduce: (doc) => {
+        const exists = doc.customHoles.some((hole) => hole.id === savedItem.id);
+        return {
+          ...doc,
+          customHoles: exists
+            ? doc.customHoles.map((hole) => (hole.id === savedItem.id ? savedItem : hole))
+            : [...doc.customHoles, savedItem],
+        };
+      },
+    });
+    state.editingBackup = null;
+  }
 
   function raycastHorizontalPlane(e: PointerEvent, zPlane: number): { x: number; y: number } | null {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -351,7 +370,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (Math.hypot(curDx, curDy) >= 0.2) {
         const r1 = (v: number) => Math.round(v * 10) / 10;
         const nextPos = { x: r1(startPlX + curDx), y: r1(startPlY + curDy) };
-        state.doc.pcbs = state.doc.pcbs.map((p) => (p.id === pcbId ? { ...p, manualPos: nextPos } : p));
+        actions.dispatchProject({
+          label: "Move PCB",
+          reduce: (doc) => ({
+            ...doc,
+            pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? { ...pcb, manualPos: nextPos } : pcb)),
+          }),
+        });
         deps.recomputeProposals(true);
       } else {
         deps.sceneManager.resetPcbVisualOffset(pcbId);
@@ -365,17 +390,23 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
     if (state.movingRib) {
       const id = state.movingRib.id;
-      if (state.movingRib.axis === "xy") {
-        state.autoRibPosOverrides.set(`${id}_x`, state.movingRib.curX);
-        state.autoRibPosOverrides.set(`${id}_y`, state.movingRib.curY);
-      } else {
-        state.autoRibPosOverrides.set(id, state.movingRib.axis === "x" ? state.movingRib.curX : state.movingRib.curY);
-      }
-      state.model.elementPositionOverrides = Object.fromEntries(state.autoRibPosOverrides.entries());
+      const positions =
+        state.movingRib.axis === "xy"
+          ? { [`${id}_x`]: state.movingRib.curX, [`${id}_y`]: state.movingRib.curY }
+          : { [id]: state.movingRib.axis === "x" ? state.movingRib.curX : state.movingRib.curY };
+      actions.dispatchProject({
+        label: "Move automatic element",
+        reduce: (doc) => ({
+          ...doc,
+          autoElementEdits: {
+            ...doc.autoElementEdits,
+            ribPositionOverrides: { ...doc.autoElementEdits.ribPositionOverrides, ...positions },
+          },
+        }),
+      });
       placement.setMovingRib(null);
       state.selectedBoxElemId = id;
-      renderBoxElements();
-      deps.rebuild3D();
+      deps.recomputeProposals(true);
       return;
     }
 
@@ -389,7 +420,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     const res = raycastEnclosure(e);
     if (!res) return;
 
-    const id = `user_hole_${++state.customHoleSeq}`;
+    const id = state.editingBackup?.id ?? `user_hole_${++state.customHoleSeq}`;
     const lidOffset = deps.sceneManager.getLidVisualOffset();
     const hitX = res.onLid ? res.point.x - lidOffset.x : res.point.x;
     const hitY = res.onLid ? res.point.y - lidOffset.y : res.point.y;
@@ -414,14 +445,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       );
       const rotSuffix = state.placingHole.rotation ? ` • ${state.placingHole.rotation}°` : "";
       const shortLabel = state.placingHole.text.replace(/\s+/g, " ").toUpperCase();
-      state.doc.customHoles.push({
+      saveCustomItem({
         id,
         label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
         sizeText: `${state.placingHole.fontSize} mm${rotSuffix}`,
         faceLabel: created.faceLabel,
         feature: created.feature,
       });
-      state.model.features.push(created.feature);
     } else if (state.editingAutoPortBackup) {
       const autoId = state.editingAutoPortBackup.id;
       const created = featureFromSurfaceHit(
@@ -432,13 +462,25 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         state.placingHole.height,
         state.placingHole.shape,
       );
-      state.autoFeatureOverrides.set(autoId, created.feature);
-      state.model.features.push(created.feature);
       state.editingAutoPortBackup = null;
       state.selectedBoxElemId = autoId;
       renderBoxElements();
       placement.setPlacingHole(null, false);
-      deps.rebuild3D();
+      actions.dispatchProject({
+        label: "Move automatic port",
+        reduce: (doc) => ({
+          ...doc,
+          autoElementEdits: {
+            ...doc.autoElementEdits,
+            suppressedIds: doc.autoElementEdits.suppressedIds.filter((suppressedId) => suppressedId !== autoId),
+            featureOverrides: {
+              ...doc.autoElementEdits.featureOverrides,
+              [autoId]: structuredClone(created.feature),
+            },
+          },
+        }),
+      });
+      deps.recomputeProposals(true);
       return;
     } else {
       const created = featureFromSurfaceHit(
@@ -453,21 +495,19 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         state.placingHole.shape === "rect" || state.placingHole.shape === "slot"
           ? `${state.placingHole.width}×${state.placingHole.height} mm`
           : `Ø${state.placingHole.width} mm`;
-      state.doc.customHoles.push({
+      saveCustomItem({
         id,
         label: state.placingHole.label,
         sizeText,
         faceLabel: created.faceLabel,
         feature: created.feature,
       });
-      state.model.features.push(created.feature);
     }
-    state.editingBackup = null;
     customDiamRow.style.display = "none";
     customRectRow.style.display = "none";
     customTextRow.style.display = "none";
     placement.setPlacingHole(null, false);
     renderCustomHoles();
-    deps.rebuild3D();
+    deps.recomputeProposals(true);
   });
 }

@@ -6,6 +6,7 @@ import {
   getSlideGrooveMetrics,
   hasLid,
 } from "../cad/enclosure";
+import { clonePcbSpec } from "../cad/project";
 import { hasActiveEnclosure, state } from "./state";
 import {
   boxSection,
@@ -23,6 +24,7 @@ import {
 } from "./dom";
 import { disposeSceneObject, downloadBlob, makePhotoPcbGroup, meshDataToThreeGroup } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
+import { actions } from "./actions";
 import type { ThreeViewport } from "./threeViewport";
 import { t } from "./i18n";
 
@@ -104,7 +106,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         const origD = rotDeg === 90 || rotDeg === 270 ? pl.width : pl.depth;
         const innerClone = mesh3d
           ? mesh3d.group.clone(true)
-          : makePhotoPcbGroup(spec!, origW, origD, rotDeg, pcbMat, edgeMat);
+          : makePhotoPcbGroup(clonePcbSpec(spec!), origW, origD, rotDeg, pcbMat, edgeMat);
         const rotWrapper = new THREE.Group();
         if (mesh3d && !mesh3d.alignedToJson) {
           innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
@@ -434,8 +436,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   // 3D material color swatches
   document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.doc.boxColor = Number(btn.dataset.box);
-      state.doc.lidColor = Number(btn.dataset.lid);
+      const boxColor = Number(btn.dataset.box);
+      const lidColor = Number(btn.dataset.lid);
+      actions.dispatchProject({
+        label: "Change enclosure color",
+        reduce: (doc) => ({ ...doc, boxColor, lidColor }),
+      });
       document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
       btn.classList.add("active");
       if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {

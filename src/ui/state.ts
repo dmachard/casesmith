@@ -5,20 +5,37 @@ import type { PcbPlacement } from "../cad/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
 import {
   createDefaultProjectConfig,
-  createEmptyAutoElementEdits,
   type AutoElementEdits,
+  type ProjectSnapshot,
   type SavedCustomItem,
   type SavedPcb3dSource,
 } from "../cad/project";
+import { ProjectStore } from "../cad/projectStore";
 
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
   | { kind: "text"; text: string; fontSize: number; width: number; height: number; rotation: number; align: TextAlign };
 
-/** Single mutable application state (singleton shared across UI modules). */
+export const projectStore = new ProjectStore(createDefaultProjectConfig());
+
+let suppressedAutoIds = new Set<string>();
+let autoFeatureOverrides = new Map<string, EnclosureFeature>();
+let autoRibPosOverrides = new Map<string, number>();
+
+projectStore.subscribe((doc) => {
+  suppressedAutoIds = new Set(doc.autoElementEdits.suppressedIds);
+  autoFeatureOverrides = new Map(
+    Object.entries(doc.autoElementEdits.featureOverrides).map(([id, feature]) => [id, structuredClone(feature)]),
+  );
+  autoRibPosOverrides = new Map(Object.entries(doc.autoElementEdits.ribPositionOverrides));
+});
+
+/** Shared runtime state; `doc` is an immutable ProjectConfig snapshot. */
 export const state = {
   // --- Document: circuits & enclosure parameters (serialized in project) ---
-  doc: createDefaultProjectConfig(),
+  get doc(): ProjectSnapshot {
+    return projectStore.getSnapshot();
+  },
   pcbSeq: 0,
   customHoleSeq: 0,
   loadedPcb3dMap: new Map<string, { group: THREE.Group; info: ObjBoundsInfo; alignedToJson: boolean }>(),
@@ -40,9 +57,15 @@ export const state = {
   } as EnclosureModel,
 
   // --- Auto elements: user overrides ---
-  suppressedAutoIds: new Set<string>(),
-  autoFeatureOverrides: new Map<string, EnclosureFeature>(),
-  autoRibPosOverrides: new Map<string, number>(),
+  get suppressedAutoIds(): ReadonlySet<string> {
+    return suppressedAutoIds;
+  },
+  get autoFeatureOverrides(): ReadonlyMap<string, EnclosureFeature> {
+    return autoFeatureOverrides;
+  },
+  get autoRibPosOverrides(): ReadonlyMap<string, number> {
+    return autoRibPosOverrides;
+  },
 
   // --- Selection & editing ---
   selectedPcbId: null as string | null,
@@ -77,32 +100,6 @@ export const state = {
 
 export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;
 
-export function applyAutoElementEdits(edits: AutoElementEdits): void {
-  state.suppressedAutoIds = new Set(edits.suppressedIds);
-  state.autoFeatureOverrides = new Map(
-    Object.entries(edits.featureOverrides).map(([id, feature]) => [id, structuredClone(feature)]),
-  );
-  state.autoRibPosOverrides = new Map(Object.entries(edits.ribPositionOverrides));
-  state.doc.autoElementEdits = structuredClone(edits);
-}
-
-export function clearAutoElementEdits(): void {
-  state.suppressedAutoIds.clear();
-  state.autoFeatureOverrides.clear();
-  state.autoRibPosOverrides.clear();
-  state.doc.autoElementEdits = createEmptyAutoElementEdits();
-  state.model.excludedElementIds = undefined;
-  state.model.elementPositionOverrides = undefined;
-}
-
 export function snapshotAutoElementEdits(): AutoElementEdits {
-  const edits = {
-    suppressedIds: [...state.suppressedAutoIds],
-    featureOverrides: Object.fromEntries(
-      [...state.autoFeatureOverrides].map(([id, feature]) => [id, structuredClone(feature)]),
-    ),
-    ribPositionOverrides: Object.fromEntries(state.autoRibPosOverrides),
-  };
-  state.doc.autoElementEdits = edits;
-  return edits;
+  return structuredClone(state.doc.autoElementEdits) as AutoElementEdits;
 }

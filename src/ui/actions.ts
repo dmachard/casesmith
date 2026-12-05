@@ -1,9 +1,14 @@
 import type { BoxAutoElement } from "../cad/enclosure";
+import type { ProjectCommand } from "../cad/projectStore";
 import type { SavedCustomItem } from "../cad/project";
 import type { PlacingItem } from "./state";
 
 /** Coordination actions defined in main.ts and called by UI modules (avoids circular imports). */
 export interface MainActions {
+  dispatchProject(command: ProjectCommand): boolean;
+  undoProject(): boolean;
+  redoProject(): boolean;
+  subscribeProjectHistory(listener: (canUndo: boolean, canRedo: boolean) => void): () => void;
   rebuild3D(): void;
   recomputeProposals(autoApply: boolean): void;
   renderConfigSelectors(): void;

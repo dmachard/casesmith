@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyAutoElementEdits, clearAutoElementEdits, snapshotAutoElementEdits, state } from "../src/ui/state";
-import type { AutoElementEdits } from "../src/cad/project";
+import { createDefaultProjectConfig, type AutoElementEdits } from "../src/cad/project";
+import { projectStore, snapshotAutoElementEdits, state } from "../src/ui/state";
 
 const emptyEdits: AutoElementEdits = {
   suppressedIds: [],
@@ -20,32 +20,43 @@ const feature = {
 };
 
 describe("Auto element project state", () => {
-  beforeEach(() => clearAutoElementEdits());
+  beforeEach(() => projectStore.replace(createDefaultProjectConfig()));
 
   it("replaces previous overrides when loading another project", () => {
-    state.suppressedAutoIds.add("old_vent");
-    state.autoFeatureOverrides.set("old_port", { ...feature, id: "old_port" });
-    state.autoRibPosOverrides.set("old_rib", 11);
-
     const edits: AutoElementEdits = {
       suppressedIds: ["new_vent"],
       featureOverrides: { port_usb: feature },
       ribPositionOverrides: { new_rib: 19 },
     };
-    applyAutoElementEdits(edits);
+    projectStore.replace({ ...createDefaultProjectConfig(), autoElementEdits: edits });
 
     expect(snapshotAutoElementEdits()).toEqual(edits);
     expect(state.doc.autoElementEdits).toEqual(edits);
+    expect(state.suppressedAutoIds.has("new_vent")).toBe(true);
+    expect(state.autoRibPosOverrides.get("new_rib")).toBe(19);
   });
 
   it("clears project overrides when replacing the imported PCB set", () => {
-    applyAutoElementEdits({
-      suppressedIds: ["vent_front"],
-      featureOverrides: { port_usb: feature },
-      ribPositionOverrides: { rib_floor: 16 },
+    projectStore.replace({
+      ...createDefaultProjectConfig(),
+      autoElementEdits: {
+        suppressedIds: ["vent_front"],
+        featureOverrides: { port_usb: feature },
+        ribPositionOverrides: { rib_floor: 16 },
+      },
     });
-
-    clearAutoElementEdits();
+    projectStore.dispatch({
+      label: "Replace imported PCB set",
+      reduce: (doc) => ({
+        ...doc,
+        pcbs: [],
+        autoElementEdits: {
+          suppressedIds: [],
+          featureOverrides: {},
+          ribPositionOverrides: {},
+        },
+      }),
+    });
 
     expect(snapshotAutoElementEdits()).toEqual(emptyEdits);
     expect(state.doc.autoElementEdits).toEqual(emptyEdits);

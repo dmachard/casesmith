@@ -14,6 +14,8 @@ const en = {
   // Header & Settings
   "hdr.open": "Open",
   "hdr.save": "Save",
+  "hdr.undo": "Undo",
+  "hdr.redo": "Redo",
   "hdr.settings": "Settings",
   "settings.language": "Language",
   "settings.theme": "Theme",
@@ -311,6 +313,8 @@ const fr: Record<I18nKey, string> = {
   // Header & Settings
   "hdr.open": "Ouvrir",
   "hdr.save": "Sauvegarder",
+  "hdr.undo": "Annuler",
+  "hdr.redo": "Rétablir",
   "hdr.settings": "Préférences",
   "settings.language": "Langue",
   "settings.theme": "Thème",

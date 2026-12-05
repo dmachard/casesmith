@@ -8,6 +8,7 @@ import {
   type ScrewSize,
   hasLid,
 } from "../cad/enclosure";
+import type { AutoElementEdits, ProjectSnapshot } from "../cad/project";
 import { state, hasActiveEnclosure } from "./state";
 import { attachRowHoverActions } from "./sceneHelpers";
 import { actions } from "./actions";
@@ -26,6 +27,16 @@ import {
   lidElemInspectorEl,
   resetLidElementsBtn,
 } from "./dom";
+
+function updateAutoElementEdits(
+  label: string,
+  update: (edits: ProjectSnapshot["autoElementEdits"]) => AutoElementEdits,
+): void {
+  actions.dispatchProject({
+    label,
+    reduce: (doc) => ({ ...doc, autoElementEdits: update(doc.autoElementEdits) }),
+  });
+}
 
 /**
  * Enclosure & Lid Auto-Elements panel: lists auto-generated ports, ribs, gussets,
@@ -213,12 +224,17 @@ export function renderBoxElements() {
             title: t("elem.deleteNamed", { name: it.title }),
             del: true,
             onClick: () => {
-              state.suppressedAutoIds.add(it.id);
-              state.autoFeatureOverrides.delete(it.id);
+              updateAutoElementEdits("Delete automatic port", (edits) => {
+                const featureOverrides = { ...edits.featureOverrides };
+                delete featureOverrides[it.id];
+                return {
+                  ...edits,
+                  suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
+                  featureOverrides,
+                };
+              });
               if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-              state.model.features = state.model.features.filter((mf) => mf.id !== it.id);
-              renderBoxElements();
-              actions.rebuild3D();
+              actions.recomputeProposals(true);
             },
           },
         ]);
@@ -239,11 +255,12 @@ export function renderBoxElements() {
             del: true,
             onClick: () => {
               if (state.movingRib?.id === it.id) actions.setMovingRib(null);
-              state.suppressedAutoIds.add(it.id);
-              state.model.excludedElementIds = Array.from(state.suppressedAutoIds);
+              updateAutoElementEdits("Delete automatic element", (edits) => ({
+                ...edits,
+                suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
+              }));
               if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-              renderBoxElements();
-              actions.rebuild3D();
+              actions.recomputeProposals(true);
             },
           },
         ]);
@@ -256,22 +273,28 @@ export function renderBoxElements() {
             onClick: () => {
               if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
               if (it.id === "__tabs__") {
-                state.doc.mountingTabs = false;
-                state.model.mountingTabs = false;
-                actions.syncBoxInputs();
-                renderBoxElements();
-                actions.rebuild3D();
+                actions.dispatchProject({
+                  label: "Disable mounting tabs",
+                  reduce: (doc) => ({ ...doc, mountingTabs: false }),
+                });
+                actions.recomputeProposals(true);
               } else if (it.id === "__keyhole__") {
-                state.doc.keyholeMounts = false;
-                state.model.keyholeMounts = undefined;
-                actions.syncBoxInputs();
-                renderBoxElements();
-                actions.rebuild3D();
+                actions.dispatchProject({
+                  label: "Disable keyhole mounts",
+                  reduce: (doc) => ({ ...doc, keyholeMounts: false }),
+                });
+                actions.recomputeProposals(true);
               } else if (it.id === "__gasket__") {
-                state.doc.gasketGroove = false;
+                actions.dispatchProject({
+                  label: "Disable gasket groove",
+                  reduce: (doc) => ({ ...doc, gasketGroove: false }),
+                });
                 actions.recomputeProposals(true);
               } else if (it.id === "__din__") {
-                state.doc.boxForm = "box";
+                actions.dispatchProject({
+                  label: "Change enclosure form",
+                  reduce: (doc) => ({ ...doc, boxForm: "box" }),
+                });
                 actions.recomputeProposals(true);
               }
             },
@@ -300,22 +323,25 @@ export function renderBoxElements() {
         delBtn.addEventListener("click", () => {
           state.selectedBoxElemId = null;
           if (sel.id === "__tabs__") {
-            state.doc.mountingTabs = false;
-            state.model.mountingTabs = false;
-            actions.syncBoxInputs();
-            renderBoxElements();
-            actions.rebuild3D();
+            actions.dispatchProject({
+              label: "Disable mounting tabs",
+              reduce: (doc) => ({ ...doc, mountingTabs: false }),
+            });
+            actions.recomputeProposals(true);
           } else if (sel.id === "__keyhole__") {
-            state.doc.keyholeMounts = false;
-            state.model.keyholeMounts = undefined;
-            actions.syncBoxInputs();
-            renderBoxElements();
-            actions.rebuild3D();
+            actions.dispatchProject({
+              label: "Disable keyhole mounts",
+              reduce: (doc) => ({ ...doc, keyholeMounts: false }),
+            });
+            actions.recomputeProposals(true);
           } else if (sel.id === "__gasket__") {
-            state.doc.gasketGroove = false;
+            actions.dispatchProject({
+              label: "Disable gasket groove",
+              reduce: (doc) => ({ ...doc, gasketGroove: false }),
+            });
             actions.recomputeProposals(true);
           } else if (sel.id === "__din__") {
-            state.doc.boxForm = "box";
+            actions.dispatchProject({ label: "Change enclosure form", reduce: (doc) => ({ ...doc, boxForm: "box" }) });
             actions.recomputeProposals(true);
           }
         });
@@ -333,10 +359,13 @@ function renderAutoPortInspector(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
-    state.autoFeatureOverrides.set(f.id, next);
-    state.model.features = state.model.features.map((mf) => (mf.id === f.id ? next : mf));
-    renderBoxElements();
-    actions.rebuild3D();
+    updateAutoElementEdits("Edit automatic port", (edits) => ({
+      ...edits,
+      suppressedIds: [...edits.suppressedIds],
+      featureOverrides: { ...edits.featureOverrides, [f.id]: structuredClone(next) },
+      ribPositionOverrides: { ...edits.ribPositionOverrides },
+    }));
+    actions.recomputeProposals(true);
   };
   const dimRow = document.createElement("div");
   dimRow.style.display = "flex";
@@ -410,12 +439,17 @@ function renderAutoPortInspector(
   delBtn.className = "pcb-del-btn";
   delBtn.textContent = t("elem.deleteBtn");
   delBtn.addEventListener("click", () => {
-    state.suppressedAutoIds.add(f.id);
-    state.autoFeatureOverrides.delete(f.id);
+    updateAutoElementEdits("Delete automatic port", (edits) => {
+      const featureOverrides = { ...edits.featureOverrides };
+      delete featureOverrides[f.id];
+      return {
+        ...edits,
+        suppressedIds: [...new Set([...edits.suppressedIds, f.id])],
+        featureOverrides,
+      };
+    });
     state.selectedBoxElemId = null;
-    state.model.features = state.model.features.filter((mf) => mf.id !== f.id);
-    renderBoxElements();
-    actions.rebuild3D();
+    actions.recomputeProposals(true);
   });
   container.appendChild(delBtn);
 }
@@ -441,11 +475,11 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       b.textContent = sz;
       b.addEventListener("click", () => {
         if (state.doc.screwSize === sz) return;
-        state.doc.screwSize = sz;
-        state.model.screwSize = sz;
-        actions.renderConfigSelectors();
-        renderBoxElements();
-        actions.rebuild3D();
+        actions.dispatchProject({
+          label: "Change screw size",
+          reduce: (doc) => ({ ...doc, screwSize: sz }),
+        });
+        actions.recomputeProposals(true);
       });
       seg.appendChild(b);
     }
@@ -476,10 +510,13 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       inp.style.textAlign = "center";
       inp.addEventListener("change", () => {
         const nextPos = Math.max(minCoord, Math.min(maxCoord, Number(inp.value) || curVal));
-        state.autoRibPosOverrides.set(key, Math.round(nextPos * 10) / 10);
-        state.model.elementPositionOverrides = Object.fromEntries(state.autoRibPosOverrides.entries());
-        renderBoxElements();
-        actions.rebuild3D();
+        updateAutoElementEdits("Move automatic element", (edits) => ({
+          ...edits,
+          suppressedIds: [...edits.suppressedIds],
+          featureOverrides: { ...edits.featureOverrides },
+          ribPositionOverrides: { ...edits.ribPositionOverrides, [key]: Math.round(nextPos * 10) / 10 },
+        }));
+        actions.recomputeProposals(true);
       });
       const mmSpan = document.createElement("span");
       mmSpan.className = "hint";
@@ -515,11 +552,12 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
   delBtn.textContent = t("elem.deleteNamed", { name: title });
   delBtn.addEventListener("click", () => {
     if (state.movingRib?.id === el.id) actions.setMovingRib(null);
-    state.suppressedAutoIds.add(el.id);
-    state.model.excludedElementIds = Array.from(state.suppressedAutoIds);
+    updateAutoElementEdits("Delete automatic element", (edits) => ({
+      ...edits,
+      suppressedIds: [...new Set([...edits.suppressedIds, el.id])],
+    }));
     state.selectedBoxElemId = null;
-    renderBoxElements();
-    actions.rebuild3D();
+    actions.recomputeProposals(true);
   });
   container.appendChild(delBtn);
 }
@@ -618,12 +656,17 @@ function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cut
           title: t("elem.deleteNamed", { name: it.title }),
           del: true,
           onClick: () => {
-            state.suppressedAutoIds.add(it.id);
-            state.autoFeatureOverrides.delete(it.id);
+            updateAutoElementEdits("Delete automatic port", (edits) => {
+              const featureOverrides = { ...edits.featureOverrides };
+              delete featureOverrides[it.id];
+              return {
+                ...edits,
+                suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
+                featureOverrides,
+              };
+            });
             if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-            state.model.features = state.model.features.filter((mf) => mf.id !== it.id);
-            renderBoxElements();
-            actions.rebuild3D();
+            actions.recomputeProposals(true);
           },
         },
       ]);
@@ -654,11 +697,12 @@ function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cut
           del: true,
           onClick: () => {
             if (state.movingRib?.id === it.id) actions.setMovingRib(null);
-            state.suppressedAutoIds.add(it.id);
-            state.model.excludedElementIds = Array.from(state.suppressedAutoIds);
+            updateAutoElementEdits("Delete automatic lid element", (edits) => ({
+              ...edits,
+              suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
+            }));
             if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-            renderBoxElements();
-            actions.rebuild3D();
+            actions.recomputeProposals(true);
           },
         },
       ]);
@@ -683,23 +727,23 @@ function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cut
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.movingRib && isLidElementId(state.movingRib.id)) actions.setMovingRib(null);
-    for (const id of Array.from(state.suppressedAutoIds)) {
-      if (isLidElementId(id)) state.suppressedAutoIds.delete(id);
-    }
-    for (const key of Array.from(state.autoRibPosOverrides.keys())) {
-      if (isLidElementId(key)) state.autoRibPosOverrides.delete(key);
-    }
-    state.model.excludedElementIds = Array.from(state.suppressedAutoIds);
-    state.model.elementPositionOverrides = Object.fromEntries(state.autoRibPosOverrides.entries());
+    updateAutoElementEdits("Reset lid elements", (edits) => ({
+      ...edits,
+      suppressedIds: edits.suppressedIds.filter((id) => !isLidElementId(id)),
+      ribPositionOverrides: Object.fromEntries(
+        Object.entries(edits.ribPositionOverrides).filter(([id]) => !isLidElementId(id)),
+      ),
+    }));
     if (state.selectedBoxElemId && isLidElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
-    renderBoxElements();
-    actions.rebuild3D();
+    actions.recomputeProposals(true);
   });
   resetAutoPortsBtn.addEventListener("click", () => {
     if (state.movingRib) actions.setMovingRib(null);
-    state.suppressedAutoIds.clear();
-    state.autoFeatureOverrides.clear();
-    state.autoRibPosOverrides.clear();
+    updateAutoElementEdits("Reset automatic elements", () => ({
+      suppressedIds: [],
+      featureOverrides: {},
+      ribPositionOverrides: {},
+    }));
     state.selectedBoxElemId = null;
     actions.recomputeProposals(true);
   });

@@ -11,6 +11,7 @@
   - Closures: `Snap-fit`, `Sliding`, `Screws M2/M3/M4 (2/4/6)`, `2-part clamshell`, `Open (no lid)`.
   - Options: wall/lid thickness, rounded/chamfered/sharp corners, passive ventilation, mounting tabs, keyhole slots, gasket groove, reinforcement ribs.
 - **Interactive 3D editing**: round/rectangular cutouts, connector presets, vector text engraving on any face, 3D measurement with edge snapping, `Exploded / Closed` view.
+- **Project history**: undo and redo enclosure, PCB, cutout, and automatic-element edits from the header or with `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, and `Ctrl+Y`.
 - **Separate binary STL export (mm)** (**enclosure**, **lid**, **DIN clip**) + project save/load in `.casesmith.json`, including manual edits to auto-generated elements (backward-compatible with `.minicad.json`).
 
 ## Docker Commands (no local dependencies required)

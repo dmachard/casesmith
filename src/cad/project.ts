@@ -61,6 +61,18 @@ export interface ProjectConfig {
   autoElementEdits: AutoElementEdits;
 }
 
+export type Immutable<T> = T extends readonly (infer U)[]
+  ? readonly Immutable<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: Immutable<T[K]> }
+    : T;
+
+export type ProjectSnapshot = Immutable<ProjectConfig>;
+
+export function clonePcbSpec(pcb: ProjectSnapshot["pcbs"][number]): PcbSpec {
+  return structuredClone(pcb) as PcbSpec;
+}
+
 type OptionalSerializeKeys =
   | "freeBox"
   | "screwSize"
@@ -130,10 +142,10 @@ export function createEmptyAutoElementEdits(): AutoElementEdits {
 }
 
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
-export function buildProposalFromConfig(doc: ProjectConfig): EnclosureProposal {
+export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal {
   const isFreeOnly = doc.pcbs.length === 0;
   const prop = buildEnclosureConfig(
-    doc.pcbs,
+    doc.pcbs.map(clonePcbSpec),
     doc.boxForm,
     doc.multiLayout,
     doc.lidStyle,
@@ -173,18 +185,19 @@ export function serializeProject(data: ProjectSerializeInput): string {
 
 /** Serializes a `ProjectConfig` and its 3D PCB sources without manual per-field copying. */
 export function serializeProjectConfig(
-  doc: ProjectConfig,
+  doc: ProjectSnapshot,
   pcb3dSources: Record<string, SavedPcb3dSource> = {},
-  autoElementEdits: AutoElementEdits = doc.autoElementEdits,
+  autoElementEdits: AutoElementEdits = structuredClone(doc.autoElementEdits) as AutoElementEdits,
 ): string {
   const isFreeOnly = doc.pcbs.length === 0;
+  const mutableDoc = structuredClone(doc) as ProjectConfig;
   return serializeProject({
-    ...doc,
+    ...mutableDoc,
     freeBox: doc.freeBox && isFreeOnly ? true : undefined,
     customWidth: isFreeOnly ? doc.customWidth : undefined,
     customDepth: isFreeOnly ? doc.customDepth : undefined,
     pcb3dSources,
-    autoElementEdits,
+    autoElementEdits: structuredClone(autoElementEdits),
   });
 }
 

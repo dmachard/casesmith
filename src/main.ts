@@ -5,31 +5,34 @@
 import type { EnclosureProposal } from "./cad/pcbLayout";
 import {
   buildProposalFromConfig,
+  createEmptyAutoElementEdits,
   projectDataToConfig,
   serializeProjectConfig,
   type ProjectFileData,
 } from "./cad/project";
 import { nextUniqueId } from "./cad/photoPcb";
-import { registerActions } from "./ui/actions";
+import { actions, registerActions } from "./ui/actions";
 import { getAllowedLids, initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/customPanel";
-import { pane3d, quickPcbBtn, sidebarTabBtns, status3d, toggleExplodedBtn } from "./ui/dom";
+import {
+  pane3d,
+  quickPcbBtn,
+  redoProjectBtn,
+  sidebarTabBtns,
+  status3d,
+  toggleExplodedBtn,
+  undoProjectBtn,
+} from "./ui/dom";
 import { initElementsPanel, renderBoxElements } from "./ui/elementsPanel";
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/measureTool";
-import { renderPcbList } from "./ui/pcbPanel";
+import { renderPcbList, setMovingPcb } from "./ui/pcbPanel";
 import { createPlacementTool } from "./ui/placementTool";
 import { initProjectIo, nextPaint } from "./ui/projectIo";
 import { buildPcb3dFromText } from "./ui/sceneHelpers";
 import { createSceneManager, type SceneManager } from "./ui/sceneManager";
-import {
-  applyAutoElementEdits,
-  clearAutoElementEdits,
-  hasActiveEnclosure,
-  snapshotAutoElementEdits,
-  state,
-} from "./ui/state";
+import { hasActiveEnclosure, projectStore, snapshotAutoElementEdits, state } from "./ui/state";
 import { createThreeViewport } from "./ui/threeViewport";
 import { initViewportInteractions } from "./ui/viewportInteractions";
 
@@ -92,23 +95,50 @@ function applyProposal(prop: EnclosureProposal) {
 function recomputeProposals(autoApply: boolean) {
   renderPcbList();
   renderConfigSelectors();
-  if (state.doc.pcbs.length === 0) {
-    state.activePlacements = [];
-    state.loadedPcb3dMap.clear();
-    state.loadedPcb3dSources.clear();
-    state.hasImportedEasyEda = false;
-  }
+  state.hasImportedEasyEda = state.doc.pcbs.length > 0;
+  if (state.doc.pcbs.length === 0) state.activePlacements = [];
   if (hasActiveEnclosure() && autoApply) {
-    const allowed = getAllowedLids(state.doc.boxForm);
-    if (!allowed.includes(state.doc.lidStyle)) state.doc.lidStyle = allowed[0];
     applyProposal(buildProposalFromConfig(state.doc));
   } else if (!hasActiveEnclosure()) {
     sceneManager?.rebuild3D();
   }
 }
 
+function refreshAfterHistoryTravel() {
+  setMovingPcb(null);
+  placement.setPlacingHole(null, true);
+  placement.setMovingRib(null);
+  state.selectedBoxElemId = null;
+  state.selectedCustomId = null;
+  recomputeProposals(true);
+  renderCustomHoles();
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
+    swatch.classList.toggle("active", Number(swatch.dataset.box) === state.doc.boxColor);
+  });
+}
+
 // --- Register Cross-Module UI Actions ---
 registerActions({
+  dispatchProject: (command) =>
+    projectStore.dispatch({
+      ...command,
+      reduce: (doc) => {
+        const next = command.reduce(doc);
+        const allowed = getAllowedLids(next.boxForm);
+        return allowed.includes(next.lidStyle) ? next : { ...next, lidStyle: allowed[0] };
+      },
+    }),
+  undoProject: () => {
+    const changed = projectStore.undo();
+    if (changed) refreshAfterHistoryTravel();
+    return changed;
+  },
+  redoProject: () => {
+    const changed = projectStore.redo();
+    if (changed) refreshAfterHistoryTravel();
+    return changed;
+  },
+  subscribeProjectHistory: (listener) => projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo)),
   rebuild3D: () => sceneManager?.rebuild3D(),
   recomputeProposals,
   renderConfigSelectors,
@@ -126,6 +156,29 @@ registerActions({
   setCanvasCursor: (cursor) => {
     renderer.domElement.style.cursor = cursor;
   },
+});
+
+actions.subscribeProjectHistory((canUndo, canRedo) => {
+  undoProjectBtn.disabled = !canUndo;
+  redoProjectBtn.disabled = !canRedo;
+});
+undoProjectBtn.addEventListener("click", () => actions.undoProject());
+redoProjectBtn.addEventListener("click", () => actions.redoProject());
+window.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const target = event.target as HTMLElement | null;
+  const tagName = target?.tagName.toLowerCase();
+  if (target?.isContentEditable || tagName === "input" || tagName === "textarea" || tagName === "select") return;
+
+  const key = event.key.toLowerCase();
+  if (key === "z") {
+    event.preventDefault();
+    if (event.shiftKey) actions.redoProject();
+    else actions.undoProject();
+  } else if (key === "y") {
+    event.preventDefault();
+    actions.redoProject();
+  }
 });
 
 // --- Initialize UI Panels & Canvas Interactions ---
@@ -157,17 +210,18 @@ initImportModal({
   hasExistingPcbs: () => state.hasImportedEasyEda,
   nextPcbId: nextUniquePcbId,
   onImportComplete: ({ appendMode, pcb, pcb3d, statusText }) => {
-    if (!appendMode) {
-      state.doc.pcbs = [];
-      state.loadedPcb3dMap.clear();
-      state.loadedPcb3dSources.clear();
-      clearAutoElementEdits();
-    }
     if (pcb3d) {
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
     }
-    state.doc.pcbs.push(pcb);
+    actions.dispatchProject({
+      label: appendMode ? "Import PCB" : "Replace imported PCBs",
+      reduce: (doc) => ({
+        ...doc,
+        pcbs: appendMode ? [...doc.pcbs, structuredClone(pcb)] : [structuredClone(pcb)],
+        autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
+      }),
+    });
     state.hasImportedEasyEda = true;
     state.showPcb = true;
     quickPcbBtn.classList.add("active");
@@ -186,12 +240,16 @@ projectIo = initProjectIo({
   buildProjectJson: () =>
     serializeProjectConfig(
       state.doc,
-      Object.fromEntries(state.loadedPcb3dSources.entries()),
+      Object.fromEntries(
+        [...state.loadedPcb3dSources.entries()].filter(([id]) => state.doc.pcbs.some((pcb) => pcb.id === id)),
+      ),
       snapshotAutoElementEdits(),
     ),
   applyLoadedProject: async (data: ProjectFileData) => {
-    state.doc = projectDataToConfig(data);
-    applyAutoElementEdits(state.doc.autoElementEdits);
+    const loadedProject = projectDataToConfig(data);
+    const allowedLids = getAllowedLids(loadedProject.boxForm);
+    if (!allowedLids.includes(loadedProject.lidStyle)) loadedProject.lidStyle = allowedLids[0];
+    projectStore.replace(loadedProject);
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);

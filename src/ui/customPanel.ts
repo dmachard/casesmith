@@ -90,10 +90,12 @@ export function renderCustomHoles() {
         del: true,
         onClick: () => {
           if (state.selectedCustomId === item.id) state.selectedCustomId = null;
-          state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== item.id);
-          state.model.features = state.model.features.filter((mf) => mf.id !== item.id);
+          actions.dispatchProject({
+            label: "Delete custom feature",
+            reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== item.id) }),
+          });
+          actions.recomputeProposals(true);
           renderCustomHoles();
-          actions.rebuild3D();
         },
       },
     ]);
@@ -112,11 +114,18 @@ export function renderCustomHoles() {
 
   const f = selected.feature;
   const applyFeatureUpdate = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => {
-    const updated: SavedCustomItem = { ...selected, label: nextLabel, sizeText: nextSizeText, feature: nextFeature };
-    state.doc.customHoles = state.doc.customHoles.map((h) => (h.id === selected.id ? updated : h));
-    state.model.features = state.model.features.map((mf) => (mf.id === selected.id ? nextFeature : mf));
+    const updated: SavedCustomItem = {
+      ...selected,
+      label: nextLabel,
+      sizeText: nextSizeText,
+      feature: structuredClone(nextFeature),
+    };
+    actions.dispatchProject({
+      label: "Edit custom feature",
+      reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.map((h) => (h.id === selected.id ? updated : h)) }),
+    });
+    actions.recomputeProposals(true);
     renderCustomHoles();
-    actions.rebuild3D();
   };
 
   if (f.kind === "text") {
@@ -253,10 +262,12 @@ export function renderCustomHoles() {
   delBtn.textContent = t("elem.deleteBtn");
   delBtn.addEventListener("click", () => {
     state.selectedCustomId = null;
-    state.doc.customHoles = state.doc.customHoles.filter((h) => h.id !== selected.id);
-    state.model.features = state.model.features.filter((mf) => mf.id !== selected.id);
+    actions.dispatchProject({
+      label: "Delete custom feature",
+      reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== selected.id) }),
+    });
+    actions.recomputeProposals(true);
     renderCustomHoles();
-    actions.rebuild3D();
   });
   customInspectorEl.appendChild(delBtn);
 }

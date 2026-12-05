@@ -47,6 +47,10 @@ export function getAllowedLids(form: BoxForm): LidStyle[] {
   return ["snap", "slide", "screws", "clamshell", "open"];
 }
 
+function dispatchConfig(label: string, reduce: Parameters<typeof actions.dispatchProject>[0]["reduce"]): void {
+  actions.dispatchProject({ label, reduce });
+}
+
 /** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
 export function renderConfigSelectors() {
   const { doc } = state;
@@ -58,7 +62,6 @@ export function renderConfigSelectors() {
   }
 
   const allowed = getAllowedLids(doc.boxForm);
-  if (!allowed.includes(doc.lidStyle)) doc.lidStyle = allowed[0];
   for (const btn of lidPillBtns) {
     const lid = btn.dataset.lid as LidStyle;
     const ok = allowed.includes(lid);
@@ -121,61 +124,64 @@ export function initBoxConfigPanel(): void {
   // --- Enclosure controls & view bar ---
   for (const btn of formPillBtns) {
     btn.addEventListener("click", () => {
-      state.doc.boxForm = (btn.dataset.form as BoxForm) ?? "box";
+      dispatchConfig("Change enclosure form", (doc) => ({ ...doc, boxForm: (btn.dataset.form as BoxForm) ?? "box" }));
       actions.recomputeProposals(true);
     });
   }
   for (const btn of lidPillBtns) {
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
-      state.doc.lidStyle = (btn.dataset.lid as LidStyle) ?? "snap";
+      dispatchConfig("Change lid style", (doc) => ({ ...doc, lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" }));
       actions.recomputeProposals(true);
     });
   }
   for (const btn of screwSizeBtns) {
     btn.addEventListener("click", () => {
-      state.doc.screwSize = (btn.dataset.size as ScrewSize) ?? "M3";
+      dispatchConfig("Change screw size", (doc) => ({ ...doc, screwSize: (btn.dataset.size as ScrewSize) ?? "M3" }));
       actions.recomputeProposals(true);
     });
   }
   for (const btn of screwCountBtns) {
     btn.addEventListener("click", () => {
-      state.doc.screwCount = (Number(btn.dataset.count) as 2 | 4 | 6) || 4;
+      dispatchConfig("Change screw count", (doc) => ({
+        ...doc,
+        screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4,
+      }));
       actions.recomputeProposals(true);
     });
   }
   slideLockBtn.addEventListener("click", () => {
-    state.doc.slideLockScrew = !state.doc.slideLockScrew;
+    dispatchConfig("Toggle slide lock screw", (doc) => ({ ...doc, slideLockScrew: !doc.slideLockScrew }));
     actions.recomputeProposals(true);
   });
   for (const btn of wallThickBtns) {
     btn.addEventListener("click", () => {
-      state.doc.wallThickness = Number(btn.dataset.wall) || 2;
+      dispatchConfig("Change wall thickness", (doc) => ({ ...doc, wallThickness: Number(btn.dataset.wall) || 2 }));
       actions.recomputeProposals(true);
     });
   }
   for (const btn of lidThickBtns) {
     btn.addEventListener("click", () => {
-      state.doc.lidThickness = Number(btn.dataset.lidT) || 2.4;
+      dispatchConfig("Change lid thickness", (doc) => ({ ...doc, lidThickness: Number(btn.dataset.lidT) || 2.4 }));
       actions.recomputeProposals(true);
     });
   }
   layoutColBtn.addEventListener("click", () => {
-    state.doc.multiLayout = "col";
+    dispatchConfig("Set column layout", (doc) => ({ ...doc, multiLayout: "col" }));
     actions.recomputeProposals(true);
   });
   layoutRowBtn.addEventListener("click", () => {
-    state.doc.multiLayout = "row";
+    dispatchConfig("Set row layout", (doc) => ({ ...doc, multiLayout: "row" }));
     actions.recomputeProposals(true);
   });
   layoutStackBtn.addEventListener("click", () => {
-    state.doc.multiLayout = "stack";
+    dispatchConfig("Set stacked layout", (doc) => ({ ...doc, multiLayout: "stack" }));
     actions.recomputeProposals(true);
   });
   for (const btn of ventPillBtns) {
     btn.addEventListener("click", () => {
       const next = (btn.dataset.vent as VentilationMode) ?? "none";
-      state.doc.ventilation = next;
+      dispatchConfig("Change ventilation", (doc) => ({ ...doc, ventilation: next }));
       state.model.ventilation = next;
       syncBoxInputs();
       renderBoxElements();
@@ -183,12 +189,12 @@ export function initBoxConfigPanel(): void {
     });
   }
   reinforcedBtn.addEventListener("click", () => {
-    state.doc.reinforced = !state.doc.reinforced;
+    dispatchConfig("Toggle reinforcement", (doc) => ({ ...doc, reinforced: !doc.reinforced }));
     actions.recomputeProposals(true);
   });
   mountingTabsBtn.addEventListener("click", () => {
     const next = !state.doc.mountingTabs;
-    state.doc.mountingTabs = next;
+    dispatchConfig("Toggle mounting tabs", (doc) => ({ ...doc, mountingTabs: next }));
     state.model.mountingTabs = next;
     syncBoxInputs();
     renderBoxElements();
@@ -196,21 +202,24 @@ export function initBoxConfigPanel(): void {
   });
   keyholeMountsBtn.addEventListener("click", () => {
     const next = !state.doc.keyholeMounts;
-    state.doc.keyholeMounts = next;
+    dispatchConfig("Toggle keyhole mounts", (doc) => ({ ...doc, keyholeMounts: next }));
     state.model.keyholeMounts = next || undefined;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
   });
   gasketGrooveBtn.addEventListener("click", () => {
-    state.doc.gasketGroove = !state.doc.gasketGroove;
-    if (state.doc.gasketGroove && state.doc.wallThickness < 3) state.doc.wallThickness = 3;
+    dispatchConfig("Toggle gasket groove", (doc) => {
+      const gasketGroove = !doc.gasketGroove;
+      return { ...doc, gasketGroove, wallThickness: gasketGroove && doc.wallThickness < 3 ? 3 : doc.wallThickness };
+    });
     actions.recomputeProposals(true);
   });
   boxWidthInput.addEventListener("change", () => {
     const v = Number(boxWidthInput.value);
     if (Number.isFinite(v) && v >= 20) {
-      state.doc.customWidth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
+      const customWidth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
+      dispatchConfig("Change enclosure width", (doc) => ({ ...doc, customWidth }));
       actions.recomputeProposals(true);
     } else {
       syncBoxInputs();
@@ -219,7 +228,8 @@ export function initBoxConfigPanel(): void {
   boxDepthInput.addEventListener("change", () => {
     const v = Number(boxDepthInput.value);
     if (Number.isFinite(v) && v >= 20) {
-      state.doc.customDepth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
+      const customDepth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
+      dispatchConfig("Change enclosure depth", (doc) => ({ ...doc, customDepth }));
       actions.recomputeProposals(true);
     } else {
       syncBoxInputs();
@@ -228,29 +238,30 @@ export function initBoxConfigPanel(): void {
   boxHeightInput.addEventListener("change", () => {
     const v = Number(boxHeightInput.value);
     if (Number.isFinite(v) && v >= 12) {
-      state.doc.customHeight = Math.min(250, Math.max(12, Math.round(v * 10) / 10));
+      const customHeight = Math.min(250, Math.max(12, Math.round(v * 10) / 10));
+      dispatchConfig("Change enclosure height", (doc) => ({ ...doc, customHeight }));
       actions.recomputeProposals(true);
     } else {
       syncBoxInputs();
     }
   });
   resetBoxHeightBtn.addEventListener("click", () => {
-    state.doc.customHeight = undefined;
+    dispatchConfig("Reset enclosure height", (doc) => ({ ...doc, customHeight: undefined }));
     actions.recomputeProposals(true);
   });
   for (const btn of cornerStyleBtns) {
     btn.addEventListener("click", () => {
       const next = btn.dataset.corner as CornerStyle;
       if (!next || next === state.doc.cornerStyle) return;
-      state.doc.cornerStyle = next;
-      state.doc.cornerSize = undefined;
+      dispatchConfig("Change corner style", (doc) => ({ ...doc, cornerStyle: next, cornerSize: undefined }));
       actions.recomputeProposals(true);
     });
   }
   cornerSizeInput.addEventListener("change", () => {
     const v = Number(cornerSizeInput.value);
     if (Number.isFinite(v) && v >= 1) {
-      state.doc.cornerSize = Math.min(20, Math.max(1, Math.round(v * 10) / 10));
+      const cornerSize = Math.min(20, Math.max(1, Math.round(v * 10) / 10));
+      dispatchConfig("Change corner size", (doc) => ({ ...doc, cornerSize }));
       actions.recomputeProposals(true);
     }
   });
