@@ -59,8 +59,11 @@ describe("UI boot smoke test", () => {
     expect(byId.get("app-version")!.textContent).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(byId.get("github-link")!.attributes.get("href")).toBe("https://github.com/dmachard/casesmith");
     expect(byId.has("github-icon")).toBe(true);
+    expect(byId.get("brand-icon")!.attributes.get("src")).toBe("/favicon.svg?v=3");
     expect(byId.has("brand-tagline")).toBe(true);
     expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain("Design your own 3D-printable enclosures.");
+    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
+    expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);

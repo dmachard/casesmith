@@ -19,7 +19,7 @@ export interface ThreeViewport {
 export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => void): ThreeViewport {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 1, 1500);
-  camera.position.set(115, -105, 92);
+  camera.position.set(178, -163, 143);
   // CAD Z-up convention so X/Y match the 2D PCB plane and Z is extrusion height
   camera.up.set(0, 0, 1);
 
