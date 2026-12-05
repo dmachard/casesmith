@@ -1,32 +1,18 @@
-import type { WallSide } from "./enclosure";
 import { CadError } from "./errors";
+import {
+  inferConnectorPort,
+  placePortOnBoardEdge,
+  type ConnectorPortHint,
+  type PcbImportGeometry,
+  type PcbHole,
+  type PcbPort,
+} from "./pcbImport";
 
 const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
 
-export interface EasyEdaHole {
-  x: number;
-  y: number;
-  diameter: number;
-}
-
-export interface EasyEdaUsbPort {
-  wall: WallSide;
-  pos: number;
-  label: string;
-  width: number;
-  height: number;
-  centerAbovePcb: number;
-  shape: "rect" | "slot";
-}
-
-export interface EasyEdaPcb {
-  width: number;
-  depth: number;
-  originMinX: number;
-  originMaxY: number;
-  holes: EasyEdaHole[];
-  usbPorts: EasyEdaUsbPort[];
-}
+export type EasyEdaHole = PcbHole;
+export type EasyEdaUsbPort = PcbPort;
+export type EasyEdaPcb = PcbImportGeometry;
 
 function round1(v: number): number {
   return Math.round(v * 10) / 10;
@@ -71,16 +57,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
 
   const outlinePts: [number, number][] = [];
   const rawHoles: { x: number; y: number; dMm: number }[] = [];
-  const rawPorts: {
-    x: number;
-    y: number;
-    label: string;
-    w: number;
-    h: number;
-    centerAbovePcb: number;
-    shape: "rect" | "slot";
-    maxEdgeDist: number;
-  }[] = [];
+  const rawPorts: { x: number; y: number; hint: ConnectorPortHint }[] = [];
 
   for (const entry of shapes) {
     const parts = entry.split("~");
@@ -127,70 +104,8 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     } else if (kind === "LIB" || kind === "FOOTPRINT") {
       const x = Number(parts[1]);
       const y = Number(parts[2]);
-      const upper = entry.toUpperCase();
-      if (!Number.isNaN(x) && !Number.isNaN(y)) {
-        // Dimensions including cable overmold clearance + exact center height above the PCB
-        if (upper.includes("TYPE-C") || upper.includes("TYPEC") || upper.includes("USB-C") || upper.includes("USBC")) {
-          rawPorts.push({ x, y, label: "USB-C", w: 11.5, h: 5.2, centerAbovePcb: 1.6, shape: "slot", maxEdgeDist: 9 });
-        } else if (upper.includes("MICRO") && upper.includes("USB")) {
-          rawPorts.push({
-            x,
-            y,
-            label: "Micro-USB",
-            w: 10.0,
-            h: 5.0,
-            centerAbovePcb: 1.5,
-            shape: "slot",
-            maxEdgeDist: 9,
-          });
-        } else if (upper.includes("MINI") && upper.includes("USB")) {
-          rawPorts.push({
-            x,
-            y,
-            label: "Mini-USB",
-            w: 10.5,
-            h: 5.8,
-            centerAbovePcb: 2.0,
-            shape: "slot",
-            maxEdgeDist: 9,
-          });
-        } else if (upper.includes("USB")) {
-          rawPorts.push({ x, y, label: "USB-A", w: 15.0, h: 7.5, centerAbovePcb: 3.5, shape: "rect", maxEdgeDist: 9 });
-        } else if (upper.includes("S2B-PH") || upper.includes("JST") || upper.includes("CONN")) {
-          rawPorts.push({
-            x,
-            y,
-            label: "JST / Conn",
-            w: 9.0,
-            h: 6.0,
-            centerAbovePcb: 2.8,
-            shape: "rect",
-            maxEdgeDist: 9,
-          });
-        } else if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {
-          rawPorts.push({
-            x,
-            y,
-            label: "Power / Terminal",
-            w: 10.0,
-            h: 8.0,
-            centerAbovePcb: 4.0,
-            shape: "rect",
-            maxEdgeDist: 9,
-          });
-        } else if (upper.includes("SW-") || upper.includes("SWITCH") || upper.includes("SLIDE")) {
-          rawPorts.push({
-            x,
-            y,
-            label: "Switch",
-            w: 9.0,
-            h: 5.0,
-            centerAbovePcb: 2.5,
-            shape: "rect",
-            maxEdgeDist: 4,
-          });
-        }
-      }
+      const hint = inferConnectorPort(entry);
+      if (!Number.isNaN(x) && !Number.isNaN(y) && hint) rawPorts.push({ x, y, hint });
     }
   }
 
@@ -231,7 +146,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   }
 
   // Convert holes to local CAD coordinates (bottom-left PCB origin, Y pointing up)
-  const holes: EasyEdaHole[] = rawHoles
+  const holes: PcbHole[] = rawHoles
     .filter((h) => h.dMm >= 1.5 && h.dMm <= 12)
     .map((h) => ({
       x: round1((h.x - minX) * EASY_TO_MM),
@@ -241,28 +156,12 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     .filter((h) => h.x >= 0 && h.x <= width && h.y >= 0 && h.y <= depth);
 
   // Detect only connectors genuinely near the PCB edge (<= 6 mm from edge)
-  const usbPorts: EasyEdaUsbPort[] = [];
+  const usbPorts: PcbPort[] = [];
   for (const u of rawPorts) {
     const ux = (u.x - minX) * EASY_TO_MM;
     const uy = (maxY - u.y) * EASY_TO_MM;
-    const candidates: { wall: WallSide; dist: number; pos: number }[] = [
-      { wall: "left", dist: Math.abs(ux), pos: round1(uy) },
-      { wall: "right", dist: Math.abs(width - ux), pos: round1(uy) },
-      { wall: "front", dist: Math.abs(uy), pos: round1(ux) },
-      { wall: "back", dist: Math.abs(depth - uy), pos: round1(ux) },
-    ];
-    candidates.sort((a, b) => a.dist - b.dist);
-    if (candidates[0].dist <= u.maxEdgeDist) {
-      usbPorts.push({
-        wall: candidates[0].wall,
-        pos: candidates[0].pos,
-        label: u.label,
-        width: u.w,
-        height: u.h,
-        centerAbovePcb: u.centerAbovePcb,
-        shape: u.shape,
-      });
-    }
+    const port = placePortOnBoardEdge(ux, uy, width, depth, u.hint);
+    if (port) usbPorts.push(port);
   }
 
   return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts };

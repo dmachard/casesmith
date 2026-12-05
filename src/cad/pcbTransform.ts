@@ -1,5 +1,5 @@
-import type { EasyEdaHole, EasyEdaUsbPort } from "./easyeda";
 import type { EnclosureModel, LidClosure, WallSide } from "./enclosure";
+import type { PcbHole, PcbPort } from "./pcbImport";
 
 export interface PcbSpec {
   id: string;
@@ -12,8 +12,8 @@ export interface PcbSpec {
   rotationDeg?: number;
   /** Board flipped component-side down (horizontal mirror) */
   flippedFace?: boolean;
-  holes?: EasyEdaHole[];
-  ports?: EasyEdaUsbPort[];
+  holes?: PcbHole[];
+  ports?: PcbPort[];
   /** Cropped photo (data URL) mapped onto the top 3D face (breakout photo import) */
   photoDataUrl?: string;
   /** Freeform absolute position (mm) chosen by the user in 3D */

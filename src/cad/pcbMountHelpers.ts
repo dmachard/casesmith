@@ -40,7 +40,7 @@ function buildStandoffs(placements: PcbPlacement[], pcbs: PcbSpec[], standoffH: 
     const plZ = pl.z ?? floor + standoffH;
     const hPost = Math.max(2, Math.round((plZ - floor) * 10) / 10);
     const spec = byId.get(pl.pcbId);
-    // If the PCB comes from EasyEDA with real holes, place standoffs directly beneath them (unless they would pass through a lower PCB)
+    // When imported PCB holes are available, place standoffs beneath them unless they would pass through a lower PCB.
     if (spec?.holes && spec.holes.length > 0) {
       for (const h of spec.holes) {
         const hx = Math.round((pl.x + h.x) * 10) / 10;

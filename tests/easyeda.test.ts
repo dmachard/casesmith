@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { readFileSync } from "node:fs";
 import Module from "manifold-3d";
 import { buildEnclosure, setManifold } from "../src/cad/enclosure";
 import { parseEasyEdaJson } from "../src/cad/easyeda";
@@ -151,5 +152,21 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
     expect(() =>
       parseEasyEdaJson({ editorVersion: "6.5.54", docType: "5", schematics: [{ docType: "1", dataStr: {} }] }),
     ).toThrow(/EasyEDA Schematic/i);
+  });
+
+  it("parses the licensed EasyEDA Standard PCB fixtures with useful mechanical data", () => {
+    const fixtures = [
+      { file: "CanoKey-Nano-A.json", minimumHoles: 0 },
+      { file: "CanoKey-NFC-A.json", minimumHoles: 1 },
+      { file: "CanoKey-NFC-C.json", minimumHoles: 1 },
+    ];
+
+    for (const fixture of fixtures) {
+      const url = new URL(`./fixtures/pcb/easyeda-standard/canokey/${fixture.file}`, import.meta.url);
+      const parsed = parseEasyEdaJson(JSON.parse(readFileSync(url, "utf8")));
+      expect(parsed.width).toBeGreaterThan(5);
+      expect(parsed.depth).toBeGreaterThan(5);
+      expect(parsed.holes.length).toBeGreaterThanOrEqual(fixture.minimumHoles);
+    }
   });
 });

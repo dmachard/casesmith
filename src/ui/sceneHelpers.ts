@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip, type ObjBoundsInfo } from "../cad/easyedaObj";
+import type { PcbHole } from "../cad/pcbImport";
 import type { PcbSpec } from "../cad/pcbLayout";
 import { unrotateHolePoint } from "../cad/photoPcb";
 import type { SavedPcb3dSource } from "../cad/project";
+import { layoutStrokeText, measureStrokeText } from "../cad/strokeFont";
 import type { I18nKey } from "./i18n";
 
 /** Common connector and hardware cutout presets (dimensions in mm, including clearance). */
@@ -98,15 +100,14 @@ const photoTextureCache = new Map<string, { texture: THREE.Texture; users: numbe
 const photoTextureMaterials = new WeakMap<THREE.Material, string>();
 const photoTextureLoader = new THREE.TextureLoader();
 
-/** Builds an extruded PCB slab with mounting holes and a UV-mapped top photo plane. */
-export function makePhotoPcbGroup(
-  spec: PcbSpec,
+function makePcbSlabGroup(
+  holes: readonly PcbHole[],
   origW: number,
   origD: number,
   rotDeg: number,
   pcbMat: THREE.Material,
   edgeMat: THREE.LineBasicMaterial,
-): THREE.Group {
+): { group: THREE.Group; shape: THREE.Shape; thickness: number } {
   const g = new THREE.Group();
   const pcbThick = 1.6;
 
@@ -117,7 +118,7 @@ export function makePhotoPcbGroup(
   shape.lineTo(0, origD);
   shape.closePath();
 
-  for (const h of spec.holes ?? []) {
+  for (const h of holes) {
     const { x: hx, y: hy } = unrotateHolePoint(h.x, h.y, origW, origD, rotDeg);
     const maxR = Math.min(hx - 0.15, origW - hx - 0.15, hy - 0.15, origD - hy - 0.15);
     const rad = Math.min(h.diameter / 2, maxR);
@@ -133,6 +134,74 @@ export function makePhotoPcbGroup(
   g.add(slab);
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabGeom, 28), edgeMat));
 
+  return { group: g, shape, thickness: pcbThick };
+}
+
+/** Builds an extruded PCB preview with mounting holes. */
+export function makePcbGroup(
+  name: string,
+  holes: readonly PcbHole[],
+  origW: number,
+  origD: number,
+  rotDeg: number,
+  pcbMat: THREE.Material,
+  edgeMat: THREE.LineBasicMaterial,
+): THREE.Group {
+  const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
+  const label = name.replace(/[_-]+/g, " ").trim();
+  if (!label) return group;
+
+  const maxWidth = origW - 4;
+  const maxHeight = origD - 4;
+  const baseFontSize = Math.min(2.4, origW * 0.14, origD * 0.14);
+  const lines: string[] = [];
+  let currentLine = "";
+  for (const word of label.split(/\s+/)) {
+    const candidate = currentLine ? `${currentLine} ${word}` : word;
+    if (currentLine && measureStrokeText(candidate, baseFontSize).width > maxWidth) {
+      lines.push(currentLine);
+      currentLine = word;
+    } else {
+      currentLine = candidate;
+    }
+  }
+  if (currentLine) lines.push(currentLine);
+
+  const text = lines.join("\n");
+  const unitSize = measureStrokeText(text, 1);
+  const fontSize = Math.min(baseFontSize, maxWidth / unitSize.width, maxHeight / unitSize.height);
+  if (fontSize < 0.8) return group;
+
+  const layout = layoutStrokeText(text, fontSize);
+  if (layout.segments.length === 0) return group;
+  const positions: number[] = [];
+  for (const [x1, y1, x2, y2] of layout.segments) positions.push(x1, y1, 0, x2, y2, 0);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  const pcbLabel = new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({ color: 0xe8f0e8, toneMapped: false }),
+  );
+  pcbLabel.name = "pcb-name-label";
+  pcbLabel.position.set(origW / 2, origD / 2, thickness + 0.03);
+  group.add(pcbLabel);
+  return group;
+}
+
+/** Builds an extruded PCB slab with mounting holes and a UV-mapped top photo plane. */
+export function makePhotoPcbGroup(
+  spec: PcbSpec,
+  origW: number,
+  origD: number,
+  rotDeg: number,
+  pcbMat: THREE.Material,
+  edgeMat: THREE.LineBasicMaterial,
+): THREE.Group {
+  const {
+    group: g,
+    shape,
+    thickness: pcbThick,
+  } = makePcbSlabGroup(spec.holes ?? [], origW, origD, rotDeg, pcbMat, edgeMat);
   const photoDataUrl = spec.photoDataUrl!;
   let cachedTexture = photoTextureCache.get(photoDataUrl);
   if (!cachedTexture) {
@@ -161,7 +230,7 @@ export function makePhotoPcbGroup(
   return g;
 }
 
-/** Disposes geometries/materials under `root`, skipping cached EasyEDA 3D models (`shared3d`). */
+/** Disposes geometries/materials under `root`, skipping cached PCB 3D models (`shared3d`). */
 export function disposeSceneObject(root: THREE.Object3D): void {
   root.traverse((o) => {
     if (o.userData?.shared3d) return;

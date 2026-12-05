@@ -5,10 +5,14 @@ import { installFakeDom } from "./helpers/fakeDom";
 
 const mocks = vi.hoisted(() => ({
   parseEasyEdaJson: vi.fn(),
+  parseEagleBrd: vi.fn(),
+  parseKicadPcb: vi.fn(),
   parseAndBuildPcb3d: vi.fn(),
 }));
 
 vi.mock("../src/cad/easyeda", () => ({ parseEasyEdaJson: mocks.parseEasyEdaJson }));
+vi.mock("../src/cad/eagle", () => ({ parseEagleBrd: mocks.parseEagleBrd }));
+vi.mock("../src/cad/kicad", () => ({ parseKicadPcb: mocks.parseKicadPcb }));
 vi.mock("../src/cad/photoPcb", () => ({
   buildPcbFromPhoto: vi.fn(),
   imagePointToCropUV: vi.fn(),
@@ -26,6 +30,8 @@ const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
 describe("Inline PCB import panel", () => {
   beforeEach(() => {
     mocks.parseEasyEdaJson.mockReset();
+    mocks.parseEagleBrd.mockReset();
+    mocks.parseKicadPcb.mockReset();
     mocks.parseAndBuildPcb3d.mockReset();
   });
 
@@ -46,29 +52,29 @@ describe("Inline PCB import panel", () => {
     const { initImportModal } = await import("../src/ui/importModal");
     initImportModal({
       hasExistingPcbs: () => true,
-      nextPcbId: () => "eda_7",
+      nextPcbId: (prefix) => `${prefix}_7`,
       onImportComplete: vi.fn(),
     });
     expect(optionsSection.style.display).toBe("none");
 
-    const easyedaCard = importPills.querySelector('[data-import="easyeda"]')!;
+    const pcbCard = importPills.querySelector('[data-import="pcb"]')!;
     const photoCard = importPills.querySelector('[data-import="photo"]')!;
-    expect(easyedaCard).not.toBeNull();
+    expect(pcbCard).not.toBeNull();
     expect(photoCard).not.toBeNull();
 
-    easyedaCard.click();
+    pcbCard.click();
     expect(optionsSection.style.display).toBe("flex");
-    expect(easyedaCard.classList.contains("selected")).toBe(true);
+    expect(pcbCard.classList.contains("selected")).toBe(true);
     expect(photoCard.classList.contains("selected")).toBe(false);
-    expect(getElementById("import-pane-easyeda")!.style.display).toBe("flex");
+    expect(getElementById("import-pane-pcb")!.style.display).toBe("flex");
     expect(getElementById("import-pane-photo")!.style.display).toBe("none");
     expect(getElementById("import-append")!.checked).toBe(true);
 
     photoCard.click();
     expect(optionsSection.style.display).toBe("flex");
     expect(photoCard.classList.contains("selected")).toBe(true);
-    expect(easyedaCard.classList.contains("selected")).toBe(false);
-    expect(getElementById("import-pane-easyeda")!.style.display).toBe("none");
+    expect(pcbCard.classList.contains("selected")).toBe(false);
+    expect(getElementById("import-pane-pcb")!.style.display).toBe("none");
     expect(getElementById("import-pane-photo")!.style.display).toBe("flex");
 
     photoCard.click();
@@ -85,21 +91,21 @@ describe("Inline PCB import panel", () => {
       holes: [],
       usbPorts: [],
       originMinX: 0,
-      maxY: 0,
+      originMaxY: 0,
     });
     const onImportComplete = vi.fn();
     const { initImportModal } = await import("../src/ui/importModal");
     initImportModal({
       hasExistingPcbs: () => true,
-      nextPcbId: () => "eda_7",
+      nextPcbId: (prefix) => `${prefix}_7`,
       onImportComplete,
     });
 
-    const easyedaCard = getElementById("import-pills")!.querySelector('[data-import="easyeda"]')!;
-    easyedaCard.click();
+    const pcbCard = getElementById("import-pills")!.querySelector('[data-import="pcb"]')!;
+    pcbCard.click();
     expect(getElementById("import-append")!.checked).toBe(true);
 
-    const input = getElementById("easyeda-input")!;
+    const input = getElementById("pcb-input")!;
     input.files = [{ name: "board.json", text: async () => "{" }];
     await input.dispatch("change");
     await getElementById("run-import")!.dispatch("click");
@@ -125,10 +131,96 @@ describe("Inline PCB import panel", () => {
         holes: [],
         ports: [],
       },
-      statusText: "import.statusEda",
+      statusText: "import.statusPcb",
     });
     expect(getElementById("import-error")!.style.display).toBe("none");
     expect(getElementById("import-options-section")!.style.display).toBe("none");
-    expect(easyedaCard.classList.contains("selected")).toBe(false);
+    expect(pcbCard.classList.contains("selected")).toBe(false);
+  });
+
+  it("imports an EAGLE board through the inline PCB flow", async () => {
+    const { getElementById } = installFakeDom({ html: indexHtml });
+    mocks.parseEagleBrd.mockReturnValue({
+      width: 30.5,
+      depth: 19.1,
+      holes: [{ x: 4, y: 5, diameter: 2.5 }],
+      usbPorts: [{ wall: "back", pos: 15, label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot" }],
+      originMinX: 0,
+      originMaxY: 0,
+    });
+    const onImportComplete = vi.fn();
+    const { initImportModal } = await import("../src/ui/importModal");
+    initImportModal({
+      hasExistingPcbs: () => false,
+      nextPcbId: (prefix) => `${prefix}_7`,
+      onImportComplete,
+    });
+
+    getElementById("import-pills")!.querySelector('[data-import="pcb"]')!.click();
+    const pcbPane = getElementById("tab-pane-circuits")!;
+    expect(getElementById("pcb-input")!.getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
+    pcbPane.dispatchEvent("drop", {
+      dataTransfer: { files: [{ name: "DVI.brd", type: "application/xml", text: async () => "<eagle/>" }] },
+    });
+    await getElementById("run-import")!.dispatch("click");
+
+    expect(mocks.parseEagleBrd).toHaveBeenCalledWith("<eagle/>");
+    expect(onImportComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pcb: expect.objectContaining({
+          id: "eagle_7",
+          name: "DVI",
+          width: 30.5,
+          depth: 19.1,
+          holes: [{ x: 4, y: 5, diameter: 2.5 }],
+          ports: [expect.objectContaining({ label: "HDMI", wall: "back" })],
+        }),
+        statusText: "import.statusPcb",
+      }),
+    );
+  });
+
+  it("imports a KiCad board through the inline PCB flow", async () => {
+    const { getElementById } = installFakeDom({ html: indexHtml });
+    mocks.parseKicadPcb.mockReturnValue({
+      width: 52.1,
+      depth: 46.4,
+      holes: [{ x: 3.8, y: 42.5, diameter: 3.2 }],
+      usbPorts: [],
+      originMinX: 121.285,
+      originMaxY: 136.525,
+    });
+    const onImportComplete = vi.fn();
+    const { initImportModal } = await import("../src/ui/importModal");
+    initImportModal({
+      hasExistingPcbs: () => false,
+      nextPcbId: (prefix) => `${prefix}_7`,
+      onImportComplete,
+    });
+
+    getElementById("import-pills")!.querySelector('[data-import="pcb"]')!.click();
+    const pcbPane = getElementById("tab-pane-circuits")!;
+    expect(getElementById("pcb-input")!.getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
+    pcbPane.dispatchEvent("drop", {
+      dataTransfer: {
+        files: [{ name: "ecc83-pp.kicad_pcb", type: "application/octet-stream", text: async () => "(kicad_pcb)" }],
+      },
+    });
+    await getElementById("run-import")!.dispatch("click");
+
+    expect(mocks.parseKicadPcb).toHaveBeenCalledWith("(kicad_pcb)");
+    expect(onImportComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pcb: expect.objectContaining({
+          id: "kicad_7",
+          name: "ecc83-pp",
+          width: 52.1,
+          depth: 46.4,
+          holes: [{ x: 3.8, y: 42.5, diameter: 3.2 }],
+          ports: [],
+        }),
+        statusText: "import.statusPcb",
+      }),
+    );
   });
 });

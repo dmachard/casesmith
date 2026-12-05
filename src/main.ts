@@ -128,7 +128,7 @@ function applyProposal(prop: EnclosureProposal) {
 function recomputeProposals(autoApply: boolean) {
   renderPcbList();
   renderConfigSelectors();
-  state.hasImportedEasyEda = state.doc.pcbs.length > 0;
+  state.hasImportedPcb = state.doc.pcbs.length > 0;
   if (state.doc.pcbs.length === 0) state.activePlacements = [];
   if (hasActiveEnclosure() && autoApply) {
     applyProposal(buildProposalFromConfig(state.doc));
@@ -230,7 +230,7 @@ initViewportInteractions(viewport, {
   rebuild3D: () => sceneManager?.rebuild3D(),
 });
 
-// --- EasyEDA / Photo Import Modal ---
+// --- PCB / Photo Import ---
 function nextUniquePcbId(prefix: string): string {
   const res = nextUniqueId(
     prefix,
@@ -242,7 +242,7 @@ function nextUniquePcbId(prefix: string): string {
 }
 
 initImportModal({
-  hasExistingPcbs: () => state.hasImportedEasyEda,
+  hasExistingPcbs: () => state.hasImportedPcb,
   nextPcbId: nextUniquePcbId,
   onImportComplete: ({ appendMode, pcb, pcb3d, statusText }) => {
     if (pcb3d) {
@@ -257,7 +257,7 @@ initImportModal({
         autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
       }),
     });
-    state.hasImportedEasyEda = true;
+    state.hasImportedPcb = true;
     state.showPcb = true;
     quickPcbBtn.classList.add("active");
     recomputeProposals(true);
@@ -288,7 +288,7 @@ projectIo = initProjectIo({
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);
-    state.hasImportedEasyEda = state.doc.pcbs.length > 0;
+    state.hasImportedPcb = state.doc.pcbs.length > 0;
 
     clearLoadedPcb3dCache();
     document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((s) => {

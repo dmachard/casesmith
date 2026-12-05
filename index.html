@@ -124,9 +124,9 @@
             <div class="section">
               <h2 data-i18n="circuits.importTitle">Import PCB</h2>
               <div id="import-pills" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px">
-                <button class="pcb-row" data-import="easyeda" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="import.type.easyeda">EasyEDA</div>
-                  <div class="pcb-meta" data-i18n="import.type.easyedaMeta">.json / .zip / .obj</div>
+                <button class="pcb-row" data-import="pcb" type="button" style="text-align: left">
+                  <div class="pcb-name" data-i18n="import.type.pcb">PCB File</div>
+                  <div class="pcb-meta" data-i18n="import.type.pcbMeta">.json / .brd / .zip / .obj</div>
                 </button>
                 <button class="pcb-row" data-import="photo" type="button" style="text-align: left">
                   <div class="pcb-name" data-i18n="import.type.photo">Photo</div>
@@ -138,16 +138,19 @@
             <div id="import-options-section" class="section" style="display: none">
               <h2 data-i18n="circuits.importOptionsTitle">Import Options</h2>
               <div id="import-dropzone" class="pcb-inspector" style="gap: 9px">
-                <div id="import-pane-easyeda" style="display: flex; flex-direction: column; gap: 8px">
-                  <div class="hint" data-i18n="import.easyedaHint">
-                    Select or drag-and-drop your EasyEDA files (both together = best result).
+                <div id="import-pane-pcb" style="display: flex; flex-direction: column; gap: 8px">
+                  <div class="hint" data-i18n="import.pcbHint">
+                    Select EasyEDA Standard JSON, an EAGLE .brd file, or a KiCad .kicad_pcb file. Add an OBJ/ZIP for 3D
+                    component geometry.
                   </div>
 
-                  <div id="slot-json" class="drop-slot">
-                    <div class="slot-title" data-i18n="import.slotJsonTitle">1. EasyEDA PCB (.json)</div>
-                    <div class="slot-sub" data-i18n="import.slotJsonSub">PCB tab → File → Export → EasyEDA…</div>
-                    <div id="slot-json-file" class="slot-file"></div>
-                    <input id="easyeda-input" type="file" accept=".json" style="display: none" />
+                  <div id="slot-pcb" class="drop-slot">
+                    <div class="slot-title" data-i18n="import.slotPcbTitle">
+                      1. PCB file (.json, .brd, or .kicad_pcb)
+                    </div>
+                    <div class="slot-sub" data-i18n="import.slotPcbSub">EasyEDA Standard, EAGLE, or KiCad board</div>
+                    <div id="slot-pcb-file" class="slot-file"></div>
+                    <input id="pcb-input" type="file" accept=".json,.brd,.kicad_pcb" style="display: none" />
                   </div>
 
                   <div id="slot-obj" class="drop-slot">

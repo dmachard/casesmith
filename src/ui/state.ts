@@ -40,7 +40,7 @@ export const state = {
   customHoleSeq: 0,
   loadedPcb3dMap: new Map<string, { group: THREE.Group; info: ObjBoundsInfo; alignedToJson: boolean }>(),
   loadedPcb3dSources: new Map<string, SavedPcb3dSource>(),
-  hasImportedEasyEda: false,
+  hasImportedPcb: false,
 
   // --- Derived model (applied proposal) ---
   activePlacements: [] as PcbPlacement[],

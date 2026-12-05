@@ -1,8 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { disposePcb3dModel, disposeSceneObject, makePhotoPcbGroup } from "../src/ui/sceneHelpers";
+import { disposePcb3dModel, disposeSceneObject, makePcbGroup, makePhotoPcbGroup } from "../src/ui/sceneHelpers";
 
 describe("3D PCB model disposal", () => {
+  it("cuts imported mounting holes into the fallback PCB preview", () => {
+    const board = makePcbGroup(
+      "AHT20",
+      [{ x: 5, y: 5, diameter: 4 }],
+      20,
+      20,
+      0,
+      new THREE.MeshStandardMaterial(),
+      new THREE.LineBasicMaterial(),
+    );
+    board.updateMatrixWorld(true);
+    const mesh = board.children.find((child): child is THREE.Mesh => child instanceof THREE.Mesh);
+    if (!mesh) throw new Error("PCB preview did not create its board mesh.");
+    expect(board.children.find((child) => child.name === "pcb-name-label")).toBeDefined();
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.set(new THREE.Vector3(5, 5, 3), new THREE.Vector3(0, 0, -1));
+    expect(raycaster.intersectObject(mesh)).toHaveLength(0);
+
+    raycaster.set(new THREE.Vector3(10, 10, 3), new THREE.Vector3(0, 0, -1));
+    expect(raycaster.intersectObject(mesh).length).toBeGreaterThan(0);
+    disposeSceneObject(board);
+  });
+
   it("disposes shared cached geometry and materials once without disposing them during scene cleanup", () => {
     const root = new THREE.Group();
     const geometry = new THREE.BufferGeometry();

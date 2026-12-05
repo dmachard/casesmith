@@ -1,11 +1,11 @@
 # Casesmith — Parametric 3D Enclosures (Freeform & PCB)
 
-100% browser-based web application (Manifold 3D WASM + Three.js) to design and export support-free 3D-printable **STL** enclosures — starting from a **freeform box** or an **EasyEDA / photo PCB**.
+100% browser-based web application (Manifold 3D WASM + Three.js) to design and export support-free 3D-printable **STL** enclosures — starting from a **freeform box** or an **EasyEDA, EAGLE, KiCad, or photo PCB**.
 
 ## Features
 
 - **Freeform enclosure (`W × D × H`)**: directly create an enclosure with custom dimensions without importing a PCB.
-- **EasyEDA (`.json` + 3D `.zip`/`.obj`) & breakout photo import**: extracts board outline, mounting holes (aligned standoffs), and board-edge connectors, with multi-PCB layout support.
+- **PCB import (EasyEDA Standard `.json`, EAGLE `.brd`, KiCad `.kicad_pcb`) & breakout photo import**: extracts board dimensions, mounting holes (aligned standoffs), and recognized board-edge connectors; optional 3D `.zip`/`.obj` models and multi-PCB layout are supported.
 - **Forms & closures**:
   - Forms: `Rectangular`, `Round`, `Sloped console (20°)`, `35 mm DIN rail`, `Tower`.
   - Closures: `Snap-fit`, `Sliding`, `Screws M2/M3/M4 (2/4/6)`, `2-part clamshell`, `Open (no lid)`.

@@ -1,5 +1,5 @@
-import type { EasyEdaHole } from "./easyeda";
 import { CadError } from "./errors";
+import type { PcbHole } from "./pcbImport";
 import type { PcbSpec } from "./pcbLayout";
 
 export interface PhotoCrop {
@@ -68,7 +68,7 @@ export function buildPcbFromPhoto(opts: PhotoPcbOptions): PcbSpec {
     throw new CadError("ERR_PHOTO_DIMS", "Invalid dimensions (minimum 5 × 5 × 1.6 mm).");
   }
   const r1 = (n: number) => Math.round(n * 10) / 10;
-  const holes: EasyEdaHole[] = opts.holes
+  const holes: PcbHole[] = opts.holes
     .filter((h) => h.u >= 0 && h.u <= 1 && h.v >= 0 && h.v <= 1)
     .map((h) => ({
       x: r1(h.u * width),

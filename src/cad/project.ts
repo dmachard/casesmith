@@ -1,6 +1,6 @@
-import type { EasyEdaHole, EasyEdaUsbPort } from "./easyeda";
 import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "./enclosure";
 import { CadError, type CadErrorCode } from "./errors";
+import type { PcbHole, PcbPort } from "./pcbImport";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -292,7 +292,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   }
   if (raw.holes !== undefined) {
     if (!Array.isArray(raw.holes)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
-    spec.holes = raw.holes.map((h): EasyEdaHole => {
+    spec.holes = raw.holes.map((h): PcbHole => {
       if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
         throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting hole in project file.");
       }
@@ -301,7 +301,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   }
   if (raw.ports !== undefined) {
     if (!Array.isArray(raw.ports)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB ports in project file.");
-    spec.ports = raw.ports.map((p): EasyEdaUsbPort => {
+    spec.ports = raw.ports.map((p): PcbPort => {
       if (
         !isRecord(p) ||
         !isWallSide(p.wall) ||

@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .github/context-mode/
+tests/fixtures/pcb/eagle/
+tests/fixtures/pcb/easyeda-standard/
+tests/fixtures/pcb/kicad/

@@ -1,5 +1,7 @@
 import type * as THREE from "three";
 import { parseEasyEdaJson } from "../cad/easyeda";
+import { parseEagleBrd } from "../cad/eagle";
+import { parseKicadPcb } from "../cad/kicad";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
 import type { PcbSpec } from "../cad/pcbLayout";
 import {
@@ -32,24 +34,24 @@ export interface ImportModalCallbacks {
   }) => void;
 }
 
-type ImportType = "easyeda" | "photo";
+type ImportType = "pcb" | "photo";
 
 /**
  * Wires the inline PCB Import panel inside the PCB sidebar tab supporting two workflows:
- * 1. EasyEDA JSON + optional 3D OBJ/ZIP model (drag-and-drop or file picker)
+ * 1. EasyEDA Standard JSON, Eagle board, or KiCad PCB + optional 3D OBJ/ZIP model
  * 2. Calibrated breakout photo with interactive crop rectangle and mounting-hole clicks
  */
 export function initImportModal(cb: ImportModalCallbacks): { collapse: () => void } {
   const tabPaneCircuits = document.getElementById("tab-pane-circuits")!;
   const importOptionsSection = document.getElementById("import-options-section")!;
   const importPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#import-pills [data-import]"));
-  const importPaneEasyEda = document.getElementById("import-pane-easyeda")!;
+  const importPanePcb = document.getElementById("import-pane-pcb")!;
   const importPanePhoto = document.getElementById("import-pane-photo")!;
-  const slotJson = document.getElementById("slot-json")!;
+  const slotPcb = document.getElementById("slot-pcb")!;
   const slotObj = document.getElementById("slot-obj")!;
-  const slotJsonFileEl = document.getElementById("slot-json-file")!;
+  const slotPcbFileEl = document.getElementById("slot-pcb-file")!;
   const slotObjFileEl = document.getElementById("slot-obj-file")!;
-  const easyedaInput = document.getElementById("easyeda-input") as HTMLInputElement;
+  const pcbInput = document.getElementById("pcb-input") as HTMLInputElement;
   const objInput = document.getElementById("obj-input") as HTMLInputElement;
   const slotPhoto = document.getElementById("slot-photo")!;
   const slotPhotoFileEl = document.getElementById("slot-photo-file")!;
@@ -69,7 +71,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const importErrorEl = document.getElementById("import-error")!;
 
   let importTab: ImportType | null = null;
-  let pendingJsonFile: File | null = null;
+  let pendingPcbFile: File | null = null;
   let pendingObjFile: File | null = null;
   let photoImg: HTMLImageElement | null = null;
   let photoFileName = "";
@@ -79,8 +81,8 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   let photoCropDragStart: { u: number; v: number } | null = null;
 
   const refreshImportModal = () => {
-    slotJson.classList.toggle("loaded", Boolean(pendingJsonFile));
-    slotJsonFileEl.textContent = pendingJsonFile ? `✓ ${pendingJsonFile.name}` : "";
+    slotPcb.classList.toggle("loaded", Boolean(pendingPcbFile));
+    slotPcbFileEl.textContent = pendingPcbFile ? `✓ ${pendingPcbFile.name}` : "";
     slotObj.classList.toggle("loaded", Boolean(pendingObjFile));
     slotObjFileEl.textContent = pendingObjFile ? `✓ ${pendingObjFile.name}` : "";
     slotPhoto.classList.toggle("loaded", Boolean(photoImg));
@@ -88,7 +90,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       ? t("import.photoLoaded", { name: photoFileName, count: photoHoles.length })
       : "";
     runImportBtn.disabled =
-      importTab === null ? true : importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
+      importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoImg;
     importErrorEl.style.display = "none";
   };
 
@@ -102,7 +104,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     }
     if (wasClosed) importAppendInput.checked = cb.hasExistingPcbs();
     importOptionsSection.style.display = "flex";
-    importPaneEasyEda.style.display = tab === "easyeda" ? "flex" : "none";
+    importPanePcb.style.display = tab === "pcb" ? "flex" : "none";
     importPanePhoto.style.display = tab === "photo" ? "flex" : "none";
     refreshImportModal();
   };
@@ -232,7 +234,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   };
 
   const resetAndCollapse = () => {
-    pendingJsonFile = null;
+    pendingPcbFile = null;
     pendingObjFile = null;
     photoImg = null;
     photoFileName = "";
@@ -241,19 +243,19 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     photoNameInput.value = "Breakout";
     photoCanvas.getContext("2d")?.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
     photoEditorEl.style.display = "none";
-    easyedaInput.value = "";
+    pcbInput.value = "";
     objInput.value = "";
     photoInput.value = "";
     refreshImportModal();
     setImportTab(null);
   };
 
-  slotJson.addEventListener("click", () => easyedaInput.click());
+  slotPcb.addEventListener("click", () => pcbInput.click());
   slotObj.addEventListener("click", () => objInput.click());
   slotPhoto.addEventListener("click", () => photoInput.click());
   for (const btn of importPillBtns) {
     btn.addEventListener("click", () => {
-      const target: ImportType = btn.dataset.import === "photo" ? "photo" : "easyeda";
+      const target: ImportType = btn.dataset.import === "photo" ? "photo" : "pcb";
       setImportTab(importTab === target ? null : target);
     });
   }
@@ -340,9 +342,9 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     }
   });
 
-  easyedaInput.addEventListener("change", () => {
-    if (easyedaInput.files?.[0]) {
-      pendingJsonFile = easyedaInput.files[0];
+  pcbInput.addEventListener("change", () => {
+    if (pcbInput.files?.[0]) {
+      pendingPcbFile = pcbInput.files[0];
       refreshImportModal();
     }
   });
@@ -356,22 +358,22 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   tabPaneCircuits.addEventListener("dragover", (e) => e.preventDefault());
   tabPaneCircuits.addEventListener("drop", (e) => {
     e.preventDefault();
-    let sawEasyEda = false;
+    let sawPcbFile = false;
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {
       const lower = file.name.toLowerCase();
       if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(lower)) {
         loadPhotoFile(file);
         return;
       }
-      if (lower.endsWith(".json")) {
-        pendingJsonFile = file;
-        sawEasyEda = true;
+      if (lower.endsWith(".json") || lower.endsWith(".brd") || lower.endsWith(".kicad_pcb")) {
+        pendingPcbFile = file;
+        sawPcbFile = true;
       } else if (lower.endsWith(".zip") || lower.endsWith(".obj")) {
         pendingObjFile = file;
-        sawEasyEda = true;
+        sawPcbFile = true;
       }
     }
-    if (sawEasyEda) setImportTab("easyeda");
+    if (sawPcbFile) setImportTab("pcb");
     else refreshImportModal();
   });
 
@@ -410,34 +412,44 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
         return;
       }
 
-      const parsedJson = pendingJsonFile ? parseEasyEdaJson(JSON.parse(await pendingJsonFile.text()) as unknown) : null;
+      const isEagleBoard = pendingPcbFile?.name.toLowerCase().endsWith(".brd") ?? false;
+      const isKicadBoard = pendingPcbFile?.name.toLowerCase().endsWith(".kicad_pcb") ?? false;
+      const parsedPcb = pendingPcbFile
+        ? isEagleBoard
+          ? parseEagleBrd(await pendingPcbFile.text())
+          : isKicadBoard
+            ? parseKicadPcb(await pendingPcbFile.text())
+            : parseEasyEdaJson(JSON.parse(await pendingPcbFile.text()) as unknown)
+        : null;
 
       let pcb3d: ImportedPcb3d | null = null;
       if (pendingObjFile) {
         pcb3d = await parseAndBuildPcb3d(
           pendingObjFile,
-          parsedJson ? { minX: parsedJson.originMinX, maxY: parsedJson.originMaxY } : undefined,
+          parsedPcb && !isEagleBoard && !isKicadBoard
+            ? { minX: parsedPcb.originMinX, maxY: parsedPcb.originMaxY }
+            : undefined,
         );
       }
 
-      const newId = cb.nextPcbId("eda");
-      if (parsedJson && pendingJsonFile) {
-        const name = pendingJsonFile.name.replace(/\.json$/i, "");
+      const newId = cb.nextPcbId(isEagleBoard ? "eagle" : isKicadBoard ? "kicad" : "eda");
+      if (parsedPcb && pendingPcbFile) {
+        const name = pendingPcbFile.name.replace(/\.(json|brd|kicad_pcb)$/i, "");
         const pcbH = pcb3d ? Math.ceil(pcb3d.info.heightMm) : 18;
         cb.onImportComplete({
           appendMode,
           pcb: {
             id: newId,
             name,
-            width: parsedJson.width,
-            depth: parsedJson.depth,
+            width: parsedPcb.width,
+            depth: parsedPcb.depth,
             height: pcbH,
             holeInset: 0,
-            holes: parsedJson.holes,
-            ports: parsedJson.usbPorts,
+            holes: parsedPcb.holes,
+            ports: parsedPcb.usbPorts,
           },
           pcb3d,
-          statusText: t("import.statusEda", { posts: parsedJson.holes.length, ports: parsedJson.usbPorts.length }),
+          statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: parsedPcb.usbPorts.length }),
         });
       } else if (pcb3d) {
         cb.onImportComplete({
@@ -465,7 +477,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     } finally {
       runImportBtn.textContent = t("import.run");
       runImportBtn.disabled =
-        importTab === null ? true : importTab === "easyeda" ? !pendingJsonFile && !pendingObjFile : !photoImg;
+        importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoImg;
     }
   });
 
