@@ -33,6 +33,7 @@ class FakeElement {
   classList = new FakeClassList();
   style: Record<string, string> = {};
   dataset: Record<string, string> = {};
+  attributes = new Map<string, string>();
   textContent = "";
   innerHTML = "";
   value = "";
@@ -55,6 +56,7 @@ class FakeElement {
   }
   removeChild(child: FakeElement) {
     this.children = this.children.filter((c) => c !== child);
+    child.parentElement = null;
     return child;
   }
   remove() {
@@ -112,28 +114,95 @@ class FakeElement {
       measureText: () => ({ width: 10 }),
     };
   }
-  querySelector() {
-    return null;
+  querySelector(selector: string) {
+    return this.querySelectorAll(selector)[0] ?? null;
   }
-  querySelectorAll() {
-    return [];
+  querySelectorAll(selector: string) {
+    return findMatches(collectDescendants(this), selector);
   }
+}
+
+function collectDescendants(element: FakeElement): FakeElement[] {
+  return element.children.flatMap((child) => [child, ...collectDescendants(child)]);
+}
+
+function matchesSimpleSelector(element: FakeElement, selector: string): boolean {
+  if (selector === "*") return true;
+  const tagMatch = selector.match(/^[a-zA-Z][a-zA-Z0-9-]*/);
+  if (tagMatch && element.tagName !== tagMatch[0].toUpperCase()) return false;
+  for (const [, id] of selector.matchAll(/#([a-zA-Z0-9_-]+)/g)) {
+    if (element.id !== id) return false;
+  }
+  for (const [, className] of selector.matchAll(/\.([a-zA-Z0-9_-]+)/g)) {
+    if (!element.classList.contains(className)) return false;
+  }
+  for (const [, name, expected] of selector.matchAll(/\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]/g)) {
+    const actual = name.startsWith("data-")
+      ? element.dataset[name.slice(5).replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase())]
+      : element.attributes.get(name);
+    if (actual === undefined || (expected !== undefined && actual !== expected)) return false;
+  }
+  return Boolean(tagMatch || /[#.[\]]/.test(selector));
+}
+
+function matchesSelector(element: FakeElement, selector: string): boolean {
+  const parts = selector.trim().split(/\s+/);
+  if (!matchesSimpleSelector(element, parts[parts.length - 1])) return false;
+  let ancestor = element.parentElement;
+  for (let i = parts.length - 2; i >= 0; i--) {
+    while (ancestor && !matchesSimpleSelector(ancestor, parts[i])) ancestor = ancestor.parentElement;
+    if (!ancestor) return false;
+    ancestor = ancestor.parentElement;
+  }
+  return true;
+}
+
+function findMatches(elements: FakeElement[], selector: string): FakeElement[] {
+  const selectors = selector.split(",").map((s) => s.trim());
+  return elements.filter((element) => selectors.some((part) => matchesSelector(element, part)));
 }
 
 function installFakeDomFromIndexHtml() {
   const html = fs.readFileSync(path.resolve("index.html"), "utf8");
   const byId = new Map<string, FakeElement>();
 
-  // Index all elements with id="..." in index.html
-  const tagRe = /<([a-zA-Z0-9-]+)([^>]*)>/g;
+  // Parse the static tag tree needed by the ID and descendant selectors in the UI.
+  const tagRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>/g;
   const allTags: { tag: string; attrs: string; el: FakeElement }[] = [];
+  const tagStack: FakeElement[] = [];
+  const voidTags = new Set([
+    "AREA",
+    "BASE",
+    "BR",
+    "COL",
+    "EMBED",
+    "HR",
+    "IMG",
+    "INPUT",
+    "LINK",
+    "META",
+    "PARAM",
+    "SOURCE",
+    "TRACK",
+    "WBR",
+  ]);
   for (const m of html.matchAll(tagRe)) {
+    const rawTag = m[0];
     const [, tag, attrs] = m;
+    if (rawTag.startsWith("</")) {
+      const closeIdx = tagStack.map((el) => el.tagName).lastIndexOf(tag.toUpperCase());
+      if (closeIdx >= 0) tagStack.length = closeIdx;
+      continue;
+    }
     const el = new FakeElement(tag);
+    tagStack[tagStack.length - 1]?.appendChild(el);
     const idMatch = attrs.match(/\bid="([^"]+)"/);
     if (idMatch) {
       el.id = idMatch[1];
       byId.set(el.id, el);
+    }
+    for (const [, name, value = ""] of attrs.matchAll(/\b([a-zA-Z_:][a-zA-Z0-9_:.-]*)(?:="([^"]*)")?/g)) {
+      el.attributes.set(name, value);
     }
     const clsMatch = attrs.match(/\bclass="([^"]+)"/);
     if (clsMatch) {
@@ -147,9 +216,10 @@ function installFakeDomFromIndexHtml() {
       el.dataset[camel] = dm[2];
     }
     allTags.push({ tag, attrs, el });
+    if (!voidTags.has(el.tagName) && !rawTag.endsWith("/>")) tagStack.push(el);
   }
 
-  const body = new FakeElement("body");
+  const body = allTags.find(({ tag }) => tag.toUpperCase() === "BODY")?.el ?? new FakeElement("body");
   const winListeners = new Map<string, ((e: unknown) => void)[]>();
   const animationFrames = new Map<number, FrameRequestCallback>();
   let nextAnimationFrameId = 1;
@@ -164,23 +234,10 @@ function installFakeDomFromIndexHtml() {
       return new FakeElement(tag);
     },
     querySelectorAll(selector: string) {
-      // Resolve selectors used in dom.ts / threeViewport.ts / main.ts
-      const parts = selector.split(",").map((s) => s.trim());
-      const out: FakeElement[] = [];
-      for (const part of parts) {
-        const attrMatch = part.match(/\[data-([a-z0-9-]+)\]/);
-        const clsMatches = [...part.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((x) => x[1]);
-        for (const { el } of allTags) {
-          if (attrMatch) {
-            const camel = attrMatch[1].replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
-            if (!(camel in el.dataset)) continue;
-          }
-          if (clsMatches.length > 0 && !clsMatches.every((c) => el.classList.contains(c))) continue;
-          if (!attrMatch && clsMatches.length === 0) continue;
-          if (!out.includes(el)) out.push(el);
-        }
-      }
-      return out;
+      return findMatches(
+        allTags.map(({ el }) => el),
+        selector,
+      );
     },
     querySelector(selector: string) {
       return this.querySelectorAll(selector)[0] ?? null;
@@ -285,6 +342,25 @@ describe("UI boot smoke test", () => {
 
     await expect(import("../src/main")).resolves.toBeDefined();
     const { projectStore, state } = await import("../src/ui/state");
+    const dom = await import("../src/ui/dom");
+
+    expect(dom.sidebarTabBtns).toHaveLength(4);
+    expect(dom.formPillBtns).toHaveLength(5);
+    expect(dom.lidPillBtns).toHaveLength(5);
+    expect(dom.wallThickBtns).toHaveLength(4);
+    expect(dom.ventPillBtns).toHaveLength(4);
+
+    dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
+    expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);
+
+    dom.formPillBtns.find((btn) => btn.dataset.form === "round")!.click();
+    expect(projectStore.getSnapshot().boxForm).toBe("round");
+    dom.lidPillBtns.find((btn) => btn.dataset.lid === "open")!.click();
+    expect(projectStore.getSnapshot().lidStyle).toBe("open");
+    dom.wallThickBtns.find((btn) => btn.dataset.wall === "3")!.click();
+    expect(projectStore.getSnapshot().wallThickness).toBe(3);
+    dom.ventPillBtns.find((btn) => btn.dataset.vent === "sides")!.click();
+    expect(projectStore.getSnapshot().ventilation).toBe("sides");
 
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
