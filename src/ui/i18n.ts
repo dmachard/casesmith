@@ -4,6 +4,7 @@
  */
 
 import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure";
+import type { EnclosureProposal } from "../cad/pcbTransform";
 import { CadError, type CadErrorCode } from "../cad/errors";
 
 export type Lang = "en" | "fr";
@@ -282,6 +283,34 @@ const en = {
   "elem.ventSlots": "{count} slots",
   "elem.lidScrew": "Lid screw #{index}",
   "elem.slideLockScrew": "Locking screw",
+  "proposal.snap.title": "Snap-fit",
+  "proposal.snap.description": "Compact, no screws, flush ports",
+  "proposal.slide.title": "Sliding (rail)",
+  "proposal.slide.description": "Rail-mounted lid, no screws, flush ports",
+  "proposal.screws.title": "{count} {size} screws",
+  "proposal.screws.description": "{size} auto-positioned posts, flush ports",
+  "proposal.clamshell.title": "2-part shell",
+  "proposal.clamshell.description": "Opens into two shells for full access",
+  "proposal.tower.title": "Vertical tower",
+  "proposal.tower.description": "PCBs slide into internal rails and base",
+  "proposal.open.title": "Open (no lid)",
+  "proposal.open.description": "Complete enclosure without a lid",
+  "proposal.round.title": "Round puck",
+  "proposal.round.description": "Flat round enclosure Ø{diameter} mm",
+  "proposal.cylinder.title": "Vertical cylinder",
+  "proposal.cylinder.description": "Tube Ø{diameter} mm with internal PCB rails",
+  "proposal.console.title": "Sloped console",
+  "proposal.console.description": "20° sloped face for screens and buttons",
+  "proposal.din.title": "35 mm DIN rail",
+  "proposal.din.description": "35 mm panel clip",
+  "proposal.free.title": "Freeform enclosure",
+  "proposal.easyeda.title": "Enclosure {name}",
+  "proposal.easyeda.description":
+    "{width}×{depth} mm • {margin} mm clearance • {pads} {padLabel} • {ports} {portLabel}",
+  "proposal.easyeda.pad.one": "pad",
+  "proposal.easyeda.pad.many": "pads",
+  "proposal.easyeda.port.one": "port",
+  "proposal.easyeda.port.many": "ports",
 
   // Errors
   "err.worker": "3D Web Worker error",
@@ -582,6 +611,33 @@ const fr: Record<I18nKey, string> = {
   "elem.ventSlots": "{count} fentes",
   "elem.lidScrew": "Vis couvercle #{index}",
   "elem.slideLockScrew": "Vis de blocage",
+  "proposal.snap.title": "Emboîté",
+  "proposal.snap.description": "Compact, sans vis, prises au ras",
+  "proposal.slide.title": "Coulissant (glissière)",
+  "proposal.slide.description": "Couvercle sur rail, sans vis, prises au ras",
+  "proposal.screws.title": "{count} vis {size}",
+  "proposal.screws.description": "Colonnes {size} auto-placées, prises au ras",
+  "proposal.clamshell.title": "2 demi-coques",
+  "proposal.clamshell.description": "S'ouvre en deux coques pour un accès complet",
+  "proposal.tower.title": "Tour verticale",
+  "proposal.tower.description": "PCB glissés dans des rails internes et un socle",
+  "proposal.open.title": "Sans couvercle",
+  "proposal.open.description": "Boîtier complet sans couvercle",
+  "proposal.round.title": "Boîtier rond",
+  "proposal.round.description": "Boîtier rond plat Ø{diameter} mm",
+  "proposal.cylinder.title": "Cylindre vertical",
+  "proposal.cylinder.description": "Tube Ø{diameter} mm avec rails internes pour PCB",
+  "proposal.console.title": "Pupitre incliné",
+  "proposal.console.description": "Face inclinée à 20° pour écran et boutons",
+  "proposal.din.title": "Rail DIN 35 mm",
+  "proposal.din.description": "Clip de panneau 35 mm",
+  "proposal.free.title": "Boîtier libre",
+  "proposal.easyeda.title": "Boîtier {name}",
+  "proposal.easyeda.description": "{width}×{depth} mm • jeu {margin} mm • {pads} {padLabel} • {ports} {portLabel}",
+  "proposal.easyeda.pad.one": "pastille",
+  "proposal.easyeda.pad.many": "pastilles",
+  "proposal.easyeda.port.one": "prise",
+  "proposal.easyeda.port.many": "prises",
 
   // Errors
   "err.worker": "Erreur Web Worker 3D",
@@ -730,6 +786,85 @@ export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): s
     return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
   }
   return fallback;
+}
+
+/** Dynamically localizes generated enclosure proposal titles and descriptions. */
+export function localizeEnclosureProposal(proposal: EnclosureProposal): EnclosureProposal {
+  let title: string | undefined;
+  let description: string | undefined;
+  switch (proposal.id) {
+    case "snap":
+      title = t("proposal.snap.title");
+      description = t("proposal.snap.description");
+      break;
+    case "slide":
+      title = t("proposal.slide.title");
+      description = t("proposal.slide.description");
+      break;
+    case "screws":
+      title = t("proposal.screws.title", {
+        count: proposal.model.screwCount ?? 4,
+        size: proposal.model.screwSize ?? "M3",
+      });
+      description = t("proposal.screws.description", {
+        size: proposal.model.screwSize ?? "M3",
+      });
+      break;
+    case "clamshell":
+      title = t("proposal.clamshell.title");
+      description = t("proposal.clamshell.description");
+      break;
+    case "tower":
+    case "tower_open":
+    case "tower_slide":
+    case "tower_screws":
+      title = t("proposal.tower.title");
+      description = t("proposal.tower.description");
+      break;
+    case "open":
+      title = t("proposal.open.title");
+      description = t("proposal.open.description");
+      break;
+    case "round":
+      title = t("proposal.round.title");
+      description = t("proposal.round.description", { diameter: proposal.model.width });
+      break;
+    case "cylinder":
+      title = t("proposal.cylinder.title");
+      description = t("proposal.cylinder.description", { diameter: proposal.model.width });
+      break;
+    case "console":
+      title = t("proposal.console.title");
+      description = t("proposal.console.description");
+      break;
+    case "din":
+      title = t("proposal.din.title");
+      description = t("proposal.din.description");
+      break;
+    case "easyeda": {
+      const metrics = proposal.description.match(
+        /^(\d+(?:\.\d+)?)×(\d+(?:\.\d+)?) mm • clearance (\d+(?:\.\d+)?) mm • (\d+) pads • (\d+) ports$/,
+      );
+      if (metrics) {
+        title = t("proposal.easyeda.title", { name: proposal.title });
+        description = t("proposal.easyeda.description", {
+          width: metrics[1],
+          depth: metrics[2],
+          margin: metrics[3],
+          pads: metrics[4],
+          padLabel: t(metrics[4] === "1" ? "proposal.easyeda.pad.one" : "proposal.easyeda.pad.many"),
+          ports: metrics[5],
+          portLabel: t(metrics[5] === "1" ? "proposal.easyeda.port.one" : "proposal.easyeda.port.many"),
+        });
+      }
+      break;
+    }
+    default:
+      if (proposal.id.startsWith("free_")) title = t("proposal.free.title");
+  }
+  return title || description
+    ? { ...proposal, title: title ?? proposal.title, description: description ?? proposal.description }
+    : proposal;
 }
 
 /** Dynamically localizes `label`, `sizeText`, and `faceLabel` of an auto-generated CAD element. */

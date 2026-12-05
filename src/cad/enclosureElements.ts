@@ -56,16 +56,16 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
       pushIf({
         id: "rib_floor_x_0",
         kind: "rib",
-        label: "Renfort fond (X)",
-        faceLabel: "Fond",
+        label: "Floor rib (X)",
+        faceLabel: "Floor",
         sizeText: `${Math.round(len)}×${floorRibH.toFixed(1)} mm`,
         box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: len, d: ribW, h: floorRibH },
       });
       pushIf({
         id: "rib_floor_y_0",
         kind: "rib",
-        label: "Renfort fond (Y)",
-        faceLabel: "Fond",
+        label: "Floor rib (Y)",
+        faceLabel: "Floor",
         sizeText: `${Math.round(len)}×${floorRibH.toFixed(1)} mm`,
         box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: ribW, d: len, h: floorRibH },
       });
@@ -83,8 +83,8 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
       pushIf({
         id,
         kind: "rib",
-        label: `Renfort fond X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
-        faceLabel: "Fond",
+        label: `Floor rib X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
+        faceLabel: "Floor",
         sizeText: `${Math.round(innerW)}×${floorRibH.toFixed(1)} mm`,
         box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 0.8, d: ribW, h: floorRibH },
       });
@@ -97,8 +97,8 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
       pushIf({
         id,
         kind: "rib",
-        label: `Renfort fond Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
-        faceLabel: "Fond",
+        label: `Floor rib Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
+        faceLabel: "Floor",
         sizeText: `${Math.round(innerD)}×${floorRibH.toFixed(1)} mm`,
         box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 0.8, h: floorRibH },
       });
@@ -138,10 +138,10 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   if (vertH >= 4 && model.lidClosure !== "screws") {
     const gSize = 3.0;
     const corners: [string, string, number, number][] = [
-      ["gusset_fl", "Avant-Gauche", wallThickness - 0.3 + gSize / 2, wallThickness - 0.3 + gSize / 2],
-      ["gusset_fr", "Avant-Droite", width - wallThickness + 0.3 - gSize / 2, wallThickness - 0.3 + gSize / 2],
-      ["gusset_bl", "Arrière-Gauche", wallThickness - 0.3 + gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
-      ["gusset_br", "Arrière-Droite", width - wallThickness + 0.3 - gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
+      ["gusset_fl", "Front-Left", wallThickness - 0.3 + gSize / 2, wallThickness - 0.3 + gSize / 2],
+      ["gusset_fr", "Front-Right", width - wallThickness + 0.3 - gSize / 2, wallThickness - 0.3 + gSize / 2],
+      ["gusset_bl", "Back-Left", wallThickness - 0.3 + gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
+      ["gusset_br", "Back-Right", width - wallThickness + 0.3 - gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
     ];
     for (const [id, cornerName, cx, cy] of corners) {
       const hitsPort =
@@ -159,7 +159,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         pushIf({
           id,
           kind: "rib",
-          label: "Renfort angle",
+          label: "Corner gusset",
           faceLabel: cornerName,
           sizeText: `${gSize}×${Math.round(vertH)} mm`,
           box: { cx, cy, z0: floorThickness, w: gSize, d: gSize, h: vertH },
@@ -171,7 +171,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   // 3. Interior vertical ribs on unobstructed walls
   if (vertH >= 4) {
     const ribD = 2.0;
-    const wallLabels: Record<WallSide, string> = { front: "Avant", back: "Arrière", left: "Gauche", right: "Droite" };
+    const wallLabels: Record<WallSide, string> = { front: "Front", back: "Back", left: "Left", right: "Right" };
     const placeWallRibs = (wallSide: WallSide, spanLen: number) => {
       if (spanLen < 40) return;
       const maxRibs = spanLen >= 110 ? 3 : 2;
@@ -230,7 +230,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         pushIf({
           id,
           kind: "rib",
-          label: `Renfort paroi${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
+          label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
           faceLabel: wallLabels[wallSide],
           sizeText: `${ribW}×${Math.round(vertH)} mm`,
           box,
@@ -397,8 +397,8 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
       const startX = width / 2 - ((count - 1) * pitch) / 2;
       const centerZ = effectiveHeight - topMargin - slotH / 2;
       for (const [id, wallSide, faceLabel, cy] of [
-        ["vent_front", "front", "Avant", wallThickness / 2],
-        ["vent_back", "back", "Arrière", depth - wallThickness / 2],
+        ["vent_front", "front", "Front", wallThickness / 2],
+        ["vent_back", "back", "Back", depth - wallThickness / 2],
       ] as [string, WallSide, string, number][]) {
         if (excluded.has(id)) continue;
         const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
@@ -408,9 +408,9 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
           out.push({
             id,
             kind: "vent",
-            label: "Aération paroi",
+            label: "Wall vent",
             faceLabel,
-            sizeText: `${xs.length} fentes`,
+            sizeText: `${xs.length} slots`,
             box: { cx, cy, z0: centerZ - slotH / 2, w: spanW, d: wallThickness + 0.8, h: slotH },
           });
         }
@@ -429,9 +429,9 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
       out.push({
         id: "vent_lid",
         kind: "vent",
-        label: "Aération couvercle",
-        faceLabel: "Couvercle",
-        sizeText: `${xs.length} fentes`,
+        label: "Lid vent",
+        faceLabel: "Lid",
+        sizeText: `${xs.length} slots`,
         box: { cx, cy: vcy, z0: height, w: spanW, d: slotLen, h: model.lidThickness ?? 2.4 },
         onLid: true,
       });

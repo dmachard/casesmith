@@ -172,7 +172,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
           rawPorts.push({
             x,
             y,
-            label: "Alim / Bornier",
+            label: "Power / Terminal",
             w: 10.0,
             h: 8.0,
             centerAbovePcb: 4.0,
@@ -183,7 +183,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
           rawPorts.push({
             x,
             y,
-            label: "Interrupteur",
+            label: "Switch",
             w: 9.0,
             h: 5.0,
             centerAbovePcb: 2.5,
@@ -322,8 +322,8 @@ export function enclosureFromEasyEda(
 
   return {
     id: "easyeda",
-    title: `Boîtier ${name}`,
-    description: `${pcb.width}×${pcb.depth} mm • jeu ${margin} mm • ${pcb.holes.length} plots • ${pcb.usbPorts.length} prise(s)`,
+    title: name,
+    description: `${pcb.width}×${pcb.depth} mm • clearance ${margin} mm • ${pcb.holes.length} pads • ${pcb.usbPorts.length} ports`,
     placements: [
       {
         pcbId: "easyeda_pcb",

@@ -20,7 +20,7 @@ import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
 import { state } from "./state";
 import type { ThreeViewport } from "./threeViewport";
-import { t } from "./i18n";
+import { localizeAutoElement, t } from "./i18n";
 import { actions } from "./actions";
 
 export interface ViewportInteractionsDeps {
@@ -124,6 +124,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   renderer.domElement.addEventListener("pointermove", (e) => {
     if (state.movingRib) {
       const { cx, cy, z0, h } = state.movingRib.el.box;
+      const movingRibLabel = localizeAutoElement(state.movingRib.el).label;
       const isLid = Boolean(state.movingRib.el.onLid);
       const lidOffset = deps.sceneManager.getLidVisualOffset();
       const zPlane = isLid ? placement.getLidTopWorldZ() : z0 + h / 2;
@@ -157,7 +158,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
           placement.setDimGuideLines([pA, pBX, pA, pBY]);
           placement.positionBadge(dimBadge1, pA.clone().lerp(pBX, 0.5), `${Math.min(dx1, dx2).toFixed(1)} mm`, false);
           placement.positionBadge(dimBadge2, pA.clone().lerp(pBY, 0.5), `${Math.min(dy1, dy2).toFixed(1)} mm`, false);
-          placeBarLabelEl.textContent = `${state.movingRib.el.label} : X=${clampedX.toFixed(1)}, Y=${clampedY.toFixed(1)} mm`;
+          placeBarLabelEl.textContent = `${movingRibLabel} : X=${clampedX.toFixed(1)}, Y=${clampedY.toFixed(1)} mm`;
         } else {
           const isX = state.movingRib.axis === "x";
           const pos = isX ? clampedX : clampedY;
@@ -175,7 +176,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
           placement.setDimGuideLines([pA, pB]);
           placement.positionBadge(dimBadge1, pA.clone().lerp(pB, 0.5), `${Math.min(d1, d2).toFixed(1)} mm`, false);
           dimBadge2.style.display = "none";
-          placeBarLabelEl.textContent = `${state.movingRib.el.label} : ${state.movingRib.axis.toUpperCase()} = ${pos.toFixed(1)} mm`;
+          placeBarLabelEl.textContent = `${movingRibLabel} : ${state.movingRib.axis.toUpperCase()} = ${pos.toFixed(1)} mm`;
         }
       }
       return;

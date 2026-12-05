@@ -45,7 +45,7 @@ export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout 
   const tightMargin = hasRealPorts ? 1 : 3;
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
 
-  const base = makeProposal("snap", "Emboîté", "Compact, zéro vis, prises au ras", pcbs, effectiveLayout, {
+  const base = makeProposal("snap", "Snap-fit", "Compact, no screws, flush ports", pcbs, effectiveLayout, {
     marginX: tightMargin,
     marginY: tightMargin,
     gap: 4,
@@ -56,8 +56,8 @@ export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout 
 
   const slide: EnclosureProposal = {
     id: "slide",
-    title: "Coulissant (glissière)",
-    description: "Couvercle sur rail, zéro vis, prises au ras",
+    title: "Sliding (rail)",
+    description: "Rail-mounted lid, no screws, flush ports",
     placements: structuredClone(base.placements),
     // +3 mm height so the underside of the sliding lid (height - 3.9) clears the tallest components by ~2 mm
     model: { ...structuredClone(base.model), height: base.model.height + 3, lidClosure: "slide" },
@@ -65,7 +65,7 @@ export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout 
 
   const screwBase =
     pcbs.length > 1 && effectiveLayout !== "stack"
-      ? makeProposal("screws_base", "4 vis M3", "", pcbs, effectiveLayout, {
+      ? makeProposal("screws_base", "4 M3 screws", "", pcbs, effectiveLayout, {
           marginX: tightMargin,
           marginY: tightMargin,
           gap: 12, // 12 mm gap between PCBs to fit an M3 post (Ø6 mm) while keeping ports flush against the walls
@@ -82,16 +82,16 @@ export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout 
   );
   const screws: EnclosureProposal = {
     id: "screws",
-    title: "4 vis M3",
-    description: "Colonnes M3 auto-placées, prises au ras",
+    title: "4 M3 screws",
+    description: "Auto-positioned M3 posts, flush ports",
     placements: screwAdj.placements,
     model: screwAdj.model,
   };
 
   const clamshell: EnclosureProposal = {
     id: "clamshell",
-    title: "2 demi-coques",
-    description: "Ouvert en U, insertion facile USB-C",
+    title: "2-part shell",
+    description: "Open U-shape for easy USB-C insertion",
     placements: structuredClone(base.placements),
     model: { ...structuredClone(base.model), lidClosure: "clamshell" },
   };
@@ -101,8 +101,8 @@ export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout 
 
   const open: EnclosureProposal = {
     id: "open",
-    title: "Sans couvercle",
-    description: "Boîtier complet sans couvercle",
+    title: "Open (no lid)",
+    description: "Complete enclosure without a lid",
     placements: structuredClone(base.placements),
     model: { ...structuredClone(base.model), lidClosure: "open" },
   };
@@ -204,7 +204,7 @@ function buildFreeBoxConfig(
   return applyEnclosureModifiers(
     {
       id: `free_${form}_${effLid}`,
-      title: "Boîtier libre",
+      title: "Freeform enclosure",
       description: `${width}×${depth}×${height} mm`,
       placements: [],
       model: freeModel,
@@ -293,7 +293,7 @@ function buildScrewsBoxConfig(
   const count = screwOpts?.count ?? 4;
   const spec = getScrewSpec(size);
   const screwGap = Math.ceil(spec.bossRadius * 2 + 6);
-  const base = makeProposal("screws_base", "Vis", "", pcbs, effectiveLayout, {
+  const base = makeProposal("screws_base", "Screws", "", pcbs, effectiveLayout, {
     marginX: tightMargin,
     marginY: tightMargin,
     gap: pcbs.length > 1 && effectiveLayout !== "stack" ? screwGap : 4,
@@ -310,8 +310,8 @@ function buildScrewsBoxConfig(
   );
   return {
     id: "screws",
-    title: `${count} vis ${size}`,
-    description: `Colonnes ${size} auto-placées`,
+    title: `${count} ${size} screws`,
+    description: `${size} auto-positioned posts`,
     placements: adj.placements,
     model: adj.model,
   };
@@ -354,8 +354,8 @@ function applySlideClosure(
   return {
     ...base,
     id: "slide",
-    title: "Coulissant (glissière)",
-    description: "Couvercle sur rail, zéro vis, prises au ras",
+    title: "Sliding (rail)",
+    description: "Rail-mounted lid, no screws, flush ports",
     placements: slidePlacements,
     model: slideModel,
   };
@@ -406,7 +406,7 @@ export function buildEnclosureConfig(
       ...thicknessOpts,
       gasketGroove: false,
     });
-    return { ...rectCfg, id: "console", title: "Pupitre incliné", model: { ...rectCfg.model, slopeAngleDeg: 20 } };
+    return { ...rectCfg, id: "console", title: "Sloped console", model: { ...rectCfg.model, slopeAngleDeg: 20 } };
   }
 
   if (form === "din") {
@@ -427,7 +427,7 @@ export function buildEnclosureConfig(
       dinModel = { ...shifted.model, dinRailClip: true };
       dinPlacements = shifted.placements;
     }
-    return { ...rectCfg, id: "din", title: "Rail DIN 35 mm", placements: dinPlacements, model: dinModel };
+    return { ...rectCfg, id: "din", title: "35 mm DIN rail", placements: dinPlacements, model: dinModel };
   }
 
   if (form === "tower") return buildTowerConfig(pcbs, layout, lid, screwOpts, opts);
@@ -443,7 +443,7 @@ export function buildEnclosureConfig(
     );
   }
 
-  const base = makeProposal("snap", "Emboîté", "Compact, zéro vis, prises au ras", pcbs, effectiveLayout, {
+  const base = makeProposal("snap", "Snap-fit", "Compact, no screws, flush ports", pcbs, effectiveLayout, {
     marginX: tightMargin,
     marginY: tightMargin,
     gap: 4,
@@ -460,8 +460,8 @@ export function buildEnclosureConfig(
       {
         ...base,
         id: "clamshell",
-        title: "2 demi-coques",
-        description: "S'ouvre en 2 coques, accès complet",
+        title: "2-part shell",
+        description: "Opens into two shells for full access",
         model: { ...base.model, lidClosure: "clamshell" },
       },
       opts,
@@ -472,8 +472,8 @@ export function buildEnclosureConfig(
       {
         ...base,
         id: "open",
-        title: "Sans couvercle",
-        description: "Boîtier complet sans couvercle",
+        title: "Open (no lid)",
+        description: "Complete enclosure without a lid",
         model: { ...base.model, lidClosure: "open" },
       },
       opts,

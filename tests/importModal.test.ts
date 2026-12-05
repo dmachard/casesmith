@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { installFakeDom } from "./helpers/fakeDom";
 
 const mocks = vi.hoisted(() => ({
   parseEasyEdaJson: vi.fn(),
@@ -17,50 +18,6 @@ vi.mock("../src/ui/i18n", () => ({
   localizeError: (error: unknown) => (error instanceof Error ? error.message : String(error)),
 }));
 
-type FakeListener = (event: unknown) => unknown;
-
-class FakeElement {
-  id = "";
-  value = "";
-  textContent = "";
-  innerHTML = "";
-  disabled = false;
-  checked = false;
-  width = 400;
-  height = 200;
-  files: { name: string; type?: string; text: () => Promise<string> }[] | null = null;
-  style: Record<string, string> = {};
-  dataset: Record<string, string> = {};
-  readonly classList = {
-    values: new Set<string>(),
-    add: (value: string) => this.classList.values.add(value),
-    remove: (value: string) => this.classList.values.delete(value),
-    contains: (value: string) => this.classList.values.has(value),
-    toggle: (value: string, force?: boolean) => {
-      const shouldAdd = force ?? !this.classList.values.has(value);
-      if (shouldAdd) this.classList.values.add(value);
-      else this.classList.values.delete(value);
-      return shouldAdd;
-    },
-  };
-  private listeners = new Map<string, FakeListener[]>();
-
-  addEventListener(type: string, listener: FakeListener) {
-    const listeners = this.listeners.get(type) ?? [];
-    listeners.push(listener);
-    this.listeners.set(type, listeners);
-  }
-
-  async dispatch(type: string): Promise<void> {
-    const event = { type, target: this, preventDefault() {}, stopPropagation() {} };
-    await Promise.all((this.listeners.get(type) ?? []).map((listener) => listener(event)));
-  }
-
-  getContext() {
-    return { clearRect() {} };
-  }
-}
-
 describe("PCB import modal", () => {
   beforeEach(() => {
     mocks.parseEasyEdaJson.mockReset();
@@ -68,24 +25,7 @@ describe("PCB import modal", () => {
   });
 
   it("reports invalid JSON and can still import the next valid file", async () => {
-    const elements = new Map<string, FakeElement>();
-    const getElementById = (id: string) => {
-      let element = elements.get(id);
-      if (!element) {
-        element = new FakeElement();
-        element.id = id;
-        elements.set(id, element);
-      }
-      return element;
-    };
-    Object.assign(globalThis, {
-      document: {
-        getElementById,
-        querySelectorAll: () => [],
-        createElement: () => new FakeElement(),
-      },
-      window: { addEventListener() {} },
-    });
+    const { getElementById } = installFakeDom();
 
     mocks.parseEasyEdaJson.mockReturnValue({
       width: 42,

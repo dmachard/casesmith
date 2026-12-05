@@ -126,8 +126,8 @@ export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col",
 
   return {
     id: "tower",
-    title: "Tour verticale",
-    description: "PCB glissés dans rails internes + socle",
+    title: "Vertical tower",
+    description: "PCBs slide into internal rails and base",
     placements,
     model: {
       width,
@@ -304,8 +304,8 @@ export function buildCylinderProposal(
 
   return {
     id: "cylinder",
-    title: "Cylindre vertical",
-    description: `Tube Ø${dia} mm avec rails internes PCB`,
+    title: "Vertical cylinder",
+    description: `Tube Ø${dia} mm with internal PCB rails`,
     placements,
     model: {
       width: dia,

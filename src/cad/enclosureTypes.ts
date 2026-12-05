@@ -366,7 +366,7 @@ export function featureFromSurfaceHit(
     const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
     return {
       feature: { id, kind: "lid-cutout", x, y, width, height, shape },
-      faceLabel: "Couvercle",
+      faceLabel: "Lid",
     };
   }
 
@@ -376,7 +376,7 @@ export function featureFromSurfaceHit(
     const pos = r1(clamp(hit.y, padX, Math.max(padX, model.depth - padX)));
     return {
       feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
-      faceLabel: wall === "left" ? "Gauche" : "Droite",
+      faceLabel: wall === "left" ? "Left" : "Right",
     };
   }
 
@@ -384,7 +384,7 @@ export function featureFromSurfaceHit(
   const pos = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
   return {
     feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
-    faceLabel: wall === "front" ? "Avant" : "Arrière",
+    faceLabel: wall === "front" ? "Front" : "Back",
   };
 }
 
@@ -413,7 +413,7 @@ export function textFeatureFromSurfaceHit(
     const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
     return {
       feature: { id, kind: "text", face: "lid", text, u, v, fontSize, depth: 0.6, rotation, align },
-      faceLabel: "Couvercle",
+      faceLabel: "Lid",
     };
   }
 
@@ -423,7 +423,7 @@ export function textFeatureFromSurfaceHit(
     const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
     return {
       feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
-      faceLabel: face === "left" ? "Gauche" : "Droite",
+      faceLabel: face === "left" ? "Left" : "Right",
     };
   }
 
@@ -431,6 +431,6 @@ export function textFeatureFromSurfaceHit(
   const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
   return {
     feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
-    faceLabel: face === "front" ? "Avant" : "Arrière",
+    faceLabel: face === "front" ? "Front" : "Back",
   };
 }

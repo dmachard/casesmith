@@ -341,11 +341,11 @@ describe("3D Enclosure CSG Engine", () => {
       { x: 90, y: 25, z: 16, nx: 1, ny: 0, nz: 0, onLid: false },
       model,
     );
-    expect(wallHit.faceLabel).toBe("Droite");
+    expect(wallHit.faceLabel).toBe("Right");
     expect(wallHit.feature.kind).toBe("wall-cutout");
 
     const lidHit = featureFromSurfaceHit("ant2", 6.5, { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true }, model);
-    expect(lidHit.faceLabel).toBe("Couvercle");
+    expect(lidHit.faceLabel).toBe("Lid");
     expect(lidHit.feature.kind).toBe("lid-cutout");
 
     const plainBox = buildEnclosure(model);
@@ -395,7 +395,7 @@ describe("3D Enclosure CSG Engine", () => {
       { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
     );
-    expect(lidText.faceLabel).toBe("Couvercle");
+    expect(lidText.faceLabel).toBe("Lid");
     expect(lidText.feature.face).toBe("lid");
 
     const wallText = textFeatureFromSurfaceHit(
@@ -406,7 +406,7 @@ describe("3D Enclosure CSG Engine", () => {
       model,
       90,
     );
-    expect(wallText.faceLabel).toBe("Avant");
+    expect(wallText.faceLabel).toBe("Front");
     expect(wallText.feature.face).toBe("front");
     expect(wallText.feature.rotation).toBe(90);
 

@@ -56,8 +56,8 @@ export function buildRoundFlatProposal(
 
   return {
     id: "round",
-    title: "Rond (galet)",
-    description: `Boîtier rond Ø${dia} mm à plat`,
+    title: "Round puck",
+    description: `Flat round enclosure Ø${dia} mm`,
     placements: shiftedPlacements,
     model: {
       ...base.model,
