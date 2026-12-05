@@ -151,6 +151,8 @@ function installFakeDomFromIndexHtml() {
 
   const body = new FakeElement("body");
   const winListeners = new Map<string, ((e: unknown) => void)[]>();
+  const animationFrames = new Map<number, FrameRequestCallback>();
+  let nextAnimationFrameId = 1;
 
   const fakeDocument = {
     body,
@@ -220,7 +222,11 @@ function installFakeDomFromIndexHtml() {
   Object.assign(globalThis, {
     document: fakeDocument,
     window: fakeWindow,
-    requestAnimationFrame: () => 1,
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      const id = nextAnimationFrameId++;
+      animationFrames.set(id, callback);
+      return id;
+    },
     cancelAnimationFrame: () => {},
     HTMLElement: FakeElement,
     HTMLButtonElement: FakeElement,
@@ -231,7 +237,17 @@ function installFakeDomFromIndexHtml() {
     },
   });
 
-  return { byId, fakeDocument, fakeWindow };
+  return {
+    byId,
+    fakeDocument,
+    fakeWindow,
+    pendingAnimationFrames: () => animationFrames.size,
+    flushAnimationFrames: () => {
+      const pendingFrames = [...animationFrames.values()];
+      animationFrames.clear();
+      for (const callback of pendingFrames) callback(0);
+    },
+  };
 }
 
 vi.mock("manifold-3d", () => ({
@@ -257,6 +273,7 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
     enabled = true;
     enableDamping = false;
     target = { set: () => {}, copy: () => {} };
+    addEventListener() {}
     update() {}
     dispose() {}
   },
@@ -264,10 +281,18 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
 
 describe("UI boot smoke test", () => {
   it("loads src/main.ts without runtime errors and validates basic interactions", async () => {
-    const { byId, fakeWindow } = installFakeDomFromIndexHtml();
+    const { byId, fakeWindow, pendingAnimationFrames, flushAnimationFrames } = installFakeDomFromIndexHtml();
 
     await expect(import("../src/main")).resolves.toBeDefined();
     const { projectStore, state } = await import("../src/ui/state");
+
+    expect(pendingAnimationFrames()).toBe(1);
+    flushAnimationFrames();
+    expect(pendingAnimationFrames()).toBe(0);
+    fakeWindow.dispatchEvent("keydown", { key: "x", target: byId.get("reinforced-btn") });
+    expect(pendingAnimationFrames()).toBe(1);
+    flushAnimationFrames();
+    expect(pendingAnimationFrames()).toBe(0);
 
     // All critical elements were found in index.html and wired up
     const toggleMeasure = byId.get("toggle-measure")!;

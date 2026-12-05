@@ -225,6 +225,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
     sceneGroup.add(pcbRoot);
     renderer.shadowMap.needsUpdate = true;
+    viewport.invalidate();
   }
 
   function syncLidDisplay() {
@@ -268,6 +269,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && state.lidExploded;
     deps.refreshCustomHighlight();
     renderer.shadowMap.needsUpdate = true;
+    viewport.invalidate();
   }
 
   function applyBuiltScene(
@@ -343,6 +345,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     exportBoxBtn.disabled = false;
     exportLidBtn.disabled = !lidAvailable;
     exportDinBtn.style.display = dinMeshData ? "block" : "none";
+    viewport.invalidate();
   }
 
   function rebuild3D() {
@@ -375,6 +378,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       exportBoxBtn.disabled = true;
       exportLidBtn.disabled = true;
       exportDinBtn.style.display = "none";
+      viewport.invalidate();
       return;
     }
 

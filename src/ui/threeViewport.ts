@@ -8,6 +8,7 @@ export interface ThreeViewport {
   renderer: THREE.WebGLRenderer;
   controls: OrbitControls;
   resize: () => void;
+  invalidate: () => void;
   setDarkTheme: (isDark: boolean) => void;
 }
 
@@ -35,6 +36,24 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+
+  let pendingRenderFrame: number | null = null;
+  const renderFrame = () => {
+    pendingRenderFrame = null;
+    controls.update();
+    onBeforeRender?.();
+    renderer.render(scene, camera);
+  };
+  const invalidate = () => {
+    if (pendingRenderFrame === null) pendingRenderFrame = requestAnimationFrame(renderFrame);
+  };
+  controls.addEventListener("change", invalidate);
+  for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "dblclick"]) {
+    renderer.domElement.addEventListener(event, invalidate);
+  }
+  for (const event of ["click", "keydown", "input", "change"]) {
+    window.addEventListener(event, invalidate);
+  }
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.5));
   scene.add(new THREE.HemisphereLight(0xf5f9ff, 0x2a3240, 0.75));
@@ -76,6 +95,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     grid.rotation.x = Math.PI / 2;
     grid.position.z = -0.06;
     scene.add(grid);
+    invalidate();
   };
 
   const settingsBtn = document.getElementById("settings-btn") as HTMLButtonElement;
@@ -123,16 +143,11 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    invalidate();
   };
   window.addEventListener("resize", resize);
 
-  const animate = () => {
-    requestAnimationFrame(animate);
-    controls.update();
-    onBeforeRender?.();
-    renderer.render(scene, camera);
-  };
-  animate();
+  invalidate();
 
-  return { scene, camera, renderer, controls, resize, setDarkTheme };
+  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme };
 }
