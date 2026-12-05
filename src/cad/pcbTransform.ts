@@ -32,17 +32,13 @@ export interface PcbPlacement {
   y: number;
   z?: number;
   vertical?: boolean;
-  cylinderVertical?: boolean;
-  /** In vertical/cylinder mode: flips the PCB (top <-> bottom) to point ports upward */
+  /** In vertical mode: flips the PCB (top <-> bottom) to point ports upward */
   flipped?: boolean;
   width: number;
   depth: number;
 }
 
 export interface EnclosureProposal {
-  id: string;
-  title: string;
-  description: string;
   model: EnclosureModel;
   placements: PcbPlacement[];
 }

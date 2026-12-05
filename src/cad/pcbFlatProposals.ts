@@ -10,7 +10,7 @@ export function buildRoundFlatProposal(
   wallThickness = 2,
 ): EnclosureProposal {
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
-  const base = makeProposal("round_base", "Rond", "", pcbs, effectiveLayout, {
+  const base = makeProposal(pcbs, effectiveLayout, {
     marginX: 1,
     marginY: 1,
     gap: 4,
@@ -55,9 +55,6 @@ export function buildRoundFlatProposal(
   const effectiveLid: LidClosure = lid === "open" ? "open" : lid === "screws" ? "screws" : "snap";
 
   return {
-    id: "round",
-    title: "Round puck",
-    description: `Flat round enclosure Ø${dia} mm`,
     placements: shiftedPlacements,
     model: {
       ...base.model,

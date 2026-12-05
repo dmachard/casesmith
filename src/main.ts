@@ -173,8 +173,6 @@ registerActions({
   subscribeProjectHistory: (listener) => projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo)),
   rebuild3D: () => sceneManager?.rebuild3D(),
   recomputeProposals,
-  renderConfigSelectors,
-  syncBoxInputs,
   setPlacingHole: placement.setPlacingHole,
   startEditingItem: placement.startEditingItem,
   setMovingRib: placement.setMovingRib,

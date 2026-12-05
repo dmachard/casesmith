@@ -14,7 +14,7 @@ export function getApi(): ManifoldToplevel {
   return manifoldApi;
 }
 
-export function roundedRectPolygon(w: number, d: number, r: number, arcSegs = 8): Vec2[] {
+function roundedRectPolygon(w: number, d: number, r: number, arcSegs = 8): Vec2[] {
   const hw = w / 2;
   const hd = d / 2;
   const cr = Math.max(0, Math.min(r, hw - 0.05, hd - 0.05));
@@ -42,7 +42,7 @@ export function roundedRectPolygon(w: number, d: number, r: number, arcSegs = 8)
   return pts;
 }
 
-export function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
+function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
   const hw = w / 2;
   const hd = d / 2;
   const maxC = Math.min(w, d) * 0.32;

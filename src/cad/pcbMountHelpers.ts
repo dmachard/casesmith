@@ -19,7 +19,7 @@ import {
 
 function isInsideAnyLowerPcb(x: number, y: number, z: number, placements: PcbPlacement[]): boolean {
   for (const other of placements) {
-    if (other.vertical || other.cylinderVertical) continue;
+    if (other.vertical) continue;
     const oz = other.z ?? 7;
     if (oz >= z - 0.5) continue;
     // 4 mm clearance around the lower PCB so the Ø6 mm standoff touches neither the board nor its components
@@ -36,7 +36,7 @@ function buildStandoffs(placements: PcbPlacement[], pcbs: PcbSpec[], standoffH: 
   let idx = 1;
 
   for (const pl of placements) {
-    if (pl.vertical || pl.cylinderVertical) continue;
+    if (pl.vertical) continue;
     const plZ = pl.z ?? floor + standoffH;
     const hPost = Math.max(2, Math.round((plZ - floor) * 10) / 10);
     const spec = byId.get(pl.pcbId);
@@ -97,7 +97,7 @@ function buildUpperShelfLedges(
 ): WallShelfLedge[] {
   const ledges: WallShelfLedge[] = [];
   for (const pl of placements) {
-    if (pl.vertical || pl.cylinderVertical) continue;
+    if (pl.vertical) continue;
     const plZ = pl.z ?? floor + standoffH;
     if (plZ <= floor + standoffH + 1) continue;
     // Add a 3.2 mm wall support ledge on each wall supporting the upper PCB
@@ -126,7 +126,7 @@ function buildHolelessCradles(
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   const cradles: PcbCornerCradle[] = [];
   for (const pl of placements) {
-    if (pl.vertical || pl.cylinderVertical) continue;
+    if (pl.vertical) continue;
     const plZ = pl.z ?? floor + standoffH;
     if (plZ > floor + standoffH + 1) continue;
     const spec = byId.get(pl.pcbId);
@@ -139,9 +139,6 @@ function buildHolelessCradles(
 }
 
 export function makeProposal(
-  id: string,
-  title: string,
-  description: string,
   pcbs: PcbSpec[],
   layout: MultiLayout,
   opts: {
@@ -358,9 +355,6 @@ export function makeProposal(
     if (smart.length === 4) builtModel.screwPositions = smart;
   }
   return {
-    id,
-    title,
-    description,
     placements,
     model: builtModel,
   };

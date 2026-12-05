@@ -36,7 +36,6 @@ export interface SceneManagerDeps {
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
   rebuild3D: () => void;
-  syncLidDisplay: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
   getBoxMesh: () => THREE.Mesh | null;
@@ -128,15 +127,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         }
         rotWrapper.add(innerClone);
 
-        if (pl.cylinderVertical) {
-          if (pl.flipped) {
-            rotWrapper.rotation.y = Math.PI / 2;
-            rotWrapper.position.set(pl.x, pl.y, zBase + pl.width);
-          } else {
-            rotWrapper.rotation.y = -Math.PI / 2;
-            rotWrapper.position.set(pl.x, pl.y, zBase);
-          }
-        } else if (pl.vertical) {
+        if (pl.vertical) {
           if (pl.flipped) {
             rotWrapper.rotation.x = -Math.PI / 2;
             rotWrapper.position.set(pl.x, pl.y, zBase + pl.depth);
@@ -148,15 +139,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
           rotWrapper.position.set(pl.x, pl.y, zBase);
         }
         perPcbGroup.add(rotWrapper);
-      } else if (pl.cylinderVertical) {
-        const pcbGeom = new THREE.BoxGeometry(pcbThick, pl.depth, pl.width);
-        const pcbMesh = new THREE.Mesh(pcbGeom, pcbMat);
-        const cx = pl.flipped ? pl.x + pcbThick / 2 : pl.x - pcbThick / 2;
-        pcbMesh.position.set(cx, pl.y + pl.depth / 2, zBase + pl.width / 2);
-        perPcbGroup.add(pcbMesh);
-        const pcbEdges = new THREE.LineSegments(new THREE.EdgesGeometry(pcbGeom), edgeMat);
-        pcbEdges.position.copy(pcbMesh.position);
-        perPcbGroup.add(pcbEdges);
       } else if (pl.vertical) {
         const pcbGeom = new THREE.BoxGeometry(pl.width, pcbThick, pl.depth);
         const pcbMesh = new THREE.Mesh(pcbGeom, pcbMat);
@@ -180,14 +162,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         const pad = 0.8;
         const hMm = Math.max(pcbThick, spec?.height ?? 4);
         let bx: number, by: number, bz: number, cx: number, cy: number, cz: number;
-        if (pl.cylinderVertical) {
-          bx = hMm;
-          by = pl.depth;
-          bz = pl.width;
-          cx = pl.flipped ? pl.x + bx / 2 : pl.x - bx / 2;
-          cy = pl.y + pl.depth / 2;
-          cz = zBase + pl.width / 2;
-        } else if (pl.vertical) {
+        if (pl.vertical) {
           bx = pl.width;
           by = hMm;
           bz = pl.depth;
@@ -461,7 +436,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   return {
     refreshPcbPreviewGroup,
     rebuild3D,
-    syncLidDisplay,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,
     getBoxMesh: () => boxMeshObj,

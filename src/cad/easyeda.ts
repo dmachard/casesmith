@@ -1,6 +1,5 @@
-import type { EnclosureFeature, WallSide } from "./enclosure";
+import type { WallSide } from "./enclosure";
 import { CadError } from "./errors";
-import type { EnclosureProposal } from "./pcbLayout";
 
 const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
 
@@ -267,83 +266,4 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   }
 
   return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts };
-}
-
-export function enclosureFromEasyEda(
-  pcb: EasyEdaPcb,
-  opts: { name?: string; height?: number; margin?: number } = {},
-): EnclosureProposal {
-  const wall = 2;
-  const floor = 2;
-  const standoffH = 4;
-  const pcbThick = 1.6;
-  // Realistic 1 mm clearance around the PCB so edge connectors sit flush with the wall
-  const margin = opts.margin ?? 1;
-  const pcbHeight = opts.height ?? 20;
-  const name = opts.name ?? "PCB EasyEDA";
-
-  const boxW = round1(pcb.width + 2 * (wall + margin));
-  const boxD = round1(pcb.depth + 2 * (wall + margin));
-  const boxH = Math.ceil(floor + standoffH + pcbThick + pcbHeight + 2);
-  const offsetX = round1(wall + margin);
-  const offsetY = round1(wall + margin);
-  const pcbTopZ = floor + standoffH + pcbThick;
-
-  const features: EnclosureFeature[] = [];
-
-  // PCB standoffs aligned directly beneath EasyEDA mounting holes
-  pcb.holes.forEach((h, i) => {
-    const bore = round1(Math.max(1.8, Math.min(4.0, h.diameter - 0.4)));
-    features.push({
-      id: `eda_st_${i + 1}`,
-      kind: "standoff",
-      x: round1(offsetX + h.x),
-      y: round1(offsetY + h.y),
-      outerDiameter: round1(Math.max(5.5, bore + 3.0)),
-      holeDiameter: bore,
-      height: standoffH,
-    });
-  });
-
-  // Wall cutouts centered directly on the connector axis (above the top PCB surface)
-  pcb.usbPorts.forEach((u, i) => {
-    const pos = u.wall === "front" || u.wall === "back" ? round1(offsetX + u.pos) : round1(offsetY + u.pos);
-    features.push({
-      id: `eda_port_${i + 1}`,
-      kind: "wall-cutout",
-      wall: u.wall,
-      pos,
-      z: round1(pcbTopZ + u.centerAbovePcb),
-      width: u.width,
-      height: u.height,
-      shape: u.shape,
-    });
-  });
-
-  return {
-    id: "easyeda",
-    title: name,
-    description: `${pcb.width}×${pcb.depth} mm • clearance ${margin} mm • ${pcb.holes.length} pads • ${pcb.usbPorts.length} ports`,
-    placements: [
-      {
-        pcbId: "easyeda_pcb",
-        name,
-        x: offsetX,
-        y: offsetY,
-        width: pcb.width,
-        depth: pcb.depth,
-      },
-    ],
-    model: {
-      width: boxW,
-      depth: boxD,
-      height: boxH,
-      hollow: true,
-      wallThickness: wall,
-      floorThickness: floor,
-      cornerRadius: 3,
-      lidClosure: margin >= 6 ? "screws" : "snap",
-      features,
-    },
-  };
 }

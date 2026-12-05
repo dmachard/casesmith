@@ -230,7 +230,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (state.movingPcbId && e.button === 0) {
       const pl = state.activePlacements.find((p) => p.pcbId === state.movingPcbId);
-      if (pl && !pl.vertical && !pl.cylinderVertical) {
+      if (pl && !pl.vertical) {
         const zPlane = pl.z ?? state.model.floorThickness + 5;
         const hit = raycastHorizontalPlane(e, zPlane);
         const grabPad = 6;

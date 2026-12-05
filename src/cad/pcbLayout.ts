@@ -21,7 +21,7 @@ import {
   type PcbPlacement,
   type PcbSpec,
 } from "./pcbTransform";
-import { buildCylinderProposal, buildTowerProposal } from "./pcbVerticalProposals";
+import { buildTowerProposal } from "./pcbVerticalProposals";
 
 export {
   adjustLayoutForLidClosure,
@@ -38,77 +38,6 @@ export {
   type PcbPlacement,
   type PcbSpec,
 };
-
-export function generateEnclosureProposals(pcbs: PcbSpec[], layout: MultiLayout = "col"): EnclosureProposal[] {
-  if (pcbs.length === 0) return [];
-  const hasRealPorts = pcbs.some((p) => p.ports && p.ports.length > 0);
-  const tightMargin = hasRealPorts ? 1 : 3;
-  const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
-
-  const base = makeProposal("snap", "Snap-fit", "Compact, no screws, flush ports", pcbs, effectiveLayout, {
-    marginX: tightMargin,
-    marginY: tightMargin,
-    gap: 4,
-    extraWiringX: 0,
-    extraHeight: 0,
-    screws: false,
-  });
-
-  const slide: EnclosureProposal = {
-    id: "slide",
-    title: "Sliding (rail)",
-    description: "Rail-mounted lid, no screws, flush ports",
-    placements: structuredClone(base.placements),
-    // +3 mm height so the underside of the sliding lid (height - 3.9) clears the tallest components by ~2 mm
-    model: { ...structuredClone(base.model), height: base.model.height + 3, lidClosure: "slide" },
-  };
-
-  const screwBase =
-    pcbs.length > 1 && effectiveLayout !== "stack"
-      ? makeProposal("screws_base", "4 M3 screws", "", pcbs, effectiveLayout, {
-          marginX: tightMargin,
-          marginY: tightMargin,
-          gap: 12, // 12 mm gap between PCBs to fit an M3 post (Ø6 mm) while keeping ports flush against the walls
-          extraWiringX: 0,
-          extraHeight: 0,
-          screws: false,
-        })
-      : base;
-  const screwAdj = adjustLayoutForLidClosure(
-    structuredClone(screwBase.model),
-    structuredClone(screwBase.placements),
-    "screws",
-    null,
-  );
-  const screws: EnclosureProposal = {
-    id: "screws",
-    title: "4 M3 screws",
-    description: "Auto-positioned M3 posts, flush ports",
-    placements: screwAdj.placements,
-    model: screwAdj.model,
-  };
-
-  const clamshell: EnclosureProposal = {
-    id: "clamshell",
-    title: "2-part shell",
-    description: "Open U-shape for easy USB-C insertion",
-    placements: structuredClone(base.placements),
-    model: { ...structuredClone(base.model), lidClosure: "clamshell" },
-  };
-
-  const cylinder = buildCylinderProposal(pcbs);
-  const tower = buildTowerProposal(pcbs);
-
-  const open: EnclosureProposal = {
-    id: "open",
-    title: "Open (no lid)",
-    description: "Complete enclosure without a lid",
-    placements: structuredClone(base.placements),
-    model: { ...structuredClone(base.model), lidClosure: "open" },
-  };
-
-  return [base, slide, screws, clamshell, tower, cylinder, open];
-}
 
 interface ResolvedConfigOpts {
   wallT: number;
@@ -203,9 +132,6 @@ function buildFreeBoxConfig(
   };
   return applyEnclosureModifiers(
     {
-      id: `free_${form}_${effLid}`,
-      title: "Freeform enclosure",
-      description: `${width}×${depth}×${height} mm`,
       placements: [],
       model: freeModel,
     },
@@ -222,13 +148,12 @@ function buildTowerConfig(
 ): EnclosureProposal {
   const tower = buildTowerProposal(pcbs, layout, opts.wallT);
   if (lid === "open") {
-    return applyEnclosureModifiers({ ...tower, id: "tower_open", model: { ...tower.model, lidClosure: "open" } }, opts);
+    return applyEnclosureModifiers({ ...tower, model: { ...tower.model, lidClosure: "open" } }, opts);
   }
   if (lid === "slide") {
     return applyEnclosureModifiers(
       {
         ...tower,
-        id: "tower_slide",
         model: {
           ...tower.model,
           height: tower.model.height + Math.ceil(opts.lidT + 1.6),
@@ -271,8 +196,6 @@ function buildTowerConfig(
     }));
     return applyEnclosureModifiers(
       {
-        ...tower,
-        id: "tower_screws",
         placements: shiftedPlacements,
         model: shiftedModel,
       },
@@ -293,7 +216,7 @@ function buildScrewsBoxConfig(
   const count = screwOpts?.count ?? 4;
   const spec = getScrewSpec(size);
   const screwGap = Math.ceil(spec.bossRadius * 2 + 6);
-  const base = makeProposal("screws_base", "Screws", "", pcbs, effectiveLayout, {
+  const base = makeProposal(pcbs, effectiveLayout, {
     marginX: tightMargin,
     marginY: tightMargin,
     gap: pcbs.length > 1 && effectiveLayout !== "stack" ? screwGap : 4,
@@ -309,9 +232,6 @@ function buildScrewsBoxConfig(
     null,
   );
   return {
-    id: "screws",
-    title: `${count} ${size} screws`,
-    description: `${size} auto-positioned posts`,
     placements: adj.placements,
     model: adj.model,
   };
@@ -352,10 +272,6 @@ function applySlideClosure(
     }
   }
   return {
-    ...base,
-    id: "slide",
-    title: "Sliding (rail)",
-    description: "Rail-mounted lid, no screws, flush ports",
     placements: slidePlacements,
     model: slideModel,
   };
@@ -406,7 +322,7 @@ export function buildEnclosureConfig(
       ...thicknessOpts,
       gasketGroove: false,
     });
-    return { ...rectCfg, id: "console", title: "Sloped console", model: { ...rectCfg.model, slopeAngleDeg: 20 } };
+    return { ...rectCfg, model: { ...rectCfg.model, slopeAngleDeg: 20 } };
   }
 
   if (form === "din") {
@@ -427,7 +343,7 @@ export function buildEnclosureConfig(
       dinModel = { ...shifted.model, dinRailClip: true };
       dinPlacements = shifted.placements;
     }
-    return { ...rectCfg, id: "din", title: "35 mm DIN rail", placements: dinPlacements, model: dinModel };
+    return { placements: dinPlacements, model: dinModel };
   }
 
   if (form === "tower") return buildTowerConfig(pcbs, layout, lid, screwOpts, opts);
@@ -443,7 +359,7 @@ export function buildEnclosureConfig(
     );
   }
 
-  const base = makeProposal("snap", "Snap-fit", "Compact, no screws, flush ports", pcbs, effectiveLayout, {
+  const base = makeProposal(pcbs, effectiveLayout, {
     marginX: tightMargin,
     marginY: tightMargin,
     gap: 4,
@@ -458,10 +374,7 @@ export function buildEnclosureConfig(
   if (lid === "clamshell") {
     return applyEnclosureModifiers(
       {
-        ...base,
-        id: "clamshell",
-        title: "2-part shell",
-        description: "Opens into two shells for full access",
+        placements: base.placements,
         model: { ...base.model, lidClosure: "clamshell" },
       },
       opts,
@@ -470,10 +383,7 @@ export function buildEnclosureConfig(
   if (lid === "open") {
     return applyEnclosureModifiers(
       {
-        ...base,
-        id: "open",
-        title: "Open (no lid)",
-        description: "Complete enclosure without a lid",
+        placements: base.placements,
         model: { ...base.model, lidClosure: "open" },
       },
       opts,

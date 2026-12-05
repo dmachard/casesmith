@@ -11,8 +11,6 @@ export interface MainActions {
   subscribeProjectHistory(listener: (canUndo: boolean, canRedo: boolean) => void): () => void;
   rebuild3D(): void;
   recomputeProposals(autoApply: boolean): void;
-  renderConfigSelectors(): void;
-  syncBoxInputs(): void;
   setPlacingHole(next: PlacingItem | null, restoreBackupOnCancel?: boolean): void;
   startEditingItem(item: SavedCustomItem): void;
   setMovingRib(el: BoxAutoElement | null): void;

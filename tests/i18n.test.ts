@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { enclosureFromEasyEda, parseEasyEdaJson } from "../src/cad/easyeda";
+import { parseEasyEdaJson } from "../src/cad/easyeda";
 import {
   computeLidElements,
   computeReinforcementElements,
@@ -15,7 +15,6 @@ import {
   getLang,
   I18N_DICT,
   localizeAutoElement,
-  localizeEnclosureProposal,
   localizeError,
   localizeFeatureFace,
   onLangChange,
@@ -24,7 +23,6 @@ import {
   type I18nKey,
 } from "../src/ui/i18n";
 import { CadError } from "../src/cad/errors";
-import { generateEnclosureProposals } from "../src/cad/pcbLayout";
 
 describe("UI Internationalization (EN default / FR)", () => {
   beforeEach(() => {
@@ -209,33 +207,6 @@ describe("UI Internationalization (EN default / FR)", () => {
         "Right",
       ),
     ).toBe("Droite");
-  });
-
-  it("localizes generated enclosure proposal titles and descriptions", () => {
-    const pcb = { id: "p1", name: "Board", width: 42, depth: 30, height: 10, holeInset: 3 };
-    const proposal = generateEnclosureProposals([pcb]).find((candidate) => candidate.id === "screws")!;
-
-    setLang("en");
-    expect(localizeEnclosureProposal(proposal)).toMatchObject({
-      title: "4 M3 screws",
-      description: "M3 auto-positioned posts, flush ports",
-    });
-
-    setLang("fr");
-    expect(localizeEnclosureProposal(proposal)).toMatchObject({
-      title: "4 vis M3",
-      description: "Colonnes M3 auto-placées, prises au ras",
-    });
-
-    const easyedaProposal = enclosureFromEasyEda(
-      { width: 42, depth: 30, originMinX: 0, originMaxY: 0, holes: [{ x: 2, y: 3, diameter: 3 }], usbPorts: [] },
-      { name: "Board", margin: 2 },
-    );
-    setLang("fr");
-    expect(localizeEnclosureProposal(easyedaProposal)).toMatchObject({
-      title: "Boîtier Board",
-      description: "42×30 mm • jeu 2 mm • 1 pastille • 0 prises",
-    });
   });
 
   it("leaves no hardcoded French user-facing literals in src/ui/ (outside i18n.ts) or src/main.ts", () => {
