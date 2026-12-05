@@ -168,6 +168,21 @@ export function disposeSceneObject(root: THREE.Object3D): void {
   });
 }
 
+/** Disposes the geometry and materials owned by a cached EasyEDA PCB model. */
+export function disposePcb3dModel(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Line) {
+      geometries.add(o.geometry);
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const material of mats) materials.add(material);
+    }
+  });
+  for (const geometry of geometries) geometry.dispose();
+  for (const material of materials) material.dispose();
+}
+
 /**
  * Parses an EasyEDA OBJ/MTL 3D model, upgrades raw materials to PBR for readable contrast,
  * scales from 10 mil to mm, and aligns it to the local PCB origin.

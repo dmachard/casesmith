@@ -30,7 +30,7 @@ import { createMeasureTool, type MeasureTool } from "./ui/measureTool";
 import { renderPcbList, setMovingPcb } from "./ui/pcbPanel";
 import { createPlacementTool } from "./ui/placementTool";
 import { initProjectIo, nextPaint } from "./ui/projectIo";
-import { buildPcb3dFromText } from "./ui/sceneHelpers";
+import { buildPcb3dFromText, disposePcb3dModel } from "./ui/sceneHelpers";
 import { createSceneManager, type SceneManager } from "./ui/sceneManager";
 import { hasActiveEnclosure, projectStore, snapshotAutoElementEdits, state } from "./ui/state";
 import { createThreeViewport } from "./ui/threeViewport";
@@ -71,6 +71,22 @@ sceneManager = createSceneManager(viewport, {
   setSaveEnabled: (enabled) => projectIo?.setSaveEnabled(enabled),
   refreshCustomHighlight: placement.refreshCustomHighlight,
 });
+
+function clearLoadedPcb3dCache(): void {
+  const cachedModels = [...state.loadedPcb3dMap.values()];
+  state.loadedPcb3dMap.clear();
+  state.loadedPcb3dSources.clear();
+  sceneManager?.refreshPcbPreviewGroup();
+  for (const { group } of cachedModels) disposePcb3dModel(group);
+}
+
+function evictLoadedPcb3dCache(id: string): void {
+  const cached = state.loadedPcb3dMap.get(id);
+  state.loadedPcb3dMap.delete(id);
+  state.loadedPcb3dSources.delete(id);
+  sceneManager?.refreshPcbPreviewGroup();
+  if (cached) disposePcb3dModel(cached.group);
+}
 
 // --- Proposal Recomputation ---
 function applyProposal(prop: EnclosureProposal) {
@@ -150,6 +166,7 @@ registerActions({
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   hidePlacementGuides: placement.hidePlacementGuides,
   refreshPcbPreviewGroup: () => sceneManager?.refreshPcbPreviewGroup(),
+  evictPcb3dCache: evictLoadedPcb3dCache,
   setOrbitEnabled: (enabled) => {
     controls.enabled = enabled;
   },
@@ -210,6 +227,7 @@ initImportModal({
   hasExistingPcbs: () => state.hasImportedEasyEda,
   nextPcbId: nextUniquePcbId,
   onImportComplete: ({ appendMode, pcb, pcb3d, statusText }) => {
+    if (!appendMode) clearLoadedPcb3dCache();
     if (pcb3d) {
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
@@ -255,8 +273,7 @@ projectIo = initProjectIo({
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);
     state.hasImportedEasyEda = state.doc.pcbs.length > 0;
 
-    state.loadedPcb3dMap.clear();
-    state.loadedPcb3dSources.clear();
+    clearLoadedPcb3dCache();
     document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((s) => {
       s.classList.toggle("active", Number(s.dataset.box) === state.doc.boxColor);
     });

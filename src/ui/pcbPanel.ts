@@ -140,6 +140,7 @@ export function renderPcbList() {
             reduce: (doc) => ({ ...doc, pcbs: doc.pcbs.filter((p) => p.id !== pcb.id) }),
           });
           actions.recomputeProposals(true);
+          actions.evictPcb3dCache(pcb.id);
         },
       },
     ]);
