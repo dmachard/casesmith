@@ -288,7 +288,7 @@
             <div id="proposals-section" class="section" style="display: none; gap: 12px">
               <div class="section">
                 <h2 data-i18n="box.formTitle">Enclosure Form</h2>
-                <div id="form-pills" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px">
+                <div id="form-pills" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px">
                   <button class="pcb-row selected" data-form="box" type="button" style="text-align: left">
                     <div class="pcb-name" data-i18n="box.form.box">Rectangular</div>
                     <div class="pcb-meta" data-i18n="box.form.boxMeta">Classic flat</div>
@@ -296,10 +296,6 @@
                   <button class="pcb-row" data-form="round" type="button" style="text-align: left">
                     <div class="pcb-name" data-i18n="box.form.round">Round</div>
                     <div class="pcb-meta" data-i18n="box.form.roundMeta">Circular puck</div>
-                  </button>
-                  <button class="pcb-row" data-form="console" type="button" style="text-align: left">
-                    <div class="pcb-name" data-i18n="box.form.console">Sloped Console</div>
-                    <div class="pcb-meta" data-i18n="box.form.consoleMeta">20° face for screen/buttons</div>
                   </button>
                   <button class="pcb-row" data-form="din" type="button" style="text-align: left">
                     <div class="pcb-name" data-i18n="box.form.din">DIN Rail</div>
@@ -458,6 +454,10 @@
                 </div>
 
                 <div class="opt-stack" style="background: var(--panel)">
+                  <button id="sloped-face-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face (20°)</span>
+                    <span class="switch"></span>
+                  </button>
                   <button id="reinforced-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
                     <span class="switch"></span>

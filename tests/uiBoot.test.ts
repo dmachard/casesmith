@@ -51,7 +51,7 @@ describe("UI boot smoke test", () => {
     const dom = await import("../src/ui/dom");
 
     expect(dom.sidebarTabBtns).toHaveLength(4);
-    expect(dom.formPillBtns).toHaveLength(4);
+    expect(dom.formPillBtns).toHaveLength(3);
     expect(dom.lidPillBtns).toHaveLength(5);
     expect(dom.wallThickBtns).toHaveLength(4);
     expect(dom.ventPillBtns).toHaveLength(4);
@@ -67,11 +67,20 @@ describe("UI boot smoke test", () => {
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);
-    expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "console", "din"]);
+    expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "din"]);
     expect(byId.get("pcb-mount-section")!.style.display).toBe("none");
+
+    const slopedFaceBtn = byId.get("sloped-face-btn")!;
+    expect(slopedFaceBtn.style.display).toBe("flex");
+    slopedFaceBtn.click();
+    expect(projectStore.getSnapshot().slopedFace).toBe(true);
+    expect(byId.get("gasket-groove-btn")!.style.display).toBe("none");
+    slopedFaceBtn.click();
+    expect(projectStore.getSnapshot().slopedFace).toBe(false);
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "round")!.click();
     expect(projectStore.getSnapshot().boxForm).toBe("round");
+    expect(slopedFaceBtn.style.display).toBe("none");
     dom.lidPillBtns.find((btn) => btn.dataset.lid === "open")!.click();
     expect(projectStore.getSnapshot().lidStyle).toBe("open");
     dom.wallThickBtns.find((btn) => btn.dataset.wall === "3")!.click();

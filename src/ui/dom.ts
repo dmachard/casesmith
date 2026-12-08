@@ -52,6 +52,7 @@ export const layoutColBtn = document.getElementById("layout-col") as HTMLButtonE
 export const layoutRowBtn = document.getElementById("layout-row") as HTMLButtonElement;
 export const layoutStackBtn = document.getElementById("layout-stack") as HTMLButtonElement;
 export const ventPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#vent-pills .seg-btn"));
+export const slopedFaceBtn = document.getElementById("sloped-face-btn") as HTMLButtonElement;
 export const reinforcedBtn = document.getElementById("reinforced-btn") as HTMLButtonElement;
 export const mountingTabsBtn = document.getElementById("mounting-tabs-btn") as HTMLButtonElement;
 export const keyholeMountsBtn = document.getElementById("keyhole-mounts-btn") as HTMLButtonElement;

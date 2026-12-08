@@ -6,6 +6,7 @@ import type { EnclosureProposal } from "./cad/pcbLayout";
 import {
   buildProposalFromConfig,
   createEmptyAutoElementEdits,
+  isSlopedBox,
   isVerticalPcbMount,
   projectDataToConfig,
   serializeProjectConfig,
@@ -157,7 +158,7 @@ registerActions({
       ...command,
       reduce: (doc) => {
         const next = command.reduce(doc);
-        const allowed = getAllowedLids(next.boxForm, isVerticalPcbMount(next));
+        const allowed = getAllowedLids(next.boxForm, isVerticalPcbMount(next), isSlopedBox(next));
         return allowed.includes(next.lidStyle) ? next : { ...next, lidStyle: allowed[0] };
       },
     });
@@ -282,7 +283,11 @@ projectIo = initProjectIo({
     ),
   applyLoadedProject: async (data: ProjectFileData) => {
     const loadedProject = projectDataToConfig(data);
-    const allowedLids = getAllowedLids(loadedProject.boxForm, isVerticalPcbMount(loadedProject));
+    const allowedLids = getAllowedLids(
+      loadedProject.boxForm,
+      isVerticalPcbMount(loadedProject),
+      isSlopedBox(loadedProject),
+    );
     if (!allowedLids.includes(loadedProject.lidStyle)) loadedProject.lidStyle = allowedLids[0];
     projectStore.replace(loadedProject);
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);

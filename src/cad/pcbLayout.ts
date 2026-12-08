@@ -52,6 +52,7 @@ interface ResolvedConfigOpts {
   keyholeMounts: boolean;
   gasketGroove: boolean;
   verticalMount: boolean;
+  slopedFace: boolean;
 }
 
 function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
@@ -102,14 +103,14 @@ function buildFreeBoxConfig(
   const rawDepth = isRound ? width : Math.max(20, Math.round((opts.customDepth ?? 60) * 10) / 10);
   const depth = form === "din" ? Math.max(44, rawDepth) : rawDepth;
   const height = Math.max(12, Math.round((opts.customHeight ?? 35) * 10) / 10);
-  const effLid: LidStyle =
-    form === "console"
-      ? lid === "open"
-        ? "open"
-        : "snap"
-      : isRound && (lid === "slide" || lid === "clamshell")
-        ? "snap"
-        : lid;
+  const isSloped = form === "box" && opts.slopedFace;
+  const effLid: LidStyle = isSloped
+    ? lid === "open"
+      ? "open"
+      : "snap"
+    : isRound && (lid === "slide" || lid === "clamshell")
+      ? "snap"
+      : lid;
   const screwSize = screwOpts?.size ?? "M3";
   const screwCount = screwOpts?.count ?? 4;
   const freeModel: EnclosureModel = {
@@ -125,7 +126,7 @@ function buildFreeBoxConfig(
     screwSize: effLid === "screws" || (effLid === "slide" && opts.slideLockScrew) ? screwSize : undefined,
     screwCount: effLid === "screws" ? screwCount : undefined,
     slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
-    slopeAngleDeg: form === "console" ? 20 : undefined,
+    slopeAngleDeg: isSloped ? 20 : undefined,
     dinRailClip: form === "din" ? true : undefined,
     features: [],
   };
@@ -295,9 +296,11 @@ export function buildEnclosureConfig(
     keyholeMounts?: boolean;
     gasketGroove?: boolean;
     verticalMount?: boolean;
+    slopedFace?: boolean;
   },
 ): EnclosureProposal {
-  const gasketGroove = Boolean(thicknessOpts?.gasketGroove) && form !== "console";
+  const slopedFace = form === "box" && Boolean(thicknessOpts?.slopedFace);
+  const gasketGroove = Boolean(thicknessOpts?.gasketGroove) && !slopedFace;
   const opts: ResolvedConfigOpts = {
     wallT: Math.max(gasketGroove ? 3 : 1.2, thicknessOpts?.wall ?? 2),
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
@@ -310,19 +313,21 @@ export function buildEnclosureConfig(
     customHeight: thicknessOpts?.customHeight,
     keyholeMounts: Boolean(thicknessOpts?.keyholeMounts),
     gasketGroove,
-    verticalMount: Boolean(thicknessOpts?.verticalMount),
+    verticalMount: Boolean(thicknessOpts?.verticalMount) && !slopedFace,
+    slopedFace,
   };
 
   if (pcbs.length === 0) return buildFreeBoxConfig(form, lid, screwOpts, opts);
   if (form === "round")
     return applyEnclosureModifiers(buildRoundFlatProposal(pcbs, layout, lid, screwOpts, opts.wallT), opts);
 
-  if (form === "console") {
+  if (slopedFace) {
     const consoleLid: LidStyle = lid === "open" ? "open" : "snap";
     const rectCfg = buildEnclosureConfig(pcbs, "box", layout, consoleLid, screwOpts, {
       ...thicknessOpts,
       gasketGroove: false,
       verticalMount: false,
+      slopedFace: false,
     });
     return { ...rectCfg, model: { ...rectCfg.model, slopeAngleDeg: 20 } };
   }

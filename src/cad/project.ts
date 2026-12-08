@@ -56,6 +56,7 @@ export interface ProjectConfig {
   gasketGroove: boolean;
   reinforced: boolean;
   verticalMount: boolean;
+  slopedFace: boolean;
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];
@@ -90,6 +91,7 @@ type OptionalSerializeKeys =
   | "gasketGroove"
   | "reinforced"
   | "verticalMount"
+  | "slopedFace"
   | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
@@ -129,6 +131,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     gasketGroove: false,
     reinforced: false,
     verticalMount: false,
+    slopedFace: false,
     boxColor: 0x4a6fa5,
     lidColor: 0x7c9bc9,
     customHoles: [],
@@ -144,12 +147,17 @@ export function createEmptyAutoElementEdits(): AutoElementEdits {
   };
 }
 
+export function isSlopedBox(doc: { boxForm: string; slopedFace?: boolean }): boolean {
+  return doc.boxForm === "box" && Boolean(doc.slopedFace);
+}
+
 export function isVerticalPcbMount(doc: {
   boxForm: string;
   verticalMount?: boolean;
+  slopedFace?: boolean;
   pcbs: readonly unknown[];
 }): boolean {
-  return doc.boxForm === "box" && Boolean(doc.verticalMount) && doc.pcbs.length > 0;
+  return doc.boxForm === "box" && !doc.slopedFace && Boolean(doc.verticalMount) && doc.pcbs.length > 0;
 }
 
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
@@ -174,6 +182,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       keyholeMounts: doc.keyholeMounts,
       gasketGroove: doc.gasketGroove,
       verticalMount: doc.verticalMount,
+      slopedFace: doc.slopedFace,
     },
   );
   return {
@@ -570,7 +579,7 @@ export function parseProject(rawText: string): ProjectFileData {
   const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
-  const validForms: BoxForm[] = ["box", "round", "din", "console"];
+  const validForms: BoxForm[] = ["box", "round", "din"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
   const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
@@ -619,6 +628,7 @@ export function parseProject(rawText: string): ProjectFileData {
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     verticalMount: Boolean(obj.verticalMount),
+    slopedFace: Boolean(obj.slopedFace),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
     customHoles,

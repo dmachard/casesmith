@@ -19,6 +19,7 @@ describe("Casesmith Project Save / Load", () => {
       multiLayout: "stack",
       ventilation: "sides",
       mountingTabs: true,
+      slopedFace: true,
       boxColor: 0x4a6fa5,
       lidColor: 0x7c9bc9,
       customHoles: [
@@ -54,6 +55,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(loaded.multiLayout).toBe("stack");
     expect(loaded.ventilation).toBe("sides");
     expect(loaded.mountingTabs).toBe(true);
+    expect(loaded.slopedFace).toBe(true);
     expect(loaded.customHoles.length).toBe(1);
     expect(loaded.pcb3dSources.eda_1.objText).toContain("v 90 40 18");
   });

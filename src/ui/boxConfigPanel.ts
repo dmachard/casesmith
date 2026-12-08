@@ -1,5 +1,5 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../cad/pcbLayout";
-import { isVerticalPcbMount } from "../cad/project";
+import { isSlopedBox, isVerticalPcbMount } from "../cad/project";
 import {
   proposalsSection,
   pcbMountSection,
@@ -25,6 +25,7 @@ import {
   slideLockBtn,
   slideScrewSizeRow,
   ventPillBtns,
+  slopedFaceBtn,
   reinforcedBtn,
   mountingTabsBtn,
   keyholeMountsBtn,
@@ -44,9 +45,9 @@ import { actions } from "./actions";
 import { t } from "./i18n";
 
 /** Returns the lid closure styles geometrically compatible with a given enclosure form. */
-export function getAllowedLids(form: BoxForm, verticalMount = false): LidStyle[] {
+export function getAllowedLids(form: BoxForm, verticalMount = false, slopedFace = false): LidStyle[] {
   if (form === "round") return ["snap", "screws", "open"];
-  if (form === "console") return ["snap", "open"];
+  if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
   return ["snap", "slide", "screws", "clamshell", "open"];
 }
@@ -58,8 +59,9 @@ function dispatchConfig(label: string, reduce: Parameters<typeof actions.dispatc
 /** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
 export function renderConfigSelectors() {
   const { doc } = state;
+  const sloped = isSlopedBox(doc);
   proposalsSection.style.display = hasActiveEnclosure() ? "flex" : "none";
-  pcbMountSection.style.display = doc.boxForm === "box" && doc.pcbs.length > 0 ? "flex" : "none";
+  pcbMountSection.style.display = doc.boxForm === "box" && !sloped && doc.pcbs.length > 0 ? "flex" : "none";
   mountFlatBtn.classList.toggle("selected", !doc.verticalMount);
   mountVerticalBtn.classList.toggle("selected", doc.verticalMount);
   layoutSection.style.display = doc.pcbs.length > 1 ? "flex" : "none";
@@ -68,7 +70,7 @@ export function renderConfigSelectors() {
     btn.classList.toggle("selected", btn.dataset.form === doc.boxForm);
   }
 
-  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc));
+  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped);
   for (const btn of lidPillBtns) {
     const lid = btn.dataset.lid as LidStyle;
     const ok = allowed.includes(lid);
@@ -112,10 +114,13 @@ export function syncBoxInputs() {
   for (const btn of ventPillBtns) {
     btn.classList.toggle("selected", btn.dataset.vent === doc.ventilation);
   }
+  const sloped = isSlopedBox(doc);
+  slopedFaceBtn.style.display = doc.boxForm === "box" ? "flex" : "none";
+  slopedFaceBtn.classList.toggle("selected", sloped);
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
-  gasketGrooveBtn.style.display = doc.boxForm === "console" ? "none" : "flex";
+  gasketGrooveBtn.style.display = sloped ? "none" : "flex";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
@@ -203,6 +208,10 @@ export function initBoxConfigPanel(): void {
       actions.rebuild3D();
     });
   }
+  slopedFaceBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle sloped face", (doc) => ({ ...doc, slopedFace: !doc.slopedFace }));
+    actions.recomputeProposals(true);
+  });
   reinforcedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle reinforcement", (doc) => ({ ...doc, reinforced: !doc.reinforced }));
     actions.recomputeProposals(true);

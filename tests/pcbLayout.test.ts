@@ -574,8 +574,8 @@ describe("PCB Layout & Enclosure Generator", () => {
     clip.solid.delete();
     dinBox.solid.delete();
 
-    // 2. Sloped console (20°): flat floor, taller back wall, flat support-free printable lid
-    const consoleCfg = buildEnclosureConfig([pcb], "console", "col", "snap");
+    // 2. Sloped face option (20°) on rectangular box: flat floor, taller back wall, flat support-free printable lid
+    const consoleCfg = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, { slopedFace: true });
     const slope = getConsoleSlopeMetrics(consoleCfg.model);
     expect(slope.angleDeg).toBe(20);
     expect(slope.backH).toBeGreaterThan(slope.frontH + 10);
