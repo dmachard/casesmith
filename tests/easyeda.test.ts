@@ -144,6 +144,51 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
     });
   });
 
+  it("ignores top-actuated tactile push buttons near the board edge while keeping slide switches", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 60 * MM_TO_EASY;
+    const y1 = y0 + 40 * MM_TO_EASY;
+
+    const easyEdaDoc = {
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `LIB~${x0 + 15 * MM_TO_EASY}~${y1 - 2.5 * MM_TO_EASY}~package\`SW-SMD_4P-L5.1-W5.1-P3.70-LS6.5\`~0~~gge20`,
+        `LIB~${x0 + 25 * MM_TO_EASY}~${y1 - 2.5 * MM_TO_EASY}~package\`TACTILE_SWITCH_SMD_4.6X2.8MM\`~0~~gge21`,
+        `LIB~${x0 + 40 * MM_TO_EASY}~${y1 - 2.5 * MM_TO_EASY}~package\`SW-TH_SS-12D00G3\`~0~~gge22`,
+        `LIB~${x1 - 2.5 * MM_TO_EASY}~${y0 + 20 * MM_TO_EASY}~package\`SLIDE-SWITCH-SMD\`~0~~gge23`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.usbPorts).toHaveLength(2);
+    expect(parsed.usbPorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: "Switch", wall: "front", pos: 40 }),
+        expect.objectContaining({ label: "Switch", wall: "right", pos: 20 }),
+      ]),
+    );
+  });
+
+  it("ignores child PAD net names and TEXT inside LIB~ so buttons/ICs on CONN or USB nets do not create ports", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 60 * MM_TO_EASY;
+    const y1 = y0 + 40 * MM_TO_EASY;
+
+    const easyEdaDoc = {
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `LIB~${x0 + 15 * MM_TO_EASY}~${y1 - 2.5 * MM_TO_EASY}~package\`SW-SMD_4P-L5.1-W5.1\`~0~~gge20#@$PAD~RECT~4050~3140~4~4~1~BTN_CONN~1~0~~0~gge21`,
+        `LIB~${x0 + 25 * MM_TO_EASY}~${y1 - 2.5 * MM_TO_EASY}~package\`SW-SMD_4P-L5.1-W5.1-P3.70-LS6.5\`Manufacturer\`XKB Connection\`Manufacturer Part\`TS-1187A-B-A-B\`~0~~gge25`,
+        `LIB~${x0 + 3 * MM_TO_EASY}~${y0 + 10 * MM_TO_EASY}~package\`UFQFPN-32_L5.0-W5.0\`~0~~gge30#@$PAD~RECT~4010~3040~2~2~1~USB_P~1~0~~0~gge31`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.usbPorts).toHaveLength(0);
+  });
+
   it("rejects JSON containing no EasyEDA PCB geometry", () => {
     expect(() => parseEasyEdaJson({ hello: "world" })).toThrow(/EasyEDA/i);
   });

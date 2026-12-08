@@ -46,13 +46,22 @@ export function inferConnectorPort(identifier: string): ConnectorPortHint | null
   if (upper.includes("HDMI") || upper.includes("DVI")) {
     return { label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot", maxEdgeDist: 9 };
   }
-  if (upper.includes("S2B-PH") || upper.includes("JST") || upper.includes("CONN")) {
+  if (
+    upper.includes("S2B-PH") ||
+    upper.includes("JST") ||
+    /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper)
+  ) {
     return { label: "JST / Conn", width: 9, height: 6, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 };
   }
   if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {
     return { label: "Power / Terminal", width: 10, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 };
   }
-  if (upper.includes("SW-") || upper.includes("SWITCH") || upper.includes("SLIDE")) {
+  if (
+    upper.includes("SLIDE") ||
+    upper.includes("TOGGLE") ||
+    upper.includes("ROCKER") ||
+    /(?:^|[^A-Z0-9])(?:SS|SK|MSK)-?12/.test(upper)
+  ) {
     return { label: "Switch", width: 9, height: 5, centerAbovePcb: 2.5, shape: "rect", maxEdgeDist: 4 };
   }
   return null;

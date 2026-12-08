@@ -31,6 +31,7 @@ describe("EAGLE .brd import", () => {
 
     const proMicro = parseFixture("sparkfun/SparkFun_Pro_Micro.brd");
     expect(proMicro.usbPorts).toEqual(expect.arrayContaining([expect.objectContaining({ label: "USB-C" })]));
+    expect(proMicro.usbPorts).not.toEqual(expect.arrayContaining([expect.objectContaining({ label: "Switch" })]));
   });
 
   it("reports invalid XML and boards without a Dimension-layer outline", () => {

@@ -104,7 +104,9 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     } else if (kind === "LIB" || kind === "FOOTPRINT") {
       const x = Number(parts[1]);
       const y = Number(parts[2]);
-      const hint = inferConnectorPort(entry);
+      const attrStr = entry.split("#@$")[0].split("~")[3] ?? "";
+      const pkgMatch = attrStr.match(/package`([^`]+)`/i);
+      const hint = inferConnectorPort(pkgMatch ? pkgMatch[1] : attrStr);
       if (!Number.isNaN(x) && !Number.isNaN(y) && hint) rawPorts.push({ x, y, hint });
     }
   }

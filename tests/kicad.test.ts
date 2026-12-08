@@ -51,6 +51,26 @@ describe("KiCad .kicad_pcb import", () => {
     expect(parsed.depth).toBe(15);
   });
 
+  it("ignores top-actuated KiCad push buttons while keeping slide switches", () => {
+    const board = `(kicad_pcb
+      (gr_rect (start 0 0) (end 40 30) (layer "Edge.Cuts"))
+      (footprint "Button_Switch_SMD:SW_SPST_TL3342"
+        (at 10 2)
+        (descr "Tactile push button by TE Connectivity / XKB Connection")
+        (property "Reference" "SW1")
+        (property "Value" "BOOT")
+      )
+      (footprint "Button_Switch_THT:SW_Slide_1P2T_CK_OS102011MS2Q"
+        (at 25 2)
+        (property "Reference" "SW2")
+        (property "Value" "PWR")
+      )
+    )`;
+    const parsed = parseKicadPcb(board);
+    expect(parsed.usbPorts).toHaveLength(1);
+    expect(parsed.usbPorts[0]).toMatchObject({ label: "Switch", wall: "back", pos: 25 });
+  });
+
   it("reports invalid files and boards without a usable Edge.Cuts outline", () => {
     expect(() => parseKicadPcb("(kicad_pcb")).toThrow(/KiCad/i);
     expect(() => parseKicadPcb('(not_a_board "example")')).toThrow(/KiCad/i);
