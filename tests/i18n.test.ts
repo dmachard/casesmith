@@ -189,6 +189,15 @@ describe("UI Internationalization (EN default / FR)", () => {
     expect(enScrew.label).toBe("Lid screw #1");
     expect(enScrew.faceLabel).toBe("Lid");
 
+    const rawScrew = lidEls.find((e) => e.id === "lid_screw_0")!;
+    expect(rawScrew.label).toBe("Lid screw #1");
+    expect(rawScrew.faceLabel).toBe("Lid");
+
+    const slideLockEls = computeLidElements({ ...model, lidClosure: "slide", slideLockScrew: true });
+    const rawLock = slideLockEls.find((e) => e.id === "lid_slide_lock")!;
+    expect(rawLock.label).toBe("Locking screw");
+    expect(rawLock.faceLabel).toBe("Lid");
+
     expect(
       localizeFeatureFace(
         { id: "h1", kind: "wall-cutout", wall: "right", shape: "round", pos: 10, z: 8, width: 6, height: 6 },
@@ -251,6 +260,9 @@ describe("UI Internationalization (EN default / FR)", () => {
       "Interrupteur",
       "Avant-Gauche",
       "Arrière-Droite",
+      "Vis couvercle",
+      "Vis de blocage",
+      '"Couvercle"',
     ];
     for (const file of files) {
       const src = readFileSync(file, "utf8");

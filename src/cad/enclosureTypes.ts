@@ -319,13 +319,13 @@ export function getBaseLidScrewPositions(model: EnclosureModel): [number, number
   ];
 }
 
-export function getLidScrewPositions(model: EnclosureModel): [number, number][] {
+export function resolveLidScrews(model: EnclosureModel): { id: string; index: number; x: number; y: number }[] {
   const base = getBaseLidScrewPositions(model);
   const excluded = new Set(model.excludedElementIds ?? []);
   const overrides = model.elementPositionOverrides;
   const spec = getScrewSpec(model.screwSize);
   const minMargin = model.wallThickness + spec.bossRadius - 0.5;
-  const out: [number, number][] = [];
+  const out: { id: string; index: number; x: number; y: number }[] = [];
   for (let i = 0; i < base.length; i++) {
     const id = `lid_screw_${i}`;
     if (excluded.has(id)) continue;
@@ -338,9 +338,13 @@ export function getLidScrewPositions(model: EnclosureModel): [number, number][] 
         sy = r1(clamp(overrides[`${id}_y`], minMargin, Math.max(minMargin, model.depth - minMargin)));
       }
     }
-    out.push([sx, sy]);
+    out.push({ id, index: i, x: sx, y: sy });
   }
   return out;
+}
+
+export function getLidScrewPositions(model: EnclosureModel): [number, number][] {
+  return resolveLidScrews(model).map(({ x, y }) => [x, y]);
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   makeProfile2D,
   makeTextCutters,
   makeWallCutoutSolid,
+  rotateAndTranslate,
   safeDelete,
   unionAll,
 } from "./manifoldPrimitives";
@@ -86,9 +87,7 @@ function addStabilizerFoot(ctx: EnclosureBuildCtx): void {
   const footPadY = 12;
   const footPadX = 3;
   const fp = makeProfile2D(model.width + 2 * footPadX, model.depth + 2 * footPadY, r + 2, "rounded");
-  const fc = fp.translate([model.width / 2, model.depth / 2]);
-  fp.delete();
-  adds.push(extrude2D(fc, 3, 0));
+  adds.push(extrude2D(fp, 3, 0, [model.width / 2, model.depth / 2]));
 }
 
 function addVerticalGuides(ctx: EnclosureBuildCtx): void {
@@ -368,10 +367,7 @@ function addMountingTabs(ctx: EnclosureBuildCtx): void {
   for (const side of [-1, 1]) {
     const cx = side < 0 ? -tabW / 2 + 1 : model.width + tabW / 2 - 1;
     const holeX = side < 0 ? -tabW / 2 : model.width + tabW / 2;
-    const tp = makeProfile2D(tabW + 2, tabD, 3);
-    const tc = tp.translate([cx, cy]);
-    tp.delete();
-    adds.push(extrude2D(tc, tabH, 0));
+    adds.push(extrude2D(makeProfile2D(tabW + 2, tabD, 3), tabH, 0, [cx, cy]));
     cuts.push(cylAt(holeX, cy, -1, 2.1, tabH + 2));
   }
 }
@@ -393,10 +389,7 @@ function addKeyholes(ctx: EnclosureBuildCtx): void {
   for (const [kx, ky] of computeKeyholePositions(model)) {
     // Ø7.6 mm screw head at the bottom + Ø4.2 mm locking slot upward
     cuts.push(cylAt(kx, ky - 4, -1, 3.8, model.floorThickness + 2));
-    const slotP = makeProfile2D(4.2, 8.2, 2.0);
-    const slotC = slotP.translate([kx, ky]);
-    slotP.delete();
-    cuts.push(extrude2D(slotC, model.floorThickness + 2, -1));
+    cuts.push(extrude2D(makeProfile2D(4.2, 8.2, 2.0), model.floorThickness + 2, -1, [kx, ky]));
   }
 }
 
@@ -437,13 +430,13 @@ function addConsoleSlopeCut(ctx: EnclosureBuildCtx): void {
   const bigD = model.depth * 3 + 40;
   const bigH = effectiveHeight + 40;
   const rawBox = Manifold.cube([bigW, bigD, bigH], false);
-  const centered = rawBox.translate([-bigW / 2, -bigD / 2, 0]);
-  rawBox.delete();
-  const tilted = centered.rotate([slope.angleDeg, 0, 0]);
-  centered.delete();
-  const placed = tilted.translate([model.width / 2, 0, slope.frontH]);
-  tilted.delete();
-  cuts.push(placed);
+  let centered: Manifold;
+  try {
+    centered = rawBox.translate([-bigW / 2, -bigD / 2, 0]);
+  } finally {
+    safeDelete(rawBox);
+  }
+  cuts.push(rotateAndTranslate(centered, [slope.angleDeg, 0, 0], [model.width / 2, 0, slope.frontH]));
 }
 
 function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
@@ -493,11 +486,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
     const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
     for (const sx of xs) {
       const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
-      const rot = raw.rotate([90, 0, 0]);
-      raw.delete();
-      const t = rot.translate([sx, ty, centerZ]);
-      rot.delete();
-      cuts.push(t);
+      cuts.push(rotateAndTranslate(raw, [90, 0, 0], [sx, ty, centerZ]));
     }
   }
 }
@@ -524,9 +513,7 @@ export function buildEnclosure(
         : height;
 
   const outerProf = makeProfile2D(width, depth, r, shape, angleDeg);
-  const outerCentered = outerProf.translate([width / 2, depth / 2]);
-  safeDelete(outerProf);
-  let solid: Manifold | null = extrude2D(outerCentered, effectiveHeight, 0);
+  let solid: Manifold | null = extrude2D(outerProf, effectiveHeight, 0, [width / 2, depth / 2]);
 
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
@@ -552,9 +539,7 @@ export function buildEnclosure(
       if (ctx.innerW > 0.5 && ctx.innerD > 0.5 && ctx.innerH > 0.5) {
         const innerR = Math.max(0, r - wallThickness);
         const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
-        const cavC = cavProf.translate([width / 2, depth / 2]);
-        cavProf.delete();
-        solid = diffAll(solid, [extrude2D(cavC, ctx.innerH + 1, floorThickness)]);
+        solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, floorThickness, [width / 2, depth / 2])]);
       }
 
       addVerticalGuides(ctx);

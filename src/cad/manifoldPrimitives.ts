@@ -88,7 +88,7 @@ export function safeDelete(...objs: ({ delete: () => void } | null | undefined)[
   }
 }
 
-function rotateAndTranslate(
+export function rotateAndTranslate(
   source: Manifold,
   rotation: [number, number, number],
   translation: [number, number, number],
@@ -102,13 +102,15 @@ function rotateAndTranslate(
   }
 }
 
-export function extrude2D(cs: CrossSection, h: number, z0 = 0): Manifold {
+export function extrude2D(cs: CrossSection, h: number, z0 = 0, xy?: [number, number]): Manifold {
   const { Manifold } = getApi();
+  let target: CrossSection | null = null;
   let m: Manifold;
   try {
-    m = Manifold.extrude(cs, h);
+    target = xy ? cs.translate(xy) : cs;
+    m = Manifold.extrude(target, h);
   } finally {
-    safeDelete(cs);
+    safeDelete(cs, target !== cs ? target : null);
   }
   if (z0 === 0) return m;
   try {
@@ -144,11 +146,7 @@ export function extrudeProfileRing(
   } finally {
     safeDelete(outer);
   }
-  try {
-    return extrude2D(ring.translate([cx, cy]), height, z0);
-  } finally {
-    safeDelete(ring);
-  }
+  return extrude2D(ring, height, z0, [cx, cy]);
 }
 
 export function boxAt(cx: number, cy: number, z0: number, w: number, d: number, h: number): Manifold {
@@ -337,22 +335,29 @@ export function buildDinClip(): { solid: Manifold; volume: number } {
   }
 }
 
-/**
- * Converts a Manifold into flat buffers (unindexed triangles + per-face normals) for crisp CAD shading in Three.js.
- */
-export function manifoldToMeshData(solid: Manifold): {
-  vertices: Float32Array;
-  normals: Float32Array;
-  triangles: Uint32Array;
-} {
+function forEachMeshTriangle(
+  solid: Manifold,
+  visit: (
+    t: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    nx: number,
+    ny: number,
+    nz: number,
+  ) => void,
+): void {
   const mesh = solid.getMesh();
   const numProp = mesh.numProp;
   const vp = mesh.vertProperties;
   const tv = mesh.triVerts;
   const triCount = tv.length / 3;
-  const vertices = new Float32Array(triCount * 9);
-  const normals = new Float32Array(triCount * 9);
-  const triangles = new Uint32Array(triCount * 3);
 
   for (let t = 0; t < triCount; t++) {
     const i0 = tv[t * 3] * numProp;
@@ -374,14 +379,28 @@ export function manifoldToMeshData(solid: Manifold): {
     const e2x = cx - ax,
       e2y = cy - ay,
       e2z = cz - az;
-    let nx = e1y * e2z - e1z * e2y;
-    let ny = e1z * e2x - e1x * e2z;
-    let nz = e1x * e2y - e1y * e2x;
+    const nx = e1y * e2z - e1z * e2y;
+    const ny = e1z * e2x - e1x * e2z;
+    const nz = e1x * e2y - e1y * e2x;
     const nLen = Math.hypot(nx, ny, nz) || 1;
-    nx /= nLen;
-    ny /= nLen;
-    nz /= nLen;
+    visit(t, ax, ay, az, bx, by, bz, cx, cy, cz, nx / nLen, ny / nLen, nz / nLen);
+  }
+}
 
+/**
+ * Converts a Manifold into flat buffers (unindexed triangles + per-face normals) for crisp CAD shading in Three.js.
+ */
+export function manifoldToMeshData(solid: Manifold): {
+  vertices: Float32Array;
+  normals: Float32Array;
+  triangles: Uint32Array;
+} {
+  const triCount = solid.getMesh().triVerts.length / 3;
+  const vertices = new Float32Array(triCount * 9);
+  const normals = new Float32Array(triCount * 9);
+  const triangles = new Uint32Array(triCount * 3);
+
+  forEachMeshTriangle(solid, (t, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz) => {
     const base = t * 9;
     vertices[base] = ax;
     vertices[base + 1] = ay;
@@ -400,7 +419,7 @@ export function manifoldToMeshData(solid: Manifold): {
     triangles[t * 3] = t * 3;
     triangles[t * 3 + 1] = t * 3 + 1;
     triangles[t * 3 + 2] = t * 3 + 2;
-  }
+  });
   return { vertices, normals, triangles };
 }
 
@@ -408,42 +427,16 @@ export function manifoldToMeshData(solid: Manifold): {
  * Exports a Manifold directly to binary STL (standard 3D printer format, in mm).
  */
 export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
-  const mesh = solid.getMesh();
-  const numProp = mesh.numProp;
-  const vp = mesh.vertProperties;
-  const tv = mesh.triVerts;
-  const triCount = tv.length / 3;
+  const triCount = solid.getMesh().triVerts.length / 3;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
   view.setUint32(80, triCount, true);
 
-  let off = 84;
-  for (let t = 0; t < triCount; t++) {
-    const i0 = tv[t * 3] * numProp;
-    const i1 = tv[t * 3 + 1] * numProp;
-    const i2 = tv[t * 3 + 2] * numProp;
-    const ax = vp[i0],
-      ay = vp[i0 + 1],
-      az = vp[i0 + 2];
-    const bx = vp[i1],
-      by = vp[i1 + 1],
-      bz = vp[i1 + 2];
-    const cx = vp[i2],
-      cy = vp[i2 + 1],
-      cz = vp[i2 + 2];
-    const e1x = bx - ax,
-      e1y = by - ay,
-      e1z = bz - az;
-    const e2x = cx - ax,
-      e2y = cy - ay,
-      e2z = cz - az;
-    const nx = e1y * e2z - e1z * e2y;
-    const ny = e1z * e2x - e1x * e2z;
-    const nz = e1x * e2y - e1y * e2x;
-    const nLen = Math.hypot(nx, ny, nz) || 1;
-    view.setFloat32(off, nx / nLen, true);
-    view.setFloat32(off + 4, ny / nLen, true);
-    view.setFloat32(off + 8, nz / nLen, true);
+  forEachMeshTriangle(solid, (t, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz) => {
+    const off = 84 + t * 50;
+    view.setFloat32(off, nx, true);
+    view.setFloat32(off + 4, ny, true);
+    view.setFloat32(off + 8, nz, true);
     view.setFloat32(off + 12, ax, true);
     view.setFloat32(off + 16, ay, true);
     view.setFloat32(off + 20, az, true);
@@ -454,7 +447,6 @@ export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
     view.setFloat32(off + 40, cy, true);
     view.setFloat32(off + 44, cz, true);
     view.setUint16(off + 48, 0, true);
-    off += 50;
-  }
+  });
   return buf;
 }

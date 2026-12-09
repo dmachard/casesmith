@@ -9,6 +9,7 @@ import {
   getSlideLockScrewPos,
   type EnclosureModel,
   type LidOptions,
+  type ProfileShape,
   type WallSide,
 } from "./enclosureTypes";
 import {
@@ -41,14 +42,54 @@ function collectLidCutouts(
           : f.shape === "slot"
             ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
             : getApi().CrossSection.square([f.width, f.height], true);
-      const p2 = prof.translate([f.x, ly]);
-      prof.delete();
-      out.push(extrude2D(p2, depthCut, -1));
+      out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
     } else if (!skipText && f.kind === "text" && f.face === "lid") {
       out.push(...makeTextCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY }));
     }
   }
   return out;
+}
+
+function addInnerLip(
+  adds: Manifold[],
+  params: {
+    plateW: number;
+    plateD: number;
+    wallX: number;
+    wallY: number;
+    clearance: number;
+    cornerRadius: number;
+    z0: number;
+    lipHeight: number;
+    lipWall?: number;
+    minSpan?: number;
+    shape?: ProfileShape;
+    angleDeg?: number;
+  },
+): void {
+  if (params.lipHeight <= 0) return;
+  const lipWall = params.lipWall ?? 1.6;
+  const minSpan = params.minSpan ?? 1;
+  const lipOuterW = params.plateW - 2 * (params.wallX + params.clearance);
+  const lipOuterD = params.plateD - 2 * (params.wallY + params.clearance);
+  if (lipOuterW <= lipWall * 2 + minSpan || lipOuterD <= lipWall * 2 + minSpan) return;
+  const lipR = Math.max(0, params.cornerRadius - params.wallX - params.clearance);
+  adds.push(
+    extrudeProfileRing(
+      params.plateW / 2,
+      params.plateD / 2,
+      lipOuterW,
+      lipOuterD,
+      lipOuterW - 2 * lipWall,
+      lipOuterD - 2 * lipWall,
+      lipR,
+      Math.max(0, lipR - lipWall),
+      params.z0,
+      params.lipHeight,
+      params.shape ?? "rounded",
+      params.angleDeg ?? 0,
+    ),
+  );
 }
 
 function addLidVentIfEnabled(
@@ -93,10 +134,7 @@ function buildSlideLid(
   else if (entry === "back") cy = depth - plateD / 2;
   else cy = plateD / 2;
 
-  const p = makeProfile2D(plateW, plateD, 1.2);
-  const pc = p.translate([cx, cy]);
-  p.delete();
-  let lid = extrude2D(pc, opts.thickness, 0);
+  let lid = extrude2D(makeProfile2D(plateW, plateD, 1.2), opts.thickness, 0, [cx, cy]);
   const cuts: Manifold[] = [];
   try {
     addLidVentIfEnabled(model, cuts, cx, cy, plateW - 22, Math.min(30, plateD - 18), opts.thickness, false);
@@ -125,42 +163,35 @@ function buildClamshellLid(
   const r = model.cornerRadius ?? 0;
   const splitZ = getClamshellSplitZ(model);
   const topH = Math.max(opts.thickness + 2, height - splitZ);
-  const op = makeProfile2D(width, depth, r);
-  const oc = op.translate([width / 2, depth / 2]);
-  op.delete();
-  let shell = extrude2D(oc, topH, 0);
+  let shell = extrude2D(makeProfile2D(width, depth, r), topH, 0, [width / 2, depth / 2]);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
     const innerW = width - 2 * wallThickness;
     const innerD = depth - 2 * wallThickness;
     if (innerW > 0.5 && innerD > 0.5 && topH > opts.thickness + 0.5) {
-      const cp = makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness));
-      const cc = cp.translate([width / 2, depth / 2]);
-      cp.delete();
-      cuts.push(extrude2D(cc, topH - opts.thickness + 1, opts.thickness));
-    }
-    addLidVentIfEnabled(model, cuts, width / 2, depth / 2, width - 26, Math.min(34, depth - 24), opts.thickness, true);
-    const lipOuterW = width - 2 * (wallThickness + opts.clearance);
-    const lipOuterD = depth - 2 * (wallThickness + opts.clearance);
-    const lipWall = 1.4;
-    if (lipOuterW > lipWall * 2 + 2 && lipOuterD > lipWall * 2 + 2) {
-      const lipR = Math.max(0, r - wallThickness - opts.clearance);
-      adds.push(
-        extrudeProfileRing(
-          width / 2,
-          depth / 2,
-          lipOuterW,
-          lipOuterD,
-          lipOuterW - 2 * lipWall,
-          lipOuterD - 2 * lipWall,
-          lipR,
-          Math.max(0, lipR - lipWall),
-          topH,
-          1.6,
+      cuts.push(
+        extrude2D(
+          makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness)),
+          topH - opts.thickness + 1,
+          opts.thickness,
+          [width / 2, depth / 2],
         ),
       );
     }
+    addLidVentIfEnabled(model, cuts, width / 2, depth / 2, width - 26, Math.min(34, depth - 24), opts.thickness, true);
+    addInnerLip(adds, {
+      plateW: width,
+      plateD: depth,
+      wallX: wallThickness,
+      wallY: wallThickness,
+      clearance: opts.clearance,
+      cornerRadius: r,
+      z0: topH,
+      lipHeight: 1.6,
+      lipWall: 1.4,
+      minSpan: 2,
+    });
     for (const f of model.features) {
       if (f.kind !== "wall-cutout") continue;
       if (f.z + f.height / 2 <= splitZ - 2) continue;
@@ -190,36 +221,21 @@ function buildSlopedLid(
   const shape = model.profileShape ?? "rounded";
   const rad = (slope.angleDeg * Math.PI) / 180;
   const plateD = slope.slopeLen;
-  const lp = makeProfile2D(width, plateD, r, shape, 0);
-  const lc = lp.translate([width / 2, plateD / 2]);
-  lp.delete();
-  let lid = extrude2D(lc, opts.thickness, 0);
+  let lid = extrude2D(makeProfile2D(width, plateD, r, shape, 0), opts.thickness, 0, [width / 2, plateD / 2]);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    const wallSlope = wallThickness / Math.cos(rad);
-    const lipOuterW = width - 2 * (wallThickness + opts.clearance);
-    const lipOuterD = plateD - 2 * (wallSlope + opts.clearance);
-    const lipWall = 1.6;
-    if (lipOuterW > lipWall * 2 + 1 && lipOuterD > lipWall * 2 + 1 && opts.lipHeight > 0) {
-      const lipR = Math.max(0, r - wallThickness - opts.clearance);
-      adds.push(
-        extrudeProfileRing(
-          width / 2,
-          plateD / 2,
-          lipOuterW,
-          lipOuterD,
-          lipOuterW - 2 * lipWall,
-          lipOuterD - 2 * lipWall,
-          lipR,
-          Math.max(0, lipR - lipWall),
-          opts.thickness,
-          opts.lipHeight,
-          shape,
-          0,
-        ),
-      );
-    }
+    addInnerLip(adds, {
+      plateW: width,
+      plateD,
+      wallX: wallThickness,
+      wallY: wallThickness / Math.cos(rad),
+      clearance: opts.clearance,
+      cornerRadius: r,
+      z0: opts.thickness,
+      lipHeight: opts.lipHeight,
+      shape,
+    });
     addLidVentIfEnabled(
       model,
       cuts,
@@ -249,10 +265,7 @@ function buildStandardLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const lp = makeProfile2D(width, depth, r, shape, angleDeg);
-  const lc = lp.translate([width / 2, depth / 2]);
-  lp.delete();
-  let lid = extrude2D(lc, opts.thickness, 0);
+  let lid = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), opts.thickness, 0, [width / 2, depth / 2]);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -293,28 +306,18 @@ function buildStandardLid(
       }
       cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + 3, true, skipText));
     } else {
-      const lipOuterW = width - 2 * (wallThickness + opts.clearance);
-      const lipOuterD = depth - 2 * (wallThickness + opts.clearance);
-      const lipWall = 1.6;
-      if (lipOuterW > lipWall * 2 + 1 && lipOuterD > lipWall * 2 + 1 && opts.lipHeight > 0) {
-        const lipR = Math.max(0, r - wallThickness - opts.clearance);
-        adds.push(
-          extrudeProfileRing(
-            width / 2,
-            depth / 2,
-            lipOuterW,
-            lipOuterD,
-            lipOuterW - 2 * lipWall,
-            lipOuterD - 2 * lipWall,
-            lipR,
-            Math.max(0, lipR - lipWall),
-            opts.thickness,
-            opts.lipHeight,
-            shape,
-            angleDeg,
-          ),
-        );
-      }
+      addInnerLip(adds, {
+        plateW: width,
+        plateD: depth,
+        wallX: wallThickness,
+        wallY: wallThickness,
+        clearance: opts.clearance,
+        cornerRadius: r,
+        z0: opts.thickness,
+        lipHeight: opts.lipHeight,
+        shape,
+        angleDeg,
+      });
       cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + opts.lipHeight + 3, true, skipText));
     }
 

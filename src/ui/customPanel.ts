@@ -28,6 +28,12 @@ import { type EnclosureFeature } from "../cad/enclosure";
 import { type SavedCustomItem } from "../cad/project";
 import { measureStrokeText, type TextAlign } from "../cad/strokeFont";
 import { actions } from "./actions";
+import {
+  createInspectorDeleteBtn,
+  createInspectorMoveBtn,
+  createRectDimRow,
+  createScalarMmRow,
+} from "./inspectorControls";
 import { localizeFeatureFace, t } from "./i18n";
 
 /**
@@ -145,131 +151,57 @@ export function renderCustomHoles() {
     });
     customInspectorEl.appendChild(ta);
 
-    const sizeRow = document.createElement("div");
-    sizeRow.style.display = "flex";
-    sizeRow.style.alignItems = "center";
-    sizeRow.style.gap = "6px";
-    const sizeLabel = document.createElement("span");
-    sizeLabel.className = "hint";
-    sizeLabel.textContent = t("custom.size");
-    sizeRow.appendChild(sizeLabel);
-    const sizeInp = document.createElement("input");
-    sizeInp.type = "number";
-    sizeInp.min = "2";
-    sizeInp.max = "30";
-    sizeInp.step = "0.5";
-    sizeInp.value = String(f.fontSize);
-    sizeInp.style.width = "58px";
-    sizeInp.style.textAlign = "center";
-    sizeInp.addEventListener("change", () => {
-      const sz = Math.max(2, Math.min(30, Number(sizeInp.value) || f.fontSize));
-      applyFeatureUpdate({ ...f, fontSize: sz }, selected.label, `${sz} mm`);
-    });
-    const mmSpan = document.createElement("span");
-    mmSpan.className = "hint";
-    mmSpan.textContent = "mm";
-    const rotBtn = document.createElement("button");
-    rotBtn.type = "button";
-    rotBtn.className = "small";
-    rotBtn.style.marginLeft = "auto";
-    rotBtn.textContent = "↻ 90°";
-    rotBtn.addEventListener("click", () => {
-      const nextRot = ((f.rotation ?? 0) + 90) % 360;
-      applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
-    });
-    sizeRow.append(sizeInp, mmSpan, rotBtn);
-    customInspectorEl.appendChild(sizeRow);
+    customInspectorEl.appendChild(
+      createScalarMmRow({
+        label: t("custom.size"),
+        value: f.fontSize,
+        min: 2,
+        max: 30,
+        step: 0.5,
+        onChange: (sz) => applyFeatureUpdate({ ...f, fontSize: sz }, selected.label, `${sz} mm`),
+        onRotate: () => {
+          const nextRot = ((f.rotation ?? 0) + 90) % 360;
+          applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
+        },
+      }),
+    );
   } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
-    const dimRow = document.createElement("div");
-    dimRow.style.display = "flex";
-    dimRow.style.alignItems = "center";
-    dimRow.style.gap = "6px";
-    const wInp = document.createElement("input");
-    wInp.type = "number";
-    wInp.min = "4";
-    wInp.max = "120";
-    wInp.step = "1";
-    wInp.value = String(f.width);
-    wInp.style.width = "54px";
-    wInp.style.textAlign = "center";
-    const hInp = document.createElement("input");
-    hInp.type = "number";
-    hInp.min = "4";
-    hInp.max = "120";
-    hInp.step = "1";
-    hInp.value = String(f.height);
-    hInp.style.width = "54px";
-    hInp.style.textAlign = "center";
-    const commitRect = () => {
-      const w = Math.max(4, Math.min(120, Number(wInp.value) || f.width));
-      const h = Math.max(4, Math.min(120, Number(hInp.value) || f.height));
-      applyFeatureUpdate({ ...f, width: w, height: h }, selected.label, `${w}×${h} mm`);
-    };
-    wInp.addEventListener("change", commitRect);
-    hInp.addEventListener("change", commitRect);
-    const xSpan = document.createElement("span");
-    xSpan.className = "hint";
-    xSpan.textContent = "×";
-    const rotBtn = document.createElement("button");
-    rotBtn.type = "button";
-    rotBtn.className = "small";
-    rotBtn.style.marginLeft = "auto";
-    rotBtn.textContent = "↻ 90°";
-    rotBtn.addEventListener("click", () => {
-      applyFeatureUpdate({ ...f, width: f.height, height: f.width }, selected.label, `${f.height}×${f.width} mm`);
-    });
-    dimRow.append(wInp, xSpan, hInp, rotBtn);
-    customInspectorEl.appendChild(dimRow);
+    customInspectorEl.appendChild(
+      createRectDimRow({
+        width: f.width,
+        height: f.height,
+        min: 4,
+        max: 120,
+        step: 1,
+        onChange: (w, h) => applyFeatureUpdate({ ...f, width: w, height: h }, selected.label, `${w}×${h} mm`),
+      }),
+    );
   } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
-    const dimRow = document.createElement("div");
-    dimRow.style.display = "flex";
-    dimRow.style.alignItems = "center";
-    dimRow.style.gap = "6px";
-    const diamLabel = document.createElement("span");
-    diamLabel.className = "hint";
-    diamLabel.textContent = t("custom.diameterLabel");
-    dimRow.appendChild(diamLabel);
-    const dInp = document.createElement("input");
-    dInp.type = "number";
-    dInp.min = "2";
-    dInp.max = "40";
-    dInp.step = "0.5";
-    dInp.value = String(f.width);
-    dInp.style.width = "60px";
-    dInp.style.textAlign = "center";
-    dInp.addEventListener("change", () => {
-      const d = Math.max(2, Math.min(40, Number(dInp.value) || f.width));
-      applyFeatureUpdate({ ...f, width: d, height: d }, selected.label, `Ø${d} mm`);
-    });
-    const mmSpan = document.createElement("span");
-    mmSpan.className = "hint";
-    mmSpan.textContent = "mm";
-    dimRow.append(dInp, mmSpan);
-    customInspectorEl.appendChild(dimRow);
+    customInspectorEl.appendChild(
+      createScalarMmRow({
+        label: t("custom.diameterLabel"),
+        value: f.width,
+        min: 2,
+        max: 40,
+        step: 0.5,
+        widthPx: 60,
+        onChange: (d) => applyFeatureUpdate({ ...f, width: d, height: d }, selected.label, `Ø${d} mm`),
+      }),
+    );
   }
 
-  const moveBtn = document.createElement("button");
-  moveBtn.type = "button";
-  moveBtn.style.padding = "6px 8px";
-  moveBtn.style.fontSize = "11.5px";
-  moveBtn.textContent = t("elem.moveBtn");
-  moveBtn.addEventListener("click", () => actions.startEditingItem(selected));
-  customInspectorEl.appendChild(moveBtn);
-
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "pcb-del-btn";
-  delBtn.textContent = t("elem.deleteBtn");
-  delBtn.addEventListener("click", () => {
-    state.selectedCustomId = null;
-    actions.dispatchProject({
-      label: "Delete custom feature",
-      reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== selected.id) }),
-    });
-    actions.recomputeProposals(true);
-    renderCustomHoles();
-  });
-  customInspectorEl.appendChild(delBtn);
+  customInspectorEl.appendChild(createInspectorMoveBtn(t("elem.moveBtn"), () => actions.startEditingItem(selected)));
+  customInspectorEl.appendChild(
+    createInspectorDeleteBtn(t("elem.deleteBtn"), () => {
+      state.selectedCustomId = null;
+      actions.dispatchProject({
+        label: "Delete custom feature",
+        reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== selected.id) }),
+      });
+      actions.recomputeProposals(true);
+      renderCustomHoles();
+    }),
+  );
 }
 
 function closeAllCustomEditors() {

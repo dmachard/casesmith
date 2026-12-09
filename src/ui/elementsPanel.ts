@@ -14,6 +14,12 @@ import { attachRowHoverActions } from "./sceneHelpers";
 import { actions } from "./actions";
 import { localizeAutoElement, t } from "./i18n";
 import {
+  createInspectorDeleteBtn,
+  createInspectorMoveBtn,
+  createRectDimRow,
+  createScalarMmRow,
+} from "./inspectorControls";
+import {
   tabCountBox,
   tabCountLid,
   boxElementsSection,
@@ -306,13 +312,9 @@ export function renderBoxElements() {
       } else if (sel.kind === "autoEl") {
         renderAutoElInspector(boxElemInspectorEl, sel.el, sel.title);
       } else {
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "pcb-del-btn";
-        delBtn.textContent =
+        const label =
           sel.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
-        delBtn.addEventListener("click", () => disableBoxOption(sel.id));
-        boxElemInspectorEl.appendChild(delBtn);
+        boxElemInspectorEl.appendChild(createInspectorDeleteBtn(label, () => disableBoxOption(sel.id)));
       }
     }
   }
@@ -334,91 +336,27 @@ function renderAutoPortInspector(
     }));
     actions.recomputeProposals(true);
   };
-  const dimRow = document.createElement("div");
-  dimRow.style.display = "flex";
-  dimRow.style.alignItems = "center";
-  dimRow.style.gap = "6px";
-  if (f.shape === "round") {
-    dimRow.innerHTML = `<span class="hint">Ø</span>`;
-    const dInp = document.createElement("input");
-    dInp.type = "number";
-    dInp.min = "2";
-    dInp.max = "40";
-    dInp.step = "0.5";
-    dInp.value = String(f.width);
-    dInp.style.width = "58px";
-    dInp.style.textAlign = "center";
-    dInp.addEventListener("change", () => {
-      const d = Math.max(2, Math.min(40, Number(dInp.value) || f.width));
-      updatePort({ ...f, width: d, height: d });
-    });
-    const mmSpan = document.createElement("span");
-    mmSpan.className = "hint";
-    mmSpan.textContent = "mm";
-    dimRow.append(dInp, mmSpan);
-  } else {
-    const wInp = document.createElement("input");
-    wInp.type = "number";
-    wInp.min = "3";
-    wInp.max = "120";
-    wInp.step = "0.5";
-    wInp.value = String(f.width);
-    wInp.style.width = "54px";
-    wInp.style.textAlign = "center";
-    const hInp = document.createElement("input");
-    hInp.type = "number";
-    hInp.min = "3";
-    hInp.max = "120";
-    hInp.step = "0.5";
-    hInp.value = String(f.height);
-    hInp.style.width = "54px";
-    hInp.style.textAlign = "center";
-    const commit = () => {
-      const w = Math.max(3, Math.min(120, Number(wInp.value) || f.width));
-      const h = Math.max(3, Math.min(120, Number(hInp.value) || f.height));
-      updatePort({ ...f, width: w, height: h });
-    };
-    wInp.addEventListener("change", commit);
-    hInp.addEventListener("change", commit);
-    const xSpan = document.createElement("span");
-    xSpan.className = "hint";
-    xSpan.textContent = "×";
-    const rotBtn = document.createElement("button");
-    rotBtn.type = "button";
-    rotBtn.className = "small";
-    rotBtn.style.marginLeft = "auto";
-    rotBtn.textContent = "↻ 90°";
-    rotBtn.addEventListener("click", () => updatePort({ ...f, width: f.height, height: f.width }));
-    dimRow.append(wInp, xSpan, hInp, rotBtn);
-  }
-  container.appendChild(dimRow);
-
-  const moveBtn = document.createElement("button");
-  moveBtn.type = "button";
-  moveBtn.style.padding = "6px 8px";
-  moveBtn.style.fontSize = "11.5px";
-  moveBtn.textContent = t("elem.moveBtn");
-  moveBtn.addEventListener("click", () => startEditingAutoPort(f));
-  container.appendChild(moveBtn);
-
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "pcb-del-btn";
-  delBtn.textContent = t("elem.deleteBtn");
-  delBtn.addEventListener("click", () => {
-    updateAutoElementEdits("Delete automatic port", (edits) => {
-      const featureOverrides = { ...edits.featureOverrides };
-      delete featureOverrides[f.id];
-      return {
-        ...edits,
-        suppressedIds: [...new Set([...edits.suppressedIds, f.id])],
-        featureOverrides,
-      };
-    });
-    state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
-  });
-  container.appendChild(delBtn);
+  container.appendChild(
+    f.shape === "round"
+      ? createScalarMmRow({
+          label: "Ø",
+          value: f.width,
+          min: 2,
+          max: 40,
+          step: 0.5,
+          onChange: (d) => updatePort({ ...f, width: d, height: d }),
+        })
+      : createRectDimRow({
+          width: f.width,
+          height: f.height,
+          min: 3,
+          max: 120,
+          step: 0.5,
+          onChange: (w, h) => updatePort({ ...f, width: w, height: h }),
+        }),
+  );
+  container.appendChild(createInspectorMoveBtn(t("elem.moveBtn"), () => startEditingAutoPort(f)));
+  container.appendChild(createInspectorDeleteBtn(t("elem.deleteBtn"), () => deleteAutoPort(f.id)));
 }
 
 function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title: string) {
@@ -459,37 +397,25 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
     const makeCoordInput = (ax: "x" | "y", key: string, curVal: number) => {
       const maxCoord = (ax === "x" ? state.model.width : state.model.depth) - state.model.wallThickness - 4;
       const minCoord = state.model.wallThickness + 4;
-      const row = document.createElement("div");
-      row.style.display = "flex";
-      row.style.alignItems = "center";
-      row.style.gap = "6px";
-      const posLabel = document.createElement("span");
-      posLabel.className = "hint";
-      posLabel.textContent = t("elem.positionAxis", { axis: ax.toUpperCase() });
-      row.appendChild(posLabel);
-      const inp = document.createElement("input");
-      inp.type = "number";
-      inp.min = String(Math.ceil(minCoord));
-      inp.max = String(Math.floor(maxCoord));
-      inp.step = "1";
-      inp.value = String(Math.round(curVal * 10) / 10);
-      inp.style.width = "64px";
-      inp.style.textAlign = "center";
-      inp.addEventListener("change", () => {
-        const nextPos = Math.max(minCoord, Math.min(maxCoord, Number(inp.value) || curVal));
-        updateAutoElementEdits("Move automatic element", (edits) => ({
-          ...edits,
-          suppressedIds: [...edits.suppressedIds],
-          featureOverrides: { ...edits.featureOverrides },
-          ribPositionOverrides: { ...edits.ribPositionOverrides, [key]: Math.round(nextPos * 10) / 10 },
-        }));
-        actions.recomputeProposals(true);
+      return createScalarMmRow({
+        label: t("elem.positionAxis", { axis: ax.toUpperCase() }),
+        value: Math.round(curVal * 10) / 10,
+        min: minCoord,
+        max: maxCoord,
+        inputMin: Math.ceil(minCoord),
+        inputMax: Math.floor(maxCoord),
+        step: 1,
+        widthPx: 64,
+        onChange: (nextPos) => {
+          updateAutoElementEdits("Move automatic element", (edits) => ({
+            ...edits,
+            suppressedIds: [...edits.suppressedIds],
+            featureOverrides: { ...edits.featureOverrides },
+            ribPositionOverrides: { ...edits.ribPositionOverrides, [key]: Math.round(nextPos * 10) / 10 },
+          }));
+          actions.recomputeProposals(true);
+        },
       });
-      const mmSpan = document.createElement("span");
-      mmSpan.className = "hint";
-      mmSpan.textContent = "mm";
-      row.append(inp, mmSpan);
-      return row;
     };
 
     if (axis === "xy") {
@@ -503,30 +429,21 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }
 
-    const moveBtn = document.createElement("button");
-    moveBtn.type = "button";
-    moveBtn.className = state.movingRib?.id === el.id ? "primary" : "";
-    moveBtn.style.padding = "6px 8px";
-    moveBtn.style.fontSize = "11.5px";
-    moveBtn.textContent = state.movingRib?.id === el.id ? t("elem.moveDone") : t("elem.moveBtn");
-    moveBtn.addEventListener("click", () => actions.setMovingRib(state.movingRib?.id === el.id ? null : el));
-    container.appendChild(moveBtn);
+    const isMoving = state.movingRib?.id === el.id;
+    container.appendChild(
+      createInspectorMoveBtn(
+        isMoving ? t("elem.moveDone") : t("elem.moveBtn"),
+        () => actions.setMovingRib(isMoving ? null : el),
+        isMoving,
+      ),
+    );
   }
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "pcb-del-btn";
-  delBtn.textContent = t("elem.deleteNamed", { name: title });
-  delBtn.addEventListener("click", () => {
-    if (state.movingRib?.id === el.id) actions.setMovingRib(null);
-    updateAutoElementEdits("Delete automatic element", (edits) => ({
-      ...edits,
-      suppressedIds: [...new Set([...edits.suppressedIds, el.id])],
-    }));
-    state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
-  });
-  container.appendChild(delBtn);
+  container.appendChild(
+    createInspectorDeleteBtn(t("elem.deleteNamed", { name: title }), () =>
+      deleteAutoElement(el.id, "Delete automatic element"),
+    ),
+  );
 }
 
 function renderLidElements(lidPorts: AutoPortFeature[]) {

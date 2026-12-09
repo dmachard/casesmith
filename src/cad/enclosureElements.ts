@@ -1,7 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import {
   clamp,
-  getBaseLidScrewPositions,
   getClamshellSplitZ,
   getLidScrewPositions,
   getScrewSpec,
@@ -9,6 +8,7 @@ import {
   getSlideLockScrewPos,
   hasLid,
   r1,
+  resolveLidScrews,
   type BoxAutoElement,
   type EnclosureFeature,
   type EnclosureModel,
@@ -447,7 +447,6 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
 export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !hasLid(model)) return [];
   const excluded = new Set(model.excludedElementIds ?? []);
-  const overrides = model.elementPositionOverrides;
   const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
   const out: BoxAutoElement[] = [];
 
@@ -460,28 +459,15 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   if (model.lidClosure === "screws") {
     const spec = getScrewSpec(model.screwSize);
     const sizeLabel = model.screwSize ?? "M3";
-    const base = getBaseLidScrewPositions(model);
-    const minMargin = model.wallThickness + spec.bossRadius - 0.5;
     const d = spec.counterboreRadius * 2;
-    for (let i = 0; i < base.length; i++) {
-      const id = `lid_screw_${i}`;
-      if (excluded.has(id)) continue;
-      let [sx, sy] = base[i];
-      if (overrides) {
-        if (overrides[`${id}_x`] !== undefined) {
-          sx = r1(clamp(overrides[`${id}_x`], minMargin, Math.max(minMargin, model.width - minMargin)));
-        }
-        if (overrides[`${id}_y`] !== undefined) {
-          sy = r1(clamp(overrides[`${id}_y`], minMargin, Math.max(minMargin, model.depth - minMargin)));
-        }
-      }
+    for (const { id, index, x, y } of resolveLidScrews(model)) {
       out.push({
         id,
         kind: "screw",
-        label: `Vis couvercle #${i + 1}`,
-        faceLabel: "Couvercle",
-        sizeText: `${sizeLabel} (${sx}×${sy})`,
-        box: { cx: sx, cy: sy, z0: model.height, w: d, d, h: lidT },
+        label: `Lid screw #${index + 1}`,
+        faceLabel: "Lid",
+        sizeText: `${sizeLabel} (${x}×${y})`,
+        box: { cx: x, cy: y, z0: model.height, w: d, d, h: lidT },
         onLid: true,
       });
     }
@@ -496,8 +482,8 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
     out.push({
       id: "lid_slide_lock",
       kind: "screw",
-      label: "Vis de blocage",
-      faceLabel: "Couvercle",
+      label: "Locking screw",
+      faceLabel: "Lid",
       sizeText: `${sizeLabel} (${sx}×${sy})`,
       box: { cx: sx, cy: sy, z0: model.height, w: d, d, h: lidT },
       onLid: true,
@@ -521,10 +507,7 @@ export function makeLidVentCutters(
   const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, mirrorY);
   const out: Manifold[] = [];
   for (const sx of xs) {
-    const cs = makeProfile2D(slotW, slotLen, 1.1);
-    const shifted = cs.translate([sx, vcy]);
-    cs.delete();
-    out.push(extrude2D(shifted, thickness + 2, -1));
+    out.push(extrude2D(makeProfile2D(slotW, slotLen, 1.1), thickness + 2, -1, [sx, vcy]));
   }
   return out;
 }
