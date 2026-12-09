@@ -73,6 +73,7 @@ export interface ScrewSpec {
   minPcbMargin: number;
 }
 
+/** Returns boss, pilot-hole, clearance-hole, counterbore, and PCB margin radii (in mm) for M2/M3/M4 screws. */
 export function getScrewSpec(size: ScrewSize = "M3"): ScrewSpec {
   if (size === "M2") {
     return { bossRadius: 2.4, pilotRadius: 0.95, throughRadius: 1.2, counterboreRadius: 2.1, minPcbMargin: 7.5 };
@@ -174,18 +175,22 @@ export interface BoxAutoElement {
 export const SCREW_BOSS_RADIUS = 3.0;
 export const SCREW_MIN_PCB_MARGIN = 9;
 
+/** Clamps `v` into the inclusive `[min, max]` interval. */
 export function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+/** Rounds a coordinate or dimension to 0.1 mm precision. */
 export function r1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** Returns `true` when the enclosure is hollow and uses a closed lid (`lidClosure !== "open"`). */
 export function hasLid(model: EnclosureModel): boolean {
   return model.hollow && model.lidClosure !== "open";
 }
 
+/** Picks the best entry wall for a sliding lid, preferring walls without connector cutouts. */
 export function getSlideEntryWall(model: EnclosureModel): WallSide {
   const used = new Set(model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall));
   for (const w of ["right", "back", "left", "front"] as WallSide[]) {
@@ -194,6 +199,7 @@ export function getSlideEntryWall(model: EnclosureModel): WallSide {
   return "right";
 }
 
+/** Computes sliding-lid thickness, groove height (with clearance), top rail thickness, and groove Z base (in mm). */
 export function getSlideGrooveMetrics(model: EnclosureModel): {
   lidThickness: number;
   grooveH: number;
@@ -207,6 +213,7 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   return { lidThickness, grooveH, topRail, grooveZ };
 }
 
+/** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */
 export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {
   const entry = getSlideEntryWall(model);
   const spec = getScrewSpec(model.screwSize);
@@ -229,12 +236,14 @@ export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {
   return [r1(x), r1(inset)];
 }
 
+/** Computes the horizontal split Z plane (in mm) separating the lower base and upper shell of a clamshell box. */
 export function getClamshellSplitZ(model: EnclosureModel): number {
   const minZ = model.floorThickness + 6;
   const maxZ = Math.max(minZ, model.height - 6);
   return Math.min(maxZ, Math.max(minZ, model.floorThickness + 8));
 }
 
+/** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */
 export function getConsoleSlopeMetrics(model: EnclosureModel): {
   angleDeg: number;
   frontH: number;
@@ -249,6 +258,7 @@ export function getConsoleSlopeMetrics(model: EnclosureModel): {
   return { angleDeg, frontH, backH, slopeLen };
 }
 
+/** Computes default `[x, y]` lid screw boss positions before user exclusions or manual overrides. */
 export function getBaseLidScrewPositions(model: EnclosureModel): [number, number][] {
   if (model.screwPositions && model.screwPositions.length > 0) {
     return model.screwPositions;
@@ -319,6 +329,10 @@ export function getBaseLidScrewPositions(model: EnclosureModel): [number, number
   ];
 }
 
+/**
+ * Resolves active lid mounting screws (`lid_screw_<i>`), filtering out user-suppressed IDs
+ * and clamping any manual X/Y position overrides within safe wall/boss margins.
+ */
 export function resolveLidScrews(model: EnclosureModel): { id: string; index: number; x: number; y: number }[] {
   const base = getBaseLidScrewPositions(model);
   const excluded = new Set(model.excludedElementIds ?? []);
@@ -343,6 +357,7 @@ export function resolveLidScrews(model: EnclosureModel): { id: string; index: nu
   return out;
 }
 
+/** Returns `[x, y]` coordinates (in mm) of all active lid mounting screws. */
 export function getLidScrewPositions(model: EnclosureModel): [number, number][] {
   return resolveLidScrews(model).map(({ x, y }) => [x, y]);
 }
@@ -392,6 +407,7 @@ export function featureFromSurfaceHit(
   };
 }
 
+/** Projects a 3D surface raycast hit onto a wall or lid engraving feature with safe edge margins. */
 export function textFeatureFromSurfaceHit(
   id: string,
   text: string,

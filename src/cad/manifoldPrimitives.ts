@@ -5,10 +5,12 @@ import { layoutStrokeText } from "./strokeFont";
 
 let manifoldApi: ManifoldToplevel | null = null;
 
+/** Registers the initialized `manifold-3d` WASM module instance used by all CAD primitives. */
 export function setManifold(api: ManifoldToplevel): void {
   manifoldApi = api;
 }
 
+/** Returns the active `manifold-3d` WASM API, throwing `ERR_MANIFOLD_NOT_INIT` if uninitialized. */
 export function getApi(): ManifoldToplevel {
   if (!manifoldApi) throw new CadError("ERR_MANIFOLD_NOT_INIT", "Manifold engine is not initialized.");
   return manifoldApi;
@@ -59,6 +61,7 @@ function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
   ];
 }
 
+/** Builds a centered 2D `CrossSection` (`rounded`, `octagon`, or `cylinder`) of size `w × d` mm. */
 export function makeProfile2D(
   w: number,
   d: number,
@@ -88,6 +91,7 @@ export function safeDelete(...objs: ({ delete: () => void } | null | undefined)[
   }
 }
 
+/** Rotates `source` (Euler degrees) then translates it, freeing `source` and intermediate WASM solids. */
 export function rotateAndTranslate(
   source: Manifold,
   rotation: [number, number, number],
@@ -102,6 +106,10 @@ export function rotateAndTranslate(
   }
 }
 
+/**
+ * Extrudes a 2D `CrossSection` along Z by `h` mm (optionally shifted by `xy` in 2D and `z0` along Z)
+ * and unconditionally frees the input `CrossSection` and any temporary WASM objects.
+ */
 export function extrude2D(cs: CrossSection, h: number, z0 = 0, xy?: [number, number]): Manifold {
   const { Manifold } = getApi();
   let target: CrossSection | null = null;
@@ -120,6 +128,7 @@ export function extrude2D(cs: CrossSection, h: number, z0 = 0, xy?: [number, num
   }
 }
 
+/** Extrudes a hollow 2D ring (`outer - inner`) centered at `(cx, cy)` from `z0` with thickness `height`. */
 export function extrudeProfileRing(
   cx: number,
   cy: number,
@@ -149,6 +158,7 @@ export function extrudeProfileRing(
   return extrude2D(ring, height, z0, [cx, cy]);
 }
 
+/** Creates a box `Manifold` centered at `(cx, cy)` in XY and spanning `[z0, z0 + h]` along Z. */
 export function boxAt(cx: number, cy: number, z0: number, w: number, d: number, h: number): Manifold {
   const { Manifold } = getApi();
   const b = Manifold.cube([w, d, h], true);
@@ -159,6 +169,7 @@ export function boxAt(cx: number, cy: number, z0: number, w: number, d: number, 
   }
 }
 
+/** Creates a vertical cylinder `Manifold` of radius `r` centered at `(cx, cy)` and spanning `[z0, z0 + h]`. */
 export function cylAt(cx: number, cy: number, z0: number, r: number, h: number, segs = 32): Manifold {
   const { Manifold } = getApi();
   const c = Manifold.cylinder(h, r, r, segs, false);
@@ -169,6 +180,7 @@ export function cylAt(cx: number, cy: number, z0: number, r: number, h: number, 
   }
 }
 
+/** Boolean-unions `parts` onto `base`, freeing `base` and all consumed `parts` (emptying `parts`). */
 export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
   if (parts.length === 0) return base;
   const { Manifold } = getApi();
@@ -180,6 +192,7 @@ export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
   }
 }
 
+/** Boolean-subtracts `cutters` from `base`, freeing `base` and all consumed `cutters` (emptying `cutters`). */
 export function diffAll(base: Manifold, cutters: Manifold[]): Manifold {
   if (cutters.length === 0) return base;
   const { Manifold } = getApi();
@@ -191,6 +204,7 @@ export function diffAll(base: Manifold, cutters: Manifold[]): Manifold {
   }
 }
 
+/** Builds a positioned cutter `Manifold` punching a round, slot, or rectangular cutout through a side wall. */
 export function makeWallCutoutSolid(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" }>,
   width: number,
@@ -218,6 +232,7 @@ export function makeWallCutoutSolid(
   }
 }
 
+/** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
 export function makeTextCutters(
   f: Extract<EnclosureFeature, { kind: "text" }>,
   model: EnclosureModel,
@@ -335,6 +350,7 @@ export function buildDinClip(): { solid: Manifold; volume: number } {
   }
 }
 
+/** Iterates over every triangle of `solid.getMesh()`, invoking `visit` with vertex positions and unit face normal. */
 function forEachMeshTriangle(
   solid: Manifold,
   visit: (

@@ -231,6 +231,7 @@ function syncActiveTextPlacement() {
   });
 }
 
+/** Populates cutout preset buttons and wires custom hole, rectangle, and engraved text placement editors. */
 export function initCustomPanel(): void {
   for (const preset of CUTOUT_PRESETS) {
     const btn = document.createElement("button");

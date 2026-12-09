@@ -491,6 +491,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   }
 }
 
+/** Builds the main 3D enclosure body solid (shell, bosses, standoffs, ribs, vents, and cutouts) and its volume in mm³. */
 export function buildEnclosure(
   model: EnclosureModel,
   buildOpts?: { skipText?: boolean },

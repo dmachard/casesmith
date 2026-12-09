@@ -1,6 +1,7 @@
 import type { EnclosureFeature, VerticalPcbGuide } from "./enclosure";
 import type { EnclosureProposal, MultiLayout, PcbPlacement, PcbSpec } from "./pcbTransform";
 
+/** Builds a vertical tower enclosure proposal with card-edge guide rails for upright PCBs. */
 export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col", wallThickness = 2): EnclosureProposal {
   const wall = Math.max(1.2, wallThickness);
   const floor = wall;

@@ -268,6 +268,7 @@ function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" }>): {
   };
 }
 
+/** Filters candidate X positions of side-wall ventilation slots to avoid colliding with ports or engraved text. */
 export function computeWallVentSlotXs(
   features: EnclosureFeature[],
   wallSide: WallSide,
@@ -493,6 +494,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   return out;
 }
 
+/** Builds extruded cutter solids for all non-colliding ventilation slots on the lid. */
 export function makeLidVentCutters(
   model: EnclosureModel,
   cx: number,

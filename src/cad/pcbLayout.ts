@@ -277,6 +277,7 @@ function applySlideClosure(
   };
 }
 
+/** Generates an `EnclosureProposal` (3D model + PCB placements) from board specs and user form/lid/wall settings. */
 export function buildEnclosureConfig(
   pcbs: PcbSpec[],
   form: BoxForm,

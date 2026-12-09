@@ -25,6 +25,7 @@ export interface MainActions {
 
 export const actions = {} as MainActions;
 
+/** Binds the composition-root `MainActions` implementation into the shared `actions` facade at startup. */
 export function registerActions(impl: MainActions): void {
   Object.assign(actions, impl);
 }

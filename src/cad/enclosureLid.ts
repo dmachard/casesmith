@@ -50,6 +50,10 @@ function collectLidCutouts(
   return out;
 }
 
+/**
+ * Appends an inward alignment/snap lip ring onto `adds` when the inner cavity
+ * leaves enough span for `lipWall` on both axes.
+ */
 function addInnerLip(
   adds: Manifold[],
   params: {
@@ -330,6 +334,7 @@ function buildStandardLid(
   }
 }
 
+/** Builds the 3D lid solid (slide, clamshell, sloped console, or standard snap/screw lid) and its volume in mm³. */
 export function buildLid(
   model: EnclosureModel,
   opts?: Partial<LidOptions>,

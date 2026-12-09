@@ -138,6 +138,7 @@ function buildHolelessCradles(
   return cradles;
 }
 
+/** Packs one or more PCBs according to `layout` (`row`, `col`, `stack`) and synthesizes standoffs, cradles, and port cutouts. */
 export function makeProposal(
   pcbs: PcbSpec[],
   layout: MultiLayout,

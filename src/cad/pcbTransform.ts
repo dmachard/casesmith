@@ -217,6 +217,7 @@ export function flipPcbSpecX(pcb: PcbSpec): PcbSpec {
   };
 }
 
+/** Translates all internal PCB placements, standoffs, cradles, and wall/floor cutouts by `(dx, dy)` while resizing box `(dw, dd)`. */
 export function shiftModelAndPlacements(
   model: EnclosureModel,
   placements: PcbPlacement[],

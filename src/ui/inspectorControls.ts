@@ -1,5 +1,6 @@
 /** Shared DOM builders for sidebar inspector rows and action buttons. */
 
+/** Creates a horizontal flex container for a single inspector control line. */
 function makeFlexRow(): HTMLDivElement {
   const row = document.createElement("div");
   row.style.display = "flex";
@@ -8,6 +9,7 @@ function makeFlexRow(): HTMLDivElement {
   return row;
 }
 
+/** Creates a muted inline `<span class="hint">` label or unit suffix. */
 function makeHintSpan(text: string): HTMLSpanElement {
   const span = document.createElement("span");
   span.className = "hint";
@@ -15,6 +17,7 @@ function makeHintSpan(text: string): HTMLSpanElement {
   return span;
 }
 
+/** Creates a centered numeric `<input type="number">` with fixed pixel width and bounds attributes. */
 function makeNumberInput(value: number, min: number, max: number, step: number, widthPx: number): HTMLInputElement {
   const input = document.createElement("input");
   input.type = "number";
@@ -27,6 +30,7 @@ function makeNumberInput(value: number, min: number, max: number, step: number, 
   return input;
 }
 
+/** Creates a right-aligned `↻ 90°` quick-rotation button. */
 function makeRotate90Btn(onClick: () => void): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -37,12 +41,17 @@ function makeRotate90Btn(onClick: () => void): HTMLButtonElement {
   return btn;
 }
 
+/** Parses a numeric input string, falling back to `fallback` when empty/zero/NaN, and clamps to `[min, max]`. */
 function parseClamped(raw: string, fallback: number, min: number, max: number): number {
   const parsed = Number(raw);
   const base = Number.isFinite(parsed) && parsed !== 0 ? parsed : fallback;
   return Math.max(min, Math.min(max, base));
 }
 
+/**
+ * Builds a single scalar millimeter input row (`<label> <input> mm [↻ 90°]`)
+ * that clamps user edits to `[min, max]` on `change`.
+ */
 export function createScalarMmRow(opts: {
   label: string;
   value: number;
@@ -72,6 +81,10 @@ export function createScalarMmRow(opts: {
   return row;
 }
 
+/**
+ * Builds a 2D rectangular/slot dimension row (`<width> × <height> ↻ 90°`)
+ * that clamps both axes to `[min, max]` and swaps width/height when rotated.
+ */
 export function createRectDimRow(opts: {
   width: number;
   height: number;
@@ -99,6 +112,7 @@ export function createRectDimRow(opts: {
   return row;
 }
 
+/** Builds an inspector "Move in 3D" toggle/action button, highlighted with `.primary` while active. */
 export function createInspectorMoveBtn(label: string, onClick: () => void, active = false): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -110,6 +124,7 @@ export function createInspectorMoveBtn(label: string, onClick: () => void, activ
   return btn;
 }
 
+/** Builds a destructive inspector delete/disable button styled with `.pcb-del-btn`. */
 export function createInspectorDeleteBtn(label: string, onClick: () => void): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";

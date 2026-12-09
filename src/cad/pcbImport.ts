@@ -29,6 +29,7 @@ export interface ConnectorPortHint extends Omit<PcbPort, "wall" | "pos"> {
   maxEdgeDist: number;
 }
 
+/** Matches a component footprint/package name against common connector patterns (USB-C, RJ45, Barrel Jack, etc.). */
 export function inferConnectorPort(identifier: string): ConnectorPortHint | null {
   const upper = identifier.toUpperCase();
   if (upper.includes("TYPE-C") || upper.includes("TYPEC") || upper.includes("USB-C") || upper.includes("USBC")) {
@@ -63,6 +64,7 @@ export function inferConnectorPort(identifier: string): ConnectorPortHint | null
   return null;
 }
 
+/** Projects a detected connector onto the nearest board edge when within `hint.maxEdgeDist` mm. */
 export function placePortOnBoardEdge(
   x: number,
   y: number,
@@ -88,20 +90,24 @@ export interface Point2D {
   y: number;
 }
 
+/** Rounds a coordinate or dimension to 0.1 mm precision. */
 export function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Normalizes an angle in radians into `[0, 2π)`. */
 export function normalizeAngle(angle: number): number {
   const fullTurn = Math.PI * 2;
   return ((angle % fullTurn) + fullTurn) % fullTurn;
 }
 
+/** Returns `true` when `angle` lies along the directed circular arc starting at `startAngle` with signed `sweep` (radians). */
 export function isAngleOnArc(angle: number, startAngle: number, sweep: number): boolean {
   const progress = sweep >= 0 ? normalizeAngle(angle - startAngle) : normalizeAngle(startAngle - angle);
   return progress <= Math.abs(sweep) + 1e-9;
 }
 
+/** Appends any cardinal (0°, 90°, 180°, 270°) extrema crossed by a chord-and-sweep circular arc to `points`. */
 export function addArcExtremaFromAngle(points: Point2D[], start: Point2D, end: Point2D, angleDegrees: number): void {
   const sweep = (angleDegrees * Math.PI) / 180;
   const chordX = end.x - start.x;
@@ -129,6 +135,7 @@ export function addArcExtremaFromAngle(points: Point2D[], start: Point2D, end: P
   }
 }
 
+/** Computes the 2D axis-aligned bounding box `{ minX, maxX, minY, maxY }` of `points`. */
 export function computePointBounds(points: Point2D[]): { minX: number; maxX: number; minY: number; maxY: number } {
   let minX = Infinity;
   let maxX = -Infinity;

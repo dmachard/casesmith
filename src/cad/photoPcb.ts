@@ -28,6 +28,7 @@ export interface PhotoPcbOptions {
   photoDataUrl: string;
 }
 
+/** Normalizes two arbitrary `[0..1]` drag corners into a clamped `{ x, y, w, h }` crop rectangle (minimum 2% span). */
 export function normalizeCrop(x0: number, y0: number, x1: number, y1: number): PhotoCrop {
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
   const ax = clamp(Math.min(x0, x1));

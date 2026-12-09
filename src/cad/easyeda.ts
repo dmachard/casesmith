@@ -18,6 +18,7 @@ function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** Parses an EasyEDA PCB JSON export (Standard or Pro wrapper) into board dimensions, mounting holes, and USB ports. */
 export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (!raw || typeof raw !== "object") {
     throw new CadError("ERR_EASYEDA_JSON", "Invalid EasyEDA JSON file.");

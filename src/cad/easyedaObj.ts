@@ -20,6 +20,7 @@ function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
+/** Scans Wavefront `.obj` vertex coordinates to infer unit scale (mil vs mm) and 3D board bounding box. */
 export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
   let minX = Infinity;
   let maxX = -Infinity;
@@ -152,6 +153,7 @@ async function inflateRaw(compressed: Uint8Array, maxOutputBytes: number): Promi
   }
 }
 
+/** Extracts the primary `.obj` mesh and optional `.mtl` material text from a ZIP archive in memory. */
 export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedObjZip> {
   const bytes = new Uint8Array(buffer);
   if (bytes.length > MAX_ZIP_ARCHIVE_BYTES) throw zipTooLarge();

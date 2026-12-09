@@ -110,6 +110,7 @@ export function renderConfigSelectors() {
   slideScrewSizeRow.style.display = doc.slideLockScrew ? "flex" : "none";
 }
 
+/** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
 export function syncBoxInputs() {
   const { doc } = state;
   for (const btn of ventPillBtns) {
@@ -152,6 +153,7 @@ function bindDimInput(
   });
 }
 
+/** Wires click and change listeners for all enclosure form, lid, thickness, option, and dimension controls. */
 export function initBoxConfigPanel(): void {
   // --- Enclosure controls & view bar ---
   onClickAll(formPillBtns, (btn) => {

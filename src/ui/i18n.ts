@@ -647,10 +647,12 @@ function readInitialLang(): Lang {
 let currentLang: Lang = readInitialLang();
 const listeners = new Set<(lang: Lang) => void>();
 
+/** Returns the currently active UI language code (`"en"` or `"fr"`). */
 export function getLang(): Lang {
   return currentLang;
 }
 
+/** Switches the active UI language, persists it to `localStorage`, and notifies registered listeners. */
 export function setLang(next: Lang): void {
   if (next !== "en" && next !== "fr") return;
   if (next === currentLang) return;
@@ -663,6 +665,7 @@ export function setLang(next: Lang): void {
   for (const fn of listeners) fn(next);
 }
 
+/** Subscribes `fn` to language switches and returns an unsubscribe callback. */
 export function onLangChange(fn: (lang: Lang) => void): () => void {
   listeners.add(fn);
   return () => {

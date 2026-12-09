@@ -2,6 +2,7 @@ import { getScrewSpec, type LidClosure, type ScrewSize } from "./enclosure";
 import { makeProposal } from "./pcbMountHelpers";
 import type { EnclosureProposal, LidStyle, MultiLayout, PcbSpec } from "./pcbTransform";
 
+/** Builds a cylindrical flat-mounted PCB enclosure proposal with inscribed circular clearance and lid fit. */
 export function buildRoundFlatProposal(
   pcbs: PcbSpec[],
   layout: MultiLayout,

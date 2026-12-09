@@ -29,6 +29,7 @@ export const CUTOUT_PRESETS: {
   { labelKey: "preset.rj45", label: "RJ45 Ethernet", width: 16.5, height: 14.0, shape: "rect" },
 ];
 
+/** Appends a hover-revealed action button bar (move, edit, delete) to a sidebar list row. */
 export function attachRowHoverActions(
   row: HTMLElement,
   actions: { icon: string; title: string; del?: boolean; onClick: () => void }[],
@@ -51,6 +52,7 @@ export function attachRowHoverActions(
   row.appendChild(bar);
 }
 
+/** Triggers a browser file download for `blob` under `filename` and revokes the temporary object URL. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -335,6 +337,7 @@ export function buildPcb3dFromText(
   };
 }
 
+/** Reads an uploaded `.obj` or `.zip` file and builds a scaled, origin-aligned Three.js PCB preview group. */
 export async function parseAndBuildPcb3d(
   file: File,
   jsonOrigin?: { minX: number; maxY: number },

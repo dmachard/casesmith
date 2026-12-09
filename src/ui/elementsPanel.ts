@@ -211,6 +211,7 @@ function createElementRow(
   return row;
 }
 
+/** Renders both enclosure and lid auto-element lists, tab counters, reset buttons, and active selection inspectors. */
 export function renderBoxElements() {
   const hasBox = hasActiveEnclosure();
   boxElementsSection.style.display = hasBox ? "flex" : "none";
@@ -512,6 +513,7 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
   }
 }
 
+/** Wires reset buttons for enclosure and lid automatic element overrides. */
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.movingRib && isLidElementId(state.movingRib.id)) actions.setMovingRib(null);

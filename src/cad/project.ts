@@ -71,6 +71,7 @@ export type Immutable<T> = T extends readonly (infer U)[]
 
 export type ProjectSnapshot = Immutable<ProjectConfig>;
 
+/** Deep-clones an immutable `ProjectSnapshot` PCB entry into a mutable `PcbSpec`. */
 export function clonePcbSpec(pcb: ProjectSnapshot["pcbs"][number]): PcbSpec {
   return structuredClone(pcb) as PcbSpec;
 }
@@ -139,6 +140,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
   };
 }
 
+/** Creates a clean `AutoElementEdits` record with no suppressed IDs or position/feature overrides. */
 export function createEmptyAutoElementEdits(): AutoElementEdits {
   return {
     suppressedIds: [],
@@ -147,10 +149,12 @@ export function createEmptyAutoElementEdits(): AutoElementEdits {
   };
 }
 
+/** Returns `true` when the enclosure uses the rectangular box form with an inclined console face enabled. */
 export function isSlopedBox(doc: { boxForm: string; slopedFace?: boolean }): boolean {
   return doc.boxForm === "box" && Boolean(doc.slopedFace);
 }
 
+/** Returns `true` when vertical card-rail PCB mounting is active and permitted by the current enclosure form. */
 export function isVerticalPcbMount(doc: {
   boxForm: string;
   verticalMount?: boolean;

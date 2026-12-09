@@ -44,6 +44,7 @@ export function setMovingPcb(id: string | null) {
 }
 
 // --- Circuits & Layouts Panel ---
+/** Renders the imported PCB list, hover actions, multi-board layout toggles, and selected PCB inspector. */
 export function renderPcbList() {
   tabCountCircuits.textContent = String(state.doc.pcbs.length);
   if (state.selectedPcbId && !state.doc.pcbs.some((p) => p.id === state.selectedPcbId)) {
@@ -272,6 +273,7 @@ export function renderPcbList() {
   pcbInspectorEl.appendChild(delBtn);
 }
 
+/** Rotates the currently 3D-dragged PCB by 90° around its center while preserving any uncommitted drag offset. */
 export function rotateMovingPcb() {
   if (!state.movingPcbId) return;
   const id = state.movingPcbId;

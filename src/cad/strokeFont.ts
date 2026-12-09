@@ -294,6 +294,7 @@ function normalizeLines(text: string): string[] {
   return lines;
 }
 
+/** Computes the bounding box `{ width, height }` (in mm) of multi-line vector stroke text at `fontSize`. */
 export function measureStrokeText(text: string, fontSize: number): { width: number; height: number } {
   const lines = normalizeLines(text);
   if (lines.length === 0) return { width: 0, height: fontSize };

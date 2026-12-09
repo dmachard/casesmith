@@ -100,6 +100,7 @@ export const state = {
 
 export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;
 
+/** Returns a mutable deep clone of `state.doc.autoElementEdits` for constructing update commands. */
 export function snapshotAutoElementEdits(): AutoElementEdits {
   return structuredClone(state.doc.autoElementEdits) as AutoElementEdits;
 }

@@ -282,6 +282,7 @@ function collectFootprintData(
   return { holes, usbPorts };
 }
 
+/** Parses a KiCad `.kicad_pcb` S-expression board file into normalized outline bounds, mounting holes, and edge ports. */
 export function parseKicadPcb(raw: string): PcbImportGeometry {
   if (raw.length > MAX_KICAD_CHARS) {
     throw new CadError("ERR_KICAD_TOO_LARGE", "KiCad board file exceeds the supported size limit.");

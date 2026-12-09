@@ -186,6 +186,7 @@ function collectHoles(
   return holes;
 }
 
+/** Parses an Autodesk EAGLE `.brd` XML board file into normalized outline bounds, mounting holes, and edge ports. */
 export function parseEagleBrd(raw: string): PcbImportGeometry {
   if (raw.length > MAX_EAGLE_XML_CHARS) {
     throw new CadError("ERR_EAGLE_TOO_LARGE", "Eagle board file exceeds the supported size limit.");

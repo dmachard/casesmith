@@ -1,15 +1,18 @@
 // Static DOM helpers & references (index.html). Evaluated at module load.
 
+/** Looks up a required DOM element by `id`, throwing immediately if missing from `index.html`. */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing required DOM element: #${id}`);
   return el as T;
 }
 
+/** Queries all elements matching `selector` into a typed array. */
 export function queryAll<T extends Element = HTMLElement>(selector: string): T[] {
   return Array.from(document.querySelectorAll<T>(selector));
 }
 
+/** Attaches a `click` listener passing the clicked element and `MouseEvent` to every item in `elements`. */
 export function onClickAll<T extends HTMLElement>(
   elements: readonly T[],
   handler: (el: T, e: MouseEvent) => void,
