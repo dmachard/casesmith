@@ -4,15 +4,9 @@ import { parseEagleBrd } from "../cad/eagle";
 import { parseKicadPcb } from "../cad/kicad";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
 import type { PcbSpec } from "../cad/pcbLayout";
-import {
-  buildPcbFromPhoto,
-  imagePointToCropUV,
-  normalizeCrop,
-  type PhotoCrop,
-  type PhotoHoleClick,
-} from "../cad/photoPcb";
 import type { SavedPcb3dSource } from "../cad/project";
 import { localizeError, onLangChange, t } from "./i18n";
+import { createPhotoImportEditor } from "./photoImportEditor";
 import { parseAndBuildPcb3d } from "./sceneHelpers";
 
 export interface ImportedPcb3d {
@@ -55,17 +49,6 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const objInput = document.getElementById("obj-input") as HTMLInputElement;
   const slotPhoto = document.getElementById("slot-photo")!;
   const slotPhotoFileEl = document.getElementById("slot-photo-file")!;
-  const photoInput = document.getElementById("photo-input") as HTMLInputElement;
-  const photoEditorEl = document.getElementById("photo-editor")!;
-  const photoToolBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#photo-tool-bar .seg-btn"));
-  const photoHoleDiamSel = document.getElementById("photo-hole-diam") as HTMLInputElement;
-  const photoClearHolesBtn = document.getElementById("photo-clear-holes") as HTMLButtonElement;
-  const photoCanvas = document.getElementById("photo-canvas") as HTMLCanvasElement;
-  const photoHintEl = document.getElementById("photo-hint")!;
-  const photoNameInput = document.getElementById("photo-name") as HTMLInputElement;
-  const photoWInput = document.getElementById("photo-w") as HTMLInputElement;
-  const photoDInput = document.getElementById("photo-d") as HTMLInputElement;
-  const photoHInput = document.getElementById("photo-h") as HTMLInputElement;
   const runImportBtn = document.getElementById("run-import") as HTMLButtonElement;
   const importAppendInput = document.getElementById("import-append") as HTMLInputElement;
   const importErrorEl = document.getElementById("import-error")!;
@@ -73,24 +56,18 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   let importTab: ImportType | null = null;
   let pendingPcbFile: File | null = null;
   let pendingObjFile: File | null = null;
-  let photoImg: HTMLImageElement | null = null;
-  let photoFileName = "";
-  let photoTool: "crop" | "hole" = "crop";
-  let photoCrop: PhotoCrop = { x: 0, y: 0, w: 1, h: 1 };
-  let photoHoles: PhotoHoleClick[] = [];
-  let photoCropDragStart: { u: number; v: number } | null = null;
+
+  const isRunDisabled = () =>
+    importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoEditor.hasPhoto();
 
   const refreshImportModal = () => {
     slotPcb.classList.toggle("loaded", Boolean(pendingPcbFile));
     slotPcbFileEl.textContent = pendingPcbFile ? `✓ ${pendingPcbFile.name}` : "";
     slotObj.classList.toggle("loaded", Boolean(pendingObjFile));
     slotObjFileEl.textContent = pendingObjFile ? `✓ ${pendingObjFile.name}` : "";
-    slotPhoto.classList.toggle("loaded", Boolean(photoImg));
-    slotPhotoFileEl.textContent = photoImg
-      ? t("import.photoLoaded", { name: photoFileName, count: photoHoles.length })
-      : "";
-    runImportBtn.disabled =
-      importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoImg;
+    slotPhoto.classList.toggle("loaded", photoEditor.hasPhoto());
+    slotPhotoFileEl.textContent = photoEditor.getStatusText();
+    runImportBtn.disabled = isRunDisabled();
     importErrorEl.style.display = "none";
   };
 
@@ -109,221 +86,29 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     refreshImportModal();
   };
 
-  const setPhotoTool = (tool: "crop" | "hole") => {
-    photoTool = tool;
-    for (const b of photoToolBtns) b.classList.toggle("selected", b.dataset.tool === tool);
-    photoHintEl.textContent =
-      tool === "crop" ? t("import.cropHint") : t("import.holeHint", { count: photoHoles.length });
-  };
-
-  const drawPhotoCanvas = () => {
-    if (!photoImg) return;
-    const maxW = 256;
-    const maxH = 180;
-    const scale = Math.min(maxW / photoImg.naturalWidth, maxH / photoImg.naturalHeight, 1);
-    const cw = Math.max(1, Math.round(photoImg.naturalWidth * scale));
-    const ch = Math.max(1, Math.round(photoImg.naturalHeight * scale));
-    if (photoCanvas.width !== cw || photoCanvas.height !== ch) {
-      photoCanvas.width = cw;
-      photoCanvas.height = ch;
-    }
-    const ctx = photoCanvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, cw, ch);
-    ctx.drawImage(photoImg, 0, 0, cw, ch);
-
-    const rx = photoCrop.x * cw;
-    const ry = photoCrop.y * ch;
-    const rw = photoCrop.w * cw;
-    const rh = photoCrop.h * ch;
-
-    ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
-    ctx.fillRect(0, 0, cw, ry);
-    ctx.fillRect(0, ry + rh, cw, ch - (ry + rh));
-    ctx.fillRect(0, ry, rx, rh);
-    ctx.fillRect(rx + rw, ry, cw - (rx + rw), rh);
-
-    ctx.strokeStyle = "#3b82f6";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(rx + 1, ry + 1, Math.max(1, rw - 2), Math.max(1, rh - 2));
-
-    const drawPill = (text: string, cx: number, cy: number, bg = "rgba(15, 23, 42, 0.88)") => {
-      ctx.font = "600 11px system-ui, sans-serif";
-      const padX = 6;
-      const tw = ctx.measureText(text).width;
-      const bw = tw + padX * 2;
-      const bh = 18;
-      const bx = Math.max(2, Math.min(cw - bw - 2, cx - bw / 2));
-      const by = Math.max(2, Math.min(ch - bh - 2, cy - bh / 2));
-      ctx.fillStyle = bg;
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = "#60a5fa";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-      ctx.fillStyle = "#f8fafc";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
-    };
-
-    const wVal = photoWInput.value || "?";
-    const dVal = photoDInput.value || "?";
-    const hVal = photoHInput.value || "?";
-    drawPill(`↔ L ${wVal} mm`, rx + rw / 2, ry + rh - 11);
-    drawPill(`↕ P ${dVal} mm`, rx + rw - 38, ry + rh / 2);
-    drawPill(`▲ H ${hVal} mm`, rx + 40, ry + 11, "rgba(30, 58, 138, 0.9)");
-
-    const wMm = Math.max(5, Number(photoWInput.value) || 20);
-    const pxPerMm = rw / wMm;
-    for (const h of photoHoles) {
-      const hx = rx + h.u * rw;
-      const hy = ry + h.v * rh;
-      const rad = Math.max(4, ((h.diameter ?? 3.2) / 2) * pxPerMm);
-      ctx.beginPath();
-      ctx.arc(hx, hy, rad, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(34, 197, 94, 0.35)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#22c55e";
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(hx - 4, hy);
-      ctx.lineTo(hx + 4, hy);
-      ctx.moveTo(hx, hy - 4);
-      ctx.lineTo(hx, hy + 4);
-      ctx.stroke();
-    }
-  };
-
-  const loadPhotoFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        photoImg = img;
-        photoFileName = file.name || "capture.png";
-        photoCrop = { x: 0, y: 0, w: 1, h: 1 };
-        photoHoles = [];
-        const cleanName = photoFileName.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_");
-        if (cleanName && cleanName !== "image") photoNameInput.value = cleanName.slice(0, 28);
-        setImportTab("photo");
-        setPhotoTool("crop");
-        photoEditorEl.style.display = "flex";
-        drawPhotoCanvas();
-        refreshImportModal();
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const buildCroppedPhotoDataUrl = (): string => {
-    if (!photoImg) return "";
-    const sx = Math.round(photoCrop.x * photoImg.naturalWidth);
-    const sy = Math.round(photoCrop.y * photoImg.naturalHeight);
-    const sw = Math.max(1, Math.round(photoCrop.w * photoImg.naturalWidth));
-    const sh = Math.max(1, Math.round(photoCrop.h * photoImg.naturalHeight));
-    const maxSide = 512;
-    const ratio = Math.min(maxSide / sw, maxSide / sh, 1);
-    const out = document.createElement("canvas");
-    out.width = Math.max(1, Math.round(sw * ratio));
-    out.height = Math.max(1, Math.round(sh * ratio));
-    const ctx = out.getContext("2d");
-    ctx?.drawImage(photoImg, sx, sy, sw, sh, 0, 0, out.width, out.height);
-    return out.toDataURL("image/jpeg", 0.85);
-  };
+  const photoEditor = createPhotoImportEditor({
+    onPhotoLoaded: () => setImportTab("photo"),
+    onStateChange: refreshImportModal,
+  });
 
   const resetAndCollapse = () => {
     pendingPcbFile = null;
     pendingObjFile = null;
-    photoImg = null;
-    photoFileName = "";
-    photoHoles = [];
-    photoCrop = { x: 0, y: 0, w: 1, h: 1 };
-    photoNameInput.value = "Breakout";
-    photoCanvas.getContext("2d")?.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
-    photoEditorEl.style.display = "none";
+    photoEditor.reset();
     pcbInput.value = "";
     objInput.value = "";
-    photoInput.value = "";
     refreshImportModal();
     setImportTab(null);
   };
 
   slotPcb.addEventListener("click", () => pcbInput.click());
   slotObj.addEventListener("click", () => objInput.click());
-  slotPhoto.addEventListener("click", () => photoInput.click());
   for (const btn of importPillBtns) {
     btn.addEventListener("click", () => {
       const target: ImportType = btn.dataset.import === "photo" ? "photo" : "pcb";
       setImportTab(importTab === target ? null : target);
     });
   }
-  for (const btn of photoToolBtns) {
-    btn.addEventListener("click", () => setPhotoTool(btn.dataset.tool === "hole" ? "hole" : "crop"));
-  }
-  photoClearHolesBtn.addEventListener("click", () => {
-    photoHoles = [];
-    drawPhotoCanvas();
-    setPhotoTool(photoTool);
-    refreshImportModal();
-  });
-  photoInput.addEventListener("change", () => {
-    if (photoInput.files?.[0]) loadPhotoFile(photoInput.files[0]);
-  });
-  for (const inp of [photoWInput, photoDInput, photoHInput]) {
-    inp.addEventListener("input", drawPhotoCanvas);
-  }
-  photoHoleDiamSel.addEventListener("input", () => {
-    const d = Number(photoHoleDiamSel.value);
-    if (photoHoles.length > 0 && d >= 1 && d <= 10) {
-      photoHoles[photoHoles.length - 1].diameter = d;
-      drawPhotoCanvas();
-    }
-  });
-
-  const photoCanvasUV = (e: MouseEvent): { u: number; v: number } => {
-    const rect = photoCanvas.getBoundingClientRect();
-    return {
-      u: Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))),
-      v: Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height))),
-    };
-  };
-
-  photoCanvas.addEventListener("pointerdown", (e) => {
-    if (!photoImg) return;
-    const pt = photoCanvasUV(e);
-    if (photoTool === "crop") {
-      photoCropDragStart = pt;
-      photoCanvas.setPointerCapture(e.pointerId);
-    } else {
-      const inside = imagePointToCropUV(pt.u, pt.v, photoCrop);
-      if (!inside) return;
-      const nearIdx = photoHoles.findIndex((h) => {
-        const dx = (h.u - inside.u) * photoCrop.w * photoCanvas.width;
-        const dy = (h.v - inside.v) * photoCrop.h * photoCanvas.height;
-        return Math.hypot(dx, dy) < 11;
-      });
-      if (nearIdx >= 0) photoHoles.splice(nearIdx, 1);
-      else photoHoles.push({ u: inside.u, v: inside.v, diameter: Number(photoHoleDiamSel.value) || 3.2 });
-      drawPhotoCanvas();
-      setPhotoTool("hole");
-      refreshImportModal();
-    }
-  });
-
-  photoCanvas.addEventListener("pointermove", (e) => {
-    if (!photoCropDragStart || photoTool !== "crop") return;
-    const pt = photoCanvasUV(e);
-    photoCrop = normalizeCrop(photoCropDragStart.u, photoCropDragStart.v, pt.u, pt.v);
-    drawPhotoCanvas();
-  });
-
-  photoCanvas.addEventListener("pointerup", () => {
-    if (!photoCropDragStart) return;
-    photoCropDragStart = null;
-    if (photoCrop.w > 0.08 && photoCrop.h > 0.08) setPhotoTool("hole");
-  });
 
   window.addEventListener("paste", (e) => {
     if (!tabPaneCircuits.classList.contains("active")) return;
@@ -334,7 +119,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       if (item.type.startsWith("image/")) {
         const file = item.getAsFile();
         if (file) {
-          loadPhotoFile(file);
+          photoEditor.loadFile(file);
           e.preventDefault();
           return;
         }
@@ -362,7 +147,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {
       const lower = file.name.toLowerCase();
       if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(lower)) {
-        loadPhotoFile(file);
+        photoEditor.loadFile(file);
         return;
       }
       if (lower.endsWith(".json") || lower.endsWith(".brd") || lower.endsWith(".kicad_pcb")) {
@@ -386,17 +171,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       const appendMode = importAppendInput.checked;
 
       if (importTab === "photo") {
-        if (!photoImg) throw new Error(t("import.noPhotoErr"));
-        const newId = cb.nextPcbId("photo");
-        const photoSpec = buildPcbFromPhoto({
-          id: newId,
-          name: photoNameInput.value.trim() || "Breakout",
-          width: Number(photoWInput.value),
-          depth: Number(photoDInput.value),
-          height: Number(photoHInput.value),
-          holes: photoHoles,
-          photoDataUrl: buildCroppedPhotoDataUrl(),
-        });
+        const photoSpec = photoEditor.buildSpec(cb.nextPcbId("photo"));
         cb.onImportComplete({
           appendMode,
           pcb: photoSpec,
@@ -476,13 +251,12 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       importErrorEl.style.display = "block";
     } finally {
       runImportBtn.textContent = t("import.run");
-      runImportBtn.disabled =
-        importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoImg;
+      runImportBtn.disabled = isRunDisabled();
     }
   });
 
   onLangChange(() => {
-    if (photoImg) setPhotoTool(photoTool);
+    photoEditor.refreshLocale();
     if (importTab !== null) refreshImportModal();
   });
 
