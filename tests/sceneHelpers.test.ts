@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { disposePcb3dModel, disposeSceneObject, makePcbGroup, makePhotoPcbGroup } from "../src/ui/sceneHelpers";
+import {
+  disposePcb3dModel,
+  disposeSceneObject,
+  makePcbGroup,
+  makePhotoPcbGroup,
+} from "../src/ui/viewport/sceneHelpers";
 
 describe("3D PCB model disposal", () => {
   it("cuts imported mounting holes into the fallback PCB preview", () => {

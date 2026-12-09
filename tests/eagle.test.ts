@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseEagleBrd } from "../src/cad/eagle";
+import { parseEagleBrd } from "../src/cad/importers/eagle";
 
 const fixtures = [
   { file: "adafruit/DVI.brd", width: 30.5, depth: 19.1 },

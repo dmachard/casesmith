@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { getLang, onLangChange, setLang, type Lang } from "./i18n";
+import { getLang, onLangChange, setLang, type Lang } from "../i18n";
 
 export interface ThreeViewport {
   scene: THREE.Scene;

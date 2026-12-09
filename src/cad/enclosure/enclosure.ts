@@ -13,7 +13,7 @@ import {
   type ProfileShape,
   type WallSide,
 } from "./enclosureTypes";
-import { CadError } from "./errors";
+import { CadError } from "../errors";
 import {
   boxAt,
   cylAt,

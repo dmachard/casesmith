@@ -1,6 +1,6 @@
-import { CadError } from "./errors";
+import { CadError } from "../errors";
 import type { PcbHole } from "./pcbImport";
-import type { PcbSpec } from "./pcbLayout";
+import type { PcbSpec } from "../pcb/pcbLayout";
 
 export interface PhotoCrop {
   /** Normalized 0..1 coordinates on the source image (top-left origin) */

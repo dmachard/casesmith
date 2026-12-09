@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { layoutStrokeText, measureStrokeText } from "../src/cad/strokeFont";
+import { layoutStrokeText, measureStrokeText } from "../src/cad/enclosure/strokeFont";
 import {
   buildEnclosure,
   buildLid,
@@ -18,7 +18,7 @@ import {
   setManifold,
   textFeatureFromSurfaceHit,
   type EnclosureModel,
-} from "../src/cad/enclosure";
+} from "../src/cad/enclosure/enclosure";
 
 let manifoldApi: ManifoldToplevel;
 

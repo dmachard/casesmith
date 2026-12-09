@@ -8,7 +8,7 @@ import {
   serializeProjectConfig,
   type AutoElementEdits,
   type ProjectConfig,
-} from "../src/cad/project";
+} from "../src/cad/project/project";
 
 describe("Casesmith Project Save / Load", () => {
   it("serializes and reloads a full project (PCBs, options, cutouts/text, 3D mesh)", () => {

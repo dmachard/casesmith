@@ -1,6 +1,6 @@
-import type { BoxAutoElement } from "../cad/enclosure";
-import type { ProjectCommand } from "../cad/projectStore";
-import type { SavedCustomItem } from "../cad/project";
+import type { BoxAutoElement } from "../cad/enclosure/enclosure";
+import type { ProjectCommand } from "../cad/project/projectStore";
+import type { SavedCustomItem } from "../cad/project/project";
 import type { PlacingItem } from "./state";
 
 /** Coordination actions defined in main.ts and called by UI modules (avoids circular imports). */

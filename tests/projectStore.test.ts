@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultProjectConfig } from "../src/cad/project";
-import { ProjectStore } from "../src/cad/projectStore";
+import {
+  createDefaultProjectConfig,
+  getAllowedLids,
+  parseProject,
+  projectDataToConfig,
+  serializeProject,
+} from "../src/cad/project/project";
+import { ProjectStore } from "../src/cad/project/projectStore";
 
 describe("ProjectStore", () => {
   it("keeps immutable snapshots and moves through undo and redo", () => {
@@ -102,5 +108,34 @@ describe("ProjectStore", () => {
     expect(store.getSnapshot().customDepth).toBe(110);
     expect(store.canUndo).toBe(false);
     expect(store.canRedo).toBe(false);
+  });
+
+  it("enforces lid style compatibility across getAllowedLids, projectDataToConfig, and ProjectStore.dispatch", () => {
+    expect(getAllowedLids("round")).toEqual(["snap", "screws", "open"]);
+    expect(getAllowedLids("box", false, true)).toEqual(["snap", "open"]);
+    expect(getAllowedLids("box", true, false)).toEqual(["snap", "slide", "screws", "open"]);
+
+    const store = new ProjectStore({ ...createDefaultProjectConfig(), boxForm: "box", lidStyle: "clamshell" });
+    store.dispatch({
+      label: "Switch to round form",
+      reduce: (doc) => ({ ...doc, boxForm: "round" }),
+    });
+    expect(store.getSnapshot().lidStyle).toBe("snap");
+
+    const raw = serializeProject({
+      freeBox: true,
+      pcbs: [],
+      boxForm: "round",
+      lidStyle: "clamshell",
+      multiLayout: "col",
+      ventilation: "none",
+      mountingTabs: false,
+      boxColor: 0x4a6fa5,
+      lidColor: 0x7c9bc9,
+      customHoles: [],
+      pcb3dSources: {},
+    });
+    const cfg = projectDataToConfig(parseProject(raw));
+    expect(cfg.lidStyle).toBe("snap");
   });
 });

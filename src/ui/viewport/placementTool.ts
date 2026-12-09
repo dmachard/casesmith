@@ -9,10 +9,10 @@ import {
   type BoxAutoElement,
   type EnclosureFeature,
   type WallSide,
-} from "../cad/enclosure";
-import { computeEdgeDistances } from "../cad/measure";
-import type { SavedCustomItem } from "../cad/project";
-import { layoutStrokeText, measureStrokeText } from "../cad/strokeFont";
+} from "../../cad/enclosure/enclosure";
+import { computeEdgeDistances } from "../../cad/enclosure/measure";
+import type { SavedCustomItem } from "../../cad/project/project";
+import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
 import {
   customDiamInput,
   customDiamRow,
@@ -33,14 +33,14 @@ import {
   placeBarLabelEl,
   placeHintEl,
   placeRotateBtn,
-} from "./dom";
-import { renderCustomHoles } from "./customPanel";
-import { getRibMoveAxis, renderBoxElements } from "./elementsPanel";
-import { setMovingPcb } from "./pcbPanel";
+} from "../dom";
+import { renderCustomHoles } from "../panels/customPanel";
+import { getRibMoveAxis, renderBoxElements } from "../panels/elementsPanel";
+import { setMovingPcb } from "../panels/pcbPanel";
 import { disposeSceneObject } from "./sceneHelpers";
-import { state, type PlacingItem } from "./state";
+import { state, type PlacingItem } from "../state";
 import type { ThreeViewport } from "./threeViewport";
-import { localizeAutoElement, t } from "./i18n";
+import { localizeAutoElement, t } from "../i18n";
 
 export interface PlacementToolDeps {
   setMeasureMode: (active: boolean) => void;

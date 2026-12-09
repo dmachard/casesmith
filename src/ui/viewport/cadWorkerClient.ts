@@ -1,6 +1,6 @@
-import type { EnclosureModel } from "../cad/enclosure";
-import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer } from "../cad/cadWorker";
-import { localizeError, t } from "./i18n";
+import type { EnclosureModel } from "../../cad/enclosure/enclosure";
+import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer } from "../../cad/cadWorker";
+import { localizeError, t } from "../i18n";
 
 export interface CadBuildResult {
   box: MeshTransfer;
@@ -48,7 +48,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
   function getWorker(): Worker | null {
     if (typeof Worker === "undefined") return null;
     if (!worker) {
-      worker = new Worker(new URL("../cad/cadWorker.ts", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("../../cad/cadWorker.ts", import.meta.url), { type: "module" });
       worker.onmessage = (ev: MessageEvent<CadWorkerResponse>) => {
         const msg = ev.data;
         if (msg.type === "built") {

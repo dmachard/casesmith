@@ -9,7 +9,7 @@ import {
   manifoldToBinaryStl,
   SCREW_BOSS_RADIUS,
   setManifold,
-} from "../src/cad/enclosure";
+} from "../src/cad/enclosure/enclosure";
 import {
   adjustLayoutForLidClosure,
   buildEnclosureConfig,
@@ -18,7 +18,7 @@ import {
   rotatePcbSpec90,
   type LidStyle,
   type PcbSpec,
-} from "../src/cad/pcbLayout";
+} from "../src/cad/pcb/pcbLayout";
 
 describe("PCB Layout & Enclosure Generator", () => {
   beforeAll(async () => {

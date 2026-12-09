@@ -6,9 +6,9 @@ import {
   nextUniqueId,
   normalizeCrop,
   unrotateHolePoint,
-} from "../src/cad/photoPcb";
-import { buildEnclosure, setManifold } from "../src/cad/enclosure";
-import { buildEnclosureConfig, rotatePcbSpec90 } from "../src/cad/pcbLayout";
+} from "../src/cad/importers/photoPcb";
+import { buildEnclosure, setManifold } from "../src/cad/enclosure/enclosure";
+import { buildEnclosureConfig, rotatePcbSpec90 } from "../src/cad/pcb/pcbLayout";
 
 let manifoldApi: ManifoldToplevel;
 

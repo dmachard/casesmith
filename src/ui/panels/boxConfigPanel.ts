@@ -1,5 +1,5 @@
-import { type BoxForm, type LidStyle, type CornerStyle } from "../cad/pcbLayout";
-import { isSlopedBox, isVerticalPcbMount } from "../cad/project";
+import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
+import { getAllowedLids, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import {
   proposalsSection,
   pcbMountSection,
@@ -38,20 +38,12 @@ import {
   boxHeightInput,
   resetBoxHeightBtn,
   onClickAll,
-} from "./dom";
-import { hasActiveEnclosure, state } from "./state";
-import { type ScrewSize, type VentilationMode } from "../cad/enclosure";
+} from "../dom";
+import { hasActiveEnclosure, state } from "../state";
+import { type ScrewSize, type VentilationMode } from "../../cad/enclosure/enclosure";
 import { renderBoxElements } from "./elementsPanel";
-import { actions } from "./actions";
-import { t } from "./i18n";
-
-/** Returns the lid closure styles geometrically compatible with a given enclosure form. */
-export function getAllowedLids(form: BoxForm, verticalMount = false, slopedFace = false): LidStyle[] {
-  if (form === "round") return ["snap", "screws", "open"];
-  if (form === "box" && slopedFace) return ["snap", "open"];
-  if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  return ["snap", "slide", "screws", "clamshell", "open"];
-}
+import { actions } from "../actions";
+import { t } from "../i18n";
 
 function dispatchConfig(label: string, reduce: Parameters<typeof actions.dispatchProject>[0]["reduce"]): void {
   actions.dispatchProject({ label, reduce });

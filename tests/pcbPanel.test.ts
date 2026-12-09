@@ -44,7 +44,7 @@ vi.mock("../src/ui/actions", () => ({
     hidePlacementGuides: mocks.hidePlacementGuides,
   },
 }));
-vi.mock("../src/ui/sceneHelpers", () => ({ attachRowHoverActions: vi.fn() }));
+vi.mock("../src/ui/viewport/sceneHelpers", () => ({ attachRowHoverActions: vi.fn() }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 type FakeListener = (event: unknown) => void;
@@ -127,7 +127,7 @@ describe("PCB inspector cache lifecycle", () => {
   });
 
   it("keeps the cached 3D model when rotating a PCB in the inspector", async () => {
-    const { renderPcbList } = await import("../src/ui/pcbPanel");
+    const { renderPcbList } = await import("../src/ui/panels/pcbPanel");
     renderPcbList();
 
     const rotateButton = findByText(elements.get("pcb-inspector")!, "circuits.rotate90");
@@ -140,7 +140,7 @@ describe("PCB inspector cache lifecycle", () => {
   });
 
   it("evicts the cached 3D model when deleting a PCB from the inspector", async () => {
-    const { renderPcbList } = await import("../src/ui/pcbPanel");
+    const { renderPcbList } = await import("../src/ui/panels/pcbPanel");
     renderPcbList();
 
     const deleteButton = findByText(elements.get("pcb-inspector")!, "circuits.delete");

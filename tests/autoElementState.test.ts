@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDefaultProjectConfig, type AutoElementEdits } from "../src/cad/project";
+import { createDefaultProjectConfig, type AutoElementEdits } from "../src/cad/project/project";
 import { projectStore, snapshotAutoElementEdits, state } from "../src/ui/state";
 
 const emptyEdits: AutoElementEdits = {

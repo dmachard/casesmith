@@ -65,12 +65,12 @@ vi.mock("../src/ui/dom", () => {
     resetLidElementsBtn: element(),
   };
 });
-vi.mock("../src/ui/sceneHelpers", () => ({
+vi.mock("../src/ui/viewport/sceneHelpers", () => ({
   attachRowHoverActions: (_row: unknown, actions: typeof mocks.hoverActions) => {
     mocks.hoverActions = actions;
   },
 }));
-vi.mock("../src/cad/enclosure", () => ({
+vi.mock("../src/cad/enclosure/enclosure", () => ({
   computeLidElements: () => [],
   computeReinforcementElements: () => [],
   computeVentElements: () => [],
@@ -82,7 +82,7 @@ vi.mock("../src/ui/i18n", () => ({
   localizeAutoElement: (element: { id: string }) => ({ label: element.id, sizeText: "", faceLabel: "" }),
 }));
 
-import { getAutoPortFeatures, getRibMoveAxis, renderBoxElements } from "../src/ui/elementsPanel";
+import { getAutoPortFeatures, getRibMoveAxis, renderBoxElements } from "../src/ui/panels/elementsPanel";
 
 describe("elements panel model helpers", () => {
   beforeEach(() => {

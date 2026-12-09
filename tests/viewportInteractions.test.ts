@@ -47,16 +47,16 @@ vi.mock("../src/ui/dom", () => {
     placeRotateBtn: element(),
   };
 });
-vi.mock("../src/ui/customPanel", () => ({ renderCustomHoles: vi.fn() }));
-vi.mock("../src/ui/elementsPanel", () => ({
+vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));
+vi.mock("../src/ui/panels/elementsPanel", () => ({
   getAutoPortFeatures: () => [],
   renderBoxElements: vi.fn(),
   startEditingAutoPort: vi.fn(),
 }));
-vi.mock("../src/ui/pcbPanel", () => ({ rotateMovingPcb: vi.fn(), setMovingPcb: vi.fn() }));
+vi.mock("../src/ui/panels/pcbPanel", () => ({ rotateMovingPcb: vi.fn(), setMovingPcb: vi.fn() }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
-import { initViewportInteractions } from "../src/ui/viewportInteractions";
+import { initViewportInteractions } from "../src/ui/viewport/viewportInteractions";
 import { actions } from "../src/ui/actions";
 import { state } from "../src/ui/state";
 

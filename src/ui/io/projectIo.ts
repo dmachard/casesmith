@@ -1,6 +1,6 @@
-import { parseProject, type ProjectFileData } from "../cad/project";
-import { localizeError, t } from "./i18n";
-import { downloadBlob } from "./sceneHelpers";
+import { parseProject, type ProjectFileData } from "../../cad/project/project";
+import { localizeError, t } from "../i18n";
+import { downloadBlob } from "../viewport/sceneHelpers";
 
 interface FilePickerWindow extends Window {
   showSaveFilePicker?: (opts?: {

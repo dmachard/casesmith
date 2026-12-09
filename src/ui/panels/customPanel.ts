@@ -21,20 +21,20 @@ import {
   customTextBtn,
   customTextAlignBtns,
   placeCustomTextBtn,
-} from "./dom";
-import { state } from "./state";
-import { attachRowHoverActions, CUTOUT_PRESETS } from "./sceneHelpers";
-import { type EnclosureFeature } from "../cad/enclosure";
-import { type SavedCustomItem } from "../cad/project";
-import { measureStrokeText, type TextAlign } from "../cad/strokeFont";
-import { actions } from "./actions";
+} from "../dom";
+import { state } from "../state";
+import { attachRowHoverActions, CUTOUT_PRESETS } from "../viewport/sceneHelpers";
+import { type EnclosureFeature } from "../../cad/enclosure/enclosure";
+import { type SavedCustomItem } from "../../cad/project/project";
+import { measureStrokeText, type TextAlign } from "../../cad/enclosure/strokeFont";
+import { actions } from "../actions";
 import {
   createInspectorDeleteBtn,
   createInspectorMoveBtn,
   createRectDimRow,
   createScalarMmRow,
 } from "./inspectorControls";
-import { localizeFeatureFace, t } from "./i18n";
+import { localizeFeatureFace, t } from "../i18n";
 
 /**
  * Custom Cutouts & Text Engraving panel: renders user-placed cutouts/texts,

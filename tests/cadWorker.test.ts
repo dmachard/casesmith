@@ -14,7 +14,7 @@ vi.mock("manifold-3d", () => ({
   default: vi.fn(async () => ({ setup: vi.fn() })),
 }));
 vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
-vi.mock("../src/cad/enclosure", () => mocks);
+vi.mock("../src/cad/enclosure/enclosure", () => mocks);
 
 describe("CAD worker solid transactions", () => {
   it("clears old solids before building and frees all staged solids when a later part fails", async () => {

@@ -1,15 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseEasyEdaJson } from "../src/cad/easyeda";
+import { parseEasyEdaJson } from "../src/cad/importers/easyeda";
 import {
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
   type EnclosureModel,
-} from "../src/cad/enclosure";
-import { buildPcbFromPhoto } from "../src/cad/photoPcb";
-import { parseProject } from "../src/cad/project";
+} from "../src/cad/enclosure/enclosure";
+import { buildPcbFromPhoto } from "../src/cad/importers/photoPcb";
+import { parseProject } from "../src/cad/project/project";
 import {
   applyI18n,
   getLang,
@@ -227,13 +227,14 @@ describe("UI Internationalization (EN default / FR)", () => {
     const cadDir = resolve(process.cwd(), "src/cad");
     const files = [
       resolve(process.cwd(), "src/main.ts"),
-      ...readdirSync(cadDir)
-        .filter((f) => f.endsWith(".ts"))
+      ...readdirSync(cadDir, { recursive: true })
+        .filter((f): f is string => typeof f === "string" && f.endsWith(".ts"))
         .map((f) => resolve(cadDir, f)),
-      ...readdirSync(uiDir)
-        .filter((f) => f.endsWith(".ts") && f !== "i18n.ts")
+      ...readdirSync(uiDir, { recursive: true })
+        .filter((f): f is string => typeof f === "string" && f.endsWith(".ts") && f !== "i18n.ts")
         .map((f) => resolve(uiDir, f)),
     ];
+    expect(files.length).toBeGreaterThanOrEqual(40);
     const forbidden = [
       "Nom du circuit",
       "Revenir en Rectangulaire",

@@ -2,20 +2,18 @@
  * Application composition root: wires the Three.js viewport, CAD scene manager,
  * 3D placement/measurement tools, UI panels, import modal, project I/O, and i18n.
  */
-import type { EnclosureProposal } from "./cad/pcbLayout";
+import type { EnclosureProposal } from "./cad/pcb/pcbLayout";
 import {
   buildProposalFromConfig,
   createEmptyAutoElementEdits,
-  isSlopedBox,
-  isVerticalPcbMount,
   projectDataToConfig,
   serializeProjectConfig,
   type ProjectFileData,
-} from "./cad/project";
-import { nextUniqueId } from "./cad/photoPcb";
+} from "./cad/project/project";
+import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
-import { getAllowedLids, initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/boxConfigPanel";
-import { initCustomPanel, renderCustomHoles } from "./ui/customPanel";
+import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
+import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
 import {
   appVersionEl,
   pane3d,
@@ -26,18 +24,18 @@ import {
   toggleExplodedBtn,
   undoProjectBtn,
 } from "./ui/dom";
-import { initElementsPanel, renderBoxElements } from "./ui/elementsPanel";
+import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel";
 import { applyI18n, onLangChange, t } from "./ui/i18n";
-import { initImportModal } from "./ui/importModal";
-import { createMeasureTool, type MeasureTool } from "./ui/measureTool";
-import { renderPcbList, setMovingPcb } from "./ui/pcbPanel";
-import { createPlacementTool } from "./ui/placementTool";
-import { initProjectIo, nextPaint } from "./ui/projectIo";
-import { buildPcb3dFromText, disposePcb3dModel } from "./ui/sceneHelpers";
-import { createSceneManager, type SceneManager } from "./ui/sceneManager";
+import { initImportModal } from "./ui/io/importModal";
+import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
+import { renderPcbList, setMovingPcb } from "./ui/panels/pcbPanel";
+import { createPlacementTool } from "./ui/viewport/placementTool";
+import { initProjectIo, nextPaint } from "./ui/io/projectIo";
+import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
+import { createSceneManager, type SceneManager } from "./ui/viewport/sceneManager";
 import { hasActiveEnclosure, projectStore, snapshotAutoElementEdits, state } from "./ui/state";
-import { createThreeViewport } from "./ui/threeViewport";
-import { initViewportInteractions } from "./ui/viewportInteractions";
+import { createThreeViewport } from "./ui/viewport/threeViewport";
+import { initViewportInteractions } from "./ui/viewport/viewportInteractions";
 
 declare const __APP_VERSION__: string;
 
@@ -154,14 +152,7 @@ function refreshAfterHistoryTravel() {
 // --- Register Cross-Module UI Actions ---
 registerActions({
   dispatchProject: (command) => {
-    const changed = projectStore.dispatch({
-      ...command,
-      reduce: (doc) => {
-        const next = command.reduce(doc);
-        const allowed = getAllowedLids(next.boxForm, isVerticalPcbMount(next), isSlopedBox(next));
-        return allowed.includes(next.lidStyle) ? next : { ...next, lidStyle: allowed[0] };
-      },
-    });
+    const changed = projectStore.dispatch(command);
     if (changed) pruneUnreferencedPcb3dCache();
     return changed;
   },
@@ -282,14 +273,7 @@ projectIo = initProjectIo({
       snapshotAutoElementEdits(),
     ),
   applyLoadedProject: async (data: ProjectFileData) => {
-    const loadedProject = projectDataToConfig(data);
-    const allowedLids = getAllowedLids(
-      loadedProject.boxForm,
-      isVerticalPcbMount(loadedProject),
-      isSlopedBox(loadedProject),
-    );
-    if (!allowedLids.includes(loadedProject.lidStyle)) loadedProject.lidStyle = allowedLids[0];
-    projectStore.replace(loadedProject);
+    projectStore.replace(projectDataToConfig(data));
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);

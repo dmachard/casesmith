@@ -1,6 +1,6 @@
-import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "./enclosure";
-import { CadError, type CadErrorCode } from "./errors";
-import type { PcbHole, PcbPort } from "./pcbImport";
+import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
+import { CadError, type CadErrorCode } from "../errors";
+import type { PcbHole, PcbPort } from "../importers/pcbImport";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -9,8 +9,8 @@ import {
   type LidStyle,
   type MultiLayout,
   type PcbSpec,
-} from "./pcbLayout";
-import type { TextAlign } from "./strokeFont";
+} from "../pcb/pcbLayout";
+import type { TextAlign } from "../enclosure/strokeFont";
 
 export interface SavedCustomItem {
   id: string;
@@ -164,6 +164,28 @@ export function isVerticalPcbMount(doc: {
   return doc.boxForm === "box" && !doc.slopedFace && Boolean(doc.verticalMount) && doc.pcbs.length > 0;
 }
 
+/** Returns the lid closure styles geometrically compatible with a given enclosure form and mount mode. */
+export function getAllowedLids(form: BoxForm, verticalMount = false, slopedFace = false): LidStyle[] {
+  if (form === "round") return ["snap", "screws", "open"];
+  if (form === "box" && slopedFace) return ["snap", "open"];
+  if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
+  return ["snap", "slide", "screws", "clamshell", "open"];
+}
+
+/** Falls back `doc.lidStyle` to the first allowed style whenever incompatible with `boxForm`, `verticalMount`, or `slopedFace`. */
+export function normalizeProjectLid<
+  T extends {
+    boxForm: BoxForm;
+    lidStyle: LidStyle;
+    verticalMount?: boolean;
+    slopedFace?: boolean;
+    pcbs: readonly unknown[];
+  },
+>(doc: T): T {
+  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), isSlopedBox(doc));
+  return allowed.includes(doc.lidStyle) ? doc : { ...doc, lidStyle: allowed[0] };
+}
+
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
 export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal {
   const isFreeOnly = doc.pcbs.length === 0;
@@ -230,7 +252,7 @@ export function serializeProjectConfig(
 export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
   const def = createDefaultProjectConfig();
   const { app: _app, version: _version, pcb3dSources: _sources, ...rest } = data;
-  return {
+  return normalizeProjectLid({
     ...def,
     ...rest,
     freeBox: Boolean(data.freeBox) || data.pcbs.length === 0,
@@ -239,7 +261,7 @@ export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
     pcbs: structuredClone(data.pcbs),
     customHoles: structuredClone(data.customHoles),
     autoElementEdits: structuredClone(data.autoElementEdits),
-  };
+  });
 }
 
 const WALL_SIDES: readonly WallSide[] = ["front", "back", "left", "right"];

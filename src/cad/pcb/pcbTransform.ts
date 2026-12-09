@@ -1,5 +1,5 @@
-import type { EnclosureModel, LidClosure, WallSide } from "./enclosure";
-import type { PcbHole, PcbPort } from "./pcbImport";
+import type { EnclosureModel, LidClosure, WallSide } from "../enclosure/enclosure";
+import type { PcbHole, PcbPort } from "../importers/pcbImport";
 
 export interface PcbSpec {
   id: string;

@@ -1,14 +1,14 @@
 import type * as THREE from "three";
-import { parseEasyEdaJson } from "../cad/easyeda";
-import { parseEagleBrd } from "../cad/eagle";
-import { parseKicadPcb } from "../cad/kicad";
-import type { ObjBoundsInfo } from "../cad/easyedaObj";
-import type { PcbSpec } from "../cad/pcbLayout";
-import type { SavedPcb3dSource } from "../cad/project";
-import { byId, onClickAll, queryAll } from "./dom";
-import { localizeError, onLangChange, t } from "./i18n";
+import { parseEasyEdaJson } from "../../cad/importers/easyeda";
+import { parseEagleBrd } from "../../cad/importers/eagle";
+import { parseKicadPcb } from "../../cad/importers/kicad";
+import type { ObjBoundsInfo } from "../../cad/importers/easyedaObj";
+import type { PcbSpec } from "../../cad/pcb/pcbLayout";
+import type { SavedPcb3dSource } from "../../cad/project/project";
+import { byId, onClickAll, queryAll } from "../dom";
+import { localizeError, onLangChange, t } from "../i18n";
 import { createPhotoImportEditor } from "./photoImportEditor";
-import { parseAndBuildPcb3d } from "./sceneHelpers";
+import { parseAndBuildPcb3d } from "../viewport/sceneHelpers";
 
 export interface ImportedPcb3d {
   group: THREE.Group;

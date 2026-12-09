@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import Module from "manifold-3d";
-import { buildEnclosure, setManifold } from "../src/cad/enclosure";
-import { parseEasyEdaJson } from "../src/cad/easyeda";
-import { buildEnclosureConfig } from "../src/cad/pcbLayout";
+import { buildEnclosure, setManifold } from "../src/cad/enclosure/enclosure";
+import { parseEasyEdaJson } from "../src/cad/importers/easyeda";
+import { buildEnclosureConfig } from "../src/cad/pcb/pcbLayout";
 
 const MM_TO_EASY = 1 / 0.254; // 1 EasyEDA unit = 10 mil = 0.254 mm
 

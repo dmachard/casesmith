@@ -10,15 +10,15 @@ const mocks = vi.hoisted(() => ({
   parseAndBuildPcb3d: vi.fn(),
 }));
 
-vi.mock("../src/cad/easyeda", () => ({ parseEasyEdaJson: mocks.parseEasyEdaJson }));
-vi.mock("../src/cad/eagle", () => ({ parseEagleBrd: mocks.parseEagleBrd }));
-vi.mock("../src/cad/kicad", () => ({ parseKicadPcb: mocks.parseKicadPcb }));
-vi.mock("../src/cad/photoPcb", () => ({
+vi.mock("../src/cad/importers/easyeda", () => ({ parseEasyEdaJson: mocks.parseEasyEdaJson }));
+vi.mock("../src/cad/importers/eagle", () => ({ parseEagleBrd: mocks.parseEagleBrd }));
+vi.mock("../src/cad/importers/kicad", () => ({ parseKicadPcb: mocks.parseKicadPcb }));
+vi.mock("../src/cad/importers/photoPcb", () => ({
   buildPcbFromPhoto: vi.fn(),
   imagePointToCropUV: vi.fn(),
   normalizeCrop: vi.fn(),
 }));
-vi.mock("../src/ui/sceneHelpers", () => ({ parseAndBuildPcb3d: mocks.parseAndBuildPcb3d }));
+vi.mock("../src/ui/viewport/sceneHelpers", () => ({ parseAndBuildPcb3d: mocks.parseAndBuildPcb3d }));
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
   localizeError: (error: unknown) => (error instanceof Error ? error.message : String(error)),
@@ -49,7 +49,7 @@ describe("Inline PCB import panel", () => {
     expect(pcbPane.querySelector("#import-options-section")?.id).toBe(optionsSection.id);
     expect(pcbPane.querySelector("#pcb-list")?.id).toBe(pcbList.id);
 
-    const { initImportModal } = await import("../src/ui/importModal");
+    const { initImportModal } = await import("../src/ui/io/importModal");
     initImportModal({
       hasExistingPcbs: () => true,
       nextPcbId: (prefix) => `${prefix}_7`,
@@ -94,7 +94,7 @@ describe("Inline PCB import panel", () => {
       originMaxY: 0,
     });
     const onImportComplete = vi.fn();
-    const { initImportModal } = await import("../src/ui/importModal");
+    const { initImportModal } = await import("../src/ui/io/importModal");
     initImportModal({
       hasExistingPcbs: () => true,
       nextPcbId: (prefix) => `${prefix}_7`,
@@ -149,7 +149,7 @@ describe("Inline PCB import panel", () => {
       originMaxY: 0,
     });
     const onImportComplete = vi.fn();
-    const { initImportModal } = await import("../src/ui/importModal");
+    const { initImportModal } = await import("../src/ui/io/importModal");
     initImportModal({
       hasExistingPcbs: () => false,
       nextPcbId: (prefix) => `${prefix}_7`,
@@ -191,7 +191,7 @@ describe("Inline PCB import panel", () => {
       originMaxY: 136.525,
     });
     const onImportComplete = vi.fn();
-    const { initImportModal } = await import("../src/ui/importModal");
+    const { initImportModal } = await import("../src/ui/io/importModal");
     initImportModal({
       hasExistingPcbs: () => false,
       nextPcbId: (prefix) => `${prefix}_7`,

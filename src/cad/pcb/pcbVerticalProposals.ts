@@ -1,4 +1,4 @@
-import type { EnclosureFeature, VerticalPcbGuide } from "./enclosure";
+import type { EnclosureFeature, VerticalPcbGuide } from "../enclosure/enclosure";
 import type { EnclosureProposal, MultiLayout, PcbPlacement, PcbSpec } from "./pcbTransform";
 
 /** Builds a vertical tower enclosure proposal with card-edge guide rails for upright PCBs. */

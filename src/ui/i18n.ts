@@ -3,7 +3,7 @@
  * Persists user preference in localStorage and updates static `[data-i18n*]` DOM nodes live.
  */
 
-import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure";
+import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure/enclosure";
 import { CadError, type CadErrorCode } from "../cad/errors";
 
 export type Lang = "en" | "fr";

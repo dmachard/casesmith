@@ -1,5 +1,5 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
-import { CadError } from "./errors";
+import { CadError } from "../errors";
 import {
   addArcExtremaFromAngle,
   computePointBounds,

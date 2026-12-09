@@ -1,4 +1,4 @@
-import type { WallSide } from "./enclosure";
+import type { WallSide } from "../enclosure/enclosure";
 
 export interface PcbHole {
   x: number;

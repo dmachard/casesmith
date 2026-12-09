@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { computeEdgeDistances, findHoveredEdge, measureDistance3D, snapPointToSegments } from "../src/cad/measure";
+import {
+  computeEdgeDistances,
+  findHoveredEdge,
+  measureDistance3D,
+  snapPointToSegments,
+} from "../src/cad/enclosure/measure";
 
 describe("3D Measurement & Real-Time Dimensions", () => {
   it("computes exact 3D distance and X/Y/Z deltas between 2 points", () => {

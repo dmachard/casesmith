@@ -15,8 +15,8 @@ import {
   manifoldToMeshData,
   setManifold,
   type EnclosureModel,
-} from "./enclosure";
-import { safeDelete } from "./manifoldPrimitives";
+} from "./enclosure/enclosure";
+import { safeDelete } from "./enclosure/manifoldPrimitives";
 
 export interface MeshTransfer {
   vertices: Float32Array;

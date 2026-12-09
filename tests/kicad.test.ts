@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseKicadPcb } from "../src/cad/kicad";
+import { parseKicadPcb } from "../src/cad/importers/kicad";
 
 const fixtures = [
   { file: "ecc83-pp.kicad_pcb", width: 52.1, depth: 46.4 },

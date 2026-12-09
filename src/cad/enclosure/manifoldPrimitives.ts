@@ -1,6 +1,6 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
 import type { EnclosureFeature, EnclosureModel, ProfileShape } from "./enclosureTypes";
-import { CadError } from "./errors";
+import { CadError } from "../errors";
 import { layoutStrokeText } from "./strokeFont";
 
 let manifoldApi: ManifoldToplevel | null = null;

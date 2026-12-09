@@ -1,13 +1,13 @@
-import type { PcbSpec } from "../cad/pcbLayout";
+import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import {
   buildPcbFromPhoto,
   imagePointToCropUV,
   normalizeCrop,
   type PhotoCrop,
   type PhotoHoleClick,
-} from "../cad/photoPcb";
-import { byId, onClickAll, queryAll } from "./dom";
-import { t } from "./i18n";
+} from "../../cad/importers/photoPcb";
+import { byId, onClickAll, queryAll } from "../dom";
+import { t } from "../i18n";
 
 export interface PhotoImportEditor {
   hasPhoto: () => boolean;

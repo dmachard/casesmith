@@ -1,16 +1,16 @@
 import type * as THREE from "three";
-import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../cad/enclosure";
-import type { TextAlign } from "../cad/strokeFont";
-import type { PcbPlacement } from "../cad/pcbLayout";
-import type { ObjBoundsInfo } from "../cad/easyedaObj";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../cad/enclosure/enclosure";
+import type { TextAlign } from "../cad/enclosure/strokeFont";
+import type { PcbPlacement } from "../cad/pcb/pcbLayout";
+import type { ObjBoundsInfo } from "../cad/importers/easyedaObj";
 import {
   createDefaultProjectConfig,
   type AutoElementEdits,
   type ProjectSnapshot,
   type SavedCustomItem,
   type SavedPcb3dSource,
-} from "../cad/project";
-import { ProjectStore } from "../cad/projectStore";
+} from "../cad/project/project";
+import { ProjectStore } from "../cad/project/projectStore";
 
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }

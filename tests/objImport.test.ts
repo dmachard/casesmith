@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/easyedaObj";
+import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/importers/easyedaObj";
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   it("detects EasyEDA scale (10 mil = 0.254 mm) and computes exact dimensions in mm", () => {

@@ -4,7 +4,7 @@ import {
   getSlideLockScrewPos,
   type EnclosureModel,
   type ScrewSize,
-} from "./enclosure";
+} from "../enclosure/enclosure";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
 import { adjustLayoutForLidClosure, findSmartScrewPositions, makeProposal } from "./pcbMountHelpers";
 import {

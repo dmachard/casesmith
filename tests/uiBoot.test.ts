@@ -147,7 +147,8 @@ describe("UI boot smoke test", () => {
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
 
     const { actions } = await import("../src/ui/actions");
-    const { createDefaultProjectConfig, parseProject, serializeProjectConfig } = await import("../src/cad/project");
+    const { createDefaultProjectConfig, parseProject, serializeProjectConfig } =
+      await import("../src/cad/project/project");
     const THREE = await import("three");
     projectStore.replace(createDefaultProjectConfig());
 
@@ -195,7 +196,7 @@ describe("UI boot smoke test", () => {
     const prevWorker = (globalThis as { Worker?: unknown }).Worker;
     (globalThis as { Worker?: unknown }).Worker = FakeWorker;
     try {
-      const { createCadWorkerClient } = await import("../src/ui/cadWorkerClient");
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
       const builtVols: number[] = [];
       const client = createCadWorkerClient({
         onBuilt: (r) => builtVols.push(r.totalVol),
@@ -284,7 +285,7 @@ describe("UI boot smoke test", () => {
     const prevWorker = (globalThis as { Worker?: unknown }).Worker;
     (globalThis as { Worker?: unknown }).Worker = CrashableWorker;
     try {
-      const { createCadWorkerClient } = await import("../src/ui/cadWorkerClient");
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
       const errors: string[] = [];
       const builtVols: number[] = [];
       const client = createCadWorkerClient({

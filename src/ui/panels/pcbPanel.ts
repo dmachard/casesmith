@@ -1,4 +1,4 @@
-import { state } from "./state";
+import { state } from "../state";
 import {
   placeBarEl,
   placeRotateBtn,
@@ -7,12 +7,12 @@ import {
   pcbListEl,
   pcbInspectorSection,
   pcbInspectorEl,
-} from "./dom";
-import { attachRowHoverActions } from "./sceneHelpers";
-import { rotatePcbSpec90, flipPcbSpecX } from "../cad/pcbLayout";
-import { clonePcbSpec, isVerticalPcbMount } from "../cad/project";
-import { actions } from "./actions";
-import { t } from "./i18n";
+} from "../dom";
+import { attachRowHoverActions } from "../viewport/sceneHelpers";
+import { rotatePcbSpec90, flipPcbSpecX } from "../../cad/pcb/pcbLayout";
+import { clonePcbSpec, isVerticalPcbMount } from "../../cad/project/project";
+import { actions } from "../actions";
+import { t } from "../i18n";
 
 /** Enters or exits interactive 3D drag mode for a PCB (disabled in vertical rail mount mode). */
 export function setMovingPcb(id: string | null) {

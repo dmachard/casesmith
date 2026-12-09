@@ -8,8 +8,8 @@ import {
   setManifold,
   textFeatureFromSurfaceHit,
   type EnclosureModel,
-} from "../src/cad/enclosure";
-import { buildEnclosureConfig, type PcbSpec } from "../src/cad/pcbLayout";
+} from "../src/cad/enclosure/enclosure";
+import { buildEnclosureConfig, type PcbSpec } from "../src/cad/pcb/pcbLayout";
 
 describe("Manifold 3D Engine (parity & performance)", () => {
   beforeAll(async () => {

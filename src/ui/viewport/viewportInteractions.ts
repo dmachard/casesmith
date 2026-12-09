@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../cad/enclosure";
-import { clampPcbPosition } from "../cad/pcbLayout";
-import { isVerticalPcbMount, type SavedCustomItem } from "../cad/project";
+import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../../cad/enclosure/enclosure";
+import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
+import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/project";
 import {
   customDiamRow,
   customRectRow,
@@ -11,17 +11,17 @@ import {
   placeBarLabelEl,
   placeCancelBtn,
   placeRotateBtn,
-} from "./dom";
-import { renderCustomHoles } from "./customPanel";
-import { getAutoPortFeatures, renderBoxElements, startEditingAutoPort } from "./elementsPanel";
+} from "../dom";
+import { renderCustomHoles } from "../panels/customPanel";
+import { getAutoPortFeatures, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
-import { rotateMovingPcb, setMovingPcb } from "./pcbPanel";
+import { rotateMovingPcb, setMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import { state } from "./state";
+import { state } from "../state";
 import type { ThreeViewport } from "./threeViewport";
-import { localizeAutoElement, t } from "./i18n";
-import { actions } from "./actions";
+import { localizeAutoElement, t } from "../i18n";
+import { actions } from "../actions";
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;

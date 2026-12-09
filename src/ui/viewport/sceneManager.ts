@@ -5,9 +5,9 @@ import {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   hasLid,
-} from "../cad/enclosure";
-import { clonePcbSpec } from "../cad/project";
-import { hasActiveEnclosure, state } from "./state";
+} from "../../cad/enclosure/enclosure";
+import { clonePcbSpec } from "../../cad/project/project";
+import { hasActiveEnclosure, state } from "../state";
 import {
   boxSection,
   exportBoxBtn,
@@ -21,7 +21,7 @@ import {
   status3d,
   toggleExplodedBtn,
   viewBarEl,
-} from "./dom";
+} from "../dom";
 import {
   disposeSceneObject,
   downloadBlob,
@@ -30,9 +30,9 @@ import {
   meshDataToThreeGroup,
 } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
-import { actions } from "./actions";
+import { actions } from "../actions";
 import type { ThreeViewport } from "./threeViewport";
-import { t } from "./i18n";
+import { t } from "../i18n";
 
 export interface SceneManagerDeps {
   setSaveEnabled: (enabled: boolean) => void;

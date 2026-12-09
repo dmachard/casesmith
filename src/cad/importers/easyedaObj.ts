@@ -1,4 +1,4 @@
-import { CadError } from "./errors";
+import { CadError } from "../errors";
 
 export interface ObjBoundsInfo {
   scale: number;

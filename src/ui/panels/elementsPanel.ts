@@ -7,12 +7,12 @@ import {
   computeLidElements,
   type ScrewSize,
   hasLid,
-} from "../cad/enclosure";
-import type { AutoElementEdits, ProjectSnapshot } from "../cad/project";
-import { state, hasActiveEnclosure } from "./state";
-import { attachRowHoverActions } from "./sceneHelpers";
-import { actions } from "./actions";
-import { localizeAutoElement, t } from "./i18n";
+} from "../../cad/enclosure/enclosure";
+import type { AutoElementEdits, ProjectSnapshot } from "../../cad/project/project";
+import { state, hasActiveEnclosure } from "../state";
+import { attachRowHoverActions } from "../viewport/sceneHelpers";
+import { actions } from "../actions";
+import { localizeAutoElement, t } from "../i18n";
 import {
   createInspectorDeleteBtn,
   createInspectorMoveBtn,
@@ -32,7 +32,7 @@ import {
   lidElemInspectorSection,
   lidElemInspectorEl,
   resetLidElementsBtn,
-} from "./dom";
+} from "../dom";
 
 function updateAutoElementEdits(
   label: string,

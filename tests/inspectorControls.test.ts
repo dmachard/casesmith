@@ -5,7 +5,7 @@ import {
   createInspectorMoveBtn,
   createRectDimRow,
   createScalarMmRow,
-} from "../src/ui/inspectorControls";
+} from "../src/ui/panels/inspectorControls";
 
 describe("shared inspector DOM controls", () => {
   beforeEach(() => {

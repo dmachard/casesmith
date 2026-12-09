@@ -1,4 +1,4 @@
-import { getScrewSpec, type LidClosure, type ScrewSize } from "./enclosure";
+import { getScrewSpec, type LidClosure, type ScrewSize } from "../enclosure/enclosure";
 import { makeProposal } from "./pcbMountHelpers";
 import type { EnclosureProposal, LidStyle, MultiLayout, PcbSpec } from "./pcbTransform";
 

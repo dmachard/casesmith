@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module from "manifold-3d";
-import { parseEasyEdaJson } from "../../src/cad/easyeda";
-import { buildEnclosure, buildLid, manifoldToBinaryStl, setManifold } from "../../src/cad/enclosure";
-import { buildEnclosureConfig } from "../../src/cad/pcbLayout";
+import { parseEasyEdaJson } from "../../src/cad/importers/easyeda";
+import { buildEnclosure, buildLid, manifoldToBinaryStl, setManifold } from "../../src/cad/enclosure/enclosure";
+import { buildEnclosureConfig } from "../../src/cad/pcb/pcbLayout";
 
 const MM_TO_EASY = 1 / 0.254;
 

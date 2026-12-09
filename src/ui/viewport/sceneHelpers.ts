@@ -1,13 +1,18 @@
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
-import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip, type ObjBoundsInfo } from "../cad/easyedaObj";
-import type { PcbHole } from "../cad/pcbImport";
-import type { PcbSpec } from "../cad/pcbLayout";
-import { unrotateHolePoint } from "../cad/photoPcb";
-import type { SavedPcb3dSource } from "../cad/project";
-import { layoutStrokeText, measureStrokeText } from "../cad/strokeFont";
-import type { I18nKey } from "./i18n";
+import {
+  analyzeEasyEdaObj,
+  computeObjOffset,
+  extractObjFromZip,
+  type ObjBoundsInfo,
+} from "../../cad/importers/easyedaObj";
+import type { PcbHole } from "../../cad/importers/pcbImport";
+import type { PcbSpec } from "../../cad/pcb/pcbLayout";
+import { unrotateHolePoint } from "../../cad/importers/photoPcb";
+import type { SavedPcb3dSource } from "../../cad/project/project";
+import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
+import type { I18nKey } from "../i18n";
 
 /** Common connector and hardware cutout presets (dimensions in mm, including clearance). */
 export const CUTOUT_PRESETS: {

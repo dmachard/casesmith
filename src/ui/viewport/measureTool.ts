@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { findHoveredEdge, measureDistance3D, snapPointToSegments, type Segment3D } from "../cad/measure";
-import { state } from "./state";
-import { dimBadge1, pane3d, placeBarEl, placeBarLabelEl, placeRotateBtn, toggleMeasureBtn } from "./dom";
-import { actions } from "./actions";
-import { t } from "./i18n";
+import { findHoveredEdge, measureDistance3D, snapPointToSegments, type Segment3D } from "../../cad/enclosure/measure";
+import { state } from "../state";
+import { dimBadge1, pane3d, placeBarEl, placeBarLabelEl, placeRotateBtn, toggleMeasureBtn } from "../dom";
+import { actions } from "../actions";
+import { t } from "../i18n";
 import type { ThreeViewport } from "./threeViewport";
 
 export interface MeasureTool {

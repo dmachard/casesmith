@@ -6,7 +6,7 @@ import {
   type PcbCornerCradle,
   type WallShelfLedge,
   type WallSide,
-} from "./enclosure";
+} from "../enclosure/enclosure";
 import {
   clampPcbPosition,
   shiftModelAndPlacements,

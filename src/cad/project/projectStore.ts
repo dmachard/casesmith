@@ -1,4 +1,4 @@
-import type { ProjectConfig, ProjectSnapshot } from "./project";
+import { normalizeProjectLid, type ProjectConfig, type ProjectSnapshot } from "./project";
 
 export interface ProjectCommand {
   label: string;
@@ -42,7 +42,7 @@ export class ProjectStore {
   private readonly listeners = new Set<StoreListener>();
 
   constructor(initial: ProjectConfig) {
-    this.current = freezeProject(structuredClone(initial));
+    this.current = freezeProject(normalizeProjectLid(structuredClone(initial)));
   }
 
   getSnapshot(): ProjectSnapshot {
@@ -65,7 +65,7 @@ export class ProjectStore {
   }
 
   dispatch(command: ProjectCommand): boolean {
-    const next = command.reduce(this.current);
+    const next = normalizeProjectLid(command.reduce(this.current));
     if (areEqual(next, this.current)) return false;
 
     this.past.push(this.current);
@@ -97,7 +97,7 @@ export class ProjectStore {
   }
 
   replace(project: ProjectConfig): void {
-    this.current = freezeProject(structuredClone(project));
+    this.current = freezeProject(normalizeProjectLid(structuredClone(project)));
     this.past.length = 0;
     this.future.length = 0;
     this.notify();

@@ -64,16 +64,16 @@ vi.mock("../src/ui/dom", () => {
 vi.mock("../src/ui/actions", () => ({
   actions: { setMeasureMode: vi.fn(), setPlacingHole: vi.fn(), setOrbitEnabled: vi.fn() },
 }));
-vi.mock("../src/ui/customPanel", () => ({ renderCustomHoles: vi.fn() }));
-vi.mock("../src/ui/elementsPanel", () => ({ getRibMoveAxis: () => "x", renderBoxElements: vi.fn() }));
-vi.mock("../src/ui/pcbPanel", () => ({ setMovingPcb: vi.fn() }));
-vi.mock("../src/ui/sceneHelpers", () => ({ disposeSceneObject: vi.fn() }));
+vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));
+vi.mock("../src/ui/panels/elementsPanel", () => ({ getRibMoveAxis: () => "x", renderBoxElements: vi.fn() }));
+vi.mock("../src/ui/panels/pcbPanel", () => ({ setMovingPcb: vi.fn() }));
+vi.mock("../src/ui/viewport/sceneHelpers", () => ({ disposeSceneObject: vi.fn() }));
 vi.mock("../src/ui/i18n", () => ({
   localizeAutoElement: (element: { id: string }) => ({ label: element.id }),
   t: (key: string) => key,
 }));
 
-import { createPlacementTool } from "../src/ui/placementTool";
+import { createPlacementTool } from "../src/ui/viewport/placementTool";
 import { state } from "../src/ui/state";
 
 describe("placement tool", () => {
