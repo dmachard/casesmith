@@ -86,6 +86,125 @@ function isLidElementId(id: string): boolean {
   );
 }
 
+type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
+type BoxOptionId = "__tabs__" | "__din__" | "__keyhole__" | "__gasket__";
+type ElementListItem =
+  | { id: string; kind: "port"; title: string; meta: string; tag: string; feature: AutoPortFeature }
+  | { id: string; kind: "autoEl"; title: string; meta: string; tag: string; el: BoxAutoElement }
+  | { id: BoxOptionId; kind: "opt"; title: string; meta: string; tag: string };
+
+function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
+  state.selectedCustomId = null;
+  state.selectedBoxElemId = id;
+  renderBoxElements();
+  inspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function deleteAutoPort(id: string): void {
+  updateAutoElementEdits("Delete automatic port", (edits) => {
+    const featureOverrides = { ...edits.featureOverrides };
+    delete featureOverrides[id];
+    return {
+      ...edits,
+      suppressedIds: [...new Set([...edits.suppressedIds, id])],
+      featureOverrides,
+    };
+  });
+  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  actions.recomputeProposals(true);
+}
+
+function deleteAutoElement(id: string, label: string): void {
+  if (state.movingRib?.id === id) actions.setMovingRib(null);
+  updateAutoElementEdits(label, (edits) => ({
+    ...edits,
+    suppressedIds: [...new Set([...edits.suppressedIds, id])],
+  }));
+  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  actions.recomputeProposals(true);
+}
+
+function disableBoxOption(id: BoxOptionId): void {
+  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  if (id === "__tabs__") {
+    actions.dispatchProject({ label: "Disable mounting tabs", reduce: (doc) => ({ ...doc, mountingTabs: false }) });
+  } else if (id === "__keyhole__") {
+    actions.dispatchProject({ label: "Disable keyhole mounts", reduce: (doc) => ({ ...doc, keyholeMounts: false }) });
+  } else if (id === "__gasket__") {
+    actions.dispatchProject({ label: "Disable gasket groove", reduce: (doc) => ({ ...doc, gasketGroove: false }) });
+  } else if (id === "__din__") {
+    actions.dispatchProject({ label: "Change enclosure form", reduce: (doc) => ({ ...doc, boxForm: "box" }) });
+  }
+  actions.recomputeProposals(true);
+}
+
+function createElementRow(
+  it: ElementListItem,
+  opts: { inspectorSection: HTMLElement; deleteAutoElLabel: string; includeAutoElEdit: boolean },
+): HTMLDivElement {
+  const isSel = it.id === state.selectedBoxElemId;
+  const row = document.createElement("div");
+  row.className = isSel ? "pcb-row selected" : "pcb-row";
+  row.addEventListener("click", () => {
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = isSel ? null : it.id;
+    renderBoxElements();
+  });
+
+  const nameEl = document.createElement("div");
+  nameEl.className = "pcb-name";
+  nameEl.textContent = it.title;
+  row.appendChild(nameEl);
+
+  const metaEl = document.createElement("div");
+  metaEl.className = "pcb-meta";
+  metaEl.textContent = it.meta;
+  const tagEl = document.createElement("span");
+  tagEl.className = "pcb-tag";
+  tagEl.textContent = it.tag;
+  metaEl.appendChild(tagEl);
+  row.appendChild(metaEl);
+
+  if (it.kind === "port") {
+    attachRowHoverActions(row, [
+      { icon: "✥", title: t("circuits.move3d"), onClick: () => startEditingAutoPort(it.feature) },
+      { icon: "✎", title: t("elem.edit"), onClick: () => selectElementForEdit(it.id, opts.inspectorSection) },
+      { icon: "✕", title: t("elem.deleteNamed", { name: it.title }), del: true, onClick: () => deleteAutoPort(it.id) },
+    ]);
+  } else if (it.kind === "autoEl") {
+    attachRowHoverActions(row, [
+      ...(isMovableRib(it.el)
+        ? [
+            {
+              icon: "✥",
+              title: t("circuits.move3d"),
+              onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
+            },
+          ]
+        : []),
+      ...(opts.includeAutoElEdit
+        ? [{ icon: "✎", title: t("elem.edit"), onClick: () => selectElementForEdit(it.id, opts.inspectorSection) }]
+        : []),
+      {
+        icon: "✕",
+        title: t("elem.deleteNamed", { name: it.title }),
+        del: true,
+        onClick: () => deleteAutoElement(it.id, opts.deleteAutoElLabel),
+      },
+    ]);
+  } else {
+    attachRowHoverActions(row, [
+      {
+        icon: "✕",
+        title: it.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: it.title.toLowerCase() }),
+        del: true,
+        onClick: () => disableBoxOption(it.id),
+      },
+    ]);
+  }
+  return row;
+}
+
 export function renderBoxElements() {
   const hasBox = hasActiveEnclosure();
   boxElementsSection.style.display = hasBox ? "flex" : "none";
@@ -106,25 +225,7 @@ export function renderBoxElements() {
     right: t("elem.wall.right"),
     lid: t("elem.wall.lid"),
   };
-  type BoxElemItem =
-    | {
-        id: string;
-        kind: "port";
-        title: string;
-        meta: string;
-        tag: string;
-        feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
-      }
-    | { id: string; kind: "autoEl"; title: string; meta: string; tag: string; el: BoxAutoElement }
-    | {
-        id: "__tabs__" | "__din__" | "__keyhole__" | "__gasket__";
-        kind: "opt";
-        title: string;
-        meta: string;
-        tag: string;
-      };
-
-  const items: BoxElemItem[] = [];
+  const items: ElementListItem[] = [];
   for (const f of boxPorts) {
     const face = faceNames[f.wall] ?? f.wall;
     const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
@@ -185,123 +286,13 @@ export function renderBoxElements() {
     boxElemInspectorSection.style.display = "none";
   } else {
     for (const it of items) {
-      const isSel = it.id === state.selectedBoxElemId;
-      const row = document.createElement("div");
-      row.className = isSel ? "pcb-row selected" : "pcb-row";
-      row.addEventListener("click", () => {
-        state.selectedCustomId = null;
-        state.selectedBoxElemId = isSel ? null : it.id;
-        renderBoxElements();
-      });
-      const nameEl = document.createElement("div");
-      nameEl.className = "pcb-name";
-      nameEl.textContent = it.title;
-      row.appendChild(nameEl);
-
-      const metaEl = document.createElement("div");
-      metaEl.className = "pcb-meta";
-      metaEl.textContent = it.meta;
-      const tagEl = document.createElement("span");
-      tagEl.className = "pcb-tag";
-      tagEl.textContent = it.tag;
-      metaEl.appendChild(tagEl);
-      row.appendChild(metaEl);
-      if (it.kind === "port") {
-        attachRowHoverActions(row, [
-          { icon: "✥", title: t("circuits.move3d"), onClick: () => startEditingAutoPort(it.feature) },
-          {
-            icon: "✎",
-            title: t("elem.edit"),
-            onClick: () => {
-              state.selectedCustomId = null;
-              state.selectedBoxElemId = it.id;
-              renderBoxElements();
-              boxElemInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            },
-          },
-          {
-            icon: "✕",
-            title: t("elem.deleteNamed", { name: it.title }),
-            del: true,
-            onClick: () => {
-              updateAutoElementEdits("Delete automatic port", (edits) => {
-                const featureOverrides = { ...edits.featureOverrides };
-                delete featureOverrides[it.id];
-                return {
-                  ...edits,
-                  suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
-                  featureOverrides,
-                };
-              });
-              if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-              actions.recomputeProposals(true);
-            },
-          },
-        ]);
-      } else if (it.kind === "autoEl") {
-        attachRowHoverActions(row, [
-          ...(isMovableRib(it.el)
-            ? [
-                {
-                  icon: "✥",
-                  title: t("circuits.move3d"),
-                  onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
-                },
-              ]
-            : []),
-          {
-            icon: "✕",
-            title: t("elem.deleteNamed", { name: it.title }),
-            del: true,
-            onClick: () => {
-              if (state.movingRib?.id === it.id) actions.setMovingRib(null);
-              updateAutoElementEdits("Delete automatic element", (edits) => ({
-                ...edits,
-                suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
-              }));
-              if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-              actions.recomputeProposals(true);
-            },
-          },
-        ]);
-      } else {
-        attachRowHoverActions(row, [
-          {
-            icon: "✕",
-            title: it.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: it.title.toLowerCase() }),
-            del: true,
-            onClick: () => {
-              if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-              if (it.id === "__tabs__") {
-                actions.dispatchProject({
-                  label: "Disable mounting tabs",
-                  reduce: (doc) => ({ ...doc, mountingTabs: false }),
-                });
-                actions.recomputeProposals(true);
-              } else if (it.id === "__keyhole__") {
-                actions.dispatchProject({
-                  label: "Disable keyhole mounts",
-                  reduce: (doc) => ({ ...doc, keyholeMounts: false }),
-                });
-                actions.recomputeProposals(true);
-              } else if (it.id === "__gasket__") {
-                actions.dispatchProject({
-                  label: "Disable gasket groove",
-                  reduce: (doc) => ({ ...doc, gasketGroove: false }),
-                });
-                actions.recomputeProposals(true);
-              } else if (it.id === "__din__") {
-                actions.dispatchProject({
-                  label: "Change enclosure form",
-                  reduce: (doc) => ({ ...doc, boxForm: "box" }),
-                });
-                actions.recomputeProposals(true);
-              }
-            },
-          },
-        ]);
-      }
-      boxElementsListEl.appendChild(row);
+      boxElementsListEl.appendChild(
+        createElementRow(it, {
+          inspectorSection: boxElemInspectorSection,
+          deleteAutoElLabel: "Delete automatic element",
+          includeAutoElEdit: false,
+        }),
+      );
     }
 
     const sel = items.find((it) => it.id === state.selectedBoxElemId);
@@ -320,31 +311,7 @@ export function renderBoxElements() {
         delBtn.className = "pcb-del-btn";
         delBtn.textContent =
           sel.id === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
-        delBtn.addEventListener("click", () => {
-          state.selectedBoxElemId = null;
-          if (sel.id === "__tabs__") {
-            actions.dispatchProject({
-              label: "Disable mounting tabs",
-              reduce: (doc) => ({ ...doc, mountingTabs: false }),
-            });
-            actions.recomputeProposals(true);
-          } else if (sel.id === "__keyhole__") {
-            actions.dispatchProject({
-              label: "Disable keyhole mounts",
-              reduce: (doc) => ({ ...doc, keyholeMounts: false }),
-            });
-            actions.recomputeProposals(true);
-          } else if (sel.id === "__gasket__") {
-            actions.dispatchProject({
-              label: "Disable gasket groove",
-              reduce: (doc) => ({ ...doc, gasketGroove: false }),
-            });
-            actions.recomputeProposals(true);
-          } else if (sel.id === "__din__") {
-            actions.dispatchProject({ label: "Change enclosure form", reduce: (doc) => ({ ...doc, boxForm: "box" }) });
-            actions.recomputeProposals(true);
-          }
-        });
+        delBtn.addEventListener("click", () => disableBoxOption(sel.id));
         boxElemInspectorEl.appendChild(delBtn);
       }
     }
@@ -562,7 +529,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
   container.appendChild(delBtn);
 }
 
-function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>[]) {
+function renderLidElements(lidPorts: AutoPortFeature[]) {
   const active = hasActiveEnclosure() && hasLid(state.model);
   lidElementsSection.style.display = active ? "flex" : "none";
   if (!active) {
@@ -571,18 +538,7 @@ function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cut
     return;
   }
 
-  type LidElemItem =
-    | {
-        id: string;
-        kind: "port";
-        title: string;
-        meta: string;
-        tag: string;
-        feature: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
-      }
-    | { id: string; kind: "autoEl"; title: string; meta: string; tag: string; el: BoxAutoElement };
-
-  const items: LidElemItem[] = [];
+  const items: Extract<ElementListItem, { kind: "port" | "autoEl" }>[] = [];
   for (const f of lidPorts) {
     const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
     items.push({
@@ -616,98 +572,13 @@ function renderLidElements(lidPorts: Extract<EnclosureFeature, { kind: "wall-cut
   }
 
   for (const it of items) {
-    const isSel = it.id === state.selectedBoxElemId;
-    const row = document.createElement("div");
-    row.className = isSel ? "pcb-row selected" : "pcb-row";
-    row.addEventListener("click", () => {
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = isSel ? null : it.id;
-      renderBoxElements();
-    });
-    const nameEl = document.createElement("div");
-    nameEl.className = "pcb-name";
-    nameEl.textContent = it.title;
-    row.appendChild(nameEl);
-
-    const metaEl = document.createElement("div");
-    metaEl.className = "pcb-meta";
-    metaEl.textContent = it.meta;
-    const tagEl = document.createElement("span");
-    tagEl.className = "pcb-tag";
-    tagEl.textContent = it.tag;
-    metaEl.appendChild(tagEl);
-    row.appendChild(metaEl);
-
-    if (it.kind === "port") {
-      attachRowHoverActions(row, [
-        { icon: "✥", title: t("circuits.move3d"), onClick: () => startEditingAutoPort(it.feature) },
-        {
-          icon: "✎",
-          title: t("elem.edit"),
-          onClick: () => {
-            state.selectedCustomId = null;
-            state.selectedBoxElemId = it.id;
-            renderBoxElements();
-            lidElemInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          },
-        },
-        {
-          icon: "✕",
-          title: t("elem.deleteNamed", { name: it.title }),
-          del: true,
-          onClick: () => {
-            updateAutoElementEdits("Delete automatic port", (edits) => {
-              const featureOverrides = { ...edits.featureOverrides };
-              delete featureOverrides[it.id];
-              return {
-                ...edits,
-                suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
-                featureOverrides,
-              };
-            });
-            if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-            actions.recomputeProposals(true);
-          },
-        },
-      ]);
-    } else {
-      attachRowHoverActions(row, [
-        ...(isMovableRib(it.el)
-          ? [
-              {
-                icon: "✥",
-                title: t("circuits.move3d"),
-                onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
-              },
-            ]
-          : []),
-        {
-          icon: "✎",
-          title: t("elem.edit"),
-          onClick: () => {
-            state.selectedCustomId = null;
-            state.selectedBoxElemId = it.id;
-            renderBoxElements();
-            lidElemInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          },
-        },
-        {
-          icon: "✕",
-          title: t("elem.deleteNamed", { name: it.title }),
-          del: true,
-          onClick: () => {
-            if (state.movingRib?.id === it.id) actions.setMovingRib(null);
-            updateAutoElementEdits("Delete automatic lid element", (edits) => ({
-              ...edits,
-              suppressedIds: [...new Set([...edits.suppressedIds, it.id])],
-            }));
-            if (state.selectedBoxElemId === it.id) state.selectedBoxElemId = null;
-            actions.recomputeProposals(true);
-          },
-        },
-      ]);
-    }
-    lidElementsListEl.appendChild(row);
+    lidElementsListEl.appendChild(
+      createElementRow(it, {
+        inspectorSection: lidElemInspectorSection,
+        deleteAutoElLabel: "Delete automatic lid element",
+        includeAutoElEdit: true,
+      }),
+    );
   }
 
   const sel = items.find((it) => it.id === state.selectedBoxElemId);

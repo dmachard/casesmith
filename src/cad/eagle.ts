@@ -1,6 +1,15 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { CadError } from "./errors";
-import { inferConnectorPort, placePortOnBoardEdge, type PcbHole, type PcbImportGeometry } from "./pcbImport";
+import {
+  addArcExtremaFromAngle,
+  computePointBounds,
+  inferConnectorPort,
+  placePortOnBoardEdge,
+  round1,
+  type PcbHole,
+  type PcbImportGeometry,
+  type Point2D,
+} from "./pcbImport";
 
 const MAX_EAGLE_XML_CHARS = 20 * 1024 * 1024;
 const parser = new XMLParser({
@@ -12,7 +21,6 @@ const parser = new XMLParser({
 });
 
 type XmlRecord = Record<string, unknown>;
-type Point = { x: number; y: number };
 type RawHole = { x: number; y: number; diameter: number };
 
 function asRecord(value: unknown): XmlRecord | null {
@@ -40,49 +48,8 @@ function stringAttribute(node: XmlRecord, name: string): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-function normalizeAngle(angle: number): number {
-  const fullTurn = Math.PI * 2;
-  return ((angle % fullTurn) + fullTurn) % fullTurn;
-}
-
-function isAngleOnArc(angle: number, startAngle: number, sweep: number): boolean {
-  const progress = sweep >= 0 ? normalizeAngle(angle - startAngle) : normalizeAngle(startAngle - angle);
-  return progress <= Math.abs(sweep) + 1e-9;
-}
-
-function addArcExtrema(points: Point[], start: Point, end: Point, curveDegrees: number): void {
-  const sweep = (curveDegrees * Math.PI) / 180;
-  const chordX = end.x - start.x;
-  const chordY = end.y - start.y;
-  const chord = Math.hypot(chordX, chordY);
-  if (!Number.isFinite(sweep) || Math.abs(sweep) < 1e-8 || chord < 1e-8) return;
-
-  const halfSweep = sweep / 2;
-  const sine = Math.sin(halfSweep);
-  const tangent = Math.tan(halfSweep);
-  if (Math.abs(sine) < 1e-8 || Math.abs(tangent) < 1e-8) return;
-
-  const radius = chord / (2 * Math.abs(sine));
-  const offset = chord / (2 * tangent);
-  const midpointX = (start.x + end.x) / 2;
-  const midpointY = (start.y + end.y) / 2;
-  const centerX = midpointX - (chordY / chord) * offset;
-  const centerY = midpointY + (chordX / chord) * offset;
-  const startAngle = Math.atan2(start.y - centerY, start.x - centerX);
-
-  for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
-    if (Math.abs(sweep) >= Math.PI * 2 - 1e-9 || isAngleOnArc(angle, startAngle, sweep)) {
-      points.push({ x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) });
-    }
-  }
-}
-
-function outlinePoints(plain: XmlRecord): Point[] {
-  const points: Point[] = [];
+function outlinePoints(plain: XmlRecord): Point2D[] {
+  const points: Point2D[] = [];
 
   for (const wire of records(plain.wire)) {
     if (stringAttribute(wire, "layer") !== "20") continue;
@@ -95,7 +62,7 @@ function outlinePoints(plain: XmlRecord): Point[] {
     const end = { x: x2, y: y2 };
     points.push(start, end);
     const curve = numberAttribute(wire, "curve");
-    if (curve !== null) addArcExtrema(points, start, end, curve);
+    if (curve !== null) addArcExtremaFromAngle(points, start, end, curve);
   }
 
   for (const rectangle of records(plain.rectangle)) {
@@ -129,14 +96,14 @@ function outlinePoints(plain: XmlRecord): Point[] {
       const current = parsedVertices[index];
       const next = parsedVertices[(index + 1) % parsedVertices.length];
       points.push(current.point);
-      if (current.curve) addArcExtrema(points, current.point, next.point, current.curve);
+      if (current.curve) addArcExtremaFromAngle(points, current.point, next.point, current.curve);
     }
   }
 
   return points;
 }
 
-function rotatedOffset(x: number, y: number, rotation: string): Point {
+function rotatedOffset(x: number, y: number, rotation: string): Point2D {
   const mirrored = /M/i.test(rotation);
   const degrees = Number(rotation.match(/-?\d+(?:\.\d+)?/)?.[0] ?? 0);
   const mirroredX = mirrored ? -x : x;
@@ -242,16 +209,7 @@ export function parseEagleBrd(raw: string): PcbImportGeometry {
   if (points.length < 2) {
     throw new CadError("ERR_EAGLE_OUTLINE", "Eagle PCB outline not found on Dimension layer 20.");
   }
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const point of points) {
-    minX = Math.min(minX, point.x);
-    maxX = Math.max(maxX, point.x);
-    minY = Math.min(minY, point.y);
-    maxY = Math.max(maxY, point.y);
-  }
+  const { minX, maxX, minY, maxY } = computePointBounds(points);
   const width = round1(maxX - minX);
   const depth = round1(maxY - minY);
   if (width < 5 || depth < 5) {

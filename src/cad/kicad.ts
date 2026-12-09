@@ -1,20 +1,22 @@
 import { CadError } from "./errors";
 import {
+  addArcExtremaFromAngle,
+  computePointBounds,
   inferConnectorPort,
+  isAngleOnArc,
+  normalizeAngle,
   placePortOnBoardEdge,
+  round1,
   type PcbHole,
   type PcbImportGeometry,
   type PcbPort,
+  type Point2D,
 } from "./pcbImport";
 
 const MAX_KICAD_CHARS = 20 * 1024 * 1024;
 const MAX_SEXPR_DEPTH = 256;
 
 type SExpr = string | SExpr[];
-interface Point {
-  x: number;
-  y: number;
-}
 
 class SExprParseError extends Error {}
 
@@ -105,7 +107,7 @@ function numberAt(node: SExpr[], index: number): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-function pointChild(node: SExpr[], name: string): Point | null {
+function pointChild(node: SExpr[], name: string): Point2D | null {
   const point = child(node, name);
   if (!point) return null;
   const x = numberAt(point, 1);
@@ -113,17 +115,7 @@ function pointChild(node: SExpr[], name: string): Point | null {
   return x === null || y === null ? null : { x, y };
 }
 
-function normalizeAngle(angle: number): number {
-  const fullTurn = Math.PI * 2;
-  return ((angle % fullTurn) + fullTurn) % fullTurn;
-}
-
-function isAngleOnArc(angle: number, startAngle: number, sweep: number): boolean {
-  const progress = sweep >= 0 ? normalizeAngle(angle - startAngle) : normalizeAngle(startAngle - angle);
-  return progress <= Math.abs(sweep) + 1e-9;
-}
-
-function addArcPoints(points: Point[], start: Point, mid: Point, end: Point): void {
+function addArcPoints(points: Point2D[], start: Point2D, mid: Point2D, end: Point2D): void {
   points.push(start, mid, end);
   const determinant = 2 * (start.x * (mid.y - end.y) + mid.x * (end.y - start.y) + end.x * (start.y - mid.y));
   if (Math.abs(determinant) < 1e-9) return;
@@ -151,42 +143,8 @@ function addArcPoints(points: Point[], start: Point, mid: Point, end: Point): vo
   }
 }
 
-function addArcPointsFromAngle(points: Point[], start: Point, end: Point, angleDegrees: number): void {
-  const sweep = (angleDegrees * Math.PI) / 180;
-  const chordX = end.x - start.x;
-  const chordY = end.y - start.y;
-  const chord = Math.hypot(chordX, chordY);
-  if (!Number.isFinite(sweep) || Math.abs(sweep) < 1e-8 || chord < 1e-8) {
-    points.push(start, end);
-    return;
-  }
-
-  const halfSweep = sweep / 2;
-  const tangent = Math.tan(halfSweep);
-  const sine = Math.sin(halfSweep);
-  if (Math.abs(tangent) < 1e-8 || Math.abs(sine) < 1e-8) {
-    points.push(start, end);
-    return;
-  }
-
-  const radius = chord / (2 * Math.abs(sine));
-  const offset = chord / (2 * tangent);
-  const midpointX = (start.x + end.x) / 2;
-  const midpointY = (start.y + end.y) / 2;
-  const centerX = midpointX - (chordY / chord) * offset;
-  const centerY = midpointY + (chordX / chord) * offset;
-  const startAngle = Math.atan2(start.y - centerY, start.x - centerX);
-  points.push(start, end);
-
-  for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
-    if (Math.abs(sweep) >= Math.PI * 2 - 1e-9 || isAngleOnArc(angle, startAngle, sweep)) {
-      points.push({ x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) });
-    }
-  }
-}
-
-function outlinePoints(board: SExpr[]): Point[] {
-  const points: Point[] = [];
+function outlinePoints(board: SExpr[]): Point2D[] {
+  const points: Point2D[] = [];
   for (const entry of board) {
     if (!isList(entry)) continue;
     const kind = atom(entry[0]);
@@ -213,10 +171,10 @@ function outlinePoints(board: SExpr[]): Point[] {
         if (mid) {
           addArcPoints(points, start, mid, end);
         } else {
+          points.push(start, end);
           const angle = child(entry, "angle");
           const degrees = angle ? numberAt(angle, 1) : null;
-          if (degrees === null) points.push(start, end);
-          else addArcPointsFromAngle(points, start, end, degrees);
+          if (degrees !== null) addArcExtremaFromAngle(points, start, end, degrees);
         }
       }
     } else if (kind === "gr_circle") {
@@ -237,10 +195,6 @@ function outlinePoints(board: SExpr[]): Point[] {
   return points;
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
 function footprintProperty(footprint: SExpr[], name: string): string {
   for (const property of children(footprint, "property")) {
     if (atom(property[1]) === name) return atom(property[2]) ?? "";
@@ -248,7 +202,7 @@ function footprintProperty(footprint: SExpr[], name: string): string {
   return "";
 }
 
-function footprintOffset(point: Point, origin: Point, degrees: number): Point {
+function footprintOffset(point: Point2D, origin: Point2D, degrees: number): Point2D {
   const radians = (degrees * Math.PI) / 180;
   return {
     x: origin.x + point.x * Math.cos(radians) - point.y * Math.sin(radians),
@@ -351,16 +305,7 @@ export function parseKicadPcb(raw: string): PcbImportGeometry {
     throw new CadError("ERR_KICAD_OUTLINE", "KiCad PCB outline not found on the Edge.Cuts layer.");
   }
 
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const point of points) {
-    minX = Math.min(minX, point.x);
-    maxX = Math.max(maxX, point.x);
-    minY = Math.min(minY, point.y);
-    maxY = Math.max(maxY, point.y);
-  }
+  const { minX, maxX, minY, maxY } = computePointBounds(points);
 
   const width = round1(maxX - minX);
   const depth = round1(maxY - minY);

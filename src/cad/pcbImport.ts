@@ -46,11 +46,7 @@ export function inferConnectorPort(identifier: string): ConnectorPortHint | null
   if (upper.includes("HDMI") || upper.includes("DVI")) {
     return { label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot", maxEdgeDist: 9 };
   }
-  if (
-    upper.includes("S2B-PH") ||
-    upper.includes("JST") ||
-    /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper)
-  ) {
+  if (upper.includes("S2B-PH") || upper.includes("JST") || /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper)) {
     return { label: "JST / Conn", width: 9, height: 6, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 };
   }
   if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {
@@ -87,6 +83,62 @@ export function placePortOnBoardEdge(
   return { ...port, wall: nearest.wall, pos: nearest.pos };
 }
 
-function round1(value: number): number {
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+export function normalizeAngle(angle: number): number {
+  const fullTurn = Math.PI * 2;
+  return ((angle % fullTurn) + fullTurn) % fullTurn;
+}
+
+export function isAngleOnArc(angle: number, startAngle: number, sweep: number): boolean {
+  const progress = sweep >= 0 ? normalizeAngle(angle - startAngle) : normalizeAngle(startAngle - angle);
+  return progress <= Math.abs(sweep) + 1e-9;
+}
+
+export function addArcExtremaFromAngle(points: Point2D[], start: Point2D, end: Point2D, angleDegrees: number): void {
+  const sweep = (angleDegrees * Math.PI) / 180;
+  const chordX = end.x - start.x;
+  const chordY = end.y - start.y;
+  const chord = Math.hypot(chordX, chordY);
+  if (!Number.isFinite(sweep) || Math.abs(sweep) < 1e-8 || chord < 1e-8) return;
+
+  const halfSweep = sweep / 2;
+  const sine = Math.sin(halfSweep);
+  const tangent = Math.tan(halfSweep);
+  if (Math.abs(sine) < 1e-8 || Math.abs(tangent) < 1e-8) return;
+
+  const radius = chord / (2 * Math.abs(sine));
+  const offset = chord / (2 * tangent);
+  const midpointX = (start.x + end.x) / 2;
+  const midpointY = (start.y + end.y) / 2;
+  const centerX = midpointX - (chordY / chord) * offset;
+  const centerY = midpointY + (chordX / chord) * offset;
+  const startAngle = Math.atan2(start.y - centerY, start.x - centerX);
+
+  for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
+    if (Math.abs(sweep) >= Math.PI * 2 - 1e-9 || isAngleOnArc(angle, startAngle, sweep)) {
+      points.push({ x: centerX + radius * Math.cos(angle), y: centerY + radius * Math.sin(angle) });
+    }
+  }
+}
+
+export function computePointBounds(points: Point2D[]): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    maxX = Math.max(maxX, point.x);
+    minY = Math.min(minY, point.y);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { minX, maxX, minY, maxY };
 }
