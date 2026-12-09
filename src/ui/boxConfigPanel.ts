@@ -37,6 +37,7 @@ import {
   boxDepthInput,
   boxHeightInput,
   resetBoxHeightBtn,
+  onClickAll,
 } from "./dom";
 import { hasActiveEnclosure, state } from "./state";
 import { type ScrewSize, type VentilationMode } from "../cad/enclosure";
@@ -132,52 +133,59 @@ export function syncBoxInputs() {
   resetBoxHeightBtn.style.display = !isFree && doc.customHeight !== undefined ? "inline-flex" : "none";
 }
 
+function bindDimInput(
+  input: HTMLInputElement,
+  min: number,
+  max: number,
+  label: string,
+  field: "customWidth" | "customDepth" | "customHeight",
+): void {
+  input.addEventListener("change", () => {
+    const v = Number(input.value);
+    if (Number.isFinite(v) && v >= min) {
+      const clamped = Math.min(max, Math.max(min, Math.round(v * 10) / 10));
+      dispatchConfig(label, (doc) => ({ ...doc, [field]: clamped }));
+      actions.recomputeProposals(true);
+    } else {
+      syncBoxInputs();
+    }
+  });
+}
+
 export function initBoxConfigPanel(): void {
   // --- Enclosure controls & view bar ---
-  for (const btn of formPillBtns) {
-    btn.addEventListener("click", () => {
-      dispatchConfig("Change enclosure form", (doc) => ({ ...doc, boxForm: (btn.dataset.form as BoxForm) ?? "box" }));
-      actions.recomputeProposals(true);
-    });
-  }
-  for (const btn of lidPillBtns) {
-    btn.addEventListener("click", () => {
-      if (btn.disabled) return;
-      dispatchConfig("Change lid style", (doc) => ({ ...doc, lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" }));
-      actions.recomputeProposals(true);
-    });
-  }
-  for (const btn of screwSizeBtns) {
-    btn.addEventListener("click", () => {
-      dispatchConfig("Change screw size", (doc) => ({ ...doc, screwSize: (btn.dataset.size as ScrewSize) ?? "M3" }));
-      actions.recomputeProposals(true);
-    });
-  }
-  for (const btn of screwCountBtns) {
-    btn.addEventListener("click", () => {
-      dispatchConfig("Change screw count", (doc) => ({
-        ...doc,
-        screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4,
-      }));
-      actions.recomputeProposals(true);
-    });
-  }
+  onClickAll(formPillBtns, (btn) => {
+    dispatchConfig("Change enclosure form", (doc) => ({ ...doc, boxForm: (btn.dataset.form as BoxForm) ?? "box" }));
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidPillBtns, (btn) => {
+    if (btn.disabled) return;
+    dispatchConfig("Change lid style", (doc) => ({ ...doc, lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" }));
+    actions.recomputeProposals(true);
+  });
+  onClickAll(screwSizeBtns, (btn) => {
+    dispatchConfig("Change screw size", (doc) => ({ ...doc, screwSize: (btn.dataset.size as ScrewSize) ?? "M3" }));
+    actions.recomputeProposals(true);
+  });
+  onClickAll(screwCountBtns, (btn) => {
+    dispatchConfig("Change screw count", (doc) => ({
+      ...doc,
+      screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4,
+    }));
+    actions.recomputeProposals(true);
+  });
   slideLockBtn.addEventListener("click", () => {
     dispatchConfig("Toggle slide lock screw", (doc) => ({ ...doc, slideLockScrew: !doc.slideLockScrew }));
     actions.recomputeProposals(true);
   });
-  for (const btn of wallThickBtns) {
-    btn.addEventListener("click", () => {
-      dispatchConfig("Change wall thickness", (doc) => ({ ...doc, wallThickness: Number(btn.dataset.wall) || 2 }));
-      actions.recomputeProposals(true);
-    });
-  }
-  for (const btn of lidThickBtns) {
-    btn.addEventListener("click", () => {
-      dispatchConfig("Change lid thickness", (doc) => ({ ...doc, lidThickness: Number(btn.dataset.lidT) || 2.4 }));
-      actions.recomputeProposals(true);
-    });
-  }
+  onClickAll(wallThickBtns, (btn) => {
+    dispatchConfig("Change wall thickness", (doc) => ({ ...doc, wallThickness: Number(btn.dataset.wall) || 2 }));
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidThickBtns, (btn) => {
+    dispatchConfig("Change lid thickness", (doc) => ({ ...doc, lidThickness: Number(btn.dataset.lidT) || 2.4 }));
+    actions.recomputeProposals(true);
+  });
   mountFlatBtn.addEventListener("click", () => {
     dispatchConfig("Set flat PCB mounting", (doc) => ({ ...doc, verticalMount: false }));
     actions.recomputeProposals(true);
@@ -198,16 +206,14 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Set stacked layout", (doc) => ({ ...doc, multiLayout: "stack" }));
     actions.recomputeProposals(true);
   });
-  for (const btn of ventPillBtns) {
-    btn.addEventListener("click", () => {
-      const next = (btn.dataset.vent as VentilationMode) ?? "none";
-      dispatchConfig("Change ventilation", (doc) => ({ ...doc, ventilation: next }));
-      state.model.ventilation = next;
-      syncBoxInputs();
-      renderBoxElements();
-      actions.rebuild3D();
-    });
-  }
+  onClickAll(ventPillBtns, (btn) => {
+    const next = (btn.dataset.vent as VentilationMode) ?? "none";
+    dispatchConfig("Change ventilation", (doc) => ({ ...doc, ventilation: next }));
+    state.model.ventilation = next;
+    syncBoxInputs();
+    renderBoxElements();
+    actions.rebuild3D();
+  });
   slopedFaceBtn.addEventListener("click", () => {
     dispatchConfig("Toggle sloped face", (doc) => ({ ...doc, slopedFace: !doc.slopedFace }));
     actions.recomputeProposals(true);
@@ -239,48 +245,19 @@ export function initBoxConfigPanel(): void {
     });
     actions.recomputeProposals(true);
   });
-  boxWidthInput.addEventListener("change", () => {
-    const v = Number(boxWidthInput.value);
-    if (Number.isFinite(v) && v >= 20) {
-      const customWidth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
-      dispatchConfig("Change enclosure width", (doc) => ({ ...doc, customWidth }));
-      actions.recomputeProposals(true);
-    } else {
-      syncBoxInputs();
-    }
-  });
-  boxDepthInput.addEventListener("change", () => {
-    const v = Number(boxDepthInput.value);
-    if (Number.isFinite(v) && v >= 20) {
-      const customDepth = Math.min(300, Math.max(20, Math.round(v * 10) / 10));
-      dispatchConfig("Change enclosure depth", (doc) => ({ ...doc, customDepth }));
-      actions.recomputeProposals(true);
-    } else {
-      syncBoxInputs();
-    }
-  });
-  boxHeightInput.addEventListener("change", () => {
-    const v = Number(boxHeightInput.value);
-    if (Number.isFinite(v) && v >= 12) {
-      const customHeight = Math.min(250, Math.max(12, Math.round(v * 10) / 10));
-      dispatchConfig("Change enclosure height", (doc) => ({ ...doc, customHeight }));
-      actions.recomputeProposals(true);
-    } else {
-      syncBoxInputs();
-    }
-  });
+  bindDimInput(boxWidthInput, 20, 300, "Change enclosure width", "customWidth");
+  bindDimInput(boxDepthInput, 20, 300, "Change enclosure depth", "customDepth");
+  bindDimInput(boxHeightInput, 12, 250, "Change enclosure height", "customHeight");
   resetBoxHeightBtn.addEventListener("click", () => {
     dispatchConfig("Reset enclosure height", (doc) => ({ ...doc, customHeight: undefined }));
     actions.recomputeProposals(true);
   });
-  for (const btn of cornerStyleBtns) {
-    btn.addEventListener("click", () => {
-      const next = btn.dataset.corner as CornerStyle;
-      if (!next || next === state.doc.cornerStyle) return;
-      dispatchConfig("Change corner style", (doc) => ({ ...doc, cornerStyle: next, cornerSize: undefined }));
-      actions.recomputeProposals(true);
-    });
-  }
+  onClickAll(cornerStyleBtns, (btn) => {
+    const next = btn.dataset.corner as CornerStyle;
+    if (!next || next === state.doc.cornerStyle) return;
+    dispatchConfig("Change corner style", (doc) => ({ ...doc, cornerStyle: next, cornerSize: undefined }));
+    actions.recomputeProposals(true);
+  });
   cornerSizeInput.addEventListener("change", () => {
     const v = Number(cornerSizeInput.value);
     if (Number.isFinite(v) && v >= 1) {

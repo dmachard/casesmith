@@ -1,104 +1,122 @@
-// Static DOM references (index.html). Evaluated at module load.
-export const pane3d = document.getElementById("pane-3d")!;
-export const appVersionEl = document.getElementById("app-version")!;
-export const sidebarEl = document.getElementById("sidebar")!;
-export const sidebarTabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>(".sidebar-tabs .tab-btn"));
-export const tabCountCircuits = document.getElementById("tab-count-circuits")!;
-export const tabCountBox = document.getElementById("tab-count-box")!;
-export const tabCountLid = document.getElementById("tab-count-lid")!;
-export const tabCountCustom = document.getElementById("tab-count-custom")!;
-export const viewBarEl = document.getElementById("view-bar")!;
-export const status3d = document.getElementById("status-3d")!;
-export const undoProjectBtn = document.getElementById("undo-project") as HTMLButtonElement;
-export const redoProjectBtn = document.getElementById("redo-project") as HTMLButtonElement;
-export const metricsEl = document.getElementById("metrics")!;
-export const pcbListEl = document.getElementById("pcb-list")!;
-export const pcbInspectorSection = document.getElementById("pcb-inspector-section")!;
-export const pcbInspectorEl = document.getElementById("pcb-inspector")!;
-export const proposalsSection = document.getElementById("proposals-section")!;
-export const pcbMountSection = document.getElementById("pcb-mount-section")!;
-export const mountFlatBtn = document.getElementById("mount-flat") as HTMLButtonElement;
-export const mountVerticalBtn = document.getElementById("mount-vertical") as HTMLButtonElement;
-export const layoutSection = document.getElementById("layout-section")!;
-export const formPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#form-pills [data-form]"));
-export const lidPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#lid-pills [data-lid]"));
-export const screwOptsEl = document.getElementById("screw-opts")!;
-export const screwSizeBtns = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("#screw-size-pills .seg-btn, #slide-screw-size-pills .seg-btn"),
+// Static DOM helpers & references (index.html). Evaluated at module load.
+
+export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing required DOM element: #${id}`);
+  return el as T;
+}
+
+export function queryAll<T extends Element = HTMLElement>(selector: string): T[] {
+  return Array.from(document.querySelectorAll<T>(selector));
+}
+
+export function onClickAll<T extends HTMLElement>(
+  elements: readonly T[],
+  handler: (el: T, e: MouseEvent) => void,
+): void {
+  for (const el of elements) {
+    el.addEventListener("click", (e) => handler(el, e));
+  }
+}
+
+export const pane3d = byId("pane-3d");
+export const appVersionEl = byId("app-version");
+export const sidebarEl = byId("sidebar");
+export const sidebarTabBtns = queryAll<HTMLButtonElement>(".sidebar-tabs .tab-btn");
+export const tabCountCircuits = byId("tab-count-circuits");
+export const tabCountBox = byId("tab-count-box");
+export const tabCountLid = byId("tab-count-lid");
+export const tabCountCustom = byId("tab-count-custom");
+export const viewBarEl = byId("view-bar");
+export const status3d = byId("status-3d");
+export const undoProjectBtn = byId<HTMLButtonElement>("undo-project");
+export const redoProjectBtn = byId<HTMLButtonElement>("redo-project");
+export const metricsEl = byId("metrics");
+export const pcbListEl = byId("pcb-list");
+export const pcbInspectorSection = byId("pcb-inspector-section");
+export const pcbInspectorEl = byId("pcb-inspector");
+export const proposalsSection = byId("proposals-section");
+export const pcbMountSection = byId("pcb-mount-section");
+export const mountFlatBtn = byId<HTMLButtonElement>("mount-flat");
+export const mountVerticalBtn = byId<HTMLButtonElement>("mount-vertical");
+export const layoutSection = byId("layout-section");
+export const formPillBtns = queryAll<HTMLButtonElement>("#form-pills [data-form]");
+export const lidPillBtns = queryAll<HTMLButtonElement>("#lid-pills [data-lid]");
+export const screwOptsEl = byId("screw-opts");
+export const screwSizeBtns = queryAll<HTMLButtonElement>(
+  "#screw-size-pills .seg-btn, #slide-screw-size-pills .seg-btn",
 );
-export const screwCountBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#screw-count-pills .seg-btn"));
-export const slideOptsEl = document.getElementById("slide-opts")!;
-export const slideLockBtn = document.getElementById("slide-lock-btn") as HTMLButtonElement;
-export const slideScrewSizeRow = document.getElementById("slide-screw-size-row")!;
-export const wallThickBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#wall-thick-pills .seg-btn"));
-export const lidThickBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#lid-thick-pills .seg-btn"));
-export const lidThickSection = document.getElementById("lid-thick-section")!;
-export const boxSection = document.getElementById("box-section")!;
-export const boxElementsSection = document.getElementById("box-elements-section")!;
-export const boxElementsListEl = document.getElementById("box-elements-list")!;
-export const boxElemInspectorSection = document.getElementById("box-elem-inspector-section")!;
-export const boxElemInspectorEl = document.getElementById("box-elem-inspector")!;
-export const resetAutoPortsBtn = document.getElementById("reset-auto-ports") as HTMLButtonElement;
-export const lidElementsSection = document.getElementById("lid-elements-section")!;
-export const lidElementsListEl = document.getElementById("lid-elements-list")!;
-export const lidElemInspectorSection = document.getElementById("lid-elem-inspector-section")!;
-export const lidElemInspectorEl = document.getElementById("lid-elem-inspector")!;
-export const resetLidElementsBtn = document.getElementById("reset-lid-elements") as HTMLButtonElement;
-export const exportSection = document.getElementById("export-section")!;
-export const exportBoxBtn = document.getElementById("export-box") as HTMLButtonElement;
-export const exportLidBtn = document.getElementById("export-lid") as HTMLButtonElement;
-export const exportDinBtn = document.getElementById("export-din") as HTMLButtonElement;
-export const layoutColBtn = document.getElementById("layout-col") as HTMLButtonElement;
-export const layoutRowBtn = document.getElementById("layout-row") as HTMLButtonElement;
-export const layoutStackBtn = document.getElementById("layout-stack") as HTMLButtonElement;
-export const ventPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#vent-pills .seg-btn"));
-export const slopedFaceBtn = document.getElementById("sloped-face-btn") as HTMLButtonElement;
-export const reinforcedBtn = document.getElementById("reinforced-btn") as HTMLButtonElement;
-export const mountingTabsBtn = document.getElementById("mounting-tabs-btn") as HTMLButtonElement;
-export const keyholeMountsBtn = document.getElementById("keyhole-mounts-btn") as HTMLButtonElement;
-export const gasketGrooveBtn = document.getElementById("gasket-groove-btn") as HTMLButtonElement;
-export const freeWidthRow = document.getElementById("free-width-row")!;
-export const freeWidthLabel = document.getElementById("free-width-label")!;
-export const boxWidthInput = document.getElementById("box-width-input") as HTMLInputElement;
-export const freeDepthRow = document.getElementById("free-depth-row")!;
-export const boxDepthInput = document.getElementById("box-depth-input") as HTMLInputElement;
-export const boxHeightInput = document.getElementById("box-height-input") as HTMLInputElement;
-export const resetBoxHeightBtn = document.getElementById("reset-box-height") as HTMLButtonElement;
-export const cornerOptsRow = document.getElementById("corner-opts-row")!;
-export const cornerSizeWrap = document.getElementById("corner-size-wrap")!;
-export const cornerSizeInput = document.getElementById("corner-size-input") as HTMLInputElement;
-export const cornerStyleBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#corner-style-pills .seg-btn"));
-export const customPresetBtn = document.getElementById("custom-preset-btn") as HTMLButtonElement;
-export const customPresetRow = document.getElementById("custom-preset-row")!;
-export const customPresetGrid = document.getElementById("custom-preset-grid")!;
-export const customHoleBtn = document.getElementById("custom-hole-btn") as HTMLButtonElement;
-export const customDiamRow = document.getElementById("custom-diam-row")!;
-export const customDiamInput = document.getElementById("custom-diam-input") as HTMLInputElement;
-export const placeCustomDiamBtn = document.getElementById("place-custom-diam") as HTMLButtonElement;
-export const customRectBtn = document.getElementById("custom-rect-btn") as HTMLButtonElement;
-export const customRectRow = document.getElementById("custom-rect-row")!;
-export const customRectW = document.getElementById("custom-rect-w") as HTMLInputElement;
-export const customRectH = document.getElementById("custom-rect-h") as HTMLInputElement;
-export const placeCustomRectBtn = document.getElementById("place-custom-rect") as HTMLButtonElement;
-export const customTextBtn = document.getElementById("custom-text-btn") as HTMLButtonElement;
-export const customTextRow = document.getElementById("custom-text-row")!;
-export const customTextInput = document.getElementById("custom-text-input") as HTMLTextAreaElement;
-export const customTextAlignBtns = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("#custom-text-align .seg-btn"),
-);
-export const customTextSize = document.getElementById("custom-text-size") as HTMLInputElement;
-export const placeCustomTextBtn = document.getElementById("place-custom-text") as HTMLButtonElement;
-export const placeHintEl = document.getElementById("place-hint")!;
-export const placeBarEl = document.getElementById("place-bar")!;
-export const placeBarLabelEl = document.getElementById("place-bar-label")!;
-export const placeRotateBtn = document.getElementById("place-rotate-btn") as HTMLButtonElement;
-export const placeCancelBtn = document.getElementById("place-cancel-btn") as HTMLButtonElement;
-export const dimBadge1 = document.getElementById("dim-badge-1")!;
-export const dimBadge2 = document.getElementById("dim-badge-2")!;
-export const customHolesListEl = document.getElementById("custom-holes-list")!;
-export const customInspectorSection = document.getElementById("custom-inspector-section")!;
-export const customInspectorEl = document.getElementById("custom-inspector")!;
-export const quickLidBtn = document.getElementById("quick-lid") as HTMLButtonElement;
-export const quickPcbBtn = document.getElementById("quick-pcb") as HTMLButtonElement;
-export const toggleExplodedBtn = document.getElementById("toggle-exploded") as HTMLButtonElement;
-export const toggleMeasureBtn = document.getElementById("toggle-measure") as HTMLButtonElement;
+export const screwCountBtns = queryAll<HTMLButtonElement>("#screw-count-pills .seg-btn");
+export const slideOptsEl = byId("slide-opts");
+export const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
+export const slideScrewSizeRow = byId("slide-screw-size-row");
+export const wallThickBtns = queryAll<HTMLButtonElement>("#wall-thick-pills .seg-btn");
+export const lidThickBtns = queryAll<HTMLButtonElement>("#lid-thick-pills .seg-btn");
+export const lidThickSection = byId("lid-thick-section");
+export const boxSection = byId("box-section");
+export const boxElementsSection = byId("box-elements-section");
+export const boxElementsListEl = byId("box-elements-list");
+export const boxElemInspectorSection = byId("box-elem-inspector-section");
+export const boxElemInspectorEl = byId("box-elem-inspector");
+export const resetAutoPortsBtn = byId<HTMLButtonElement>("reset-auto-ports");
+export const lidElementsSection = byId("lid-elements-section");
+export const lidElementsListEl = byId("lid-elements-list");
+export const lidElemInspectorSection = byId("lid-elem-inspector-section");
+export const lidElemInspectorEl = byId("lid-elem-inspector");
+export const resetLidElementsBtn = byId<HTMLButtonElement>("reset-lid-elements");
+export const exportSection = byId("export-section");
+export const exportBoxBtn = byId<HTMLButtonElement>("export-box");
+export const exportLidBtn = byId<HTMLButtonElement>("export-lid");
+export const exportDinBtn = byId<HTMLButtonElement>("export-din");
+export const layoutColBtn = byId<HTMLButtonElement>("layout-col");
+export const layoutRowBtn = byId<HTMLButtonElement>("layout-row");
+export const layoutStackBtn = byId<HTMLButtonElement>("layout-stack");
+export const ventPillBtns = queryAll<HTMLButtonElement>("#vent-pills .seg-btn");
+export const slopedFaceBtn = byId<HTMLButtonElement>("sloped-face-btn");
+export const reinforcedBtn = byId<HTMLButtonElement>("reinforced-btn");
+export const mountingTabsBtn = byId<HTMLButtonElement>("mounting-tabs-btn");
+export const keyholeMountsBtn = byId<HTMLButtonElement>("keyhole-mounts-btn");
+export const gasketGrooveBtn = byId<HTMLButtonElement>("gasket-groove-btn");
+export const freeWidthRow = byId("free-width-row");
+export const freeWidthLabel = byId("free-width-label");
+export const boxWidthInput = byId<HTMLInputElement>("box-width-input");
+export const freeDepthRow = byId("free-depth-row");
+export const boxDepthInput = byId<HTMLInputElement>("box-depth-input");
+export const boxHeightInput = byId<HTMLInputElement>("box-height-input");
+export const resetBoxHeightBtn = byId<HTMLButtonElement>("reset-box-height");
+export const cornerOptsRow = byId("corner-opts-row");
+export const cornerSizeWrap = byId("corner-size-wrap");
+export const cornerSizeInput = byId<HTMLInputElement>("corner-size-input");
+export const cornerStyleBtns = queryAll<HTMLButtonElement>("#corner-style-pills .seg-btn");
+export const customPresetBtn = byId<HTMLButtonElement>("custom-preset-btn");
+export const customPresetRow = byId("custom-preset-row");
+export const customPresetGrid = byId("custom-preset-grid");
+export const customHoleBtn = byId<HTMLButtonElement>("custom-hole-btn");
+export const customDiamRow = byId("custom-diam-row");
+export const customDiamInput = byId<HTMLInputElement>("custom-diam-input");
+export const placeCustomDiamBtn = byId<HTMLButtonElement>("place-custom-diam");
+export const customRectBtn = byId<HTMLButtonElement>("custom-rect-btn");
+export const customRectRow = byId("custom-rect-row");
+export const customRectW = byId<HTMLInputElement>("custom-rect-w");
+export const customRectH = byId<HTMLInputElement>("custom-rect-h");
+export const placeCustomRectBtn = byId<HTMLButtonElement>("place-custom-rect");
+export const customTextBtn = byId<HTMLButtonElement>("custom-text-btn");
+export const customTextRow = byId("custom-text-row");
+export const customTextInput = byId<HTMLTextAreaElement>("custom-text-input");
+export const customTextAlignBtns = queryAll<HTMLButtonElement>("#custom-text-align .seg-btn");
+export const customTextSize = byId<HTMLInputElement>("custom-text-size");
+export const placeCustomTextBtn = byId<HTMLButtonElement>("place-custom-text");
+export const placeHintEl = byId("place-hint");
+export const placeBarEl = byId("place-bar");
+export const placeBarLabelEl = byId("place-bar-label");
+export const placeRotateBtn = byId<HTMLButtonElement>("place-rotate-btn");
+export const placeCancelBtn = byId<HTMLButtonElement>("place-cancel-btn");
+export const dimBadge1 = byId("dim-badge-1");
+export const dimBadge2 = byId("dim-badge-2");
+export const customHolesListEl = byId("custom-holes-list");
+export const customInspectorSection = byId("custom-inspector-section");
+export const customInspectorEl = byId("custom-inspector");
+export const quickLidBtn = byId<HTMLButtonElement>("quick-lid");
+export const quickPcbBtn = byId<HTMLButtonElement>("quick-pcb");
+export const toggleExplodedBtn = byId<HTMLButtonElement>("toggle-exploded");
+export const toggleMeasureBtn = byId<HTMLButtonElement>("toggle-measure");

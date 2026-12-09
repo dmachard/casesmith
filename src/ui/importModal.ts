@@ -5,6 +5,7 @@ import { parseKicadPcb } from "../cad/kicad";
 import type { ObjBoundsInfo } from "../cad/easyedaObj";
 import type { PcbSpec } from "../cad/pcbLayout";
 import type { SavedPcb3dSource } from "../cad/project";
+import { byId, onClickAll, queryAll } from "./dom";
 import { localizeError, onLangChange, t } from "./i18n";
 import { createPhotoImportEditor } from "./photoImportEditor";
 import { parseAndBuildPcb3d } from "./sceneHelpers";
@@ -36,22 +37,22 @@ type ImportType = "pcb" | "photo";
  * 2. Calibrated breakout photo with interactive crop rectangle and mounting-hole clicks
  */
 export function initImportModal(cb: ImportModalCallbacks): { collapse: () => void } {
-  const tabPaneCircuits = document.getElementById("tab-pane-circuits")!;
-  const importOptionsSection = document.getElementById("import-options-section")!;
-  const importPillBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#import-pills [data-import]"));
-  const importPanePcb = document.getElementById("import-pane-pcb")!;
-  const importPanePhoto = document.getElementById("import-pane-photo")!;
-  const slotPcb = document.getElementById("slot-pcb")!;
-  const slotObj = document.getElementById("slot-obj")!;
-  const slotPcbFileEl = document.getElementById("slot-pcb-file")!;
-  const slotObjFileEl = document.getElementById("slot-obj-file")!;
-  const pcbInput = document.getElementById("pcb-input") as HTMLInputElement;
-  const objInput = document.getElementById("obj-input") as HTMLInputElement;
-  const slotPhoto = document.getElementById("slot-photo")!;
-  const slotPhotoFileEl = document.getElementById("slot-photo-file")!;
-  const runImportBtn = document.getElementById("run-import") as HTMLButtonElement;
-  const importAppendInput = document.getElementById("import-append") as HTMLInputElement;
-  const importErrorEl = document.getElementById("import-error")!;
+  const tabPaneCircuits = byId("tab-pane-circuits");
+  const importOptionsSection = byId("import-options-section");
+  const importPillBtns = queryAll<HTMLButtonElement>("#import-pills [data-import]");
+  const importPanePcb = byId("import-pane-pcb");
+  const importPanePhoto = byId("import-pane-photo");
+  const slotPcb = byId("slot-pcb");
+  const slotObj = byId("slot-obj");
+  const slotPcbFileEl = byId("slot-pcb-file");
+  const slotObjFileEl = byId("slot-obj-file");
+  const pcbInput = byId<HTMLInputElement>("pcb-input");
+  const objInput = byId<HTMLInputElement>("obj-input");
+  const slotPhoto = byId("slot-photo");
+  const slotPhotoFileEl = byId("slot-photo-file");
+  const runImportBtn = byId<HTMLButtonElement>("run-import");
+  const importAppendInput = byId<HTMLInputElement>("import-append");
+  const importErrorEl = byId("import-error");
 
   let importTab: ImportType | null = null;
   let pendingPcbFile: File | null = null;
@@ -103,12 +104,10 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
 
   slotPcb.addEventListener("click", () => pcbInput.click());
   slotObj.addEventListener("click", () => objInput.click());
-  for (const btn of importPillBtns) {
-    btn.addEventListener("click", () => {
-      const target: ImportType = btn.dataset.import === "photo" ? "photo" : "pcb";
-      setImportTab(importTab === target ? null : target);
-    });
-  }
+  onClickAll(importPillBtns, (btn) => {
+    const target: ImportType = btn.dataset.import === "photo" ? "photo" : "pcb";
+    setImportTab(importTab === target ? null : target);
+  });
 
   window.addEventListener("paste", (e) => {
     if (!tabPaneCircuits.classList.contains("active")) return;

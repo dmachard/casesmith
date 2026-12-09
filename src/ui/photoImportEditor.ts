@@ -6,6 +6,7 @@ import {
   type PhotoCrop,
   type PhotoHoleClick,
 } from "../cad/photoPcb";
+import { byId, onClickAll, queryAll } from "./dom";
 import { t } from "./i18n";
 
 export interface PhotoImportEditor {
@@ -53,18 +54,18 @@ function drawCanvasPill(
  * Interactive canvas editor for calibrated PCB breakout photos (crop rectangle + mounting-hole clicks).
  */
 export function createPhotoImportEditor(cb: PhotoImportEditorCallbacks): PhotoImportEditor {
-  const slotPhoto = document.getElementById("slot-photo")!;
-  const photoInput = document.getElementById("photo-input") as HTMLInputElement;
-  const photoEditorEl = document.getElementById("photo-editor")!;
-  const photoToolBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#photo-tool-bar .seg-btn"));
-  const photoHoleDiamSel = document.getElementById("photo-hole-diam") as HTMLInputElement;
-  const photoClearHolesBtn = document.getElementById("photo-clear-holes") as HTMLButtonElement;
-  const photoCanvas = document.getElementById("photo-canvas") as HTMLCanvasElement;
-  const photoHintEl = document.getElementById("photo-hint")!;
-  const photoNameInput = document.getElementById("photo-name") as HTMLInputElement;
-  const photoWInput = document.getElementById("photo-w") as HTMLInputElement;
-  const photoDInput = document.getElementById("photo-d") as HTMLInputElement;
-  const photoHInput = document.getElementById("photo-h") as HTMLInputElement;
+  const slotPhoto = byId("slot-photo");
+  const photoInput = byId<HTMLInputElement>("photo-input");
+  const photoEditorEl = byId("photo-editor");
+  const photoToolBtns = queryAll<HTMLButtonElement>("#photo-tool-bar .seg-btn");
+  const photoHoleDiamSel = byId<HTMLInputElement>("photo-hole-diam");
+  const photoClearHolesBtn = byId<HTMLButtonElement>("photo-clear-holes");
+  const photoCanvas = byId<HTMLCanvasElement>("photo-canvas");
+  const photoHintEl = byId("photo-hint");
+  const photoNameInput = byId<HTMLInputElement>("photo-name");
+  const photoWInput = byId<HTMLInputElement>("photo-w");
+  const photoDInput = byId<HTMLInputElement>("photo-d");
+  const photoHInput = byId<HTMLInputElement>("photo-h");
 
   let photoImg: HTMLImageElement | null = null;
   let photoFileName = "";
@@ -187,9 +188,7 @@ export function createPhotoImportEditor(cb: PhotoImportEditorCallbacks): PhotoIm
   };
 
   slotPhoto.addEventListener("click", () => photoInput.click());
-  for (const btn of photoToolBtns) {
-    btn.addEventListener("click", () => setPhotoTool(btn.dataset.tool === "hole" ? "hole" : "crop"));
-  }
+  onClickAll(photoToolBtns, (btn) => setPhotoTool(btn.dataset.tool === "hole" ? "hole" : "crop"));
   photoClearHolesBtn.addEventListener("click", () => {
     photoHoles = [];
     drawPhotoCanvas();
