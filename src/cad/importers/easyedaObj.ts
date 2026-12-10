@@ -20,37 +20,15 @@ function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
-/** Scans Wavefront `.obj` vertex coordinates to infer unit scale (mil vs mm) and 3D board bounding box. */
-export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  let count = 0;
-
-  for (const line of objText.split(/\r?\n/)) {
-    if (!line.startsWith("v ")) continue;
-    const parts = line.trim().split(/\s+/);
-    if (parts.length < 4) continue;
-    const x = Number(parts[1]);
-    const y = Number(parts[2]);
-    const z = Number(parts[3]);
-    if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) continue;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z;
-    if (z > maxZ) maxZ = z;
-    count++;
-  }
-
-  if (count === 0) {
-    throw new CadError("ERR_OBJ_NO_VERTICES", "No 3D vertices found in the .obj file.");
-  }
-
+/** Derives unit scale (`0.254` for EasyEDA 10-mil units vs `1` for mm) and mm dimensions from raw OBJ bounds. */
+export function boundsInfoFromBox(
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number,
+): ObjBoundsInfo {
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
@@ -68,6 +46,108 @@ export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
     depthMm: round2(spanY * scale),
     heightMm: round2(spanZ * scale),
   };
+}
+
+function parseAsciiFloat(text: string, start: number, end: number): number {
+  let i = start;
+  let sign = 1;
+  const first = text.charCodeAt(i);
+  if (first === 45) {
+    sign = -1;
+    i++;
+  } else if (first === 43) {
+    i++;
+  }
+  if (i >= end) return Number.NaN;
+
+  let intPart = 0;
+  let hasDigits = false;
+  while (i < end) {
+    const d = text.charCodeAt(i) - 48;
+    if (d < 0 || d > 9) break;
+    intPart = intPart * 10 + d;
+    hasDigits = true;
+    i++;
+  }
+
+  let fracPart = 0;
+  let fracDiv = 1;
+  if (i < end && text.charCodeAt(i) === 46) {
+    i++;
+    while (i < end) {
+      const d = text.charCodeAt(i) - 48;
+      if (d < 0 || d > 9) break;
+      fracPart = fracPart * 10 + d;
+      fracDiv *= 10;
+      hasDigits = true;
+      i++;
+    }
+  }
+
+  if (hasDigits && i === end) {
+    return sign * (intPart + fracPart / fracDiv);
+  }
+  return Number(text.slice(start, end));
+}
+
+/** Scans Wavefront `.obj` vertex coordinates without string allocations to infer unit scale and 3D bounding box. */
+export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let count = 0;
+
+  const len = objText.length;
+  let lineStart = 0;
+  while (lineStart < len) {
+    const nl = objText.indexOf("\n", lineStart);
+    const lineEnd = nl === -1 ? len : nl;
+
+    // Fast 2-char filter: only process `"v "` vertex lines (charCode 118 = 'v', 32 = ' ')
+    if (lineEnd - lineStart >= 7 && objText.charCodeAt(lineStart) === 118 && objText.charCodeAt(lineStart + 1) === 32) {
+      let cursor = lineStart + 2;
+      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
+      const xStart = cursor;
+      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
+      const xEnd = cursor;
+
+      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
+      const yStart = cursor;
+      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
+      const yEnd = cursor;
+
+      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
+      const zStart = cursor;
+      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
+      const zEnd = cursor;
+
+      if (xStart < xEnd && yStart < yEnd && zStart < zEnd) {
+        const x = parseAsciiFloat(objText, xStart, xEnd);
+        const y = parseAsciiFloat(objText, yStart, yEnd);
+        const z = parseAsciiFloat(objText, zStart, zEnd);
+        if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+          count++;
+        }
+      }
+    }
+
+    lineStart = nl === -1 ? len : nl + 1;
+  }
+
+  if (count === 0) {
+    throw new CadError("ERR_OBJ_NO_VERTICES", "No 3D vertices found in the .obj file.");
+  }
+
+  return boundsInfoFromBox(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
 /**

@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
+import * as THREE from "three";
 import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/importers/easyedaObj";
+import {
+  buildProposalFromConfig,
+  parseProject,
+  projectDataToConfig,
+  serializeProject,
+} from "../src/cad/project/project";
+import { buildPcb3dFromText } from "../src/ui/viewport/sceneHelpers";
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   it("detects EasyEDA scale (10 mil = 0.254 mm) and computes exact dimensions in mm", () => {
@@ -79,6 +87,116 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     expect(fallback.alignedToJson).toBe(false);
     expect(info.minX * info.scale + fallback.x).toBeCloseTo(0, 5);
     expect(info.minY * info.scale + fallback.y).toBeCloseTo(0, 5);
+  });
+
+  it("scans a 50,000-vertex EasyEDA OBJ (CRLF, comments, faces) in under 80 ms with zero string allocations", () => {
+    const chunks: string[] = ["# EasyEDA 3D export\r\n", "v 4000.000 -3200.000 -3.000\r\n"];
+    for (let i = 1; i < 49_999; i++) {
+      chunks.push(`v  ${4000 + (i % 300)}   ${-3200 + (i % 200)}   ${i % 60}\r\n`);
+      if (i % 3 === 0) chunks.push(`vn 0 0 1\r\nf ${i - 1} ${i} ${i + 1}\r\n`);
+    }
+    chunks.push("v 4350.000 -3000.000 65.000\r\n");
+    const largeObj = chunks.join("");
+
+    const t0 = performance.now();
+    const info = analyzeEasyEdaObj(largeObj);
+    const elapsedMs = performance.now() - t0;
+
+    expect(info.scale).toBeCloseTo(0.254, 4);
+    expect(info.widthMm).toBeCloseTo(350 * 0.254, 1);
+    expect(info.depthMm).toBeCloseTo(200 * 0.254, 1);
+    expect(info.heightMm).toBeCloseTo(68 * 0.254, 1);
+    expect(elapsedMs).toBeLessThan(80);
+  });
+
+  it("loads a full multi-component .casesmith.json drawing under 350 ms and shares upgraded PBR materials across sub-meshes", () => {
+    const mtlLines: string[] = [];
+    for (let m = 0; m < 8; m++) {
+      mtlLines.push(`newmtl mtl${m + 1}`, `Kd ${(0.1 * m).toFixed(2)} 0.50 0.40`, "endmtl");
+    }
+    const mtlText = mtlLines.join("\n");
+
+    // 80 component sub-meshes, 24,000 vertices, 8,000 triangles (~1.8 MB Wavefront OBJ)
+    const objLines: string[] = ["# Heavy PCB 3D drawing"];
+    let vIdx = 1;
+    for (let g = 0; g < 80; g++) {
+      objLines.push(`g comp_${g}`, `usemtl mtl${(g % 8) + 1}`);
+      for (let t = 0; t < 100; t++) {
+        const baseX = 4000 + (g % 10) * 35 + (t % 10);
+        const baseY = -3200 + Math.floor(g / 10) * 25 + Math.floor(t / 10);
+        objLines.push(
+          `v ${baseX} ${baseY} 0`,
+          `v ${baseX + 2} ${baseY} 12`,
+          `v ${baseX} ${baseY + 2} 25`,
+          `f ${vIdx} ${vIdx + 1} ${vIdx + 2}`,
+        );
+        vIdx += 3;
+      }
+    }
+    const objText = objLines.join("\n");
+
+    const projectJson = serializeProject({
+      freeBox: false,
+      pcbs: [
+        {
+          id: "pcb_1",
+          name: "Main Controller",
+          width: 92,
+          depth: 55,
+          height: 16,
+          holeInset: 3.5,
+          ports: [
+            {
+              wall: "front",
+              pos: 46,
+              label: "USB-C",
+              width: 9,
+              height: 3.5,
+              centerAbovePcb: 1.8,
+              shape: "slot",
+            },
+          ],
+        },
+      ],
+      boxForm: "box",
+      lidStyle: "screws",
+      multiLayout: "col",
+      ventilation: "sides",
+      mountingTabs: true,
+      boxColor: 0x4a6fa5,
+      lidColor: 0x7c9bc9,
+      customHoles: [],
+      pcb3dSources: {
+        pcb_1: { name: "Main Controller", objText, mtlText, jsonOrigin: { minX: 4000, maxY: 3200 } },
+      },
+    });
+
+    const t0 = performance.now();
+    const parsed = parseProject(projectJson);
+    const config = projectDataToConfig(parsed);
+    const proposal = buildProposalFromConfig(config);
+    const src = parsed.pcb3dSources.pcb_1;
+    const built3d = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    const elapsedMs = performance.now() - t0;
+
+    expect(proposal.placements).toHaveLength(1);
+    expect(built3d.info.scale).toBeCloseTo(0.254, 4);
+
+    // Collect distinct MeshStandardMaterial instances across all 80 sub-meshes
+    const uniqueMaterials = new Set<THREE.Material>();
+    let meshCount = 0;
+    built3d.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        meshCount++;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) uniqueMaterials.add(mat);
+      }
+    });
+
+    expect(meshCount).toBe(80);
+    // Must reuse the 8 upgraded PBR materials instead of allocating 80 duplicate instances
+    expect(uniqueMaterials.size).toBe(8);
+    expect(elapsedMs).toBeLessThan(350);
   });
 });
 

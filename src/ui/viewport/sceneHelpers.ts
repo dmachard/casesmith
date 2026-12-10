@@ -3,6 +3,7 @@ import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import {
   analyzeEasyEdaObj,
+  boundsInfoFromBox,
   computeObjOffset,
   extractObjFromZip,
   type ObjBoundsInfo,
@@ -286,7 +287,6 @@ export function buildPcb3dFromText(
   boardName: string,
   jsonOrigin?: { minX: number; maxY: number },
 ): { group: THREE.Group; info: ObjBoundsInfo; name: string; alignedToJson: boolean; source: SavedPcb3dSource } {
-  const info = analyzeEasyEdaObj(objText);
   const objLoader = new OBJLoader();
   if (mtlText) {
     // EasyEDA appends non-standard `endmtl` lines that break Three.js MTLLoader
@@ -298,35 +298,72 @@ export function buildPcb3dFromText(
   }
 
   const rawObj = objLoader.parse(objText);
+  const upgradedMaterials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let meshVertexCount = 0;
+
+  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
+    const cached = upgradedMaterials.get(m);
+    if (cached) return cached;
+
+    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
+    const srgb = { r: 0, g: 0, b: 0 };
+    baseColor.getRGB(srgb, THREE.SRGBColorSpace);
+    const isBoardSubstrate =
+      m.name === "mtl1" ||
+      (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
+    if (isBoardSubstrate) baseColor.setHex(0x143e73);
+
+    const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
+    if (!isBoardSubstrate && lum < 0.28) baseColor.setHex(0x2a303a);
+
+    const isWhitePlastic = !isBoardSubstrate && lum > 0.88 && Math.abs(srgb.r - srgb.b) < 0.08;
+    const isSilverMetal = !isBoardSubstrate && !isWhitePlastic && lum > 0.62 && Math.abs(srgb.r - srgb.b) < 0.08;
+    const next = new THREE.MeshStandardMaterial({
+      color: baseColor,
+      roughness: isBoardSubstrate ? 0.35 : isSilverMetal ? 0.32 : 0.45,
+      metalness: isSilverMetal ? 0.28 : 0.05,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    });
+    upgradedMaterials.set(m, next);
+    m.dispose();
+    return next;
+  };
+
   rawObj.traverse((child) => {
     if (child instanceof THREE.Mesh) {
-      const mats = Array.isArray(child.material) ? child.material : [child.material];
-      const upgraded = mats.map((m) => {
-        const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
-        const srgb = { r: 0, g: 0, b: 0 };
-        baseColor.getRGB(srgb, THREE.SRGBColorSpace);
-        const isBoardSubstrate =
-          m.name === "mtl1" ||
-          (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
-        if (isBoardSubstrate) baseColor.setHex(0x143e73);
+      const posAttr = child.geometry.getAttribute("position");
+      if (posAttr && posAttr.itemSize >= 3) {
+        const arr = posAttr.array;
+        const stride = posAttr.itemSize;
+        for (let i = 0; i < arr.length; i += stride) {
+          const x = arr[i];
+          const y = arr[i + 1];
+          const z = arr[i + 2];
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+        meshVertexCount += posAttr.count;
+      }
 
-        const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
-        if (!isBoardSubstrate && lum < 0.28) baseColor.setHex(0x2a303a);
-
-        const isWhitePlastic = !isBoardSubstrate && lum > 0.88 && Math.abs(srgb.r - srgb.b) < 0.08;
-        const isSilverMetal = !isBoardSubstrate && !isWhitePlastic && lum > 0.62 && Math.abs(srgb.r - srgb.b) < 0.08;
-        return new THREE.MeshStandardMaterial({
-          color: baseColor,
-          roughness: isBoardSubstrate ? 0.35 : isSilverMetal ? 0.32 : 0.45,
-          metalness: isSilverMetal ? 0.28 : 0.05,
-          flatShading: true,
-          side: THREE.DoubleSide,
-        });
-      });
-      child.material = Array.isArray(child.material) ? upgraded : upgraded[0];
+      child.material = Array.isArray(child.material)
+        ? child.material.map(upgradeMaterial)
+        : upgradeMaterial(child.material);
       child.userData.shared3d = true;
     }
   });
+
+  const info = meshVertexCount > 0 ? boundsInfoFromBox(minX, maxX, minY, maxY, minZ, maxZ) : analyzeEasyEdaObj(objText);
 
   rawObj.scale.setScalar(info.scale);
   const offset = computeObjOffset(info, jsonOrigin);

@@ -288,22 +288,23 @@ projectIo = initProjectIo({
     cancelActiveTool({ restoreBackup: false });
     renderCustomHoles();
 
+    // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
     projectIo?.setLoadingProgress(t("status.generatingBox"));
-    await nextPaint();
     recomputeProposals(true);
-    projectIo?.setLoadingProgress(null);
 
     const entries = Object.entries(data.pcb3dSources);
     for (let i = 0; i < entries.length; i++) {
       const [id, src] = entries[i];
-      status3d.textContent = t("status.loading3dModel", { i: i + 1, total: entries.length });
+      const progressText = t("status.loading3dModel", { i: i + 1, total: entries.length });
+      projectIo?.setLoadingProgress(progressText);
+      status3d.textContent = progressText;
       await nextPaint();
       const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
       state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
       state.loadedPcb3dSources.set(id, built.source);
-      sceneManager?.refreshPcbPreviewGroup();
     }
     if (entries.length > 0) {
+      sceneManager?.refreshPcbPreviewGroup();
       status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
     }
   },
