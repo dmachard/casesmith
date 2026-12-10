@@ -77,7 +77,10 @@ export function getAutoPortFeatures(): Extract<EnclosureFeature, { kind: "wall-c
 /** Detaches an auto port from the model (backing it up) and enters 3D drag placement mode. */
 export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) {
   const label = f.shape === "slot" ? t("elem.autoUsb") : f.shape === "round" ? t("elem.autoRound") : t("elem.autoPort");
-  enterPlacingTool({ kind: "hole", label, width: f.width, height: f.height, shape: f.shape }, { kind: "autoPort", backup: f });
+  enterPlacingTool(
+    { kind: "hole", label, width: f.width, height: f.height, shape: f.shape },
+    { kind: "autoPort", backup: f },
+  );
   renderBoxElements();
   actions.rebuild3D();
 }
@@ -163,7 +166,8 @@ function createElementRow(
             {
               icon: "✥",
               title: t("circuits.move3d"),
-              onClick: () => actions.setMovingRib(state.tool.mode === "movingRib" && state.tool.id === it.id ? null : it.el),
+              onClick: () =>
+                actions.setMovingRib(state.tool.mode === "movingRib" && state.tool.id === it.id ? null : it.el),
             },
           ]
         : []),

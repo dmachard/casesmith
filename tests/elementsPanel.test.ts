@@ -93,7 +93,13 @@ describe("elements panel model helpers", () => {
       shape: "round" as const,
     };
     projectStore.dispatch(
-      upsertCustomFeature({ id: "custom_port", label: "Hole", sizeText: "Ø6 mm", faceLabel: "Front", feature: customPort }),
+      upsertCustomFeature({
+        id: "custom_port",
+        label: "Hole",
+        sizeText: "Ø6 mm",
+        faceLabel: "Front",
+        feature: customPort,
+      }),
     );
     state.model.features = [
       { ...customPort, id: "front_port" },

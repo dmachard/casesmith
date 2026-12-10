@@ -423,7 +423,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
     const placing = next.mode === "placing" ? next.item : null;
     placeHintEl.style.display = placing ? "block" : "none";
-    customHoleBtn.classList.toggle("selected", Boolean(placing && placing.kind === "hole" && placing.shape === "round"));
+    customHoleBtn.classList.toggle(
+      "selected",
+      Boolean(placing && placing.kind === "hole" && placing.shape === "round"),
+    );
     customRectBtn.classList.toggle("selected", Boolean(placing && placing.kind === "hole" && placing.shape === "rect"));
     customTextBtn.classList.toggle("selected", Boolean(placing && placing.kind === "text"));
 

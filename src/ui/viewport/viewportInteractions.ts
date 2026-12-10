@@ -2,12 +2,7 @@ import * as THREE from "three";
 import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../../cad/enclosure/enclosure";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/project";
-import {
-  moveAutoElement,
-  movePcb,
-  setAutoPortOverride,
-  upsertCustomFeature,
-} from "../../cad/project/projectStore";
+import { moveAutoElement, movePcb, setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import {
   customDiamRow,
   customRectRow,
@@ -24,14 +19,7 @@ import type { MeasureTool } from "./measureTool";
 import { rotateMovingPcb, setMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import {
-  cancelActiveTool,
-  endPcbDrag,
-  startPcbDrag,
-  state,
-  updateMovingRibPos,
-  updatePcbDragOffset,
-} from "../state";
+import { cancelActiveTool, endPcbDrag, startPcbDrag, state, updateMovingRibPos, updatePcbDragOffset } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { localizeAutoElement, t } from "../i18n";
 import { actions } from "../actions";
