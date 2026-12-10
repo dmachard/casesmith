@@ -25,6 +25,8 @@ import { localizeAutoElement, t } from "../i18n";
 import {
   createInspectorDeleteBtn,
   createInspectorMoveBtn,
+  createListHint,
+  createListRow,
   createRectDimRow,
   createScalarMmRow,
 } from "./inspectorControls";
@@ -131,27 +133,17 @@ function createElementRow(
   opts: { inspectorSection: HTMLElement; deleteAutoElLabel: string; includeAutoElEdit: boolean },
 ): HTMLDivElement {
   const isSel = it.id === state.selectedBoxElemId;
-  const row = document.createElement("div");
-  row.className = isSel ? "pcb-row selected" : "pcb-row";
-  row.addEventListener("click", () => {
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = isSel ? null : it.id;
-    renderBoxElements();
+  const row = createListRow({
+    title: it.title,
+    meta: it.meta,
+    tags: [it.tag],
+    selected: isSel,
+    onClick: () => {
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = isSel ? null : it.id;
+      renderBoxElements();
+    },
   });
-
-  const nameEl = document.createElement("div");
-  nameEl.className = "pcb-name";
-  nameEl.textContent = it.title;
-  row.appendChild(nameEl);
-
-  const metaEl = document.createElement("div");
-  metaEl.className = "pcb-meta";
-  metaEl.textContent = it.meta;
-  const tagEl = document.createElement("span");
-  tagEl.className = "pcb-tag";
-  tagEl.textContent = it.tag;
-  metaEl.appendChild(tagEl);
-  row.appendChild(metaEl);
 
   if (it.kind === "port") {
     attachRowHoverActions(row, [
@@ -267,12 +259,9 @@ export function renderBoxElements() {
     state.selectedBoxElemId = null;
   }
 
-  boxElementsListEl.innerHTML = "";
+  boxElementsListEl.replaceChildren();
   if (items.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = t("elem.noneBox");
-    boxElementsListEl.appendChild(hint);
+    boxElementsListEl.appendChild(createListHint(t("elem.noneBox")));
     boxElemInspectorSection.style.display = "none";
   } else {
     for (const it of items) {
@@ -290,7 +279,7 @@ export function renderBoxElements() {
       boxElemInspectorSection.style.display = "none";
     } else {
       boxElemInspectorSection.style.display = "flex";
-      boxElemInspectorEl.innerHTML = "";
+      boxElemInspectorEl.replaceChildren();
       if (sel.kind === "port") {
         renderAutoPortInspector(boxElemInspectorEl, sel.feature);
       } else if (sel.kind === "autoEl") {
@@ -345,10 +334,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
     sizeRow.style.alignItems = "center";
     sizeRow.style.justifyContent = "space-between";
     sizeRow.style.gap = "8px";
-    const diamLabel = document.createElement("span");
-    diamLabel.className = "hint";
-    diamLabel.textContent = t("lid.diameter");
-    sizeRow.appendChild(diamLabel);
+    sizeRow.appendChild(createListHint(t("lid.diameter")));
     const seg = document.createElement("div");
     seg.className = "seg-bar";
     seg.style.width = "140px";
@@ -449,12 +435,9 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
     Array.from(state.autoRibPosOverrides.keys()).some(isLidAutoElementId);
   resetLidElementsBtn.style.display = hasLidOverrides ? "inline-flex" : "none";
 
-  lidElementsListEl.innerHTML = "";
+  lidElementsListEl.replaceChildren();
   if (items.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = t("elem.noneLid");
-    lidElementsListEl.appendChild(hint);
+    lidElementsListEl.appendChild(createListHint(t("elem.noneLid")));
     lidElemInspectorSection.style.display = "none";
     return;
   }
@@ -475,7 +458,7 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
     return;
   }
   lidElemInspectorSection.style.display = "flex";
-  lidElemInspectorEl.innerHTML = "";
+  lidElemInspectorEl.replaceChildren();
   if (sel.kind === "port") {
     renderAutoPortInspector(lidElemInspectorEl, sel.feature);
   } else {

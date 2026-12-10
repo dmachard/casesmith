@@ -133,3 +133,42 @@ export function createInspectorDeleteBtn(label: string, onClick: () => void): HT
   btn.addEventListener("click", onClick);
   return btn;
 }
+
+/** Creates a muted `<span class="hint">` used as an empty-list placeholder (text only, never markup). */
+export function createListHint(text: string): HTMLSpanElement {
+  return makeHintSpan(text);
+}
+
+/**
+ * Builds a selectable sidebar list row (`.pcb-row`) with a title, a meta line, and trailing `.pcb-tag` badges.
+ * Shared by the PCB, enclosure/lid element, and custom cutout lists.
+ */
+export function createListRow(opts: {
+  title: string;
+  meta: string;
+  tags: readonly string[];
+  selected: boolean;
+  onClick: () => void;
+}): HTMLDivElement {
+  const row = document.createElement("div");
+  row.className = opts.selected ? "pcb-row selected" : "pcb-row";
+  row.addEventListener("click", opts.onClick);
+
+  const name = document.createElement("div");
+  name.className = "pcb-name";
+  name.textContent = opts.title;
+  name.title = opts.title;
+
+  const meta = document.createElement("div");
+  meta.className = "pcb-meta";
+  meta.textContent = opts.meta;
+  for (const tag of opts.tags) {
+    const tagEl = document.createElement("span");
+    tagEl.className = "pcb-tag";
+    tagEl.textContent = tag;
+    meta.appendChild(tagEl);
+  }
+
+  row.append(name, meta);
+  return row;
+}

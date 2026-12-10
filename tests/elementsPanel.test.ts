@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { upsertCustomFeature } from "../src/cad/project/projectStore";
+import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
   rebuild3D: vi.fn(),
@@ -21,31 +24,6 @@ vi.mock("../src/ui/actions", () => ({
     refreshCustomHighlight: mocks.refreshCustomHighlight,
   },
 }));
-vi.mock("../src/ui/dom", () => {
-  const element = () => ({
-    style: {},
-    classList: { add() {}, remove() {}, toggle() {} },
-    addEventListener() {},
-    appendChild() {},
-    innerHTML: "",
-    textContent: "",
-    className: "",
-  });
-  return {
-    tabCountBox: element(),
-    tabCountLid: element(),
-    boxElementsSection: element(),
-    boxElementsListEl: element(),
-    boxElemInspectorSection: element(),
-    boxElemInspectorEl: element(),
-    resetAutoPortsBtn: element(),
-    lidElementsSection: element(),
-    lidElementsListEl: element(),
-    lidElemInspectorSection: element(),
-    lidElemInspectorEl: element(),
-    resetLidElementsBtn: element(),
-  };
-});
 vi.mock("../src/ui/viewport/sceneHelpers", () => ({
   attachRowHoverActions: (_row: unknown, actions: typeof mocks.hoverActions) => {
     mocks.hoverActions = actions;
@@ -63,10 +41,16 @@ vi.mock("../src/ui/i18n", () => ({
   localizeAutoElement: (element: { id: string }) => ({ label: element.id, sizeText: "", faceLabel: "" }),
 }));
 
-import { getAutoPortFeatures, getRibMoveAxis, renderBoxElements } from "../src/ui/panels/elementsPanel";
-import { cancelActiveTool, projectStore, state } from "../src/ui/state";
-
 describe("elements panel model helpers", () => {
+  let getAutoPortFeatures: typeof import("../src/ui/panels/elementsPanel").getAutoPortFeatures;
+  let getRibMoveAxis: typeof import("../src/ui/panels/elementsPanel").getRibMoveAxis;
+  let renderBoxElements: typeof import("../src/ui/panels/elementsPanel").renderBoxElements;
+
+  beforeAll(async () => {
+    mountIndexHtml();
+    ({ getAutoPortFeatures, getRibMoveAxis, renderBoxElements } = await import("../src/ui/panels/elementsPanel"));
+  });
+
   beforeEach(() => {
     projectStore.replace(createDefaultProjectConfig());
     cancelActiveTool({ restoreBackup: false });
@@ -123,16 +107,6 @@ describe("elements panel model helpers", () => {
     state.model.features = [
       { id: "usb_front", kind: "wall-cutout", wall: "front", pos: 20, z: 10, width: 12, height: 6, shape: "slot" },
     ];
-    Object.assign(globalThis, {
-      document: {
-        createElement: () => ({
-          style: {},
-          classList: { add() {}, toggle() {} },
-          addEventListener() {},
-          appendChild() {},
-        }),
-      },
-    });
 
     renderBoxElements();
     mocks.hoverActions.find((action) => action.del)?.onClick();

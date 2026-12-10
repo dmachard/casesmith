@@ -1,17 +1,13 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { FakeElement, installFakeDom } from "./helpers/fakeDom";
+import { mountIndexHtml } from "./helpers/domTestEnv";
 
 // UI boot smoke test: loads src/main.ts against real index.html IDs
-// with a minimal DOM + mocked WebGLRenderer (no jsdom dependency).
+// under happy-dom with a mocked WebGLRenderer.
 // Catches: init TDZ (e.g. synchronous callback in createThreeViewport),
 // missing DOM IDs in index.html, incomplete registerActions, listener crashes.
-
-function installFakeDomFromIndexHtml() {
-  const html = fs.readFileSync(path.resolve("index.html"), "utf8");
-  return installFakeDom({ html, createMissingElements: false });
-}
 
 vi.mock("manifold-3d", () => ({
   default: vi.fn(async () => ({ setup: () => {} })),
@@ -20,7 +16,7 @@ vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
   class MockWebGLRenderer {
-    domElement = new FakeElement("canvas");
+    domElement = document.createElement("canvas");
     shadowMap = { enabled: false, type: 0, autoUpdate: false, needsUpdate: false };
     toneMapping = 0;
     toneMappingExposure = 1;
@@ -44,7 +40,7 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
 
 describe("UI boot smoke test", () => {
   it("loads src/main.ts without runtime errors and validates basic interactions", async () => {
-    const { byId, fakeWindow, pendingAnimationFrames, flushAnimationFrames } = installFakeDomFromIndexHtml();
+    const { getById, pendingAnimationFrames, flushAnimationFrames } = mountIndexHtml();
 
     await expect(import("../src/main")).resolves.toBeDefined();
     const { projectStore, state } = await import("../src/ui/state");
@@ -55,26 +51,40 @@ describe("UI boot smoke test", () => {
     expect(dom.lidPillBtns).toHaveLength(5);
     expect(dom.wallThickBtns).toHaveLength(4);
     expect(dom.ventPillBtns).toHaveLength(4);
-    expect(byId.get("tab-pane-circuits")!.classList.contains("active")).toBe(true);
-    expect(byId.get("app-version")!.textContent).toMatch(/^v\d+\.\d+\.\d+$/);
-    expect(byId.get("github-link")!.attributes.get("href")).toBe("https://github.com/dmachard/casesmith");
-    expect(byId.has("github-icon")).toBe(true);
-    expect(byId.get("brand-icon")!.attributes.get("src")).toBe("/favicon.svg?v=3");
-    expect(byId.has("brand-tagline")).toBe(true);
+
+    const smaPresetBtn = dom.customPresetGrid.children[3] as HTMLButtonElement;
+    const presetNameSpan = smaPresetBtn.querySelector<HTMLElement>(".pr-name")!;
+    const presetDimSpan = smaPresetBtn.querySelector<HTMLElement>(".pr-dim")!;
+    expect(presetNameSpan).not.toBeNull();
+    expect(presetNameSpan.dataset.i18n).toBe("preset.sma");
+    expect(presetNameSpan.textContent).toBe("SMA Antenna");
+    expect(presetDimSpan.textContent).toBe("Ø6.5 mm");
+    const { setLang } = await import("../src/ui/i18n");
+    setLang("fr");
+    expect(presetNameSpan.textContent).toBe("Antenne SMA");
+    setLang("en");
+    expect(presetNameSpan.textContent).toBe("SMA Antenna");
+
+    expect(getById("tab-pane-circuits").classList.contains("active")).toBe(true);
+    expect(getById("app-version").textContent).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect(getById("github-link").getAttribute("href")).toBe("https://github.com/dmachard/casesmith");
+    expect(document.getElementById("github-icon")).not.toBeNull();
+    expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");
+    expect(document.getElementById("brand-tagline")).not.toBeNull();
     expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain("Design your own 3D-printable enclosures.");
     expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
     expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
-    expect(byId.get("tab-pane-box")!.classList.contains("active")).toBe(true);
+    expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "din"]);
-    expect(byId.get("pcb-mount-section")!.style.display).toBe("none");
+    expect(getById("pcb-mount-section").style.display).toBe("none");
 
-    const slopedFaceBtn = byId.get("sloped-face-btn")!;
+    const slopedFaceBtn = getById<HTMLButtonElement>("sloped-face-btn");
     expect(slopedFaceBtn.style.display).toBe("flex");
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
-    expect(byId.get("gasket-groove-btn")!.style.display).toBe("none");
+    expect(getById("gasket-groove-btn").style.display).toBe("none");
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(false);
 
@@ -91,26 +101,26 @@ describe("UI boot smoke test", () => {
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);
-    fakeWindow.dispatchEvent("keydown", { key: "x", target: byId.get("reinforced-btn") });
+    getById("reinforced-btn").dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);
 
     // All critical elements were found in index.html and wired up
-    const toggleMeasure = byId.get("toggle-measure")!;
+    const toggleMeasure = getById<HTMLButtonElement>("toggle-measure");
     expect(toggleMeasure).toBeTruthy();
 
     // Basic UI interactions (no exceptions on registered actions)
     expect(() => toggleMeasure.click()).not.toThrow();
     expect(() => toggleMeasure.click()).not.toThrow();
 
-    const reinforcedBtn = byId.get("reinforced-btn")!;
+    const reinforcedBtn = getById<HTMLButtonElement>("reinforced-btn");
     expect(() => reinforcedBtn.click()).not.toThrow();
     expect(projectStore.getSnapshot().reinforced).toBe(true);
     expect(state.model.reinforced).toBe(true);
 
-    const undoBtn = byId.get("undo-project")!;
-    const redoBtn = byId.get("redo-project")!;
+    const undoBtn = getById<HTMLButtonElement>("undo-project");
+    const redoBtn = getById<HTMLButtonElement>("redo-project");
     expect(undoBtn.disabled).toBe(false);
     undoBtn.click();
     expect(projectStore.getSnapshot().reinforced).toBe(false);
@@ -120,30 +130,21 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().reinforced).toBe(true);
     expect(state.model.reinforced).toBe(true);
 
-    fakeWindow.dispatchEvent("keydown", {
-      key: "z",
-      ctrlKey: true,
-      shiftKey: false,
-      target: byId.get("reinforced-btn"),
-    });
+    reinforcedBtn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: false, bubbles: true }),
+    );
     expect(projectStore.getSnapshot().reinforced).toBe(false);
-    fakeWindow.dispatchEvent("keydown", {
-      key: "z",
-      ctrlKey: true,
-      shiftKey: true,
-      target: byId.get("reinforced-btn"),
-    });
+    reinforcedBtn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true }),
+    );
     expect(projectStore.getSnapshot().reinforced).toBe(true);
 
-    fakeWindow.dispatchEvent("keydown", {
-      key: "z",
-      ctrlKey: true,
-      shiftKey: false,
-      target: byId.get("project-input"),
-    });
+    getById("project-input").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: false, bubbles: true }),
+    );
     expect(projectStore.getSnapshot().reinforced).toBe(true);
 
-    const resetAutoPortsBtn = byId.get("reset-auto-ports")!;
+    const resetAutoPortsBtn = getById<HTMLButtonElement>("reset-auto-ports");
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
 
     const { actions } = await import("../src/ui/actions");
@@ -173,8 +174,8 @@ describe("UI boot smoke test", () => {
     expect(parseProject(saved).pcb3dSources["history-pcb"].objText).toContain("v 50 30 10");
 
     actions.recomputeProposals(true);
-    expect(byId.get("pcb-mount-section")!.style.display).toBe("flex");
-    byId.get("mount-vertical")!.click();
+    expect(getById("pcb-mount-section").style.display).toBe("flex");
+    getById<HTMLButtonElement>("mount-vertical").click();
     expect(state.doc.verticalMount).toBe(true);
     expect(state.model.stabilizerFoot).toBe(true);
     expect(state.model.verticalGuides?.length).toBe(1);

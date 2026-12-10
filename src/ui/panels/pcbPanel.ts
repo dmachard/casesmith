@@ -13,6 +13,7 @@ import { isVerticalPcbMount } from "../../cad/project/project";
 import { deletePcb, flipPcb, renamePcb, resetPcbPosition, rotatePcb } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { t } from "../i18n";
+import { createInspectorDeleteBtn, createListHint, createListRow } from "./inspectorControls";
 
 onToolChange(({ prev, next }) => {
   if (next.mode === "movingPcb") {
@@ -49,55 +50,32 @@ export function renderPcbList() {
     state.selectedPcbId = null;
   }
   const activeMovingPcbId = state.tool.mode === "movingPcb" ? state.tool.pcbId : null;
-  pcbListEl.innerHTML = "";
+  pcbListEl.replaceChildren();
   if (state.doc.pcbs.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = state.doc.freeBox ? t("circuits.emptyFree") : t("circuits.emptyNone");
-    pcbListEl.appendChild(hint);
+    pcbListEl.appendChild(createListHint(state.doc.freeBox ? t("circuits.emptyFree") : t("circuits.emptyNone")));
     pcbInspectorSection.style.display = "none";
     return;
   }
   for (const pcb of state.doc.pcbs) {
     const isSelected = pcb.id === state.selectedPcbId;
-    const row = document.createElement("div");
-    row.className = isSelected ? "pcb-row selected" : "pcb-row";
-    row.addEventListener("click", () => {
-      if (activeMovingPcbId && activeMovingPcbId !== pcb.id) setMovingPcb(null);
-      state.selectedPcbId = isSelected ? null : pcb.id;
-      if (!state.selectedPcbId && activeMovingPcbId) setMovingPcb(null);
-      renderPcbList();
-      actions.refreshPcbPreviewGroup();
+    const tags = [
+      ...(pcb.rotationDeg ? [`${pcb.rotationDeg}°`] : []),
+      ...(pcb.flippedFace ? [t("circuits.mirrorTag")] : []),
+      ...(pcb.manualPos ? [t("circuits.movedTag")] : []),
+    ];
+    const row = createListRow({
+      title: pcb.name,
+      meta: `${pcb.width} × ${pcb.depth} × ${pcb.height} mm`,
+      tags,
+      selected: isSelected,
+      onClick: () => {
+        if (activeMovingPcbId && activeMovingPcbId !== pcb.id) setMovingPcb(null);
+        state.selectedPcbId = isSelected ? null : pcb.id;
+        if (!state.selectedPcbId && activeMovingPcbId) setMovingPcb(null);
+        renderPcbList();
+        actions.refreshPcbPreviewGroup();
+      },
     });
-
-    const nameSpan = document.createElement("div");
-    nameSpan.className = "pcb-name";
-    nameSpan.textContent = pcb.name;
-    nameSpan.title = pcb.name;
-    row.appendChild(nameSpan);
-
-    const meta = document.createElement("div");
-    meta.className = "pcb-meta";
-    meta.textContent = `${pcb.width} × ${pcb.depth} × ${pcb.height} mm`;
-    if (pcb.rotationDeg) {
-      const tag = document.createElement("span");
-      tag.className = "pcb-tag";
-      tag.textContent = `${pcb.rotationDeg}°`;
-      meta.appendChild(tag);
-    }
-    if (pcb.flippedFace) {
-      const tag = document.createElement("span");
-      tag.className = "pcb-tag";
-      tag.textContent = t("circuits.mirrorTag");
-      meta.appendChild(tag);
-    }
-    if (pcb.manualPos) {
-      const tag = document.createElement("span");
-      tag.className = "pcb-tag";
-      tag.textContent = t("circuits.movedTag");
-      meta.appendChild(tag);
-    }
-    row.appendChild(meta);
     const canMovePcb = !isVerticalPcbMount(state.doc);
     attachRowHoverActions(row, [
       ...(canMovePcb
@@ -141,7 +119,7 @@ export function renderPcbList() {
     return;
   }
   pcbInspectorSection.style.display = "flex";
-  pcbInspectorEl.innerHTML = "";
+  pcbInspectorEl.replaceChildren();
 
   const nameInput = document.createElement("input");
   nameInput.type = "text";
@@ -218,17 +196,14 @@ export function renderPcbList() {
     pcbInspectorEl.appendChild(resetPosBtn);
   }
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "pcb-del-btn";
-  delBtn.textContent = t("circuits.delete");
-  delBtn.addEventListener("click", () => {
-    state.selectedPcbId = null;
-    actions.dispatchProject(deletePcb(selected.id));
-    actions.recomputeProposals(true);
-    actions.evictPcb3dCache(selected.id);
-  });
-  pcbInspectorEl.appendChild(delBtn);
+  pcbInspectorEl.appendChild(
+    createInspectorDeleteBtn(t("circuits.delete"), () => {
+      state.selectedPcbId = null;
+      actions.dispatchProject(deletePcb(selected.id));
+      actions.recomputeProposals(true);
+      actions.evictPcb3dCache(selected.id);
+    }),
+  );
 }
 
 /** Rotates the currently 3D-dragged PCB by 90° around its center while preserving any uncommitted drag offset. */

@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { importPcb } from "../src/cad/project/projectStore";
+import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
   recomputeProposals: vi.fn(),
@@ -25,71 +28,19 @@ vi.mock("../src/ui/actions", () => ({
 vi.mock("../src/ui/viewport/sceneHelpers", () => ({ attachRowHoverActions: vi.fn() }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
-type FakeListener = (event: unknown) => void;
-
-class FakeElement {
-  style: Record<string, string> = {};
-  className = "";
-  classList = {
-    add() {},
-    contains: () => false,
-  };
-  textContent = "";
-  innerHTML = "";
-  children: FakeElement[] = [];
-  private listeners = new Map<string, FakeListener[]>();
-
-  appendChild(child: FakeElement): FakeElement {
-    this.children.push(child);
-    return child;
-  }
-
-  addEventListener(type: string, listener: FakeListener): void {
-    const listeners = this.listeners.get(type) ?? [];
-    listeners.push(listener);
-    this.listeners.set(type, listeners);
-  }
-
-  click(): void {
-    for (const listener of this.listeners.get("click") ?? []) listener({ target: this });
-  }
+function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | undefined {
+  return Array.from(root.querySelectorAll("button")).find((btn) => btn.textContent === text);
 }
-
-const elements = new Map<string, FakeElement>();
-
-function findByText(element: FakeElement, text: string): FakeElement | undefined {
-  if (element.textContent === text) return element;
-  for (const child of element.children) {
-    const match = findByText(child, text);
-    if (match) return match;
-  }
-  return undefined;
-}
-
-import { cancelActiveTool, projectStore, state } from "../src/ui/state";
 
 describe("PCB inspector cache lifecycle", () => {
-  beforeEach(() => {
-    for (const element of elements.values()) {
-      element.children = [];
-      element.innerHTML = "";
-      element.style = {};
-    }
-    Object.assign(globalThis, {
-      document: {
-        getElementById: (id: string) => {
-          let element = elements.get(id);
-          if (!element) {
-            element = new FakeElement();
-            elements.set(id, element);
-          }
-          return element;
-        },
-        querySelectorAll: () => [],
-        createElement: () => new FakeElement(),
-      },
-    });
+  let renderPcbList: typeof import("../src/ui/panels/pcbPanel").renderPcbList;
 
+  beforeAll(async () => {
+    mountIndexHtml();
+    ({ renderPcbList } = await import("../src/ui/panels/pcbPanel"));
+  });
+
+  beforeEach(() => {
     projectStore.replace(createDefaultProjectConfig());
     cancelActiveTool({ restoreBackup: false });
     projectStore.dispatch(
@@ -101,11 +52,11 @@ describe("PCB inspector cache lifecycle", () => {
     mocks.refreshPcbPreviewGroup.mockClear();
   });
 
-  it("keeps the cached 3D model when rotating a PCB in the inspector", async () => {
-    const { renderPcbList } = await import("../src/ui/panels/pcbPanel");
+  it("keeps the cached 3D model when rotating a PCB in the inspector", () => {
     renderPcbList();
 
-    const rotateButton = findByText(elements.get("pcb-inspector")!, "circuits.rotate90");
+    const inspector = document.getElementById("pcb-inspector")!;
+    const rotateButton = findButtonByText(inspector, "circuits.rotate90");
     expect(rotateButton).toBeDefined();
     rotateButton!.click();
 
@@ -114,11 +65,11 @@ describe("PCB inspector cache lifecycle", () => {
     expect(mocks.evictPcb3dCache).not.toHaveBeenCalled();
   });
 
-  it("evicts the cached 3D model when deleting a PCB from the inspector", async () => {
-    const { renderPcbList } = await import("../src/ui/panels/pcbPanel");
+  it("evicts the cached 3D model when deleting a PCB from the inspector", () => {
     renderPcbList();
 
-    const deleteButton = findByText(elements.get("pcb-inspector")!, "circuits.delete");
+    const inspector = document.getElementById("pcb-inspector")!;
+    const deleteButton = findButtonByText(inspector, "circuits.delete");
     expect(deleteButton).toBeDefined();
     deleteButton!.click();
 

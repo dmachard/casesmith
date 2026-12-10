@@ -1,4 +1,4 @@
-# Casesmith — Parametric 3D Enclosures (Freeform & PCB)
+# Casesmith - Design your own 3D-printable enclosures.
 
 100% browser-based web application (Manifold 3D WASM + Three.js) to design and export support-free 3D-printable **STL** enclosures — starting from a **freeform box** or an **EasyEDA, EAGLE, KiCad, or photo PCB**.
 

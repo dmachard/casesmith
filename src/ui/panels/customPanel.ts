@@ -32,6 +32,8 @@ import { actions } from "../actions";
 import {
   createInspectorDeleteBtn,
   createInspectorMoveBtn,
+  createListHint,
+  createListRow,
   createRectDimRow,
   createScalarMmRow,
 } from "./inspectorControls";
@@ -46,39 +48,26 @@ export function renderCustomHoles() {
   if (state.selectedCustomId && !state.doc.customHoles.some((h) => h.id === state.selectedCustomId)) {
     state.selectedCustomId = null;
   }
-  customHolesListEl.innerHTML = "";
+  customHolesListEl.replaceChildren();
   if (state.doc.customHoles.length === 0) {
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = t("custom.none");
-    customHolesListEl.appendChild(hint);
+    customHolesListEl.appendChild(createListHint(t("custom.none")));
     customInspectorSection.style.display = "none";
     actions.refreshCustomHighlight();
     return;
   }
   for (const item of state.doc.customHoles) {
     const isSelected = item.id === state.selectedCustomId;
-    const row = document.createElement("div");
-    row.className = isSelected ? "pcb-row selected" : "pcb-row";
-    row.addEventListener("click", () => {
-      state.selectedBoxElemId = null;
-      state.selectedCustomId = isSelected ? null : item.id;
-      renderCustomHoles();
+    const row = createListRow({
+      title: item.label,
+      meta: item.sizeText,
+      tags: [localizeFeatureFace(item.feature, item.faceLabel)],
+      selected: isSelected,
+      onClick: () => {
+        state.selectedBoxElemId = null;
+        state.selectedCustomId = isSelected ? null : item.id;
+        renderCustomHoles();
+      },
     });
-    const title = document.createElement("div");
-    title.className = "pcb-name";
-    title.textContent = item.label;
-    title.title = item.label;
-    row.appendChild(title);
-
-    const meta = document.createElement("div");
-    meta.className = "pcb-meta";
-    meta.textContent = item.sizeText;
-    const faceTag = document.createElement("span");
-    faceTag.className = "pcb-tag";
-    faceTag.textContent = localizeFeatureFace(item.feature, item.faceLabel);
-    meta.appendChild(faceTag);
-    row.appendChild(meta);
     attachRowHoverActions(row, [
       { icon: "✥", title: t("circuits.move3d"), onClick: () => actions.startEditingItem(item) },
       {
@@ -114,7 +103,7 @@ export function renderCustomHoles() {
     return;
   }
   customInspectorSection.style.display = "flex";
-  customInspectorEl.innerHTML = "";
+  customInspectorEl.replaceChildren();
 
   const f = selected.feature;
   const applyFeatureUpdate = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => {
@@ -230,7 +219,14 @@ export function initCustomPanel(): void {
     btn.type = "button";
     btn.className = "preset-btn";
     const dimText = preset.shape === "round" ? `Ø${preset.width} mm` : `${preset.width}×${preset.height} mm`;
-    btn.innerHTML = `<span class="pr-name" data-i18n="${preset.labelKey}">${t(preset.labelKey)}</span><span class="pr-dim">${dimText}</span>`;
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "pr-name";
+    nameSpan.dataset.i18n = preset.labelKey;
+    nameSpan.textContent = t(preset.labelKey);
+    const dimSpan = document.createElement("span");
+    dimSpan.className = "pr-dim";
+    dimSpan.textContent = dimText;
+    btn.append(nameSpan, dimSpan);
     btn.addEventListener("click", () => {
       actions.setPlacingHole({
         kind: "hole",

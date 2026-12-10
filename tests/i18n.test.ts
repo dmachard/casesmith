@@ -222,7 +222,7 @@ describe("UI Internationalization (EN default / FR)", () => {
     ).toBe("Droite");
   });
 
-  it("leaves no hardcoded French user-facing literals in src/ui/ (outside i18n.ts) or src/main.ts", () => {
+  it("leaves no hardcoded French user-facing literals in src/ui/ (outside i18n.ts and locales/) or src/main.ts", () => {
     const uiDir = resolve(process.cwd(), "src/ui");
     const cadDir = resolve(process.cwd(), "src/cad");
     const files = [
@@ -231,7 +231,9 @@ describe("UI Internationalization (EN default / FR)", () => {
         .filter((f): f is string => typeof f === "string" && f.endsWith(".ts"))
         .map((f) => resolve(cadDir, f)),
       ...readdirSync(uiDir, { recursive: true })
-        .filter((f): f is string => typeof f === "string" && f.endsWith(".ts") && f !== "i18n.ts")
+        .filter(
+          (f): f is string => typeof f === "string" && f.endsWith(".ts") && f !== "i18n.ts" && !f.startsWith("locales"),
+        )
         .map((f) => resolve(uiDir, f)),
     ];
     expect(files.length).toBeGreaterThanOrEqual(40);

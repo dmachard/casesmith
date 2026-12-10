@@ -1,7 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { installFakeDom } from "./helpers/fakeDom";
+import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
   parseEasyEdaJson: vi.fn(),
@@ -25,7 +24,16 @@ vi.mock("../src/ui/i18n", () => ({
   onLangChange: vi.fn(),
 }));
 
-const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
+function setInputFiles(input: HTMLInputElement, files: File[]): void {
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  input.dispatchEvent(new Event("change"));
+}
+
+function dispatchFileDrop(target: HTMLElement, files: File[]): void {
+  const dropEvent = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(dropEvent, "dataTransfer", { value: { files } });
+  target.dispatchEvent(dropEvent);
+}
 
 describe("Inline PCB import panel", () => {
   beforeEach(() => {
@@ -36,15 +44,15 @@ describe("Inline PCB import panel", () => {
   });
 
   it("removes the popup import modal and toggles inline import options directly inside the PCB tab", async () => {
-    const { getElementById } = installFakeDom({ html: indexHtml });
+    const { getById } = mountIndexHtml();
 
     expect(document.getElementById("import-modal")).toBeNull();
     expect(document.getElementById("open-import")).toBeNull();
 
-    const pcbPane = getElementById("tab-pane-circuits")!;
-    const importPills = getElementById("import-pills")!;
-    const optionsSection = getElementById("import-options-section")!;
-    const pcbList = getElementById("pcb-list")!;
+    const pcbPane = getById("tab-pane-circuits");
+    const importPills = getById("import-pills");
+    const optionsSection = getById("import-options-section");
+    const pcbList = getById("pcb-list");
     expect(pcbPane.querySelector("#import-pills")?.id).toBe(importPills.id);
     expect(pcbPane.querySelector("#import-options-section")?.id).toBe(optionsSection.id);
     expect(pcbPane.querySelector("#pcb-list")?.id).toBe(pcbList.id);
@@ -57,8 +65,8 @@ describe("Inline PCB import panel", () => {
     });
     expect(optionsSection.style.display).toBe("none");
 
-    const pcbCard = importPills.querySelector('[data-import="pcb"]')!;
-    const photoCard = importPills.querySelector('[data-import="photo"]')!;
+    const pcbCard = importPills.querySelector<HTMLButtonElement>('[data-import="pcb"]')!;
+    const photoCard = importPills.querySelector<HTMLButtonElement>('[data-import="photo"]')!;
     expect(pcbCard).not.toBeNull();
     expect(photoCard).not.toBeNull();
 
@@ -66,16 +74,16 @@ describe("Inline PCB import panel", () => {
     expect(optionsSection.style.display).toBe("flex");
     expect(pcbCard.classList.contains("selected")).toBe(true);
     expect(photoCard.classList.contains("selected")).toBe(false);
-    expect(getElementById("import-pane-pcb")!.style.display).toBe("flex");
-    expect(getElementById("import-pane-photo")!.style.display).toBe("none");
-    expect(getElementById("import-append")!.checked).toBe(true);
+    expect(getById("import-pane-pcb").style.display).toBe("flex");
+    expect(getById("import-pane-photo").style.display).toBe("none");
+    expect(getById<HTMLInputElement>("import-append").checked).toBe(true);
 
     photoCard.click();
     expect(optionsSection.style.display).toBe("flex");
     expect(photoCard.classList.contains("selected")).toBe(true);
     expect(pcbCard.classList.contains("selected")).toBe(false);
-    expect(getElementById("import-pane-pcb")!.style.display).toBe("none");
-    expect(getElementById("import-pane-photo")!.style.display).toBe("flex");
+    expect(getById("import-pane-pcb").style.display).toBe("none");
+    expect(getById("import-pane-photo").style.display).toBe("flex");
 
     photoCard.click();
     expect(optionsSection.style.display).toBe("none");
@@ -83,7 +91,7 @@ describe("Inline PCB import panel", () => {
   });
 
   it("reports invalid JSON and collapses inline options after importing a valid file", async () => {
-    const { getElementById } = installFakeDom({ html: indexHtml });
+    const { getById } = mountIndexHtml();
 
     mocks.parseEasyEdaJson.mockReturnValue({
       width: 42,
@@ -101,25 +109,28 @@ describe("Inline PCB import panel", () => {
       onImportComplete,
     });
 
-    const pcbCard = getElementById("import-pills")!.querySelector('[data-import="pcb"]')!;
+    const pcbCard = getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!;
     pcbCard.click();
-    expect(getElementById("import-append")!.checked).toBe(true);
+    expect(getById<HTMLInputElement>("import-append").checked).toBe(true);
 
-    const input = getElementById("pcb-input")!;
-    input.files = [{ name: "board.json", text: async () => "{" }];
-    await input.dispatch("change");
-    await getElementById("run-import")!.dispatch("click");
+    const input = getById<HTMLInputElement>("pcb-input");
+    const runBtn = getById<HTMLButtonElement>("run-import");
+    setInputFiles(input, [new File(["{"], "board.json", { type: "application/json" })]);
+    runBtn.click();
 
-    expect(getElementById("import-error")!.style.display).toBe("block");
+    await vi.waitFor(() => {
+      expect(getById("import-error").style.display).toBe("block");
+    });
     expect(onImportComplete).not.toHaveBeenCalled();
-    expect(getElementById("run-import")!.disabled).toBe(false);
-    expect(getElementById("import-options-section")!.style.display).toBe("flex");
+    expect(runBtn.disabled).toBe(false);
+    expect(getById("import-options-section").style.display).toBe("flex");
 
-    input.files = [{ name: "board.json", text: async () => "{}" }];
-    await input.dispatch("change");
-    await getElementById("run-import")!.dispatch("click");
+    setInputFiles(input, [new File(["{}"], "board.json", { type: "application/json" })]);
+    runBtn.click();
 
-    expect(onImportComplete).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(onImportComplete).toHaveBeenCalledOnce();
+    });
     expect(onImportComplete.mock.calls[0][0]).toMatchObject({
       appendMode: true,
       pcb: {
@@ -133,13 +144,13 @@ describe("Inline PCB import panel", () => {
       },
       statusText: "import.statusPcb",
     });
-    expect(getElementById("import-error")!.style.display).toBe("none");
-    expect(getElementById("import-options-section")!.style.display).toBe("none");
+    expect(getById("import-error").style.display).toBe("none");
+    expect(getById("import-options-section").style.display).toBe("none");
     expect(pcbCard.classList.contains("selected")).toBe(false);
   });
 
   it("imports an EAGLE board through the inline PCB flow", async () => {
-    const { getElementById } = installFakeDom({ html: indexHtml });
+    const { getById } = mountIndexHtml();
     mocks.parseEagleBrd.mockReturnValue({
       width: 30.5,
       depth: 19.1,
@@ -156,15 +167,15 @@ describe("Inline PCB import panel", () => {
       onImportComplete,
     });
 
-    getElementById("import-pills")!.querySelector('[data-import="pcb"]')!.click();
-    const pcbPane = getElementById("tab-pane-circuits")!;
-    expect(getElementById("pcb-input")!.getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
-    pcbPane.dispatchEvent("drop", {
-      dataTransfer: { files: [{ name: "DVI.brd", type: "application/xml", text: async () => "<eagle/>" }] },
-    });
-    await getElementById("run-import")!.dispatch("click");
+    getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
+    const pcbPane = getById("tab-pane-circuits");
+    expect(getById("pcb-input").getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
+    dispatchFileDrop(pcbPane, [new File(["<eagle/>"], "DVI.brd", { type: "application/xml" })]);
+    getById<HTMLButtonElement>("run-import").click();
 
-    expect(mocks.parseEagleBrd).toHaveBeenCalledWith("<eagle/>");
+    await vi.waitFor(() => {
+      expect(mocks.parseEagleBrd).toHaveBeenCalledWith("<eagle/>");
+    });
     expect(onImportComplete).toHaveBeenCalledWith(
       expect.objectContaining({
         pcb: expect.objectContaining({
@@ -181,7 +192,7 @@ describe("Inline PCB import panel", () => {
   });
 
   it("imports a KiCad board through the inline PCB flow", async () => {
-    const { getElementById } = installFakeDom({ html: indexHtml });
+    const { getById } = mountIndexHtml();
     mocks.parseKicadPcb.mockReturnValue({
       width: 52.1,
       depth: 46.4,
@@ -198,17 +209,15 @@ describe("Inline PCB import panel", () => {
       onImportComplete,
     });
 
-    getElementById("import-pills")!.querySelector('[data-import="pcb"]')!.click();
-    const pcbPane = getElementById("tab-pane-circuits")!;
-    expect(getElementById("pcb-input")!.getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
-    pcbPane.dispatchEvent("drop", {
-      dataTransfer: {
-        files: [{ name: "ecc83-pp.kicad_pcb", type: "application/octet-stream", text: async () => "(kicad_pcb)" }],
-      },
-    });
-    await getElementById("run-import")!.dispatch("click");
+    getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
+    const pcbPane = getById("tab-pane-circuits");
+    expect(getById("pcb-input").getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
+    dispatchFileDrop(pcbPane, [new File(["(kicad_pcb)"], "ecc83-pp.kicad_pcb", { type: "application/octet-stream" })]);
+    getById<HTMLButtonElement>("run-import").click();
 
-    expect(mocks.parseKicadPcb).toHaveBeenCalledWith("(kicad_pcb)");
+    await vi.waitFor(() => {
+      expect(mocks.parseKicadPcb).toHaveBeenCalledWith("(kicad_pcb)");
+    });
     expect(onImportComplete).toHaveBeenCalledWith(
       expect.objectContaining({
         pcb: expect.objectContaining({
