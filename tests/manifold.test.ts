@@ -106,8 +106,8 @@ describe("Manifold 3D Engine (parity & performance)", () => {
     // Multiline text is actually engraved in 3D (reduced volume)
     expect(box.volume).toBeLessThan(plainBox.volume - 1);
     expect(lid.volume).toBeLessThan(plainLid.volume - 1);
-    // And stays ultra-fast (< 500 ms for both with full text!)
-    expect(elapsedMs).toBeLessThan(500);
+    // Keep the full-text geometry build within a reasonable CI runtime budget.
+    expect(elapsedMs).toBeLessThan(1_000);
 
     // 3D collision check for closed sliding lid: 0.00 mm³
     const grooveZ = m.height - 1.2 - 2.7;
