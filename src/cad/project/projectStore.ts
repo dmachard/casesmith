@@ -1,9 +1,20 @@
-import { normalizeProjectLid, type ProjectConfig, type ProjectSnapshot } from "./project";
+import type { EnclosureFeature } from "../enclosure/enclosure";
+import { flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
+import {
+  clonePcbSpec,
+  createEmptyAutoElementEdits,
+  normalizeProjectLid,
+  type ProjectConfig,
+  type ProjectSnapshot,
+  type SavedCustomItem,
+} from "./project";
 
 export interface ProjectCommand {
   label: string;
   reduce: (project: ProjectSnapshot) => ProjectSnapshot;
 }
+
+export type BoxConfigPatch = Partial<Omit<ProjectConfig, "pcbs" | "customHoles" | "autoElementEdits">>;
 
 type StoreListener = (project: ProjectSnapshot, canUndo: boolean, canRedo: boolean) => void;
 
@@ -111,4 +122,238 @@ export class ProjectStore {
   private notify(): void {
     for (const listener of this.listeners) listener(this.current, this.canUndo, this.canRedo);
   }
+}
+
+const roundTenth = (value: number): number => Math.round(value * 10) / 10;
+
+/** Returns `true` when an automatic element or rib-override key belongs to the lid assembly. */
+export function isLidAutoElementId(id: string): boolean {
+  return (
+    id === "vent_lid" || id.startsWith("vent_lid_") || id.startsWith("lid_screw_") || id.startsWith("lid_slide_lock")
+  );
+}
+
+/** Updates scalar or boolean enclosure settings on `ProjectConfig`. */
+export function patchBoxConfig(label: string, patch: BoxConfigPatch): ProjectCommand {
+  return {
+    label,
+    reduce: (doc) => ({ ...doc, ...patch }),
+  };
+}
+
+/** Enables or disables the lid gasket groove, enforcing a minimum 3 mm wall thickness when enabled. */
+export function setGasketGroove(enabled: boolean, label = "Toggle gasket groove"): ProjectCommand {
+  return {
+    label,
+    reduce: (doc) => ({
+      ...doc,
+      gasketGroove: enabled,
+      wallThickness: enabled && doc.wallThickness < 3 ? 3 : doc.wallThickness,
+    }),
+  };
+}
+
+/** Changes the enclosure corner profile and resets `cornerSize` to the new profile's geometric default. */
+export function setCornerStyle(cornerStyle: CornerStyle): ProjectCommand {
+  return {
+    label: "Change corner style",
+    reduce: (doc) => ({ ...doc, cornerStyle, cornerSize: undefined }),
+  };
+}
+
+/** Appends an imported PCB or replaces all PCBs (clearing stale automatic-element overrides on replace). */
+export function importPcb(pcb: PcbSpec, appendMode: boolean): ProjectCommand {
+  const cloned = structuredClone(pcb);
+  return {
+    label: appendMode ? "Import PCB" : "Replace imported PCBs",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: appendMode ? [...doc.pcbs, structuredClone(cloned)] : [structuredClone(cloned)],
+      autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
+    }),
+  };
+}
+
+/** Removes a PCB from the project by ID. */
+export function deletePcb(pcbId: string): ProjectCommand {
+  return {
+    label: "Delete PCB",
+    reduce: (doc) => ({ ...doc, pcbs: doc.pcbs.filter((pcb) => pcb.id !== pcbId) }),
+  };
+}
+
+/** Renames a PCB (trimmed; ignores empty names). */
+export function renamePcb(pcbId: string, name: string): ProjectCommand {
+  const trimmed = name.trim();
+  return {
+    label: "Rename PCB",
+    reduce: (doc) =>
+      !trimmed
+        ? doc
+        : {
+            ...doc,
+            pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? { ...pcb, name: trimmed } : pcb)),
+          },
+  };
+}
+
+/** Rotates a PCB by 90° around its center, optionally committing an in-flight manual drag position first. */
+export function rotatePcb(pcbId: string, manualPos?: { x: number; y: number } | null): ProjectCommand {
+  const roundedPos = manualPos ? { x: roundTenth(manualPos.x), y: roundTenth(manualPos.y) } : null;
+  return {
+    label: "Rotate PCB",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => {
+        if (pcb.id !== pcbId) return pcb;
+        const base = roundedPos ? { ...pcb, manualPos: roundedPos } : pcb;
+        return rotatePcbSpec90(clonePcbSpec(base));
+      }),
+    }),
+  };
+}
+
+/** Mirrors a PCB across its X axis (top/bottom face flip). */
+export function flipPcb(pcbId: string): ProjectCommand {
+  return {
+    label: "Flip PCB",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? flipPcbSpecX(clonePcbSpec(pcb)) : pcb)),
+    }),
+  };
+}
+
+/** Sets a PCB's manual 2D placement coordinates (rounded to 0.1 mm). */
+export function movePcb(pcbId: string, pos: { x: number; y: number }): ProjectCommand {
+  const nextPos = { x: roundTenth(pos.x), y: roundTenth(pos.y) };
+  return {
+    label: "Move PCB",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? { ...pcb, manualPos: nextPos } : pcb)),
+    }),
+  };
+}
+
+/** Clears a PCB's manual position override so automatic layout applies again. */
+export function resetPcbPosition(pcbId: string): ProjectCommand {
+  return {
+    label: "Reset PCB position",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? { ...pcb, manualPos: undefined } : pcb)),
+    }),
+  };
+}
+
+/** Adds a new user-placed cutout/text item or replaces an existing one with the same ID. */
+export function upsertCustomFeature(item: SavedCustomItem, label = "Edit custom feature"): ProjectCommand {
+  const saved = structuredClone(item);
+  return {
+    label,
+    reduce: (doc) => {
+      const nextItem = structuredClone(saved);
+      const exists = doc.customHoles.some((hole) => hole.id === nextItem.id);
+      return {
+        ...doc,
+        customHoles: exists
+          ? doc.customHoles.map((hole) => (hole.id === nextItem.id ? nextItem : hole))
+          : [...doc.customHoles, nextItem],
+      };
+    },
+  };
+}
+
+/** Deletes a user-placed cutout/text item by ID. */
+export function deleteCustomFeature(id: string): ProjectCommand {
+  return {
+    label: "Delete custom feature",
+    reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((hole) => hole.id !== id) }),
+  };
+}
+
+/** Stores a geometry/position override for an auto-generated port and unsuppresses it if previously deleted. */
+export function setAutoPortOverride(
+  id: string,
+  feature: EnclosureFeature,
+  label = "Edit automatic port",
+): ProjectCommand {
+  const cloned = structuredClone(feature);
+  return {
+    label,
+    reduce: (doc) => ({
+      ...doc,
+      autoElementEdits: {
+        ...doc.autoElementEdits,
+        suppressedIds: doc.autoElementEdits.suppressedIds.filter((suppressedId) => suppressedId !== id),
+        featureOverrides: {
+          ...doc.autoElementEdits.featureOverrides,
+          [id]: structuredClone(cloned),
+        },
+      },
+    }),
+  };
+}
+
+/** Suppresses an automatic port or structural element and drops any stale feature override for that ID. */
+export function suppressAutoElement(id: string, label = "Delete automatic element"): ProjectCommand {
+  return {
+    label,
+    reduce: (doc) => {
+      const featureOverrides = { ...doc.autoElementEdits.featureOverrides };
+      delete featureOverrides[id];
+      return {
+        ...doc,
+        autoElementEdits: {
+          ...doc.autoElementEdits,
+          suppressedIds: [...new Set([...doc.autoElementEdits.suppressedIds, id])],
+          featureOverrides,
+        },
+      };
+    },
+  };
+}
+
+/** Merges rounded (0.1 mm) coordinate overrides for movable ribs, lid screws, or lid vents. */
+export function moveAutoElement(positions: Record<string, number>): ProjectCommand {
+  const rounded = Object.fromEntries(Object.entries(positions).map(([key, val]) => [key, roundTenth(val)]));
+  return {
+    label: "Move automatic element",
+    reduce: (doc) => ({
+      ...doc,
+      autoElementEdits: {
+        ...doc.autoElementEdits,
+        ribPositionOverrides: { ...doc.autoElementEdits.ribPositionOverrides, ...rounded },
+      },
+    }),
+  };
+}
+
+/** Restores all lid-specific automatic elements (screws, vents, slide lock) without touching box overrides. */
+export function resetLidAutoElements(): ProjectCommand {
+  return {
+    label: "Reset lid elements",
+    reduce: (doc) => ({
+      ...doc,
+      autoElementEdits: {
+        ...doc.autoElementEdits,
+        suppressedIds: doc.autoElementEdits.suppressedIds.filter((id) => !isLidAutoElementId(id)),
+        ribPositionOverrides: Object.fromEntries(
+          Object.entries(doc.autoElementEdits.ribPositionOverrides).filter(([id]) => !isLidAutoElementId(id)),
+        ),
+      },
+    }),
+  };
+}
+
+/** Clears all automatic-element suppressions, port overrides, and rib position overrides. */
+export function resetAllAutoElements(): ProjectCommand {
+  return {
+    label: "Reset automatic elements",
+    reduce: (doc) => ({
+      ...doc,
+      autoElementEdits: createEmptyAutoElementEdits(),
+    }),
+  };
 }

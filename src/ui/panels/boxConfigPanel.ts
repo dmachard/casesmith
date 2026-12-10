@@ -1,5 +1,6 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
 import { getAllowedLids, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
+import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
   proposalsSection,
   pcbMountSection,
@@ -45,8 +46,8 @@ import { renderBoxElements } from "./elementsPanel";
 import { actions } from "../actions";
 import { t } from "../i18n";
 
-function dispatchConfig(label: string, reduce: Parameters<typeof actions.dispatchProject>[0]["reduce"]): void {
-  actions.dispatchProject({ label, reduce });
+function dispatchConfig(label: string, patch: BoxConfigPatch): void {
+  actions.dispatchProject(patchBoxConfig(label, patch));
 }
 
 /** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
@@ -137,7 +138,7 @@ function bindDimInput(
     const v = Number(input.value);
     if (Number.isFinite(v) && v >= min) {
       const clamped = Math.min(max, Math.max(min, Math.round(v * 10) / 10));
-      dispatchConfig(label, (doc) => ({ ...doc, [field]: clamped }));
+      dispatchConfig(label, { [field]: clamped });
       actions.recomputeProposals(true);
     } else {
       syncBoxInputs();
@@ -149,76 +150,73 @@ function bindDimInput(
 export function initBoxConfigPanel(): void {
   // --- Enclosure controls & view bar ---
   onClickAll(formPillBtns, (btn) => {
-    dispatchConfig("Change enclosure form", (doc) => ({ ...doc, boxForm: (btn.dataset.form as BoxForm) ?? "box" }));
+    dispatchConfig("Change enclosure form", { boxForm: (btn.dataset.form as BoxForm) ?? "box" });
     actions.recomputeProposals(true);
   });
   onClickAll(lidPillBtns, (btn) => {
     if (btn.disabled) return;
-    dispatchConfig("Change lid style", (doc) => ({ ...doc, lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" }));
+    dispatchConfig("Change lid style", { lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" });
     actions.recomputeProposals(true);
   });
   onClickAll(screwSizeBtns, (btn) => {
-    dispatchConfig("Change screw size", (doc) => ({ ...doc, screwSize: (btn.dataset.size as ScrewSize) ?? "M3" }));
+    dispatchConfig("Change screw size", { screwSize: (btn.dataset.size as ScrewSize) ?? "M3" });
     actions.recomputeProposals(true);
   });
   onClickAll(screwCountBtns, (btn) => {
-    dispatchConfig("Change screw count", (doc) => ({
-      ...doc,
-      screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4,
-    }));
+    dispatchConfig("Change screw count", { screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4 });
     actions.recomputeProposals(true);
   });
   slideLockBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle slide lock screw", (doc) => ({ ...doc, slideLockScrew: !doc.slideLockScrew }));
+    dispatchConfig("Toggle slide lock screw", { slideLockScrew: !state.doc.slideLockScrew });
     actions.recomputeProposals(true);
   });
   onClickAll(wallThickBtns, (btn) => {
-    dispatchConfig("Change wall thickness", (doc) => ({ ...doc, wallThickness: Number(btn.dataset.wall) || 2 }));
+    dispatchConfig("Change wall thickness", { wallThickness: Number(btn.dataset.wall) || 2 });
     actions.recomputeProposals(true);
   });
   onClickAll(lidThickBtns, (btn) => {
-    dispatchConfig("Change lid thickness", (doc) => ({ ...doc, lidThickness: Number(btn.dataset.lidT) || 2.4 }));
+    dispatchConfig("Change lid thickness", { lidThickness: Number(btn.dataset.lidT) || 2.4 });
     actions.recomputeProposals(true);
   });
   mountFlatBtn.addEventListener("click", () => {
-    dispatchConfig("Set flat PCB mounting", (doc) => ({ ...doc, verticalMount: false }));
+    dispatchConfig("Set flat PCB mounting", { verticalMount: false });
     actions.recomputeProposals(true);
   });
   mountVerticalBtn.addEventListener("click", () => {
-    dispatchConfig("Set vertical PCB mounting", (doc) => ({ ...doc, verticalMount: true }));
+    dispatchConfig("Set vertical PCB mounting", { verticalMount: true });
     actions.recomputeProposals(true);
   });
   layoutColBtn.addEventListener("click", () => {
-    dispatchConfig("Set column layout", (doc) => ({ ...doc, multiLayout: "col" }));
+    dispatchConfig("Set column layout", { multiLayout: "col" });
     actions.recomputeProposals(true);
   });
   layoutRowBtn.addEventListener("click", () => {
-    dispatchConfig("Set row layout", (doc) => ({ ...doc, multiLayout: "row" }));
+    dispatchConfig("Set row layout", { multiLayout: "row" });
     actions.recomputeProposals(true);
   });
   layoutStackBtn.addEventListener("click", () => {
-    dispatchConfig("Set stacked layout", (doc) => ({ ...doc, multiLayout: "stack" }));
+    dispatchConfig("Set stacked layout", { multiLayout: "stack" });
     actions.recomputeProposals(true);
   });
   onClickAll(ventPillBtns, (btn) => {
     const next = (btn.dataset.vent as VentilationMode) ?? "none";
-    dispatchConfig("Change ventilation", (doc) => ({ ...doc, ventilation: next }));
+    dispatchConfig("Change ventilation", { ventilation: next });
     state.model.ventilation = next;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
   });
   slopedFaceBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle sloped face", (doc) => ({ ...doc, slopedFace: !doc.slopedFace }));
+    dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
     actions.recomputeProposals(true);
   });
   reinforcedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle reinforcement", (doc) => ({ ...doc, reinforced: !doc.reinforced }));
+    dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
     actions.recomputeProposals(true);
   });
   mountingTabsBtn.addEventListener("click", () => {
     const next = !state.doc.mountingTabs;
-    dispatchConfig("Toggle mounting tabs", (doc) => ({ ...doc, mountingTabs: next }));
+    dispatchConfig("Toggle mounting tabs", { mountingTabs: next });
     state.model.mountingTabs = next;
     syncBoxInputs();
     renderBoxElements();
@@ -226,37 +224,34 @@ export function initBoxConfigPanel(): void {
   });
   keyholeMountsBtn.addEventListener("click", () => {
     const next = !state.doc.keyholeMounts;
-    dispatchConfig("Toggle keyhole mounts", (doc) => ({ ...doc, keyholeMounts: next }));
+    dispatchConfig("Toggle keyhole mounts", { keyholeMounts: next });
     state.model.keyholeMounts = next || undefined;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
   });
   gasketGrooveBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle gasket groove", (doc) => {
-      const gasketGroove = !doc.gasketGroove;
-      return { ...doc, gasketGroove, wallThickness: gasketGroove && doc.wallThickness < 3 ? 3 : doc.wallThickness };
-    });
+    actions.dispatchProject(setGasketGroove(!state.doc.gasketGroove));
     actions.recomputeProposals(true);
   });
   bindDimInput(boxWidthInput, 20, 300, "Change enclosure width", "customWidth");
   bindDimInput(boxDepthInput, 20, 300, "Change enclosure depth", "customDepth");
   bindDimInput(boxHeightInput, 12, 250, "Change enclosure height", "customHeight");
   resetBoxHeightBtn.addEventListener("click", () => {
-    dispatchConfig("Reset enclosure height", (doc) => ({ ...doc, customHeight: undefined }));
+    dispatchConfig("Reset enclosure height", { customHeight: undefined });
     actions.recomputeProposals(true);
   });
   onClickAll(cornerStyleBtns, (btn) => {
     const next = btn.dataset.corner as CornerStyle;
     if (!next || next === state.doc.cornerStyle) return;
-    dispatchConfig("Change corner style", (doc) => ({ ...doc, cornerStyle: next, cornerSize: undefined }));
+    actions.dispatchProject(setCornerStyle(next));
     actions.recomputeProposals(true);
   });
   cornerSizeInput.addEventListener("change", () => {
     const v = Number(cornerSizeInput.value);
     if (Number.isFinite(v) && v >= 1) {
       const cornerSize = Math.min(20, Math.max(1, Math.round(v * 10) / 10));
-      dispatchConfig("Change corner size", (doc) => ({ ...doc, cornerSize }));
+      dispatchConfig("Change corner size", { cornerSize });
       actions.recomputeProposals(true);
     }
   });

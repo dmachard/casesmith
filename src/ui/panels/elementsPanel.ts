@@ -8,8 +8,17 @@ import {
   type ScrewSize,
   hasLid,
 } from "../../cad/enclosure/enclosure";
-import type { AutoElementEdits, ProjectSnapshot } from "../../cad/project/project";
-import { state, hasActiveEnclosure } from "../state";
+import {
+  isLidAutoElementId,
+  moveAutoElement,
+  patchBoxConfig,
+  resetAllAutoElements,
+  resetLidAutoElements,
+  setAutoPortOverride,
+  setGasketGroove,
+  suppressAutoElement,
+} from "../../cad/project/projectStore";
+import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
@@ -33,16 +42,6 @@ import {
   lidElemInspectorEl,
   resetLidElementsBtn,
 } from "../dom";
-
-function updateAutoElementEdits(
-  label: string,
-  update: (edits: ProjectSnapshot["autoElementEdits"]) => AutoElementEdits,
-): void {
-  actions.dispatchProject({
-    label,
-    reduce: (doc) => ({ ...doc, autoElementEdits: update(doc.autoElementEdits) }),
-  });
-}
 
 /**
  * Enclosure & Lid Auto-Elements panel: lists auto-generated ports, ribs, gussets,
@@ -77,19 +76,10 @@ export function getAutoPortFeatures(): Extract<EnclosureFeature, { kind: "wall-c
 
 /** Detaches an auto port from the model (backing it up) and enters 3D drag placement mode. */
 export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) {
-  if (state.editingBackup || state.editingAutoPortBackup) actions.setPlacingHole(null, true);
-  state.editingAutoPortBackup = f;
-  state.model.features = state.model.features.filter((mf) => mf.id !== f.id);
+  const label = f.shape === "slot" ? t("elem.autoUsb") : f.shape === "round" ? t("elem.autoRound") : t("elem.autoPort");
+  enterPlacingTool({ kind: "hole", label, width: f.width, height: f.height, shape: f.shape }, { kind: "autoPort", backup: f });
   renderBoxElements();
   actions.rebuild3D();
-  const label = f.shape === "slot" ? t("elem.autoUsb") : f.shape === "round" ? t("elem.autoRound") : t("elem.autoPort");
-  actions.setPlacingHole({ kind: "hole", label, width: f.width, height: f.height, shape: f.shape });
-}
-
-function isLidElementId(id: string): boolean {
-  return (
-    id === "vent_lid" || id.startsWith("vent_lid_") || id.startsWith("lid_screw_") || id.startsWith("lid_slide_lock")
-  );
 }
 
 type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
@@ -107,25 +97,14 @@ function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
 }
 
 function deleteAutoPort(id: string): void {
-  updateAutoElementEdits("Delete automatic port", (edits) => {
-    const featureOverrides = { ...edits.featureOverrides };
-    delete featureOverrides[id];
-    return {
-      ...edits,
-      suppressedIds: [...new Set([...edits.suppressedIds, id])],
-      featureOverrides,
-    };
-  });
+  actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.recomputeProposals(true);
 }
 
 function deleteAutoElement(id: string, label: string): void {
-  if (state.movingRib?.id === id) actions.setMovingRib(null);
-  updateAutoElementEdits(label, (edits) => ({
-    ...edits,
-    suppressedIds: [...new Set([...edits.suppressedIds, id])],
-  }));
+  if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
+  actions.dispatchProject(suppressAutoElement(id, label));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.recomputeProposals(true);
 }
@@ -133,13 +112,13 @@ function deleteAutoElement(id: string, label: string): void {
 function disableBoxOption(id: BoxOptionId): void {
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   if (id === "__tabs__") {
-    actions.dispatchProject({ label: "Disable mounting tabs", reduce: (doc) => ({ ...doc, mountingTabs: false }) });
+    actions.dispatchProject(patchBoxConfig("Disable mounting tabs", { mountingTabs: false }));
   } else if (id === "__keyhole__") {
-    actions.dispatchProject({ label: "Disable keyhole mounts", reduce: (doc) => ({ ...doc, keyholeMounts: false }) });
+    actions.dispatchProject(patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false }));
   } else if (id === "__gasket__") {
-    actions.dispatchProject({ label: "Disable gasket groove", reduce: (doc) => ({ ...doc, gasketGroove: false }) });
+    actions.dispatchProject(setGasketGroove(false, "Disable gasket groove"));
   } else if (id === "__din__") {
-    actions.dispatchProject({ label: "Change enclosure form", reduce: (doc) => ({ ...doc, boxForm: "box" }) });
+    actions.dispatchProject(patchBoxConfig("Change enclosure form", { boxForm: "box" }));
   }
   actions.recomputeProposals(true);
 }
@@ -184,7 +163,7 @@ function createElementRow(
             {
               icon: "✥",
               title: t("circuits.move3d"),
-              onClick: () => actions.setMovingRib(state.movingRib?.id === it.id ? null : it.el),
+              onClick: () => actions.setMovingRib(state.tool.mode === "movingRib" && state.tool.id === it.id ? null : it.el),
             },
           ]
         : []),
@@ -269,9 +248,9 @@ export function renderBoxElements() {
 
   tabCountBox.textContent = String(items.length);
   const hasBoxOverrides =
-    Array.from(state.suppressedAutoIds).some((id) => !isLidElementId(id)) ||
-    Array.from(state.autoFeatureOverrides.keys()).some((id) => !isLidElementId(id)) ||
-    Array.from(state.autoRibPosOverrides.keys()).some((id) => !isLidElementId(id));
+    Array.from(state.suppressedAutoIds).some((id) => !isLidAutoElementId(id)) ||
+    Array.from(state.autoFeatureOverrides.keys()).some((id) => !isLidAutoElementId(id)) ||
+    Array.from(state.autoRibPosOverrides.keys()).some((id) => !isLidAutoElementId(id));
   resetAutoPortsBtn.style.display = hasBoxOverrides ? "inline-flex" : "none";
 
   const lidAutoEls = computeLidElements(state.model);
@@ -329,12 +308,7 @@ function renderAutoPortInspector(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
-    updateAutoElementEdits("Edit automatic port", (edits) => ({
-      ...edits,
-      suppressedIds: [...edits.suppressedIds],
-      featureOverrides: { ...edits.featureOverrides, [f.id]: structuredClone(next) },
-      ribPositionOverrides: { ...edits.ribPositionOverrides },
-    }));
+    actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
     actions.recomputeProposals(true);
   };
   container.appendChild(
@@ -381,10 +355,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       b.textContent = sz;
       b.addEventListener("click", () => {
         if (state.doc.screwSize === sz) return;
-        actions.dispatchProject({
-          label: "Change screw size",
-          reduce: (doc) => ({ ...doc, screwSize: sz }),
-        });
+        actions.dispatchProject(patchBoxConfig("Change screw size", { screwSize: sz }));
         actions.recomputeProposals(true);
       });
       seg.appendChild(b);
@@ -408,12 +379,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
         step: 1,
         widthPx: 64,
         onChange: (nextPos) => {
-          updateAutoElementEdits("Move automatic element", (edits) => ({
-            ...edits,
-            suppressedIds: [...edits.suppressedIds],
-            featureOverrides: { ...edits.featureOverrides },
-            ribPositionOverrides: { ...edits.ribPositionOverrides, [key]: Math.round(nextPos * 10) / 10 },
-          }));
+          actions.dispatchProject(moveAutoElement({ [key]: nextPos }));
           actions.recomputeProposals(true);
         },
       });
@@ -430,7 +396,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }
 
-    const isMoving = state.movingRib?.id === el.id;
+    const isMoving = state.tool.mode === "movingRib" && state.tool.id === el.id;
     container.appendChild(
       createInspectorMoveBtn(
         isMoving ? t("elem.moveDone") : t("elem.moveBtn"),
@@ -475,8 +441,8 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
 
   tabCountLid.textContent = String(items.length);
   const hasLidOverrides =
-    Array.from(state.suppressedAutoIds).some(isLidElementId) ||
-    Array.from(state.autoRibPosOverrides.keys()).some(isLidElementId);
+    Array.from(state.suppressedAutoIds).some(isLidAutoElementId) ||
+    Array.from(state.autoRibPosOverrides.keys()).some(isLidAutoElementId);
   resetLidElementsBtn.style.display = hasLidOverrides ? "inline-flex" : "none";
 
   lidElementsListEl.innerHTML = "";
@@ -516,24 +482,14 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
 /** Wires reset buttons for enclosure and lid automatic element overrides. */
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
-    if (state.movingRib && isLidElementId(state.movingRib.id)) actions.setMovingRib(null);
-    updateAutoElementEdits("Reset lid elements", (edits) => ({
-      ...edits,
-      suppressedIds: edits.suppressedIds.filter((id) => !isLidElementId(id)),
-      ribPositionOverrides: Object.fromEntries(
-        Object.entries(edits.ribPositionOverrides).filter(([id]) => !isLidElementId(id)),
-      ),
-    }));
-    if (state.selectedBoxElemId && isLidElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
+    if (state.tool.mode === "movingRib" && isLidAutoElementId(state.tool.id)) actions.setMovingRib(null);
+    actions.dispatchProject(resetLidAutoElements());
+    if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
     actions.recomputeProposals(true);
   });
   resetAutoPortsBtn.addEventListener("click", () => {
-    if (state.movingRib) actions.setMovingRib(null);
-    updateAutoElementEdits("Reset automatic elements", () => ({
-      suppressedIds: [],
-      featureOverrides: {},
-      ribPositionOverrides: {},
-    }));
+    if (state.tool.mode === "movingRib") actions.setMovingRib(null);
+    actions.dispatchProject(resetAllAutoElements());
     state.selectedBoxElemId = null;
     actions.recomputeProposals(true);
   });

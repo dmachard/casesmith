@@ -5,6 +5,7 @@ import type { PcbPlacement } from "../cad/pcb/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/importers/easyedaObj";
 import {
   createDefaultProjectConfig,
+  isVerticalPcbMount,
   type AutoElementEdits,
   type ProjectSnapshot,
   type SavedCustomItem,
@@ -15,6 +16,50 @@ import { ProjectStore } from "../cad/project/projectStore";
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
   | { kind: "text"; text: string; fontSize: number; width: number; height: number; rotation: number; align: TextAlign };
+
+export type PlacingEditSource =
+  | { kind: "custom"; backup: SavedCustomItem }
+  | { kind: "autoPort"; backup: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> }
+  | null;
+
+export interface PcbDragState {
+  startHitX: number;
+  startHitY: number;
+  startPlX: number;
+  startPlY: number;
+  zPlane: number;
+  curDx: number;
+  curDy: number;
+}
+
+export interface MovingRibState {
+  id: string;
+  axis: "x" | "y" | "xy";
+  el: BoxAutoElement;
+  curX: number;
+  curY: number;
+}
+
+export type ToolState =
+  | { mode: "idle" }
+  | { mode: "placing"; item: PlacingItem; editing: PlacingEditSource }
+  | { mode: "movingPcb"; pcbId: string; drag: PcbDragState | null }
+  | ({ mode: "movingRib" } & MovingRibState)
+  | { mode: "measuring"; ptA: THREE.Vector3 | null; ptB: THREE.Vector3 | null };
+
+export interface ToolTransitionEvent {
+  prev: ToolState;
+  next: ToolState;
+  restoredBackup: PlacingEditSource;
+}
+
+type ToolChangeListener = (event: ToolTransitionEvent) => void;
+
+const toolListeners = new Set<ToolChangeListener>();
+
+function notifyToolChange(event: ToolTransitionEvent): void {
+  for (const listener of toolListeners) listener(event);
+}
 
 export const projectStore = new ProjectStore(createDefaultProjectConfig());
 
@@ -28,6 +73,13 @@ projectStore.subscribe((doc) => {
     Object.entries(doc.autoElementEdits.featureOverrides).map(([id, feature]) => [id, structuredClone(feature)]),
   );
   autoRibPosOverrides = new Map(Object.entries(doc.autoElementEdits.ribPositionOverrides));
+  const activeTool = state.tool;
+  if (
+    activeTool.mode === "movingPcb" &&
+    (!doc.pcbs.some((pcb) => pcb.id === activeTool.pcbId) || isVerticalPcbMount(doc))
+  ) {
+    cancelActiveTool();
+  }
 });
 
 /** Shared runtime state; `doc` is an immutable ProjectConfig snapshot. */
@@ -67,29 +119,12 @@ export const state = {
     return autoRibPosOverrides;
   },
 
-  // --- Selection & editing ---
+  // --- Selection & active 3D tool ---
   selectedPcbId: null as string | null,
-  movingPcbId: null as string | null,
-  pcbDrag: null as {
-    pcbId: string;
-    startHitX: number;
-    startHitY: number;
-    startPlX: number;
-    startPlY: number;
-    zPlane: number;
-    curDx: number;
-    curDy: number;
-  } | null,
   selectedCustomId: null as string | null,
-  editingBackup: null as SavedCustomItem | null,
   selectedBoxElemId: null as string | null,
-  editingAutoPortBackup: null as EnclosureFeature | null,
-  movingRib: null as { id: string; axis: "x" | "y" | "xy"; el: BoxAutoElement; curX: number; curY: number } | null,
-  placingHole: null as PlacingItem | null,
+  tool: { mode: "idle" } as ToolState,
   currentTextAlign: "center" as TextAlign,
-  measureActive: false,
-  measurePtA: null as THREE.Vector3 | null,
-  measurePtB: null as THREE.Vector3 | null,
   pointerDownXY: null as [number, number] | null,
 
   // --- Display ---
@@ -103,4 +138,170 @@ export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || st
 /** Returns a mutable deep clone of `state.doc.autoElementEdits` for constructing update commands. */
 export function snapshotAutoElementEdits(): AutoElementEdits {
   return structuredClone(state.doc.autoElementEdits) as AutoElementEdits;
+}
+
+/** Subscribes to discrete 3D tool mode transitions (`idle`, `placing`, `movingPcb`, `movingRib`, `measuring`). */
+export function onToolChange(listener: ToolChangeListener): () => void {
+  toolListeners.add(listener);
+  return () => toolListeners.delete(listener);
+}
+
+function restoreDetachedEditBackup(tool: ToolState, shouldRestore: boolean): PlacingEditSource {
+  if (!shouldRestore || tool.mode !== "placing" || !tool.editing) return null;
+  const feature = tool.editing.kind === "custom" ? tool.editing.backup.feature : tool.editing.backup;
+  if (!state.model.features.some((existing) => existing.id === feature.id)) {
+    state.model.features.push(feature);
+  }
+  return tool.editing;
+}
+
+/** Exits any active 3D tool back to `idle`, optionally restoring an uncommitted edited cutout/port. */
+export function cancelActiveTool(opts?: { restoreBackup?: boolean }): ToolTransitionEvent {
+  const restoreBackup = opts?.restoreBackup ?? true;
+  const prev = state.tool;
+  state.pointerDownXY = null;
+  if (prev.mode === "idle") return { prev, next: prev, restoredBackup: null };
+
+  const restoredBackup = restoreDetachedEditBackup(prev, restoreBackup);
+  const next: ToolState = { mode: "idle" };
+  state.tool = next;
+  const event = { prev, next, restoredBackup };
+  notifyToolChange(event);
+  return event;
+}
+
+/** Enters 3D hole/text placement mode, detaching `editing.backup` from `state.model.features` when relocating an existing item. */
+export function enterPlacingTool(item: PlacingItem, editing: PlacingEditSource = null): ToolTransitionEvent {
+  const prev = state.tool;
+  state.pointerDownXY = null;
+  const restoredBackup = restoreDetachedEditBackup(prev, true);
+  if (editing) {
+    const targetId = editing.backup.id;
+    state.model.features = state.model.features.filter((f) => f.id !== targetId);
+  }
+  const next: ToolState = { mode: "placing", item, editing };
+  state.tool = next;
+  const event = { prev, next, restoredBackup };
+  notifyToolChange(event);
+  return event;
+}
+
+/** Updates the active `PlacingItem` in-place (e.g. rotation or live text input) while preserving any `editing` backup. */
+export function updatePlacingItem(item: PlacingItem): boolean {
+  if (state.tool.mode !== "placing") return false;
+  const prev = state.tool;
+  const next: ToolState = { mode: "placing", item, editing: prev.editing };
+  state.tool = next;
+  notifyToolChange({ prev, next, restoredBackup: null });
+  return true;
+}
+
+/** Rotates the active rectangular/slot cutout or text placement by 90°, preserving any active edit backup. */
+export function rotateToolPlacement(): PlacingItem | null {
+  if (state.tool.mode !== "placing") return null;
+  const cur = state.tool.item;
+  if (cur.kind === "hole" && (cur.shape === "rect" || cur.shape === "slot")) {
+    const rotated: PlacingItem = { ...cur, width: cur.height, height: cur.width };
+    updatePlacingItem(rotated);
+    return rotated;
+  }
+  if (cur.kind === "text") {
+    const rotated: PlacingItem = {
+      ...cur,
+      width: cur.height,
+      height: cur.width,
+      rotation: (cur.rotation + 90) % 360,
+    };
+    updatePlacingItem(rotated);
+    return rotated;
+  }
+  return null;
+}
+
+/** Enters (or exits when `pcbId` is null/invalid) 3D PCB drag mode. */
+export function enterMovingPcbTool(pcbId: string | null): boolean {
+  if (!pcbId || !state.doc.pcbs.some((pcb) => pcb.id === pcbId) || isVerticalPcbMount(state.doc)) {
+    if (state.tool.mode === "movingPcb") cancelActiveTool();
+    return false;
+  }
+  const prev = state.tool;
+  state.pointerDownXY = null;
+  const restoredBackup = restoreDetachedEditBackup(prev, true);
+  state.selectedPcbId = pcbId;
+  const next: ToolState = { mode: "movingPcb", pcbId, drag: null };
+  state.tool = next;
+  notifyToolChange({ prev, next, restoredBackup });
+  return true;
+}
+
+/** Begins an active pointer drag gesture while in `movingPcb` mode. */
+export function startPcbDrag(drag: PcbDragState): boolean {
+  if (state.tool.mode !== "movingPcb") return false;
+  state.tool = { ...state.tool, drag };
+  return true;
+}
+
+/** Updates the live X/Y drag delta of an active PCB drag gesture. */
+export function updatePcbDragOffset(curDx: number, curDy: number): void {
+  if (state.tool.mode !== "movingPcb" || !state.tool.drag) return;
+  state.tool.drag.curDx = curDx;
+  state.tool.drag.curDy = curDy;
+}
+
+/** Finishes an active pointer drag gesture while staying in `movingPcb` mode, returning the final drag state. */
+export function endPcbDrag(): { pcbId: string; drag: PcbDragState } | null {
+  if (state.tool.mode !== "movingPcb" || !state.tool.drag) return null;
+  const { pcbId, drag } = state.tool;
+  state.tool = { mode: "movingPcb", pcbId, drag: null };
+  return { pcbId, drag };
+}
+
+/** Enters (or exits when `el` is null) 3D rib/screw/vent repositioning mode. */
+export function enterMovingRibTool(el: BoxAutoElement | null, axis: "x" | "y" | "xy" = "x"): boolean {
+  if (!el) {
+    if (state.tool.mode === "movingRib") cancelActiveTool();
+    return false;
+  }
+  const prev = state.tool;
+  state.pointerDownXY = null;
+  const restoredBackup = restoreDetachedEditBackup(prev, true);
+  state.selectedCustomId = null;
+  state.selectedBoxElemId = el.id;
+  const next: ToolState = { mode: "movingRib", id: el.id, axis, el, curX: el.box.cx, curY: el.box.cy };
+  state.tool = next;
+  notifyToolChange({ prev, next, restoredBackup });
+  return true;
+}
+
+/** Updates the live X/Y preview coordinates of the currently moved rib/screw/vent. */
+export function updateMovingRibPos(curX: number, curY: number): void {
+  if (state.tool.mode !== "movingRib") return;
+  state.tool.curX = curX;
+  state.tool.curY = curY;
+}
+
+/** Enters (or exits when `active` is false) interactive 3D ruler measurement mode. */
+export function enterMeasureTool(active = true): boolean {
+  if (!active) {
+    if (state.tool.mode === "measuring") cancelActiveTool();
+    return false;
+  }
+  const prev = state.tool;
+  state.pointerDownXY = null;
+  const restoredBackup = restoreDetachedEditBackup(prev, true);
+  const next: ToolState = { mode: "measuring", ptA: null, ptB: null };
+  state.tool = next;
+  notifyToolChange({ prev, next, restoredBackup });
+  return true;
+}
+
+/** Records a snapped 3D measurement endpoint (`ptA` first, then `ptB`, cycling back to a new `ptA` on the 3rd click). */
+export function recordMeasurePoint(pt: THREE.Vector3): { ptA: THREE.Vector3; ptB: THREE.Vector3 | null } | null {
+  if (state.tool.mode !== "measuring") return null;
+  if (!state.tool.ptA || state.tool.ptB) {
+    state.tool = { mode: "measuring", ptA: pt, ptB: null };
+  } else {
+    state.tool = { mode: "measuring", ptA: state.tool.ptA, ptB: pt };
+  }
+  return { ptA: state.tool.ptA!, ptB: state.tool.ptB };
 }

@@ -1,26 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDefaultProjectConfig } from "../src/cad/project/project";
+import { upsertCustomFeature } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
-  state: {
-    doc: {
-      customHoles: [] as { id: string }[],
-      autoElementEdits: { suppressedIds: [] as string[], featureOverrides: {}, ribPositionOverrides: {} },
-    },
-    model: {
-      features: [] as { id: string; kind: string }[],
-      mountingTabs: false,
-      keyholeMounts: false,
-      gasketGroove: false,
-      dinRailClip: false,
-    },
-    suppressedAutoIds: new Set<string>(),
-    autoFeatureOverrides: new Map<string, unknown>(),
-    autoRibPosOverrides: new Map<string, number>(),
-    selectedBoxElemId: null as string | null,
-    selectedCustomId: null as string | null,
-    movingRib: null as unknown,
-  },
-  dispatchProject: vi.fn(),
   rebuild3D: vi.fn(),
   recomputeProposals: vi.fn(),
   setPlacingHole: vi.fn(),
@@ -29,10 +11,9 @@ const mocks = vi.hoisted(() => ({
   hoverActions: [] as { title: string; onClick: () => void; del?: boolean }[],
 }));
 
-vi.mock("../src/ui/state", () => ({ state: mocks.state, hasActiveEnclosure: () => true }));
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: mocks.dispatchProject,
+    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     rebuild3D: mocks.rebuild3D,
     recomputeProposals: mocks.recomputeProposals,
     setPlacingHole: mocks.setPlacingHole,
@@ -83,27 +64,42 @@ vi.mock("../src/ui/i18n", () => ({
 }));
 
 import { getAutoPortFeatures, getRibMoveAxis, renderBoxElements } from "../src/ui/panels/elementsPanel";
+import { cancelActiveTool, projectStore, state } from "../src/ui/state";
 
 describe("elements panel model helpers", () => {
   beforeEach(() => {
-    mocks.state.doc.customHoles = [];
-    mocks.state.model.features = [];
-    mocks.state.doc.autoElementEdits = { suppressedIds: [], featureOverrides: {}, ribPositionOverrides: {} };
-    mocks.state.suppressedAutoIds = new Set();
-    mocks.state.autoFeatureOverrides = new Map();
-    mocks.state.autoRibPosOverrides = new Map();
-    mocks.state.selectedBoxElemId = null;
-    mocks.state.selectedCustomId = null;
+    projectStore.replace(createDefaultProjectConfig());
+    cancelActiveTool({ restoreBackup: false });
+    state.model.features = [];
+    state.model.mountingTabs = false;
+    state.model.keyholeMounts = false;
+    state.model.gasketGroove = false;
+    state.model.dinRailClip = false;
+    state.selectedBoxElemId = null;
+    state.selectedCustomId = null;
     mocks.hoverActions = [];
+    mocks.recomputeProposals.mockClear();
   });
 
   it("limits auto-port results to wall/lid cutouts and excludes custom items", () => {
-    mocks.state.doc.customHoles = [{ id: "custom_port" }];
-    mocks.state.model.features = [
-      { id: "front_port", kind: "wall-cutout" },
-      { id: "lid_port", kind: "lid-cutout" },
-      { id: "custom_port", kind: "wall-cutout" },
-      { id: "engraving", kind: "text" },
+    const customPort = {
+      id: "custom_port",
+      kind: "wall-cutout" as const,
+      wall: "front" as const,
+      pos: 10,
+      z: 8,
+      width: 6,
+      height: 6,
+      shape: "round" as const,
+    };
+    projectStore.dispatch(
+      upsertCustomFeature({ id: "custom_port", label: "Hole", sizeText: "Ø6 mm", faceLabel: "Front", feature: customPort }),
+    );
+    state.model.features = [
+      { ...customPort, id: "front_port" },
+      { id: "lid_port", kind: "lid-cutout", x: 10, y: 10, width: 8, height: 8, shape: "round" },
+      customPort,
+      { id: "engraving", kind: "text", face: "lid", u: 20, v: 20, text: "HI", fontSize: 6, depth: 0.6 },
     ];
 
     expect(getAutoPortFeatures().map((feature) => feature.id)).toEqual(["front_port", "lid_port"]);
@@ -117,9 +113,10 @@ describe("elements panel model helpers", () => {
     expect(getRibMoveAxis("wall_gusset_0")).toBe("x");
   });
 
-  it("deleting an automatic port records its suppression in the project command", () => {
-    const port = { id: "usb_front", kind: "wall-cutout" };
-    mocks.state.model.features = [port];
+  it("deleting an automatic port records its suppression in ProjectStore", () => {
+    state.model.features = [
+      { id: "usb_front", kind: "wall-cutout", wall: "front", pos: 20, z: 10, width: 12, height: 6, shape: "slot" },
+    ];
     Object.assign(globalThis, {
       document: {
         createElement: () => ({
@@ -134,10 +131,7 @@ describe("elements panel model helpers", () => {
     renderBoxElements();
     mocks.hoverActions.find((action) => action.del)?.onClick();
 
-    expect(mocks.dispatchProject).toHaveBeenCalledOnce();
-    const command = mocks.dispatchProject.mock.calls[0][0];
-    expect(command.label).toBe("Delete automatic port");
-    expect(command.reduce(mocks.state.doc).autoElementEdits.suppressedIds).toEqual(["usb_front"]);
+    expect(state.doc.autoElementEdits.suppressedIds).toEqual(["usb_front"]);
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
   });
 });

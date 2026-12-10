@@ -7,6 +7,7 @@ import {
   hasLid,
 } from "../../cad/enclosure/enclosure";
 import { clonePcbSpec } from "../../cad/project/project";
+import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
 import {
   boxSection,
@@ -166,7 +167,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
           cy = pl.y + pl.depth / 2;
           cz = zBase + bz / 2;
         }
-        const isMoveTarget = state.movingPcbId === pl.pcbId;
+        const isMoveTarget = state.tool.mode === "movingPcb" && state.tool.pcbId === pl.pcbId;
         const hlFillColor = isMoveTarget ? 0x22c55e : 0xf97316;
         const hlEdgeColor = isMoveTarget ? 0x4ade80 : 0xfacc15;
         const hlGeom = new THREE.BoxGeometry(bx + pad, by + pad, bz + pad);
@@ -406,10 +407,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     btn.addEventListener("click", () => {
       const boxColor = Number(btn.dataset.box);
       const lidColor = Number(btn.dataset.lid);
-      actions.dispatchProject({
-        label: "Change enclosure color",
-        reduce: (doc) => ({ ...doc, boxColor, lidColor }),
-      });
+      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
       document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
       btn.classList.add("active");
       if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {

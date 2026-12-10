@@ -1,29 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDefaultProjectConfig } from "../src/cad/project/project";
+import { importPcb } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
-  state: {
-    doc: {
-      freeBox: true,
-      boxForm: "box",
-      pcbs: [] as {
-        id: string;
-        name: string;
-        width: number;
-        depth: number;
-        height: number;
-        holeInset: number;
-        rotationDeg?: number;
-        flippedFace?: boolean;
-        manualPos?: { x: number; y: number };
-      }[],
-    },
-    selectedPcbId: "pcb-1" as string | null,
-    movingPcbId: null as string | null,
-    pcbDrag: null as unknown,
-    measureActive: false,
-    placingHole: null as unknown,
-  },
-  dispatchProject: vi.fn(),
   recomputeProposals: vi.fn(),
   evictPcb3dCache: vi.fn(),
   refreshPcbPreviewGroup: vi.fn(),
@@ -32,10 +11,9 @@ const mocks = vi.hoisted(() => ({
   hidePlacementGuides: vi.fn(),
 }));
 
-vi.mock("../src/ui/state", () => ({ state: mocks.state }));
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: mocks.dispatchProject,
+    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     recomputeProposals: mocks.recomputeProposals,
     evictPcb3dCache: mocks.evictPcb3dCache,
     refreshPcbPreviewGroup: mocks.refreshPcbPreviewGroup,
@@ -88,6 +66,8 @@ function findByText(element: FakeElement, text: string): FakeElement | undefined
   return undefined;
 }
 
+import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+
 describe("PCB inspector cache lifecycle", () => {
   beforeEach(() => {
     for (const element of elements.values()) {
@@ -110,17 +90,12 @@ describe("PCB inspector cache lifecycle", () => {
       },
     });
 
-    mocks.state.doc = {
-      freeBox: true,
-      boxForm: "box",
-      pcbs: [{ id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 }],
-    };
-    mocks.state.selectedPcbId = "pcb-1";
-    mocks.state.movingPcbId = null;
-    mocks.state.pcbDrag = null;
-    mocks.state.measureActive = false;
-    mocks.state.placingHole = null;
-    mocks.dispatchProject.mockClear();
+    projectStore.replace(createDefaultProjectConfig());
+    cancelActiveTool({ restoreBackup: false });
+    projectStore.dispatch(
+      importPcb({ id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 }, false),
+    );
+    state.selectedPcbId = "pcb-1";
     mocks.recomputeProposals.mockClear();
     mocks.evictPcb3dCache.mockClear();
     mocks.refreshPcbPreviewGroup.mockClear();
@@ -134,7 +109,7 @@ describe("PCB inspector cache lifecycle", () => {
     expect(rotateButton).toBeDefined();
     rotateButton!.click();
 
-    expect(mocks.dispatchProject).toHaveBeenCalledOnce();
+    expect(state.doc.pcbs[0].rotationDeg).toBe(90);
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
     expect(mocks.evictPcb3dCache).not.toHaveBeenCalled();
   });
@@ -147,7 +122,7 @@ describe("PCB inspector cache lifecycle", () => {
     expect(deleteButton).toBeDefined();
     deleteButton!.click();
 
-    expect(mocks.dispatchProject).toHaveBeenCalledOnce();
+    expect(state.doc.pcbs).toHaveLength(0);
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
     expect(mocks.evictPcb3dCache).toHaveBeenCalledWith("pcb-1");
   });

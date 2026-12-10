@@ -3,6 +3,12 @@ import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/project";
 import {
+  moveAutoElement,
+  movePcb,
+  setAutoPortOverride,
+  upsertCustomFeature,
+} from "../../cad/project/projectStore";
+import {
   customDiamRow,
   customRectRow,
   customTextRow,
@@ -18,7 +24,14 @@ import type { MeasureTool } from "./measureTool";
 import { rotateMovingPcb, setMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import { state } from "../state";
+import {
+  cancelActiveTool,
+  endPcbDrag,
+  startPcbDrag,
+  state,
+  updateMovingRibPos,
+  updatePcbDragOffset,
+} from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { localizeAutoElement, t } from "../i18n";
 import { actions } from "../actions";
@@ -48,22 +61,8 @@ function setPointerNdc(e: MouseEvent, domElement: HTMLElement, out: THREE.Vector
   out.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 }
 
-function saveCustomItem(item: SavedCustomItem): void {
-  const isEditing = state.editingBackup !== null;
-  const savedItem = structuredClone(item);
-  actions.dispatchProject({
-    label: isEditing ? "Move custom feature" : "Add custom feature",
-    reduce: (doc) => {
-      const exists = doc.customHoles.some((hole) => hole.id === savedItem.id);
-      return {
-        ...doc,
-        customHoles: exists
-          ? doc.customHoles.map((hole) => (hole.id === savedItem.id ? savedItem : hole))
-          : [...doc.customHoles, savedItem],
-      };
-    },
-  });
-  state.editingBackup = null;
+function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
+  actions.dispatchProject(upsertCustomFeature(item, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
 function findNearestFeatureHit<T>(
@@ -99,8 +98,8 @@ function handleRibDragMove(
   raycastHorizontalPlane: HorizontalRaycaster,
   deps: ViewportInteractionsDeps,
 ): void {
-  const movingRib = state.movingRib;
-  if (!movingRib) return;
+  if (state.tool.mode !== "movingRib") return;
+  const movingRib = state.tool;
   const { placement } = deps;
   const { cx, cy, z0, h } = movingRib.el.box;
   const movingRibLabel = localizeAutoElement(movingRib.el).label;
@@ -121,8 +120,7 @@ function handleRibDragMove(
   const clampedY = Math.round(Math.max(minY, Math.min(maxY, rawY)) * 10) / 10;
 
   if (movingRib.axis === "xy") {
-    movingRib.curX = clampedX;
-    movingRib.curY = clampedY;
+    updateMovingRibPos(clampedX, clampedY);
     placement.refreshCustomHighlight();
     const wx = isLid ? clampedX + lidOffset.x : clampedX;
     const wy = isLid ? clampedY + lidOffset.y : clampedY;
@@ -145,8 +143,7 @@ function handleRibDragMove(
 
   const isX = movingRib.axis === "x";
   const pos = isX ? clampedX : clampedY;
-  if (isX) movingRib.curX = pos;
-  else movingRib.curY = pos;
+  updateMovingRibPos(isX ? pos : movingRib.curX, isX ? movingRib.curY : pos);
   placement.refreshCustomHighlight();
   const d1 = pos - wall;
   const d2 = (isX ? state.model.width : state.model.depth) - wall - pos;
@@ -163,24 +160,15 @@ function handleRibDragMove(
 }
 
 function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
-  const movingRib = state.movingRib;
-  if (!movingRib) return;
+  if (state.tool.mode !== "movingRib") return;
+  const movingRib = state.tool;
   const id = movingRib.id;
   const positions =
     movingRib.axis === "xy"
       ? { [`${id}_x`]: movingRib.curX, [`${id}_y`]: movingRib.curY }
       : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
-  actions.dispatchProject({
-    label: "Move automatic element",
-    reduce: (doc) => ({
-      ...doc,
-      autoElementEdits: {
-        ...doc.autoElementEdits,
-        ribPositionOverrides: { ...doc.autoElementEdits.ribPositionOverrides, ...positions },
-      },
-    }),
-  });
-  deps.placement.setMovingRib(null);
+  actions.dispatchProject(moveAutoElement(positions));
+  cancelActiveTool();
   state.selectedBoxElemId = id;
   deps.recomputeProposals(true);
 }
@@ -191,8 +179,9 @@ function handlePcbDragStart(
   viewport: ThreeViewport,
   placement: PlacementTool,
 ): boolean {
-  if (!state.movingPcbId || e.button !== 0) return false;
-  const pl = state.activePlacements.find((p) => p.pcbId === state.movingPcbId);
+  if (state.tool.mode !== "movingPcb" || e.button !== 0) return false;
+  const movingPcbId = state.tool.pcbId;
+  const pl = state.activePlacements.find((p) => p.pcbId === movingPcbId);
   if (!pl || pl.vertical) return false;
   const zPlane = pl.z ?? state.model.floorThickness + 5;
   const hit = raycastHorizontalPlane(e, zPlane);
@@ -206,8 +195,7 @@ function handlePcbDragStart(
   ) {
     return false;
   }
-  state.pcbDrag = {
-    pcbId: pl.pcbId,
+  startPcbDrag({
     startHitX: hit.x,
     startHitY: hit.y,
     startPlX: pl.x,
@@ -215,7 +203,7 @@ function handlePcbDragStart(
     zPlane,
     curDx: 0,
     curDy: 0,
-  };
+  });
   viewport.controls.enabled = false;
   viewport.renderer.domElement.style.cursor = "grabbing";
   placement.updatePcbDragDimensions(pl.x, pl.y, pl.width, pl.depth, zPlane + 1.8);
@@ -227,9 +215,9 @@ function handlePcbDragMove(
   raycastHorizontalPlane: HorizontalRaycaster,
   deps: ViewportInteractionsDeps,
 ): void {
-  const drag = state.pcbDrag;
-  if (!drag) return;
-  const pl = state.activePlacements.find((p) => p.pcbId === drag.pcbId);
+  if (state.tool.mode !== "movingPcb" || !state.tool.drag) return;
+  const { pcbId, drag } = state.tool;
+  const pl = state.activePlacements.find((p) => p.pcbId === pcbId);
   const hit = raycastHorizontalPlane(e, drag.zPlane);
   if (!pl || !hit) return;
 
@@ -248,31 +236,24 @@ function handlePcbDragMove(
     otherPcbs,
     { x: drag.startPlX + drag.curDx, y: drag.startPlY + drag.curDy },
   );
-  drag.curDx = clamped.x - drag.startPlX;
-  drag.curDy = clamped.y - drag.startPlY;
-  deps.sceneManager.setPcbVisualOffset(drag.pcbId, drag.curDx, drag.curDy);
+  const curDx = clamped.x - drag.startPlX;
+  const curDy = clamped.y - drag.startPlY;
+  updatePcbDragOffset(curDx, curDy);
+  deps.sceneManager.setPcbVisualOffset(pcbId, curDx, curDy);
   deps.placement.updatePcbDragDimensions(clamped.x, clamped.y, pl.width, pl.depth, drag.zPlane + 1.8);
   placeBarLabelEl.textContent = t("status.positionXY", { x: clamped.x.toFixed(1), y: clamped.y.toFixed(1) });
 }
 
 function handlePcbDragEnd(viewport: ThreeViewport, deps: ViewportInteractionsDeps): void {
-  const drag = state.pcbDrag;
-  if (!drag) return;
-  const { pcbId, startPlX, startPlY, curDx, curDy } = drag;
-  state.pcbDrag = null;
+  const finished = endPcbDrag();
+  if (!finished) return;
+  const { pcbId, drag } = finished;
+  const { startPlX, startPlY, curDx, curDy } = drag;
   viewport.controls.enabled = true;
-  viewport.renderer.domElement.style.cursor = state.movingPcbId ? "grab" : "";
+  viewport.renderer.domElement.style.cursor = state.tool.mode === "movingPcb" ? "grab" : "";
   deps.placement.hidePlacementGuides();
   if (Math.hypot(curDx, curDy) >= 0.2) {
-    const r1 = (v: number) => Math.round(v * 10) / 10;
-    const nextPos = { x: r1(startPlX + curDx), y: r1(startPlY + curDy) };
-    actions.dispatchProject({
-      label: "Move PCB",
-      reduce: (doc) => ({
-        ...doc,
-        pcbs: doc.pcbs.map((pcb) => (pcb.id === pcbId ? { ...pcb, manualPos: nextPos } : pcb)),
-      }),
-    });
+    actions.dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
     deps.recomputeProposals(true);
   } else {
     deps.sceneManager.resetPcbVisualOffset(pcbId);
@@ -299,13 +280,13 @@ function handlePlacementCommit(
   raycastEnclosure: EnclosureRaycaster,
   deps: ViewportInteractionsDeps,
 ): void {
-  const placingHole = state.placingHole;
-  if (!placingHole) return;
+  if (state.tool.mode !== "placing") return;
+  const { item: placingHole, editing } = state.tool;
   const res = raycastEnclosure(e);
   if (!res) return;
 
-  const { placement } = deps;
-  const id = state.editingBackup?.id ?? `user_hole_${++state.customHoleSeq}`;
+  const isEditingCustom = editing?.kind === "custom";
+  const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const hitData = {
     x: res.onLid ? res.point.x - lidOffset.x : res.point.x,
@@ -329,15 +310,18 @@ function handlePlacementCommit(
     );
     const rotSuffix = placingHole.rotation ? ` • ${placingHole.rotation}°` : "";
     const shortLabel = placingHole.text.replace(/\s+/g, " ").toUpperCase();
-    saveCustomItem({
-      id,
-      label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
-      sizeText: `${placingHole.fontSize} mm${rotSuffix}`,
-      faceLabel: created.faceLabel,
-      feature: created.feature,
-    });
-  } else if (state.editingAutoPortBackup) {
-    const autoId = state.editingAutoPortBackup.id;
+    saveCustomItem(
+      {
+        id,
+        label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
+        sizeText: `${placingHole.fontSize} mm${rotSuffix}`,
+        faceLabel: created.faceLabel,
+        feature: created.feature,
+      },
+      isEditingCustom,
+    );
+  } else if (editing?.kind === "autoPort") {
+    const autoId = editing.backup.id;
     const created = featureFromSurfaceHit(
       autoId,
       placingHole.width,
@@ -346,24 +330,10 @@ function handlePlacementCommit(
       placingHole.height,
       placingHole.shape,
     );
-    state.editingAutoPortBackup = null;
+    cancelActiveTool({ restoreBackup: false });
     state.selectedBoxElemId = autoId;
     renderBoxElements();
-    placement.setPlacingHole(null, false);
-    actions.dispatchProject({
-      label: "Move automatic port",
-      reduce: (doc) => ({
-        ...doc,
-        autoElementEdits: {
-          ...doc.autoElementEdits,
-          suppressedIds: doc.autoElementEdits.suppressedIds.filter((suppressedId) => suppressedId !== autoId),
-          featureOverrides: {
-            ...doc.autoElementEdits.featureOverrides,
-            [autoId]: structuredClone(created.feature),
-          },
-        },
-      }),
-    });
+    actions.dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
     deps.recomputeProposals(true);
     return;
   } else {
@@ -379,18 +349,21 @@ function handlePlacementCommit(
       placingHole.shape === "rect" || placingHole.shape === "slot"
         ? `${placingHole.width}×${placingHole.height} mm`
         : `Ø${placingHole.width} mm`;
-    saveCustomItem({
-      id,
-      label: placingHole.label,
-      sizeText,
-      faceLabel: created.faceLabel,
-      feature: created.feature,
-    });
+    saveCustomItem(
+      {
+        id,
+        label: placingHole.label,
+        sizeText,
+        faceLabel: created.faceLabel,
+        feature: created.feature,
+      },
+      isEditingCustom,
+    );
   }
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
   customTextRow.style.display = "none";
-  placement.setPlacingHole(null, false);
+  cancelActiveTool({ restoreBackup: false });
   renderCustomHoles();
   deps.recomputeProposals(true);
 }
@@ -401,7 +374,7 @@ function handleDoubleClick(
   findPcbAtPointer: (e: MouseEvent) => string | null,
   deps: ViewportInteractionsDeps,
 ): void {
-  if (state.placingHole || state.measureActive) return;
+  if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
 
   // 1. Double-click on a cutout, engraved text, or auto enclosure port -> select and start 3D move
   if (state.doc.customHoles.length > 0) {
@@ -409,7 +382,6 @@ function handleDoubleClick(
     if (hit) {
       const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
       if (bestItem) {
-        if (state.movingPcbId) setMovingPcb(null);
         deps.switchSidebarTab("custom");
         state.selectedBoxElemId = null;
         state.selectedCustomId = bestItem.id;
@@ -419,7 +391,6 @@ function handleDoubleClick(
 
       const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
       if (bestAuto) {
-        if (state.movingPcbId) setMovingPcb(null);
         deps.switchSidebarTab("box");
         state.selectedCustomId = null;
         state.selectedBoxElemId = bestAuto.id;
@@ -433,7 +404,7 @@ function handleDoubleClick(
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
     deps.switchSidebarTab("circuits");
-    setMovingPcb(state.movingPcbId === pcbId ? null : pcbId);
+    setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
   }
 }
 
@@ -494,44 +465,41 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   };
 
   placeRotateBtn.addEventListener("click", () => {
-    if (state.movingPcbId) rotateMovingPcb();
-    else placement.rotateCurrentPlacement();
+    if (state.tool.mode === "movingPcb") rotateMovingPcb();
+    else if (state.tool.mode === "placing") placement.rotateCurrentPlacement();
   });
   placeCancelBtn.addEventListener("click", () => {
-    if (state.movingRib) placement.setMovingRib(null);
-    else if (state.movingPcbId) setMovingPcb(null);
-    else if (state.measureActive) deps.setMeasureMode(false);
-    else placement.setPlacingHole(null);
+    cancelActiveTool();
   });
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (state.movingRib) placement.setMovingRib(null);
-      if (state.movingPcbId) setMovingPcb(null);
-      if (state.measureActive) deps.setMeasureMode(false);
-      if (state.placingHole) placement.setPlacingHole(null);
+      cancelActiveTool();
       return;
     }
-    if (!state.placingHole && !state.movingPcbId) return;
+    if (state.tool.mode !== "placing" && state.tool.mode !== "movingPcb") return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (e.key === "r" || e.key === "R") {
       e.preventDefault();
-      if (state.movingPcbId) rotateMovingPcb();
+      if (state.tool.mode === "movingPcb") rotateMovingPcb();
       else placement.rotateCurrentPlacement();
     }
   });
 
   renderer.domElement.addEventListener("pointermove", (e) => {
-    if (state.movingRib) return handleRibDragMove(e, raycastHorizontalPlane, deps);
-    if (state.pcbDrag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
-    if (state.measureActive) return void deps.getMeasureTool()?.handlePointerMove(e);
-    if (state.placingHole) handlePlacementMove(e, raycastEnclosure, placement);
+    if (state.tool.mode === "movingRib") return handleRibDragMove(e, raycastHorizontalPlane, deps);
+    if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
+    if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
+    if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, placement);
   });
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (handlePcbDragStart(e, raycastHorizontalPlane, viewport, placement)) return;
-    if ((state.placingHole || state.measureActive || state.movingRib) && e.button === 0) {
+    if (
+      (state.tool.mode === "placing" || state.tool.mode === "measuring" || state.tool.mode === "movingRib") &&
+      e.button === 0
+    ) {
       state.pointerDownXY = [e.clientX, e.clientY];
     }
   });
@@ -541,14 +509,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   );
 
   renderer.domElement.addEventListener("pointerup", (e) => {
-    if (state.pcbDrag && e.button === 0) return handlePcbDragEnd(viewport, deps);
+    if (state.tool.mode === "movingPcb" && state.tool.drag && e.button === 0) return handlePcbDragEnd(viewport, deps);
     if (!state.pointerDownXY || e.button !== 0) return;
     const dist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
     state.pointerDownXY = null;
     if (dist > 5) return; // User orbited the camera
 
-    if (state.movingRib) return handleRibDragCommit(deps);
-    if (state.measureActive) return void deps.getMeasureTool()?.handleClick(e);
-    if (state.placingHole) handlePlacementCommit(e, raycastEnclosure, deps);
+    if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
+    if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
+    if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);
   });
 }

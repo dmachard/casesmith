@@ -1,34 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDefaultProjectConfig } from "../src/cad/project/project";
+import { importPcb } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
-  state: {
-    doc: { pcbs: [{ id: "pcb_1" }], customHoles: [], boxForm: "box" },
-    activePlacements: [{ pcbId: "pcb_1" }],
-    pcbDrag: null as {
-      pcbId: string;
-      startHitX: number;
-      startHitY: number;
-      startPlX: number;
-      startPlY: number;
-      zPlane: number;
-      curDx: number;
-      curDy: number;
-    } | null,
-    movingPcbId: "pcb_1" as string | null,
-    movingRib: null as unknown,
-    placingHole: null as unknown,
-    measureActive: false,
-    pointerDownXY: null as [number, number] | null,
-  },
-  dispatchProject: vi.fn(),
   recomputeProposals: vi.fn(),
   action: vi.fn(),
 }));
 
-vi.mock("../src/ui/state", () => ({ state: mocks.state }));
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: mocks.dispatchProject,
+    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     setMeasureMode: mocks.action,
     setPlacingHole: mocks.action,
     hidePlacementGuides: mocks.action,
@@ -57,13 +38,18 @@ vi.mock("../src/ui/panels/pcbPanel", () => ({ rotateMovingPcb: vi.fn(), setMovin
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 import { initViewportInteractions } from "../src/ui/viewport/viewportInteractions";
-import { actions } from "../src/ui/actions";
-import { state } from "../src/ui/state";
+import { cancelActiveTool, enterMovingPcbTool, projectStore, startPcbDrag, state } from "../src/ui/state";
 
 describe("viewport interactions", () => {
   beforeEach(() => {
-    state.pcbDrag = {
-      pcbId: "pcb_1",
+    projectStore.replace(createDefaultProjectConfig());
+    cancelActiveTool({ restoreBackup: false });
+    projectStore.dispatch(
+      importPcb({ id: "pcb_1", name: "Main", width: 50, depth: 30, height: 10, holeInset: 2 }, false),
+    );
+    state.activePlacements = [{ pcbId: "pcb_1", name: "Main", x: 10, y: 20, width: 50, depth: 30 }];
+    enterMovingPcbTool("pcb_1");
+    startPcbDrag({
       startHitX: 0,
       startHitY: 0,
       startPlX: 10,
@@ -71,19 +57,21 @@ describe("viewport interactions", () => {
       zPlane: 3,
       curDx: 1.26,
       curDy: -0.46,
-    };
-    mocks.dispatchProject.mockClear();
+    });
     mocks.recomputeProposals.mockClear();
   });
 
-  it("commits one rounded PCB position when the drag ends", () => {
-    const listeners = new Map<string, (event: unknown) => void>();
+  it("commits one rounded PCB position to ProjectStore when drag ends and returns to idle on Escape", () => {
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    const windowListeners = new Map<string, (event: unknown) => void>();
     Object.assign(globalThis, {
-      window: { addEventListener() {} },
+      window: {
+        addEventListener: (event: string, listener: (event: unknown) => void) => windowListeners.set(event, listener),
+      },
     });
     const canvas = {
       style: {},
-      addEventListener: (event: string, listener: (event: unknown) => void) => listeners.set(event, listener),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
     };
     const placement = { hidePlacementGuides: vi.fn() };
     const viewport = { camera: {}, renderer: { domElement: canvas }, controls: { enabled: false } };
@@ -105,14 +93,14 @@ describe("viewport interactions", () => {
       rebuild3D: vi.fn(),
     });
 
-    listeners.get("pointerup")?.({ button: 0 });
+    canvasListeners.get("pointerup")?.({ button: 0 });
 
-    expect(state.pcbDrag).toBeNull();
+    expect(state.tool).toEqual({ mode: "movingPcb", pcbId: "pcb_1", drag: null });
     expect(placement.hidePlacementGuides).toHaveBeenCalledOnce();
-    expect(actions.dispatchProject).toHaveBeenCalledOnce();
-    const command = mocks.dispatchProject.mock.calls[0][0];
-    expect(command.label).toBe("Move PCB");
-    expect(command.reduce(state.doc).pcbs).toEqual([{ id: "pcb_1", manualPos: { x: 11.3, y: 19.5 } }]);
+    expect(state.doc.pcbs[0].manualPos).toEqual({ x: 11.3, y: 19.5 });
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
+
+    windowListeners.get("keydown")?.({ key: "Escape" });
+    expect(state.tool).toEqual({ mode: "idle" });
   });
 });

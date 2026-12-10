@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { findHoveredEdge, measureDistance3D, snapPointToSegments, type Segment3D } from "../../cad/enclosure/measure";
-import { state } from "../state";
+import { enterMeasureTool, onToolChange, recordMeasurePoint, state } from "../state";
 import { dimBadge1, pane3d, placeBarEl, placeBarLabelEl, placeRotateBtn, toggleMeasureBtn } from "../dom";
-import { actions } from "../actions";
 import { t } from "../i18n";
 import type { ThreeViewport } from "./threeViewport";
 
@@ -51,27 +50,28 @@ export function createMeasureTool(
   measureGroup.add(measureDotA, measureDotB, measureLine);
 
   function clearMeasureVisuals() {
-    state.measurePtA = null;
-    state.measurePtB = null;
     measureGroup.visible = false;
     measureHoverDot.visible = false;
     dimBadge1.style.display = "none";
   }
 
-  function setMeasureMode(active: boolean) {
-    state.measureActive = active;
-    if (active && state.placingHole) actions.setPlacingHole(null);
+  onToolChange(({ prev, next }) => {
+    const active = next.mode === "measuring";
     toggleMeasureBtn.classList.toggle("active", active);
-    pane3d.style.cursor = active ? "crosshair" : state.placingHole ? "crosshair" : "";
-    if (active) {
+    if (active && prev.mode !== "measuring") {
       clearMeasureVisuals();
+      pane3d.style.cursor = "crosshair";
+      renderer.domElement.style.cursor = "";
       placeBarEl.style.display = "flex";
       placeRotateBtn.style.display = "none";
       placeBarLabelEl.textContent = t("measure.idle");
-    } else {
+    } else if (!active && prev.mode === "measuring") {
       clearMeasureVisuals();
-      if (!state.placingHole) placeBarEl.style.display = "none";
     }
+  });
+
+  function setMeasureMode(active: boolean) {
+    enterMeasureTool(active);
   }
 
   function updateMeasureVisuals(a: THREE.Vector3, b: THREE.Vector3) {
@@ -146,14 +146,14 @@ export function createMeasureTool(
     };
   }
 
-  toggleMeasureBtn.addEventListener("click", () => setMeasureMode(!state.measureActive));
+  toggleMeasureBtn.addEventListener("click", () => setMeasureMode(state.tool.mode !== "measuring"));
 
   function onBeforeRender() {
-    if (state.measureActive && state.measurePtA && state.measurePtB) {
-      const res = measureDistance3D(state.measurePtA, state.measurePtB);
+    if (state.tool.mode === "measuring" && state.tool.ptA && state.tool.ptB) {
+      const res = measureDistance3D(state.tool.ptA, state.tool.ptB);
       positionBadge(
         dimBadge1,
-        state.measurePtA.clone().lerp(state.measurePtB, 0.5),
+        state.tool.ptA.clone().lerp(state.tool.ptB, 0.5),
         `${res.distance.toFixed(1)} mm`,
         false,
       );
@@ -161,10 +161,12 @@ export function createMeasureTool(
   }
 
   function handlePointerMove(e: PointerEvent) {
+    if (state.tool.mode !== "measuring") return;
+    const { ptA, ptB } = state.tool;
     const hit = raycastMeasurePoint(e);
     if (!hit) {
       measureHoverDot.visible = false;
-      if (!state.measurePtA) {
+      if (!ptA) {
         measureGroup.visible = false;
         dimBadge1.style.display = "none";
         placeBarLabelEl.textContent = t("measure.idle");
@@ -172,7 +174,7 @@ export function createMeasureTool(
       return;
     }
     // Free hover: automatically highlights the full edge under the cursor and displays its length
-    if (!state.measurePtA) {
+    if (!ptA) {
       const hovered = findHoveredEdge(hit.rawPoint, hit.segments, 2.5);
       if (hovered) {
         measureHoverDot.visible = false;
@@ -193,28 +195,27 @@ export function createMeasureTool(
     measureHoverDot.visible = true;
     measureHoverDot.position.copy(hit.point);
     measureHoverDotMat.color.setHex(hit.snapped === "none" ? 0x2563eb : 0xea580c);
-    if (!state.measurePtB) {
-      updateMeasureVisuals(state.measurePtA, hit.point);
+    if (!ptB) {
+      updateMeasureVisuals(ptA, hit.point);
     }
   }
 
   function handleClick(e: PointerEvent) {
+    if (state.tool.mode !== "measuring") return;
     const hit = raycastMeasurePoint(e);
     if (!hit) return;
-    const pt = hit.point;
-    if (!state.measurePtA || state.measurePtB) {
-      state.measurePtA = pt;
-      state.measurePtB = null;
+    const recorded = recordMeasurePoint(hit.point);
+    if (!recorded) return;
+    if (!recorded.ptB) {
       measureGroup.visible = true;
       measureDotA.visible = true;
       measureDotB.visible = false;
-      measureDotA.position.copy(pt);
-      measureLineGeom.setFromPoints([pt, pt]);
+      measureDotA.position.copy(recorded.ptA);
+      measureLineGeom.setFromPoints([recorded.ptA, recorded.ptA]);
       dimBadge1.style.display = "none";
       placeBarLabelEl.textContent = t("measure.secondPoint");
     } else {
-      state.measurePtB = pt;
-      updateMeasureVisuals(state.measurePtA, state.measurePtB);
+      updateMeasureVisuals(recorded.ptA, recorded.ptB);
     }
   }
 

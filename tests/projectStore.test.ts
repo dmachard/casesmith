@@ -6,7 +6,26 @@ import {
   projectDataToConfig,
   serializeProject,
 } from "../src/cad/project/project";
-import { ProjectStore } from "../src/cad/project/projectStore";
+import {
+  ProjectStore,
+  deleteCustomFeature,
+  deletePcb,
+  flipPcb,
+  importPcb,
+  moveAutoElement,
+  movePcb,
+  patchBoxConfig,
+  renamePcb,
+  resetAllAutoElements,
+  resetLidAutoElements,
+  resetPcbPosition,
+  rotatePcb,
+  setAutoPortOverride,
+  setCornerStyle,
+  setGasketGroove,
+  suppressAutoElement,
+  upsertCustomFeature,
+} from "../src/cad/project/projectStore";
 
 describe("ProjectStore", () => {
   it("keeps immutable snapshots and moves through undo and redo", () => {
@@ -137,5 +156,147 @@ describe("ProjectStore", () => {
     });
     const cfg = projectDataToConfig(parseProject(raw));
     expect(cfg.lidStyle).toBe("snap");
+  });
+});
+
+describe("Project commands", () => {
+  it("applies box config patches and enforces gasket wall thickness and corner size reset invariants", () => {
+    const store = new ProjectStore({ ...createDefaultProjectConfig(), wallThickness: 2, cornerSize: 5 });
+
+    store.dispatch(patchBoxConfig("Change enclosure width", { customWidth: 110 }));
+    expect(store.getSnapshot().customWidth).toBe(110);
+
+    store.dispatch(setGasketGroove(true));
+    expect(store.getSnapshot().gasketGroove).toBe(true);
+    expect(store.getSnapshot().wallThickness).toBe(3);
+
+    store.dispatch(setGasketGroove(false, "Disable gasket groove"));
+    expect(store.getSnapshot().gasketGroove).toBe(false);
+    expect(store.getSnapshot().wallThickness).toBe(3);
+
+    store.dispatch(setCornerStyle("chamfer"));
+    expect(store.getSnapshot().cornerStyle).toBe("chamfer");
+    expect(store.getSnapshot().cornerSize).toBeUndefined();
+  });
+
+  it("manages PCB import, rename, move, rotate, flip, position reset, and delete lifecycle", () => {
+    const store = new ProjectStore({
+      ...createDefaultProjectConfig(),
+      autoElementEdits: { suppressedIds: ["vent_lid"], featureOverrides: {}, ribPositionOverrides: {} },
+    });
+    const pcbA = { id: "pcb-a", name: "Main", width: 60, depth: 40, height: 12, holeInset: 3 };
+    const pcbB = { id: "pcb-b", name: "Sensor", width: 30, depth: 20, height: 8, holeInset: 2 };
+
+    // Replace mode clears prior autoElementEdits
+    store.dispatch(importPcb(pcbA, false));
+    expect(store.getSnapshot().pcbs).toHaveLength(1);
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual([]);
+
+    // Append mode preserves autoElementEdits and existing PCBs
+    store.dispatch(suppressAutoElement("vent_front"));
+    store.dispatch(importPcb(pcbB, true));
+    expect(store.getSnapshot().pcbs.map((p) => p.id)).toEqual(["pcb-a", "pcb-b"]);
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual(["vent_front"]);
+
+    // Rename trims whitespace and ignores blank names
+    store.dispatch(renamePcb("pcb-a", "  Controller  "));
+    expect(store.getSnapshot().pcbs[0].name).toBe("Controller");
+    expect(store.dispatch(renamePcb("pcb-a", "   "))).toBe(false);
+
+    // Move rounds to 0.1 mm, rotate preserves optional uncommitted drag position, reset clears manualPos
+    store.dispatch(movePcb("pcb-a", { x: 12.34, y: 18.76 }));
+    expect(store.getSnapshot().pcbs[0].manualPos).toEqual({ x: 12.3, y: 18.8 });
+
+    store.dispatch(rotatePcb("pcb-a", { x: 15.04, y: 20.06 }));
+    expect(store.getSnapshot().pcbs[0].width).toBe(40);
+    expect(store.getSnapshot().pcbs[0].depth).toBe(60);
+    expect(store.getSnapshot().pcbs[0].rotationDeg).toBe(90);
+
+    store.dispatch(flipPcb("pcb-a"));
+    expect(store.getSnapshot().pcbs[0].flippedFace).toBe(true);
+
+    store.dispatch(resetPcbPosition("pcb-a"));
+    expect(store.getSnapshot().pcbs[0].manualPos).toBeUndefined();
+
+    store.dispatch(deletePcb("pcb-a"));
+    expect(store.getSnapshot().pcbs.map((p) => p.id)).toEqual(["pcb-b"]);
+  });
+
+  it("upserts and deletes custom features with deep-cloned payloads", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    const hole = {
+      id: "user_hole_1",
+      label: "USB",
+      sizeText: "12×6 mm",
+      faceLabel: "Front",
+      feature: {
+        id: "user_hole_1",
+        kind: "wall-cutout" as const,
+        wall: "front" as const,
+        pos: 20,
+        z: 10,
+        width: 12,
+        height: 6,
+        shape: "rect" as const,
+      },
+    };
+
+    store.dispatch(upsertCustomFeature(hole, "Add custom feature"));
+    hole.label = "MUTATED_OUTSIDE";
+    expect(store.getSnapshot().customHoles[0].label).toBe("USB");
+
+    store.dispatch(upsertCustomFeature({ ...hole, label: "USB-C" }, "Edit custom feature"));
+    expect(store.getSnapshot().customHoles).toHaveLength(1);
+    expect(store.getSnapshot().customHoles[0].label).toBe("USB-C");
+
+    store.dispatch(deleteCustomFeature("user_hole_1"));
+    expect(store.getSnapshot().customHoles).toEqual([]);
+  });
+
+  it("manages automatic port/element overrides and selective lid vs full resets", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    const portFeature = {
+      id: "port_1",
+      kind: "wall-cutout" as const,
+      wall: "front" as const,
+      pos: 25,
+      z: 10,
+      width: 14,
+      height: 8,
+      shape: "slot" as const,
+    };
+
+    store.dispatch(suppressAutoElement("port_1", "Delete automatic port"));
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual(["port_1"]);
+
+    // Overriding a suppressed port restores it and records its override
+    store.dispatch(setAutoPortOverride("port_1", portFeature, "Move automatic port"));
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual([]);
+    expect(store.getSnapshot().autoElementEdits.featureOverrides.port_1).toEqual(portFeature);
+
+    // Suppressing again removes its featureOverride
+    store.dispatch(suppressAutoElement("port_1", "Delete automatic port"));
+    expect(store.getSnapshot().autoElementEdits.featureOverrides.port_1).toBeUndefined();
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual(["port_1"]);
+
+    // Add both box and lid element overrides, then reset lid elements only
+    store.dispatch(suppressAutoElement("lid_screw_0"));
+    store.dispatch(moveAutoElement({ rib_floor_x_0: 14.26, vent_lid_x: 33.34, lid_slide_lock: 21.04 }));
+    expect(store.getSnapshot().autoElementEdits.ribPositionOverrides).toEqual({
+      rib_floor_x_0: 14.3,
+      vent_lid_x: 33.3,
+      lid_slide_lock: 21,
+    });
+
+    store.dispatch(resetLidAutoElements());
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual(["port_1"]);
+    expect(store.getSnapshot().autoElementEdits.ribPositionOverrides).toEqual({ rib_floor_x_0: 14.3 });
+
+    store.dispatch(resetAllAutoElements());
+    expect(store.getSnapshot().autoElementEdits).toEqual({
+      suppressedIds: [],
+      featureOverrides: {},
+      ribPositionOverrides: {},
+    });
   });
 });

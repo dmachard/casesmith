@@ -1,33 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { createDefaultProjectConfig, type SavedCustomItem } from "../src/cad/project/project";
+import { importPcb, patchBoxConfig } from "../src/cad/project/projectStore";
 
-const mocks = vi.hoisted(() => ({
-  state: {
-    model: {
-      width: 60,
-      depth: 40,
-      height: 20,
-      wallThickness: 2,
-      floorThickness: 2,
-      lidThickness: 2.4,
-      lidClosure: "snap",
-      features: [] as unknown[],
-    },
-    doc: { customHoles: [] as unknown[], lidThickness: 2.4 },
-    measureActive: false,
-    placingHole: null as unknown,
-    editingAutoPortBackup: null as unknown,
-    editingBackup: null as unknown,
-    movingRib: null as unknown,
-    movingPcbId: null as unknown,
-    selectedCustomId: null as string | null,
-    selectedBoxElemId: null as string | null,
-    showLid: true,
-    lidExploded: false,
-  },
-}));
-
-vi.mock("../src/ui/state", () => ({ state: mocks.state }));
 vi.mock("../src/ui/dom", () => {
   const element = () => ({
     style: {},
@@ -74,42 +49,149 @@ vi.mock("../src/ui/i18n", () => ({
 }));
 
 import { createPlacementTool } from "../src/ui/viewport/placementTool";
-import { state } from "../src/ui/state";
+import {
+  cancelActiveTool,
+  enterMeasureTool,
+  enterMovingPcbTool,
+  enterMovingRibTool,
+  enterPlacingTool,
+  projectStore,
+  recordMeasurePoint,
+  rotateToolPlacement,
+  state,
+} from "../src/ui/state";
 
-describe("placement tool", () => {
+function makeTool() {
+  return createPlacementTool(
+    {
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      renderer: { domElement: { style: {} }, shadowMap: { needsUpdate: false } },
+    } as never,
+    {
+      rebuild3D: vi.fn(),
+      getLidVisualOffset: () => ({ x: 0, y: 0 }),
+    },
+  );
+}
+
+describe("3D tool state machine & placement tool", () => {
   beforeEach(() => {
-    state.measureActive = false;
-    state.placingHole = null;
-    state.editingAutoPortBackup = null;
-    state.editingBackup = null;
-    state.movingRib = null;
-    state.movingPcbId = null;
+    projectStore.replace(createDefaultProjectConfig());
+    cancelActiveTool({ restoreBackup: false });
+    state.model.features = [];
     state.selectedCustomId = null;
     state.selectedBoxElemId = null;
+    state.selectedPcbId = null;
   });
 
-  it("rotates a rectangular placement by swapping its dimensions and restores the idle state on cancel", () => {
-    const tool = createPlacementTool(
-      {
-        scene: new THREE.Scene(),
-        camera: new THREE.PerspectiveCamera(),
-        renderer: { domElement: { style: {} }, shadowMap: { needsUpdate: false } },
-      } as never,
-      {
-        setMeasureMode: vi.fn(),
-        rebuild3D: vi.fn(),
-        getLidVisualOffset: () => ({ x: 0, y: 0 }),
-      },
-    );
+  it("places a rectangular hole, rotates it, then returns to idle on cancel", () => {
+    const tool = makeTool();
 
     tool.setPlacingHole({ kind: "hole", label: "USB", width: 12, height: 5, shape: "rect" });
     tool.rotateCurrentPlacement();
 
-    expect(state.placingHole).toMatchObject({ kind: "hole", width: 5, height: 12, shape: "rect" });
+    expect(state.tool).toMatchObject({
+      mode: "placing",
+      item: { kind: "hole", width: 5, height: 12, shape: "rect" },
+      editing: null,
+    });
     expect(tool.ghostGroup.children).toHaveLength(2);
 
     tool.setPlacingHole(null);
-    expect(state.placingHole).toBeNull();
+    expect(state.tool).toEqual({ mode: "idle" });
     expect(tool.ghostGroup.visible).toBe(false);
+  });
+
+  it("detaches a custom cutout while moving it, preserves backup across rotation, and restores it on cancel", () => {
+    const customItem: SavedCustomItem = {
+      id: "user_hole_1",
+      label: "USB",
+      sizeText: "12×6 mm",
+      faceLabel: "Front",
+      feature: {
+        id: "user_hole_1",
+        kind: "wall-cutout",
+        wall: "front",
+        pos: 20,
+        z: 10,
+        width: 12,
+        height: 6,
+        shape: "rect",
+      },
+    };
+    state.model.features = [customItem.feature];
+    const tool = makeTool();
+
+    tool.startEditingItem(customItem);
+    expect(state.model.features).toHaveLength(0);
+    expect(state.tool.mode).toBe("placing");
+
+    rotateToolPlacement();
+    expect(state.tool).toMatchObject({
+      mode: "placing",
+      item: { width: 6, height: 12 },
+      editing: { kind: "custom", backup: { id: "user_hole_1" } },
+    });
+
+    cancelActiveTool();
+    expect(state.tool).toEqual({ mode: "idle" });
+    expect(state.model.features.map((f) => f.id)).toEqual(["user_hole_1"]);
+  });
+
+  it("restores a detached automatic port when switching directly to the 3D ruler tool", () => {
+    const autoPort = {
+      id: "auto_usb",
+      kind: "wall-cutout" as const,
+      wall: "front" as const,
+      pos: 30,
+      z: 8,
+      width: 10,
+      height: 5,
+      shape: "slot" as const,
+    };
+    state.model.features = [autoPort];
+
+    enterPlacingTool(
+      { kind: "hole", label: "USB", width: 10, height: 5, shape: "slot" },
+      { kind: "autoPort", backup: autoPort },
+    );
+    expect(state.model.features).toHaveLength(0);
+
+    // Switching straight to ruler must restore the detached auto-port and leave only measuring active
+    enterMeasureTool(true);
+    expect(state.model.features.map((f) => f.id)).toEqual(["auto_usb"]);
+    expect(state.tool).toEqual({ mode: "measuring", ptA: null, ptB: null });
+
+    const ptA = new THREE.Vector3(0, 0, 0);
+    const ptB = new THREE.Vector3(10, 0, 0);
+    recordMeasurePoint(ptA);
+    expect(state.tool).toEqual({ mode: "measuring", ptA, ptB: null });
+    recordMeasurePoint(ptB);
+    expect(state.tool).toEqual({ mode: "measuring", ptA, ptB });
+  });
+
+  it("enforces mutual exclusion across rib move and PCB move, and exits PCB move when switching to vertical mount", () => {
+    const pcb = { id: "pcb_1", name: "Main", width: 50, depth: 30, height: 10, holeInset: 2 };
+    projectStore.dispatch(importPcb(pcb, false));
+    const rib = {
+      id: "rib_floor_x_0",
+      kind: "rib" as const,
+      label: "Rib",
+      faceLabel: "Floor",
+      sizeText: "2×30 mm",
+      box: { cx: 20, cy: 15, z0: 2, w: 2, d: 30, h: 4 },
+    };
+
+    enterMovingRibTool(rib, "y");
+    expect(state.tool.mode).toBe("movingRib");
+
+    enterMovingPcbTool("pcb_1");
+    expect(state.tool).toEqual({ mode: "movingPcb", pcbId: "pcb_1", drag: null });
+    expect(state.selectedPcbId).toBe("pcb_1");
+
+    // Switching enclosure to vertical PCB mounting invalidates 2D PCB dragging automatically
+    projectStore.dispatch(patchBoxConfig("Set vertical PCB mounting", { verticalMount: true }));
+    expect(state.tool).toEqual({ mode: "idle" });
   });
 });

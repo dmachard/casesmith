@@ -22,10 +22,11 @@ import {
   customTextAlignBtns,
   placeCustomTextBtn,
 } from "../dom";
-import { state } from "../state";
+import { state, updatePlacingItem } from "../state";
 import { attachRowHoverActions, CUTOUT_PRESETS } from "../viewport/sceneHelpers";
 import { type EnclosureFeature } from "../../cad/enclosure/enclosure";
 import { type SavedCustomItem } from "../../cad/project/project";
+import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
 import { measureStrokeText, type TextAlign } from "../../cad/enclosure/strokeFont";
 import { actions } from "../actions";
 import {
@@ -96,10 +97,7 @@ export function renderCustomHoles() {
         del: true,
         onClick: () => {
           if (state.selectedCustomId === item.id) state.selectedCustomId = null;
-          actions.dispatchProject({
-            label: "Delete custom feature",
-            reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== item.id) }),
-          });
+          actions.dispatchProject(deleteCustomFeature(item.id));
           actions.recomputeProposals(true);
           renderCustomHoles();
         },
@@ -126,10 +124,7 @@ export function renderCustomHoles() {
       sizeText: nextSizeText,
       feature: structuredClone(nextFeature),
     };
-    actions.dispatchProject({
-      label: "Edit custom feature",
-      reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.map((h) => (h.id === selected.id ? updated : h)) }),
-    });
+    actions.dispatchProject(upsertCustomFeature(updated, "Edit custom feature"));
     actions.recomputeProposals(true);
     renderCustomHoles();
   };
@@ -194,10 +189,7 @@ export function renderCustomHoles() {
   customInspectorEl.appendChild(
     createInspectorDeleteBtn(t("elem.deleteBtn"), () => {
       state.selectedCustomId = null;
-      actions.dispatchProject({
-        label: "Delete custom feature",
-        reduce: (doc) => ({ ...doc, customHoles: doc.customHoles.filter((h) => h.id !== selected.id) }),
-      });
+      actions.dispatchProject(deleteCustomFeature(selected.id));
       actions.recomputeProposals(true);
       renderCustomHoles();
     }),
@@ -213,14 +205,14 @@ function closeAllCustomEditors() {
 }
 
 function syncActiveTextPlacement() {
-  if (state.placingHole?.kind !== "text") return;
+  if (state.tool.mode !== "placing" || state.tool.item.kind !== "text") return;
   const txt = customTextInput.value.trim();
   if (!txt) return;
   const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
   const dims = measureStrokeText(txt, fontSize);
-  const rot = state.placingHole.rotation;
+  const rot = state.tool.item.rotation;
   const swapped = Math.abs(rot) % 180 === 90;
-  actions.setPlacingHole({
+  updatePlacingItem({
     kind: "text",
     text: txt,
     fontSize,
@@ -255,13 +247,18 @@ export function initCustomPanel(): void {
     closeAllCustomEditors();
     customPresetRow.style.display = opening ? "flex" : "none";
     customPresetBtn.classList.toggle("selected", opening);
-    if (!opening && state.placingHole?.kind === "hole") actions.setPlacingHole(null);
+    if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "hole") actions.setPlacingHole(null);
   });
   customHoleBtn.addEventListener("click", () => {
     const opening = customDiamRow.style.display === "none";
     closeAllCustomEditors();
     customDiamRow.style.display = opening ? "flex" : "none";
-    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "round")
+    if (
+      !opening &&
+      state.tool.mode === "placing" &&
+      state.tool.item.kind === "hole" &&
+      state.tool.item.shape === "round"
+    )
       actions.setPlacingHole(null);
   });
   placeCustomDiamBtn.addEventListener("click", () => {
@@ -272,7 +269,12 @@ export function initCustomPanel(): void {
     const opening = customRectRow.style.display === "none";
     closeAllCustomEditors();
     customRectRow.style.display = opening ? "flex" : "none";
-    if (!opening && state.placingHole?.kind === "hole" && state.placingHole.shape === "rect")
+    if (
+      !opening &&
+      state.tool.mode === "placing" &&
+      state.tool.item.kind === "hole" &&
+      state.tool.item.shape === "rect"
+    )
       actions.setPlacingHole(null);
   });
   placeCustomRectBtn.addEventListener("click", () => {
@@ -284,7 +286,7 @@ export function initCustomPanel(): void {
     const opening = customTextRow.style.display === "none";
     closeAllCustomEditors();
     customTextRow.style.display = opening ? "flex" : "none";
-    if (!opening && state.placingHole?.kind === "text") actions.setPlacingHole(null);
+    if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "text") actions.setPlacingHole(null);
   });
   for (const btn of customTextAlignBtns) {
     btn.addEventListener("click", () => {
@@ -300,7 +302,7 @@ export function initCustomPanel(): void {
     if (!txt) return;
     const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
     const dims = measureStrokeText(txt, fontSize);
-    const rot = state.placingHole?.kind === "text" ? state.placingHole.rotation : 0;
+    const rot = state.tool.mode === "placing" && state.tool.item.kind === "text" ? state.tool.item.rotation : 0;
     const swapped = Math.abs(rot) % 180 === 90;
     (document.activeElement as HTMLElement | null)?.blur();
     actions.setPlacingHole({

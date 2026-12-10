@@ -5,11 +5,11 @@
 import type { EnclosureProposal } from "./cad/pcb/pcbLayout";
 import {
   buildProposalFromConfig,
-  createEmptyAutoElementEdits,
   projectDataToConfig,
   serializeProjectConfig,
   type ProjectFileData,
 } from "./cad/project/project";
+import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
@@ -28,12 +28,19 @@ import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel"
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
-import { renderPcbList, setMovingPcb } from "./ui/panels/pcbPanel";
+import { renderPcbList } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
 import { createSceneManager, type SceneManager } from "./ui/viewport/sceneManager";
-import { hasActiveEnclosure, projectStore, snapshotAutoElementEdits, state } from "./ui/state";
+import {
+  cancelActiveTool,
+  hasActiveEnclosure,
+  onToolChange,
+  projectStore,
+  snapshotAutoElementEdits,
+  state,
+} from "./ui/state";
 import { createThreeViewport } from "./ui/viewport/threeViewport";
 import { initViewportInteractions } from "./ui/viewport/viewportInteractions";
 
@@ -65,7 +72,6 @@ const viewport = createThreeViewport(pane3d, () => {
 const { renderer, controls, resize: resize3D } = viewport;
 
 const placement = createPlacementTool(viewport, {
-  setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   rebuild3D: () => sceneManager?.rebuild3D(),
   getLidVisualOffset: () => sceneManager?.getLidVisualOffset() ?? { x: 0, y: 0 },
 });
@@ -73,6 +79,11 @@ measureTool = createMeasureTool(viewport, placement.positionBadge, () => sceneMa
 sceneManager = createSceneManager(viewport, {
   setSaveEnabled: (enabled) => projectIo?.setSaveEnabled(enabled),
   refreshCustomHighlight: placement.refreshCustomHighlight,
+});
+onToolChange(({ prev, next }) => {
+  if (prev.mode === "movingPcb" && prev.drag && next.mode !== "movingPcb") {
+    sceneManager?.resetPcbVisualOffset(prev.pcbId);
+  }
 });
 
 function clearLoadedPcb3dCache(): void {
@@ -137,9 +148,7 @@ function recomputeProposals(autoApply: boolean) {
 }
 
 function refreshAfterHistoryTravel() {
-  setMovingPcb(null);
-  placement.setPlacingHole(null, true);
-  placement.setMovingRib(null);
+  cancelActiveTool({ restoreBackup: true });
   state.selectedBoxElemId = null;
   state.selectedCustomId = null;
   recomputeProposals(true);
@@ -241,14 +250,7 @@ initImportModal({
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
     }
-    actions.dispatchProject({
-      label: appendMode ? "Import PCB" : "Replace imported PCBs",
-      reduce: (doc) => ({
-        ...doc,
-        pcbs: appendMode ? [...doc.pcbs, structuredClone(pcb)] : [structuredClone(pcb)],
-        autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
-      }),
-    });
+    actions.dispatchProject(importPcb(pcb, appendMode));
     state.hasImportedPcb = true;
     state.showPcb = true;
     quickPcbBtn.classList.add("active");
@@ -283,7 +285,7 @@ projectIo = initProjectIo({
     document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((s) => {
       s.classList.toggle("active", Number(s.dataset.box) === state.doc.boxColor);
     });
-    placement.setPlacingHole(null);
+    cancelActiveTool({ restoreBackup: false });
     renderCustomHoles();
 
     projectIo?.setLoadingProgress(t("status.generatingBox"));

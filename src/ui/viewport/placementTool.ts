@@ -36,14 +36,20 @@ import {
 } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
 import { getRibMoveAxis, renderBoxElements } from "../panels/elementsPanel";
-import { setMovingPcb } from "../panels/pcbPanel";
 import { disposeSceneObject } from "./sceneHelpers";
-import { state, type PlacingItem } from "../state";
+import {
+  cancelActiveTool,
+  enterMovingRibTool,
+  enterPlacingTool,
+  onToolChange,
+  rotateToolPlacement,
+  state,
+  type PlacingItem,
+} from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { localizeAutoElement, t } from "../i18n";
 
 export interface PlacementToolDeps {
-  setMeasureMode: (active: boolean) => void;
   rebuild3D: () => void;
   getLidVisualOffset: () => { x: number; y: number };
 }
@@ -403,73 +409,77 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function rotateCurrentPlacement() {
-    if (!state.placingHole) return;
-    if (
-      state.placingHole.kind === "hole" &&
-      (state.placingHole.shape === "rect" || state.placingHole.shape === "slot")
-    ) {
-      setPlacingHole({ ...state.placingHole, width: state.placingHole.height, height: state.placingHole.width });
-    } else if (state.placingHole.kind === "text") {
-      const nextRot = (state.placingHole.rotation + 90) % 360;
-      setPlacingHole({
-        ...state.placingHole,
-        width: state.placingHole.height,
-        height: state.placingHole.width,
-        rotation: nextRot,
-      });
-    }
+    rotateToolPlacement();
   }
 
-  function setPlacingHole(next: PlacingItem | null, restoreBackupOnCancel = true) {
-    if (next && state.measureActive) deps.setMeasureMode(false);
-    if (!next && restoreBackupOnCancel && state.editingAutoPortBackup) {
-      state.model.features.push(state.editingAutoPortBackup);
-      state.editingAutoPortBackup = null;
+  onToolChange(({ prev, next, restoredBackup }) => {
+    if (restoredBackup?.kind === "autoPort") {
       renderBoxElements();
       deps.rebuild3D();
-    }
-    if (!next && restoreBackupOnCancel && state.editingBackup) {
-      // Cancelling an edit -> restore original item in place
-      state.model.features.push(state.editingBackup.feature);
-      state.editingBackup = null;
+    } else if (restoredBackup?.kind === "custom") {
       renderCustomHoles();
       deps.rebuild3D();
     }
-    state.placingHole = next;
-    pane3d.style.cursor = next ? "crosshair" : "";
-    placeHintEl.style.display = next ? "block" : "none";
-    placeBarEl.style.display = next ? "flex" : "none";
-    customHoleBtn.classList.toggle("selected", Boolean(next && next.kind === "hole" && next.shape === "round"));
-    customRectBtn.classList.toggle("selected", Boolean(next && next.kind === "hole" && next.shape === "rect"));
-    customTextBtn.classList.toggle("selected", Boolean(next && next.kind === "text"));
-    if (next) {
-      const canRotate = next.kind === "text" || next.shape === "rect" || next.shape === "slot";
+
+    const placing = next.mode === "placing" ? next.item : null;
+    placeHintEl.style.display = placing ? "block" : "none";
+    customHoleBtn.classList.toggle("selected", Boolean(placing && placing.kind === "hole" && placing.shape === "round"));
+    customRectBtn.classList.toggle("selected", Boolean(placing && placing.kind === "hole" && placing.shape === "rect"));
+    customTextBtn.classList.toggle("selected", Boolean(placing && placing.kind === "text"));
+
+    if (placing) {
+      pane3d.style.cursor = "crosshair";
+      renderer.domElement.style.cursor = "";
+      placeBarEl.style.display = "flex";
+      const canRotate = placing.kind === "text" || placing.shape === "rect" || placing.shape === "slot";
       placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
       placeBarLabelEl.textContent =
-        next.kind === "text"
-          ? `"${next.text.replace(/\s+/g, " ").toUpperCase()}" (${next.fontSize} mm • ${next.rotation}°)`
-          : next.shape === "round"
-            ? `${next.label} Ø${next.width} mm`
-            : `${next.label} ${next.width}×${next.height} mm`;
-      rebuildGhostGroup(ghostGroup, next);
-    } else {
+        placing.kind === "text"
+          ? `"${placing.text.replace(/\s+/g, " ").toUpperCase()}" (${placing.fontSize} mm • ${placing.rotation}°)`
+          : placing.shape === "round"
+            ? `${placing.label} Ø${placing.width} mm`
+            : `${placing.label} ${placing.width}×${placing.height} mm`;
+      rebuildGhostGroup(ghostGroup, placing);
+    } else if (prev.mode === "placing") {
       hidePlacementGuides();
     }
+
+    if (next.mode === "movingRib") {
+      pane3d.style.cursor = "";
+      renderer.domElement.style.cursor = "crosshair";
+      placeBarEl.style.display = "flex";
+      placeRotateBtn.style.display = "none";
+      placeBarLabelEl.textContent = t("status.placeElement", { name: localizeAutoElement(next.el).label });
+      renderBoxElements();
+    } else if (prev.mode === "movingRib") {
+      hidePlacementGuides();
+      renderBoxElements();
+    }
+
+    if (next.mode === "idle") {
+      pane3d.style.cursor = "";
+      renderer.domElement.style.cursor = "";
+      placeBarEl.style.display = "none";
+    }
+
     refreshCustomHighlight();
+  });
+
+  function setPlacingHole(next: PlacingItem | null, restoreBackupOnCancel = true) {
+    if (next) {
+      enterPlacingTool(next, null);
+    } else if (state.tool.mode === "placing") {
+      cancelActiveTool({ restoreBackup: restoreBackupOnCancel });
+    }
   }
 
   function startEditingItem(item: SavedCustomItem) {
-    if (state.editingBackup) setPlacingHole(null, true);
-    state.editingBackup = item;
-    state.model.features = state.model.features.filter((f) => f.id !== item.id);
-    renderCustomHoles();
-    deps.rebuild3D();
-
     const f = item.feature;
     customDiamRow.style.display = "none";
     customRectRow.style.display = "none";
     customTextRow.style.display = "none";
 
+    let placingItem: PlacingItem | null = null;
     if (f.kind === "text") {
       customTextInput.value = f.text;
       customTextSize.value = String(f.fontSize);
@@ -479,7 +489,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const dims = measureStrokeText(f.text, f.fontSize);
       const rot = f.rotation ?? 0;
       const swapped = Math.abs(rot) % 180 === 90;
-      setPlacingHole({
+      placingItem = {
         kind: "text",
         text: f.text,
         fontSize: f.fontSize,
@@ -487,17 +497,22 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         height: Math.max(4, swapped ? dims.width : dims.height),
         rotation: rot,
         align: state.currentTextAlign,
-      });
+      };
     } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
       customRectW.value = String(f.width);
       customRectH.value = String(f.height);
       customRectRow.style.display = "flex";
-      setPlacingHole({ kind: "hole", label: item.label, width: f.width, height: f.height, shape: f.shape });
+      placingItem = { kind: "hole", label: item.label, width: f.width, height: f.height, shape: f.shape };
     } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
       customDiamInput.value = String(f.width);
       customDiamRow.style.display = "flex";
-      setPlacingHole({ kind: "hole", label: item.label, width: f.width, height: f.width, shape: "round" });
+      placingItem = { kind: "hole", label: item.label, width: f.width, height: f.width, shape: "round" };
     }
+
+    if (!placingItem) return;
+    enterPlacingTool(placingItem, { kind: "custom", backup: item });
+    renderCustomHoles();
+    deps.rebuild3D();
   }
 
   function getCustomFeatureBox3D(f: EnclosureFeature): FeatureBox3D | null {
@@ -506,26 +521,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   function setMovingRib(el: BoxAutoElement | null) {
     if (el) {
-      if (state.measureActive) deps.setMeasureMode(false);
-      if (state.placingHole) setPlacingHole(null);
-      if (state.movingPcbId) setMovingPcb(null);
-      const axis = getRibMoveAxis(el.id);
-      state.movingRib = { id: el.id, axis, el, curX: el.box.cx, curY: el.box.cy };
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = el.id;
-      placeBarEl.style.display = "flex";
-      placeRotateBtn.style.display = "none";
-      placeBarLabelEl.textContent = t("status.placeElement", { name: localizeAutoElement(el).label });
-      renderer.domElement.style.cursor = "crosshair";
-    } else {
-      state.movingRib = null;
-      hidePlacementGuides();
-      if (!state.measureActive && !state.placingHole && !state.movingPcbId) {
-        placeBarEl.style.display = "none";
-        renderer.domElement.style.cursor = "";
-      }
+      enterMovingRibTool(el, getRibMoveAxis(el.id));
+    } else if (state.tool.mode === "movingRib") {
+      cancelActiveTool();
     }
-    renderBoxElements();
   }
 
   function refreshCustomHighlight() {
@@ -534,25 +533,26 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       customHighlightGroup.remove(c);
       disposeSceneObject(c);
     }
-    if (state.movingRib) {
-      const { cx, cy, z0, w, d, h } = state.movingRib.el.box;
+    if (state.tool.mode === "movingRib") {
+      const movingRib = state.tool;
+      const { cx, cy, z0, w, d, h } = movingRib.el.box;
       const lidOffset = deps.getLidVisualOffset();
-      const basePx = state.movingRib.axis === "y" ? cx : state.movingRib.curX;
-      const basePy = state.movingRib.axis === "x" ? cy : state.movingRib.curY;
+      const basePx = movingRib.axis === "y" ? cx : movingRib.curX;
+      const basePy = movingRib.axis === "x" ? cy : movingRib.curY;
       addBoxHighlight(
         customHighlightGroup,
         { w, d, h },
         {
-          x: state.movingRib.el.onLid ? basePx + lidOffset.x : basePx,
-          y: state.movingRib.el.onLid ? basePy + lidOffset.y : basePy,
-          z: state.movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
+          x: movingRib.el.onLid ? basePx + lidOffset.x : basePx,
+          y: movingRib.el.onLid ? basePy + lidOffset.y : basePy,
+          z: movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
         },
         { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
       );
       renderer.shadowMap.needsUpdate = true;
       return;
     }
-    if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.placingHole) return;
+    if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
     if (!state.selectedCustomId && state.selectedBoxElemId) {
       // Check if the selected item is an auto element (reinforcement, vent, lid screw)
       const autoEl = [
