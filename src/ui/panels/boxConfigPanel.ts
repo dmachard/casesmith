@@ -17,6 +17,7 @@ import {
   screwCountBtns,
   wallThickBtns,
   lidThickBtns,
+  lidClearanceBtns,
   cornerOptsRow,
   cornerStyleBtns,
   cornerSizeWrap,
@@ -89,6 +90,9 @@ export function renderConfigSelectors() {
   }
   for (const btn of lidThickBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.lidT) === doc.lidThickness);
+  }
+  for (const btn of lidClearanceBtns) {
+    btn.classList.toggle("selected", Number(btn.dataset.lidClear) === doc.lidClearance);
   }
   cornerOptsRow.style.display = doc.boxForm === "round" ? "none" : "flex";
   for (const btn of cornerStyleBtns) {
@@ -176,6 +180,10 @@ export function initBoxConfigPanel(): void {
   });
   onClickAll(lidThickBtns, (btn) => {
     dispatchConfig("Change lid thickness", { lidThickness: Number(btn.dataset.lidT) || 2.4 });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidClearanceBtns, (btn) => {
+    dispatchConfig("Change lid fit clearance", { lidClearance: Number(btn.dataset.lidClear) || 0.2 });
     actions.recomputeProposals(true);
   });
   mountFlatBtn.addEventListener("click", () => {

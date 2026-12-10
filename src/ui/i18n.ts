@@ -116,6 +116,7 @@ const en = {
   "lid.diameter": "Diameter",
   "lid.screwCount": "Screw count",
   "lid.thickness": "Lid thickness",
+  "lid.clearance": "Lid fit clearance",
   "lid.elementsTitle": "Lid Elements",
   "lid.resetTitle": "Restore deleted or moved lid elements",
 
@@ -428,6 +429,7 @@ const fr: Record<I18nKey, string> = {
   "lid.diameter": "Diamètre",
   "lid.screwCount": "Nombre de vis",
   "lid.thickness": "Épaisseur couvercle",
+  "lid.clearance": "Jeu d'ajustement couvercle",
   "lid.elementsTitle": "Éléments du couvercle",
   "lid.resetTitle": "Restaurer les éléments couvercle supprimés ou déplacés",
 

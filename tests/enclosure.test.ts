@@ -124,6 +124,60 @@ describe("3D Enclosure CSG Engine", () => {
     lid.solid.delete();
   });
 
+  it("uses model.lidClearance for the snap-fit lip: a looser fit yields a smaller lid", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const defaultLid = buildLid(base, { thickness: 2 });
+    const explicitLid = buildLid(base, { thickness: 2, clearance: 0.2 });
+    const looseLid = buildLid({ ...base, lidClearance: 0.4 }, { thickness: 2 });
+    try {
+      // Default stays 0.2 mm for backward compatibility
+      expect(defaultLid.volume).toBeCloseTo(explicitLid.volume, 3);
+      // Lip = 1.6 mm ring, 2 mm high; 0.2 mm extra clearance per side shrinks its outer W and D by 0.4 mm
+      // -> loss = 2 × 1.6 × 2 × (0.4 + 0.4) = 5.12 mm³
+      const expectedLoss = 2 * 1.6 * 2 * (0.4 + 0.4);
+      expect(defaultLid.volume - looseLid.volume).toBeGreaterThan(expectedLoss * 0.8);
+      expect(defaultLid.volume - looseLid.volume).toBeLessThan(expectedLoss * 1.2);
+    } finally {
+      defaultLid.solid.delete();
+      explicitLid.solid.delete();
+      looseLid.solid.delete();
+    }
+  });
+
+  it("widens the sliding-lid groove and shrinks the sliding plate with model.lidClearance", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "slide",
+      lidThickness: 2.4,
+      features: [],
+    };
+    // Default fit keeps the historical 0.3 mm vertical groove play
+    expect(getSlideGrooveMetrics(base).grooveH).toBeCloseTo(2.7, 5);
+    expect(getSlideGrooveMetrics({ ...base, lidClearance: 0.4 }).grooveH).toBeCloseTo(2.9, 5);
+
+    const tight = buildLid(base);
+    const loose = buildLid({ ...base, lidClearance: 0.4 });
+    try {
+      expect(loose.volume).toBeLessThan(tight.volume);
+    } finally {
+      tight.solid.delete();
+      loose.solid.delete();
+    }
+  });
+
   it("cuts a 10x4 mm rectangular port in each of the 4 walls (reducing volume by 80 mm³ per wall)", () => {
     const baseVol = 80 * 50 * 25 - 76 * 46 * 23;
     for (const [wall, pos] of [

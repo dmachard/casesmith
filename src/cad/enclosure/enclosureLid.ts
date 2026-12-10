@@ -3,6 +3,7 @@ import { makeLidVentCutters } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getLidClearance,
   getLidScrewPositions,
   getScrewSpec,
   getSlideEntryWall,
@@ -120,7 +121,8 @@ function buildSlideLid(
   const { width, depth, wallThickness } = model;
   const entry = getSlideEntryWall(model);
   const grooveInset = Math.min(1.0, wallThickness * 0.5);
-  const slideClear = 0.25;
+  // Lateral play = fit clearance + 0.05 mm (0.25 mm at the default fit)
+  const slideClear = opts.clearance + 0.05;
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
   const plateW =
@@ -343,7 +345,7 @@ export function buildLid(
   const resolvedOpts: LidOptions = {
     thickness: Math.max(1.2, opts?.thickness ?? model.lidThickness ?? 2.4),
     lipHeight: opts?.lipHeight ?? 2,
-    clearance: opts?.clearance ?? 0.2,
+    clearance: opts?.clearance ?? getLidClearance(model),
   };
   const skipText = Boolean(buildOpts?.skipText);
 

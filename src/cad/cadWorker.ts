@@ -122,7 +122,6 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
           const lidRes = buildLid(msg.model, {
             thickness: msg.model.lidThickness ?? msg.lidThickness,
             lipHeight: 2,
-            clearance: 0.2,
           });
           lidSolid = lidRes.solid;
           totalVol += lidRes.volume;

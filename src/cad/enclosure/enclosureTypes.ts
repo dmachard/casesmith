@@ -113,6 +113,8 @@ export interface EnclosureModel {
   wallThickness: number;
   floorThickness: number;
   lidThickness?: number;
+  /** Lid fit clearance per side in mm (printer tolerance), defaults to `DEFAULT_LID_CLEARANCE` */
+  lidClearance?: number;
   cornerRadius?: number;
   profileShape?: ProfileShape;
   /** 2D profile rotation angle in degrees (e.g. 30° to align a hexagon with left/right ports) */
@@ -199,6 +201,14 @@ export function getSlideEntryWall(model: EnclosureModel): WallSide {
   return "right";
 }
 
+/** Default lid fit clearance per side in mm, tuned for a typical FDM printer. */
+export const DEFAULT_LID_CLEARANCE = 0.2;
+
+/** Returns the lid fit clearance per side (in mm) used by every lid closure. */
+export function getLidClearance(model: EnclosureModel): number {
+  return model.lidClearance ?? DEFAULT_LID_CLEARANCE;
+}
+
 /** Computes sliding-lid thickness, groove height (with clearance), top rail thickness, and groove Z base (in mm). */
 export function getSlideGrooveMetrics(model: EnclosureModel): {
   lidThickness: number;
@@ -207,7 +217,8 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   grooveZ: number;
 } {
   const lidThickness = Math.max(1.2, model.lidThickness ?? 2.4);
-  const grooveH = Math.round((lidThickness + 0.3) * 100) / 100;
+  // Vertical play = fit clearance + 0.1 mm (0.3 mm at the default fit)
+  const grooveH = Math.round((lidThickness + getLidClearance(model) + 0.1) * 100) / 100;
   const topRail = 1.2;
   const grooveZ = model.height - topRail - grooveH;
   return { lidThickness, grooveH, topRail, grooveZ };

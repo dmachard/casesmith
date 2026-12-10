@@ -101,6 +101,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.freeBox).toBe(true);
     expect(a.wallThickness).toBe(2);
     expect(a.lidThickness).toBe(2.4);
+    expect(a.lidClearance).toBe(0.2);
     expect(a.screwSize).toBe("M3");
     expect(a.screwCount).toBe(4);
     expect(a.customWidth).toBe(80);
@@ -124,6 +125,7 @@ describe("Casesmith Project Save / Load", () => {
       slideLockScrew: true,
       wallThickness: 3.2,
       lidThickness: 3,
+      lidClearance: 0.35,
       cornerStyle: "chamfer",
       cornerSize: 5,
       customWidth: 120,
@@ -164,6 +166,14 @@ describe("Casesmith Project Save / Load", () => {
     });
   });
 
+  it("falls back to the default lid fit clearance when the saved value is missing or out of range", () => {
+    const base = JSON.parse(serializeProjectConfig(createDefaultProjectConfig())) as Record<string, unknown>;
+    for (const bad of [undefined, -0.1, 0, 5, "0.3"]) {
+      const restored = projectDataToConfig(parseProject(JSON.stringify({ ...base, lidClearance: bad })));
+      expect(restored.lidClearance).toBe(0.2);
+    }
+  });
+
   it("builds an EnclosureProposal directly from ProjectConfig including ventilation and mountingTabs", () => {
     const cfg: ProjectConfig = {
       ...createDefaultProjectConfig(),
@@ -173,6 +183,7 @@ describe("Casesmith Project Save / Load", () => {
       screwCount: 4,
       wallThickness: 3,
       lidThickness: 2.8,
+      lidClearance: 0.4,
       customWidth: 110,
       customDepth: 75,
       customHeight: 35,
@@ -189,6 +200,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(proposal.model.height).toBe(35);
     expect(proposal.model.wallThickness).toBe(3);
     expect(proposal.model.lidThickness).toBe(2.8);
+    expect(proposal.model.lidClearance).toBe(0.4);
     expect(proposal.model.screwSize).toBe("M4");
     expect(proposal.model.ventilation).toBe("both");
     expect(proposal.model.mountingTabs).toBe(true);

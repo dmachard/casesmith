@@ -1,4 +1,5 @@
 import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
+import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbHole, PcbPort } from "../importers/pcbImport";
 import {
@@ -44,6 +45,8 @@ export interface ProjectConfig {
   slideLockScrew: boolean;
   wallThickness: number;
   lidThickness: number;
+  /** Lid fit clearance per side in mm (printer tolerance) */
+  lidClearance: number;
   cornerStyle: CornerStyle;
   cornerSize?: number;
   customWidth: number;
@@ -83,6 +86,7 @@ type OptionalSerializeKeys =
   | "slideLockScrew"
   | "wallThickness"
   | "lidThickness"
+  | "lidClearance"
   | "cornerStyle"
   | "cornerSize"
   | "customWidth"
@@ -120,6 +124,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideLockScrew: false,
     wallThickness: 2,
     lidThickness: 2.4,
+    lidClearance: DEFAULT_LID_CLEARANCE,
     cornerStyle: "rounded",
     cornerSize: undefined,
     customWidth: 80,
@@ -217,6 +222,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       ...prop.model,
       ventilation: doc.ventilation,
       mountingTabs: doc.mountingTabs,
+      lidClearance: doc.lidClearance,
     },
   };
 }
@@ -635,6 +641,10 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.lidThickness) && obj.lidThickness >= 1.2 && obj.lidThickness <= 6
         ? obj.lidThickness
         : def.lidThickness,
+    lidClearance:
+      isFiniteNum(obj.lidClearance) && obj.lidClearance > 0 && obj.lidClearance <= 1
+        ? obj.lidClearance
+        : def.lidClearance,
     cornerStyle,
     cornerSize: isFiniteNum(obj.cornerSize) && obj.cornerSize >= 0 && obj.cornerSize <= 25 ? obj.cornerSize : undefined,
     customWidth:

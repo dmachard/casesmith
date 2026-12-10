@@ -55,6 +55,7 @@ export const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
 export const slideScrewSizeRow = byId("slide-screw-size-row");
 export const wallThickBtns = queryAll<HTMLButtonElement>("#wall-thick-pills .seg-btn");
 export const lidThickBtns = queryAll<HTMLButtonElement>("#lid-thick-pills .seg-btn");
+export const lidClearanceBtns = queryAll<HTMLButtonElement>("#lid-clearance-pills .seg-btn");
 export const lidThickSection = byId("lid-thick-section");
 export const boxSection = byId("box-section");
 export const boxElementsSection = byId("box-elements-section");
