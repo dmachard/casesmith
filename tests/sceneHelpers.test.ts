@@ -57,7 +57,7 @@ describe("3D PCB model disposal", () => {
 
   it("keeps a shared photo texture until its last scene user is disposed, then evicts it", () => {
     const photoDataUrl = "data:image/jpeg;base64,photo-texture-cache-eviction";
-    const texture = new THREE.Texture();
+    const texture = new THREE.Texture<HTMLImageElement>();
     const loadTexture = vi.spyOn(THREE.TextureLoader.prototype, "load").mockReturnValue(texture);
     const disposeTexture = vi.spyOn(texture, "dispose");
     const spec = {
@@ -83,7 +83,7 @@ describe("3D PCB model disposal", () => {
     disposeSceneObject(secondGroup);
     expect(disposeTexture).toHaveBeenCalledTimes(1);
 
-    const replacementTexture = new THREE.Texture();
+    const replacementTexture = new THREE.Texture<HTMLImageElement>();
     const disposeReplacementTexture = vi.spyOn(replacementTexture, "dispose");
     loadTexture.mockReturnValue(replacementTexture);
     const replacementGroup = makeGroup();
