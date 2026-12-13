@@ -16,6 +16,16 @@ export interface PcbPort {
   shape: "rect" | "slot";
 }
 
+export interface PcbButton {
+  x: number;
+  y: number;
+  label: string;
+  shape: "round" | "rect";
+  capDiameter: number;
+  capHeight?: number;
+  actuatorHeight: number;
+}
+
 export interface PcbImportGeometry {
   width: number;
   depth: number;
@@ -23,6 +33,7 @@ export interface PcbImportGeometry {
   originMaxY: number;
   holes: PcbHole[];
   usbPorts: PcbPort[];
+  buttons?: PcbButton[];
 }
 
 export interface ConnectorPortHint extends Omit<PcbPort, "wall" | "pos"> {
@@ -32,6 +43,33 @@ export interface ConnectorPortHint extends Omit<PcbPort, "wall" | "pos"> {
 const NON_CONNECTOR_USB_RE =
   /(?:USBLC|TPD\d|SRV05|PRTR5V|ESD|CH34\d|CP210\d|FT232|PL2303|SOT-?23|SOIC|SSOP|TSSOP|MSOP|QFN|DFN|LQFP|TQFP)/;
 const PIN_HEADER_RE = /(?:PIN[-_ ]?HEADER|PIN[-_ ]?SOCKET|(?:^|[^A-Z0-9])HEADER(?:[-_ 0-9]|$))/;
+const EXCLUDED_SWITCH_RE = /(?:SLIDE|TOGGLE|ROCKER|ROTARY|DIP[-_ ]?SW|(?:^|[^A-Z0-9])(?:SS|SK|MSK)-?12)/;
+const NON_BUTTON_PKG_RE =
+  /(?:USBLC|TPD\d|SRV05|PRTR5V|ESD|CH34\d|CP210\d|FT232|PL2303|SOT-?\d|SOIC|SSOP|TSSOP|MSOP|QFN|UFQFPN|DFN|LQFP|TQFP|BGA|SC-?70|DIP-?\d+|TESTPOINT|JUMPER|FIDUCIAL|MOUNT(?:ING)?[-_ ]?HOLE|USB|HDMI|DVI|JACK|BARREL)/;
+const PUSH_BUTTON_FP_RE =
+  /(?:TACT|PUSH|SW_PUSH|BUTTON|BTN|B3F|TS-?1187|EVQ|KMR|PTS|(?:^|[^A-Z0-9])C&?K(?:[-_ ]|$)|(?:^|[^A-Z0-9])SW[-_ ]?(?:SMD|TH|THT|PUSH|TACT))/;
+const PUSH_BUTTON_REF_RE = /^(?:SW|KEY|BTN)(?:[-_]?\d+[A-Z]?)?$/;
+
+/** Matches a component footprint/reference against tactile/push-button patterns, excluding slide/toggle/rocker switches and ICs. */
+export function inferPushButton(identifier: string, reference = ""): Omit<PcbButton, "x" | "y"> | null {
+  const upper = identifier.toUpperCase();
+  const refUpper = reference.trim().toUpperCase();
+  if (EXCLUDED_SWITCH_RE.test(upper) || NON_BUTTON_PKG_RE.test(upper) || PIN_HEADER_RE.test(upper)) {
+    return null;
+  }
+  if (!PUSH_BUTTON_FP_RE.test(upper) && !PUSH_BUTTON_REF_RE.test(refUpper)) {
+    return null;
+  }
+  const isTht = /(?:^|[^A-Z0-9])(?:TH|THT|B3F)(?:[-_ 0-9]|$)/.test(upper) && !/(?:SMD|SMT)/.test(upper);
+  const isRect = /(?:RECT|SQUARE)/.test(upper);
+  return {
+    label: reference.trim() || "Push Button",
+    shape: isRect ? "rect" : "round",
+    capDiameter: isRect ? 6 : 5.5,
+    ...(isRect ? { capHeight: 6 } : {}),
+    actuatorHeight: isTht ? 5 : 3.5,
+  };
+}
 
 /** Matches a component footprint/package name against common connector patterns (USB-C, RJ45, Barrel Jack, etc.). */
 export function inferConnectorPort(identifier: string): ConnectorPortHint | null {

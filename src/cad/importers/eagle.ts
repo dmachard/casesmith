@@ -4,8 +4,10 @@ import {
   addArcExtremaFromAngle,
   computePointBounds,
   inferConnectorPort,
+  inferPushButton,
   placePortOnBoardEdge,
   round1,
+  type PcbButton,
   type PcbHole,
   type PcbImportGeometry,
   type Point2D,
@@ -219,17 +221,29 @@ export function parseEagleBrd(raw: string): PcbImportGeometry {
 
   const holes = collectHoles(plain, board, minX, maxX, minY, maxY);
   const usbPorts = [];
+  const buttons: PcbButton[] = [];
   for (const element of records(asRecord(board.elements)?.element)) {
-    const connector = inferConnectorPort(
-      [element.name, element.value, element.package, element.library].map(String).join(" "),
-    );
-    if (!connector) continue;
+    const idText = [element.name, element.value, element.package, element.library].map(String).join(" ");
     const x = numberAttribute(element, "x");
     const y = numberAttribute(element, "y");
     if (x === null || y === null) continue;
-    const port = placePortOnBoardEdge(x - minX, y - minY, width, depth, connector);
-    if (port) usbPorts.push(port);
+    const connector = inferConnectorPort(idText);
+    if (connector) {
+      const port = placePortOnBoardEdge(x - minX, y - minY, width, depth, connector);
+      if (port) usbPorts.push(port);
+    }
+    const buttonHint = inferPushButton(
+      [element.value, element.package, element.library].map(String).join(" "),
+      stringAttribute(element, "name"),
+    );
+    if (buttonHint) {
+      const bx = round1(x - minX);
+      const by = round1(y - minY);
+      if (bx >= 0 && bx <= width && by >= 0 && by <= depth) {
+        buttons.push({ x: bx, y: by, ...buttonHint });
+      }
+    }
   }
 
-  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts };
+  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts, buttons };
 }

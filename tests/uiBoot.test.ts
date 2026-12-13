@@ -179,6 +179,26 @@ describe("UI boot smoke test", () => {
     expect(state.doc.verticalMount).toBe(true);
     expect(state.model.stabilizerFoot).toBe(true);
     expect(state.model.verticalGuides?.length).toBe(1);
+
+    // Export buttons button starts hidden; slide lid and sloped face disable when active PCB push-buttons exist
+    const exportButtonsBtn = getById<HTMLButtonElement>("export-buttons");
+    expect(exportButtonsBtn.style.display).toBe("none");
+    getById<HTMLButtonElement>("mount-flat").click();
+    const { addPcbButton } = await import("../src/cad/project/projectStore");
+    actions.dispatchProject(
+      addPcbButton("history-pcb", {
+        x: 25,
+        y: 15,
+        label: "SW1",
+        shape: "round",
+        capDiameter: 5.5,
+        actuatorHeight: 3.5,
+      }),
+    );
+    actions.recomputeProposals(true);
+    const slideLidBtn = dom.lidPillBtns.find((btn) => btn.dataset.lid === "slide")!;
+    expect(slideLidBtn.disabled).toBe(true);
+    expect(getById<HTMLButtonElement>("sloped-face-btn").disabled).toBe(true);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

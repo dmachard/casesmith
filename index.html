@@ -164,6 +164,7 @@
                   <div id="import-preview-section" class="import-preview" style="display: none">
                     <div id="import-preview-summary" class="import-preview-summary"></div>
                     <div id="import-preview-ports" class="import-preview-ports"></div>
+                    <div id="import-preview-buttons" class="import-preview-ports"></div>
                   </div>
                 </div>
 
@@ -551,6 +552,13 @@
                   </div>
                 </div>
 
+                <div id="clamshell-opts" class="opt-stack" style="display: none; background: var(--panel)">
+                  <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
+                    <span class="switch"></span>
+                  </button>
+                </div>
+
                 <div
                   id="screw-opts"
                   class="opt-stack"
@@ -795,6 +803,15 @@ LORA</textarea>
             data-i18n-title="export.dinTitle"
           >
             35 mm DIN Clip STL
+          </button>
+          <button
+            id="export-buttons"
+            style="display: none; width: 100%"
+            title="Push-button caps laid flat face down on Z = 0 (support-free)"
+            data-i18n="export.buttons"
+            data-i18n-title="export.buttonsTitle"
+          >
+            Push-Buttons STL
           </button>
         </div>
       </aside>

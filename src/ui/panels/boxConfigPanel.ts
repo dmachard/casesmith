@@ -1,5 +1,5 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import { getAllowedLids, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
+import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
   proposalsSection,
@@ -26,6 +26,8 @@ import {
   slideOptsEl,
   slideLockBtn,
   slideScrewSizeRow,
+  clamshellOptsEl,
+  clamshellScrewsBtn,
   ventPillBtns,
   slopedFaceBtn,
   reinforcedBtn,
@@ -65,7 +67,7 @@ export function renderConfigSelectors() {
     btn.classList.toggle("selected", btn.dataset.form === doc.boxForm);
   }
 
-  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped);
+  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
   for (const btn of lidPillBtns) {
     const lid = btn.dataset.lid as LidStyle;
     const ok = allowed.includes(lid);
@@ -78,7 +80,11 @@ export function renderConfigSelectors() {
   layoutRowBtn.classList.toggle("selected", doc.multiLayout === "row");
   layoutStackBtn.classList.toggle("selected", doc.multiLayout === "stack");
 
-  screwOptsEl.style.display = doc.lidStyle === "screws" && allowed.includes("screws") ? "flex" : "none";
+  screwOptsEl.style.display =
+    (doc.lidStyle === "screws" && allowed.includes("screws")) ||
+    (doc.lidStyle === "clamshell" && allowed.includes("clamshell") && doc.clamshellScrews)
+      ? "flex"
+      : "none";
   for (const btn of screwSizeBtns) {
     btn.classList.toggle("selected", btn.dataset.size === doc.screwSize);
   }
@@ -105,6 +111,8 @@ export function renderConfigSelectors() {
   slideOptsEl.style.display = doc.lidStyle === "slide" ? "block" : "none";
   slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
   slideScrewSizeRow.style.display = doc.slideLockScrew ? "flex" : "none";
+  clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
+  clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
 }
 
 /** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
@@ -114,7 +122,10 @@ export function syncBoxInputs() {
     btn.classList.toggle("selected", btn.dataset.vent === doc.ventilation);
   }
   const sloped = isSlopedBox(doc);
+  const hasButtons = hasActiveLidButtons(doc);
   slopedFaceBtn.style.display = doc.boxForm === "box" ? "flex" : "none";
+  slopedFaceBtn.disabled = doc.boxForm === "box" && hasButtons;
+  slopedFaceBtn.style.opacity = slopedFaceBtn.disabled ? "0.35" : "1";
   slopedFaceBtn.classList.toggle("selected", sloped);
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
@@ -174,6 +185,10 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle slide lock screw", { slideLockScrew: !state.doc.slideLockScrew });
     actions.recomputeProposals(true);
   });
+  clamshellScrewsBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle clamshell screws", { clamshellScrews: !state.doc.clamshellScrews });
+    actions.recomputeProposals(true);
+  });
   onClickAll(wallThickBtns, (btn) => {
     dispatchConfig("Change wall thickness", { wallThickness: Number(btn.dataset.wall) || 2 });
     actions.recomputeProposals(true);
@@ -215,6 +230,7 @@ export function initBoxConfigPanel(): void {
     actions.rebuild3D();
   });
   slopedFaceBtn.addEventListener("click", () => {
+    if (slopedFaceBtn.disabled) return;
     dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
     actions.recomputeProposals(true);
   });

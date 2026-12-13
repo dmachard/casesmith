@@ -697,4 +697,82 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(din.model.dinRailClip).toBe(true);
     expect(din.model.depth).toBeGreaterThanOrEqual(44);
   });
+
+  it("transforms PCB buttons on rotate/flip, projects lid-buttons in flat/stack/round/din, and ignores vertical & obstructed lower stacked PCBs", () => {
+    const pcb: PcbSpec = {
+      id: "btn-pcb",
+      name: "Ctrl",
+      width: 60,
+      depth: 40,
+      height: 15,
+      holeInset: 3,
+      buttons: [
+        { x: 12, y: 10, label: "SW1", shape: "round", capDiameter: 5.5, actuatorHeight: 3.5 },
+        { x: 45, y: 25, label: "SW2", shape: "rect", capDiameter: 7, capHeight: 5, actuatorHeight: 5 },
+      ],
+    };
+
+    const r90 = rotatePcbSpec90(pcb);
+    expect(r90.buttons![0]).toMatchObject({ x: 30, y: 12, shape: "round", capDiameter: 5.5 });
+    expect(r90.buttons![1]).toMatchObject({ x: 15, y: 45, shape: "rect", capDiameter: 5, capHeight: 7 });
+
+    const flipped = flipPcbSpecX(pcb);
+    expect(flipped.buttons![0]).toMatchObject({ x: 48, y: 10 });
+    expect(flipped.buttons![1]).toMatchObject({ x: 15, y: 25 });
+
+    // Flat box projects both buttons with world contactZ = floor(2) + standoff(5) + pcbThick(1.6) + actuatorHeight
+    const flat = buildEnclosureConfig([pcb], "box", "col", "snap");
+    const flatBtns = flat.model.features.filter((f) => f.kind === "lid-button");
+    expect(flatBtns).toHaveLength(2);
+    expect(flatBtns[0]).toMatchObject({
+      id: "lid_btn_btn-pcb_1",
+      kind: "lid-button",
+      shape: "round",
+      width: 5.5,
+      height: 5.5,
+      contactZ: 12.1,
+    });
+    expect(flatBtns[1]).toMatchObject({
+      id: "lid_btn_btn-pcb_2",
+      kind: "lid-button",
+      shape: "rect",
+      width: 7,
+      height: 5,
+      contactZ: 13.6,
+    });
+
+    // Vertical mount ignores lid buttons
+    const vert = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, { verticalMount: true });
+    expect(vert.model.features.some((f) => f.kind === "lid-button")).toBe(false);
+
+    // Stack layout ignores lower PCB buttons obstructed by an upper PCB, while keeping top PCB buttons
+    const topPcb: PcbSpec = {
+      id: "top-pcb",
+      name: "Top",
+      width: 60,
+      depth: 40,
+      height: 10,
+      holeInset: 3,
+      buttons: [{ x: 20, y: 20, label: "TOP_SW", shape: "round", capDiameter: 5.5, actuatorHeight: 3.5 }],
+    };
+    const stacked = buildEnclosureConfig([pcb, topPcb], "box", "stack", "snap");
+    const stackBtns = stacked.model.features.filter((f) => f.kind === "lid-button");
+    expect(stackBtns.map((b) => b.id)).toEqual(["lid_btn_top-pcb_1"]);
+
+    // Auto box height accounts for tall actuatorHeight so lidInnerWorldZ clears contactZ
+    const tallActuatorPcb: PcbSpec = {
+      id: "tall-btn",
+      name: "TallBtn",
+      width: 40,
+      depth: 30,
+      height: 6,
+      holeInset: 3,
+      buttons: [{ x: 20, y: 15, label: "SW1", shape: "round", capDiameter: 5.5, actuatorHeight: 12 }],
+    };
+    const tallCfg = buildEnclosureConfig([tallActuatorPcb], "box", "col", "snap");
+    const tallBtn = tallCfg.model.features.find((f) => f.kind === "lid-button");
+    expect(
+      tallBtn && tallBtn.kind === "lid-button" ? tallCfg.model.height - tallBtn.contactZ : 0,
+    ).toBeGreaterThanOrEqual(2.5);
+  });
 });

@@ -66,6 +66,12 @@ export {
 } from "./enclosureTypes";
 export { buildDinClip, manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
 export {
+  buildButtonsExport,
+  buildLidButtonsPreview,
+  getLidButtonMetrics,
+  type LidButtonMetrics,
+} from "./enclosureButtons";
+export {
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
@@ -426,7 +432,8 @@ function addPcbCradles(ctx: EnclosureBuildCtx): void {
 
 function addScrewBosses(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, innerW, innerD, innerH, adds, cuts } = ctx;
-  if (!(model.lidClosure === "screws" && innerW > 12 && innerD > 12 && innerH > 3)) return;
+  const hasScrews = model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews);
+  if (!(hasScrews && innerW > 12 && innerD > 12 && innerH > 3)) return;
   const spec = getScrewSpec(model.screwSize);
   const holeDepth = Math.min(12, innerH);
   for (const [sx, sy] of getLidScrewPositions(model)) {

@@ -1,4 +1,5 @@
 import type { Manifold } from "manifold-3d";
+import { getLidButtonMetrics } from "./enclosureButtons";
 import {
   clamp,
   getClamshellSplitZ,
@@ -556,17 +557,25 @@ function computeLidVentSlotXs(
   const count = Math.min(VENT.lidMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const startX = cx - ((count - 1) * pitch) / 2;
   const margin = VENT.lidCutoutClearanceMm;
-  const lidCutouts = model.features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "lid-cutout" }> =>
-      f.kind === "lid-cutout" && f.width > 0 && f.height > 0,
-  );
+  const lidObstacles = model.features
+    .filter(
+      (f): f is Extract<EnclosureFeature, { kind: "lid-cutout" | "lid-button" }> =>
+        (f.kind === "lid-cutout" || f.kind === "lid-button") && f.width > 0 && f.height > 0,
+    )
+    .map((f) => {
+      if (f.kind === "lid-button") {
+        const m = getLidButtonMetrics(f, model);
+        return { x: f.x, y: f.y, width: m.sleeveOutW, height: m.sleeveOutH };
+      }
+      return { x: f.x, y: f.y, width: f.width, height: f.height };
+    });
   const lidTexts = model.features
     .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === "lid")
     .map(getTextBounds2D);
   const xs: number[] = [];
   for (let i = 0; i < count; i++) {
     const sx = startX + i * pitch;
-    const hitCutout = lidCutouts.some((c) => {
+    const hitCutout = lidObstacles.some((c) => {
       const ly = mirrorY ? model.depth - c.y : c.y;
       return (
         Math.abs(sx - c.x) < c.width / 2 + slotW / 2 + margin && Math.abs(cy - ly) < c.height / 2 + slotLen / 2 + margin
@@ -686,11 +695,12 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
     if (v.onLid) out.push(v);
   }
 
-  // 2. Lid mounting screws (Screwed mode)
-  if (model.lidClosure === "screws") {
+  // 2. Lid mounting screws (Screwed mode or Clamshell with screws)
+  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
     const spec = getScrewSpec(model.screwSize);
     const sizeLabel = model.screwSize ?? "M3";
     const d = spec.counterboreRadius * 2;
+    const z0 = model.lidClosure === "clamshell" ? model.height - lidT : model.height;
     for (const { id, index, x, y } of resolveLidScrews(model)) {
       out.push({
         id,
@@ -698,7 +708,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
         label: `Lid screw #${index + 1}`,
         faceLabel: "Lid",
         sizeText: `${sizeLabel} (${x}×${y})`,
-        box: { cx: x, cy: y, z0: model.height, w: d, d, h: lidT },
+        box: { cx: x, cy: y, z0, w: d, d, h: lidT },
         onLid: true,
       });
     }

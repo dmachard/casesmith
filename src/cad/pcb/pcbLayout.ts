@@ -44,6 +44,7 @@ interface ResolvedConfigOpts {
   lidT: number;
   reinforced: boolean;
   slideLockScrew: boolean;
+  clamshellScrews: boolean;
   cornerStyle: CornerStyle;
   cornerSize?: number;
   customWidth?: number;
@@ -123,9 +124,15 @@ function buildFreeBoxConfig(
     cornerRadius: isRound ? width / 2 : 3,
     profileShape: isRound ? "cylinder" : "rounded",
     lidClosure: effLid,
-    screwSize: effLid === "screws" || (effLid === "slide" && opts.slideLockScrew) ? screwSize : undefined,
-    screwCount: effLid === "screws" ? screwCount : undefined,
+    screwSize:
+      effLid === "screws" ||
+      (effLid === "slide" && opts.slideLockScrew) ||
+      (effLid === "clamshell" && opts.clamshellScrews)
+        ? screwSize
+        : undefined,
+    screwCount: effLid === "screws" || (effLid === "clamshell" && opts.clamshellScrews) ? screwCount : undefined,
     slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
+    clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
     slopeAngleDeg: isSloped ? 20 : undefined,
     dinRailClip: form === "din" ? true : undefined,
     features: [],
@@ -289,6 +296,7 @@ export function buildEnclosureConfig(
     lid?: number;
     reinforced?: boolean;
     slideLockScrew?: boolean;
+    clamshellScrews?: boolean;
     cornerStyle?: CornerStyle;
     cornerSize?: number;
     customWidth?: number;
@@ -307,6 +315,7 @@ export function buildEnclosureConfig(
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
     reinforced: Boolean(thicknessOpts?.reinforced),
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
+    clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",
     cornerSize: thicknessOpts?.cornerSize,
     customWidth: thicknessOpts?.customWidth,
@@ -383,6 +392,16 @@ export function buildEnclosureConfig(
   if (lid === "slide")
     return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
   if (lid === "clamshell") {
+    if (opts.clamshellScrews) {
+      const screwed = buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT);
+      return applyEnclosureModifiers(
+        {
+          placements: screwed.placements,
+          model: { ...screwed.model, lidClosure: "clamshell", clamshellScrews: true },
+        },
+        opts,
+      );
+    }
     return applyEnclosureModifiers(
       {
         placements: base.placements,

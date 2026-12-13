@@ -1,5 +1,5 @@
 import type { EnclosureModel, LidClosure, WallSide } from "../enclosure/enclosure";
-import type { PcbHole, PcbPort } from "../importers/pcbImport";
+import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 
 export interface PcbSpec {
   id: string;
@@ -14,6 +14,7 @@ export interface PcbSpec {
   flippedFace?: boolean;
   holes?: PcbHole[];
   ports?: PcbPort[];
+  buttons?: PcbButton[];
   /** Cropped photo (data URL) mapped onto the top 3D face (breakout photo import) */
   photoDataUrl?: string;
   /** Freeform absolute position (mm) chosen by the user in 3D */
@@ -171,6 +172,13 @@ export function rotatePcbSpec90(pcb: PcbSpec): PcbSpec {
     return { ...u, wall: "front" as WallSide, pos: r1(D - u.pos) };
   });
 
+  const buttons = pcb.buttons?.map((b) => ({
+    ...b,
+    x: r1(D - b.y),
+    y: r1(b.x),
+    ...(b.shape === "rect" && b.capHeight !== undefined ? { capDiameter: b.capHeight, capHeight: b.capDiameter } : {}),
+  }));
+
   const manualPos = pcb.manualPos
     ? {
         x: r1(pcb.manualPos.x + (W - D) / 2),
@@ -185,6 +193,7 @@ export function rotatePcbSpec90(pcb: PcbSpec): PcbSpec {
     rotationDeg: ((pcb.rotationDeg ?? 0) + 90) % 360,
     holes,
     ports,
+    buttons,
     manualPos,
   };
 }
@@ -208,12 +217,18 @@ export function flipPcbSpecX(pcb: PcbSpec): PcbSpec {
     return { ...u, pos: r1(W - u.pos) };
   });
 
+  const buttons = pcb.buttons?.map((b) => ({
+    ...b,
+    x: r1(W - b.x),
+  }));
+
   return {
     ...pcb,
     rotationDeg: (360 - ((pcb.rotationDeg ?? 0) % 360)) % 360,
     flippedFace: !pcb.flippedFace,
     holes,
     ports,
+    buttons,
   };
 }
 

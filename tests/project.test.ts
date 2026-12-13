@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   buildProposalFromConfig,
   createDefaultProjectConfig,
+  getAllowedLids,
+  hasActiveLidButtons,
+  normalizeProjectLid,
   parseProject,
   projectDataToConfig,
   serializeProject,
@@ -403,5 +406,199 @@ describe("Casesmith Project Save / Load", () => {
     expect(() =>
       parseProject(JSON.stringify({ ...base, pcb3dSources: { p1: { name: "Board", objText: 123 } } })),
     ).toThrow(/3D|pcb3dSources/i);
+  });
+
+  it("round-trips PCB push-buttons and lid-button featureOverrides while staying backwards-compatible", () => {
+    const def = createDefaultProjectConfig();
+    const cfg = {
+      ...def,
+      freeBox: false,
+      pcbs: [
+        {
+          id: "p1",
+          name: "Main",
+          width: 50,
+          depth: 35,
+          height: 12,
+          holeInset: 3,
+          buttons: [{ x: 25, y: 18, label: "SW1", shape: "round" as const, capDiameter: 5.5, actuatorHeight: 3.5 }],
+        },
+      ],
+    };
+    const edits: AutoElementEdits = {
+      suppressedIds: [],
+      featureOverrides: {
+        lid_btn_p1_1: {
+          id: "lid_btn_p1_1",
+          kind: "lid-button",
+          x: 28,
+          y: 21,
+          shape: "rect",
+          width: 6.5,
+          height: 6.5,
+          contactZ: 12.1,
+        },
+      },
+      ribPositionOverrides: {},
+    };
+    const raw = serializeProjectConfig(cfg, {}, edits);
+    const parsed = parseProject(raw);
+    expect(parsed.pcbs[0].buttons).toEqual(cfg.pcbs[0].buttons);
+    expect(parsed.autoElementEdits.featureOverrides.lid_btn_p1_1).toEqual(edits.featureOverrides.lid_btn_p1_1);
+
+    // Backwards-compatible legacy .casesmith.json without buttons or lid-button
+    const legacyRaw = serializeProject({
+      freeBox: false,
+      pcbs: [{ id: "old", name: "Legacy", width: 40, depth: 30, height: 10, holeInset: 2 }],
+      boxForm: "box",
+      lidStyle: "slide",
+      multiLayout: "col",
+      ventilation: "none",
+      mountingTabs: false,
+      boxColor: 0x4a6fa5,
+      lidColor: 0x7c9bc9,
+      customHoles: [],
+      pcb3dSources: {},
+    });
+    const legacyCfg = projectDataToConfig(parseProject(legacyRaw));
+    expect(legacyCfg.pcbs[0].buttons).toBeUndefined();
+    expect(legacyCfg.lidStyle).toBe("slide");
+  });
+
+  it("detects active lid buttons and enforces lid/slopedFace compatibility", () => {
+    const btnPcb = {
+      id: "p1",
+      name: "Board",
+      width: 50,
+      depth: 35,
+      height: 12,
+      holeInset: 3,
+      buttons: [{ x: 25, y: 18, label: "SW1", shape: "round" as const, capDiameter: 5.5, actuatorHeight: 3.5 }],
+    };
+    const base = { ...createDefaultProjectConfig(), freeBox: false, pcbs: [btnPcb] };
+
+    expect(hasActiveLidButtons(base)).toBe(true);
+    expect(getAllowedLids("box", false, false, true)).toEqual(["snap", "screws", "clamshell", "open"]);
+    expect(getAllowedLids("box", false, false, true)).not.toContain("slide");
+    expect(getAllowedLids("box", false, false, true)).toContain("open");
+
+    // normalizeProjectLid switches "slide" -> "snap" and disables slopedFace
+    const normalizedSlide = normalizeProjectLid({ ...base, lidStyle: "slide", slopedFace: true });
+    expect(normalizedSlide.lidStyle).toBe("snap");
+    expect(normalizedSlide.slopedFace).toBe(false);
+
+    // "open" remains selectable when active buttons exist
+    const normalizedOpen = normalizeProjectLid({ ...base, lidStyle: "open" });
+    expect(normalizedOpen.lidStyle).toBe("open");
+
+    // Suppressed only button or verticalMount or obstructed lower PCB in stack -> no active lid buttons
+    expect(
+      hasActiveLidButtons({
+        ...base,
+        autoElementEdits: { suppressedIds: ["lid_btn_p1_1"], featureOverrides: {}, ribPositionOverrides: {} },
+      }),
+    ).toBe(false);
+    expect(hasActiveLidButtons({ ...base, verticalMount: true })).toBe(false);
+    expect(
+      hasActiveLidButtons({
+        ...base,
+        multiLayout: "stack",
+        pcbs: [btnPcb, { id: "p2", name: "Top", width: 50, depth: 35, height: 10, holeInset: 3 }],
+      }),
+    ).toBe(false);
+
+    // Heterogeneous stack: large lower PCB with button outside smaller upper PCB -> active!
+    const largeBottom = {
+      id: "bot",
+      name: "Bottom",
+      width: 80,
+      depth: 60,
+      height: 12,
+      holeInset: 3,
+      buttons: [{ x: 70, y: 50, label: "SW1", shape: "round" as const, capDiameter: 5.5, actuatorHeight: 3.5 }],
+    };
+    const smallTop = { id: "top", name: "Top", width: 30, depth: 30, height: 10, holeInset: 3 };
+    const heteroStack = {
+      ...base,
+      multiLayout: "stack" as const,
+      lidStyle: "slide" as const,
+      pcbs: [largeBottom, smallTop],
+    };
+    expect(hasActiveLidButtons(heteroStack)).toBe(true);
+    expect(normalizeProjectLid(heteroStack).lidStyle).toBe("snap");
+
+    // Stack with manualPos moving the upper PCB directly over the button -> obstructed -> inactive
+    const coveredByManualTop = {
+      ...heteroStack,
+      pcbs: [largeBottom, { ...smallTop, manualPos: { x: 60, y: 40 } }],
+    };
+    expect(hasActiveLidButtons(coveredByManualTop)).toBe(false);
+  });
+
+  it("rejects dangerous prototype-pollution keys and out-of-bounds button dimensions in parseProject", () => {
+    const base = {
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      boxForm: "box",
+      lidStyle: "snap",
+      multiLayout: "col",
+      ventilation: "none",
+      mountingTabs: false,
+      boxColor: 0x4a6fa5,
+      lidColor: 0x7c9bc9,
+      customHoles: [],
+    };
+
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      const badOverrides = `{"app":"casesmith","version":1,"pcbs":[],"autoElementEdits":{"suppressedIds":[],"featureOverrides":{"${key}":{"id":"${key}","kind":"lid-button","x":10,"y":10,"shape":"round","width":5,"height":5,"contactZ":12}},"ribPositionOverrides":{}}}`;
+      expect(() => parseProject(badOverrides)).toThrow(/automatic element edits/i);
+
+      const badSources = `{"app":"casesmith","version":1,"pcbs":[],"pcb3dSources":{"${key}":{"name":"X","objText":"v 0 0 0"}}}`;
+      expect(() => parseProject(badSources)).toThrow(/3D/i);
+    }
+
+    expect(() =>
+      parseProject(
+        JSON.stringify({
+          ...base,
+          pcbs: [
+            {
+              id: "p1",
+              name: "Board",
+              width: 50,
+              depth: 40,
+              height: 12,
+              holeInset: 3,
+              buttons: [{ x: 20, y: 20, label: "SW1", shape: "round", capDiameter: 250, actuatorHeight: 3.5 }],
+            },
+          ],
+        }),
+      ),
+    ).toThrow(/PCB/i);
+
+    expect(() =>
+      parseProject(
+        JSON.stringify({
+          ...base,
+          autoElementEdits: {
+            suppressedIds: [],
+            featureOverrides: {
+              lid_btn_p1_1: {
+                id: "lid_btn_p1_1",
+                kind: "lid-button",
+                x: 20,
+                y: 20,
+                shape: "round",
+                width: 300,
+                height: 300,
+                contactZ: 12,
+              },
+            },
+            ribPositionOverrides: {},
+          },
+        }),
+      ),
+    ).toThrow(/automatic element edits/i);
   });
 });

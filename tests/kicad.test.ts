@@ -76,4 +76,29 @@ describe("KiCad .kicad_pcb import", () => {
     expect(() => parseKicadPcb('(not_a_board "example")')).toThrow(/KiCad/i);
     expect(() => parseKicadPcb("(kicad_pcb (version 1))")).toThrow(/KiCad/i);
   });
+
+  it("detects tactile push buttons anywhere inside a KiCad board while ignoring slide switches and ICs", () => {
+    const kicadPcb = `(kicad_pcb (version 20240108)
+      (gr_rect (start 100 100) (end 160 140) (layer "Edge.Cuts"))
+      (footprint "Button_Switch_SMD:SW_SPST_PTS645"
+        (at 130 115)
+        (property "Reference" "SW1")
+        (property "Value" "PTS645SM43SMTR92")
+      )
+      (footprint "Button_Switch_THT:SW_Slide_SPDT"
+        (at 145 120)
+        (property "Reference" "SW2")
+        (property "Value" "Slide")
+      )
+      (footprint "Package_SO:SOIC-8"
+        (at 120 125)
+        (property "Reference" "U1")
+        (property "Value" "SOIC-8")
+      )
+    )`;
+    const parsed = parseKicadPcb(kicadPcb);
+    expect(parsed.buttons).toEqual([
+      expect.objectContaining({ x: 30, y: 25, label: "SW1", actuatorHeight: 3.5, shape: "round" }),
+    ]);
+  });
 });

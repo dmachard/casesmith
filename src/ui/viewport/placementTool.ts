@@ -103,7 +103,7 @@ function wallCenterAndNormal(wall: WallSide, u: number, z: number): { center: TH
 }
 
 function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {
-  if (f.kind === "lid-cutout") {
+  if (f.kind === "lid-cutout" || f.kind === "lid-button") {
     return {
       center: new THREE.Vector3(f.x + lidOffset.x, f.y + lidOffset.y, getLidTopWorldZ()),
       normal: new THREE.Vector3(0, 0, 1),

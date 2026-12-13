@@ -143,7 +143,7 @@ export function localizeError(err: unknown, code?: CadErrorCode): string {
 /** Dynamically localizes the face badge of an `EnclosureFeature` (`Front`/`Avant`, `Lid`/`Couvercle`, etc.). */
 export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): string {
   if (feature.kind === "wall-cutout") return t(`elem.wall.${feature.wall}`);
-  if (feature.kind === "lid-cutout") return t("elem.wall.lid");
+  if (feature.kind === "lid-cutout" || feature.kind === "lid-button") return t("elem.wall.lid");
   if (feature.kind === "text") {
     return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
   }

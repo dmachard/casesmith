@@ -1,8 +1,10 @@
 import { CadError } from "../errors";
 import {
   inferConnectorPort,
+  inferPushButton,
   placePortOnBoardEdge,
   type ConnectorPortHint,
+  type PcbButton,
   type PcbImportGeometry,
   type PcbHole,
   type PcbPort,
@@ -59,6 +61,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   const outlinePts: [number, number][] = [];
   const rawHoles: { x: number; y: number; dMm: number }[] = [];
   const rawPorts: { x: number; y: number; hint: ConnectorPortHint }[] = [];
+  const rawButtons: { x: number; y: number; hint: Omit<PcbButton, "x" | "y"> }[] = [];
 
   for (const entry of shapes) {
     const parts = entry.split("~");
@@ -109,6 +112,9 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
       const pkgMatch = attrStr.match(/package`([^`]+)`/i);
       const hint = inferConnectorPort(pkgMatch ? pkgMatch[1] : attrStr);
       if (!Number.isNaN(x) && !Number.isNaN(y) && hint) rawPorts.push({ x, y, hint });
+      const prefixMatch = attrStr.match(/Prefix`([^`]+)`/i);
+      const buttonHint = inferPushButton(attrStr, prefixMatch?.[1] ?? "");
+      if (!Number.isNaN(x) && !Number.isNaN(y) && buttonHint) rawButtons.push({ x, y, hint: buttonHint });
     }
   }
 
@@ -167,5 +173,14 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     if (port) usbPorts.push(port);
   }
 
-  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts };
+  const buttons: PcbButton[] = [];
+  for (const b of rawButtons) {
+    const bx = round1((b.x - minX) * EASY_TO_MM);
+    const by = round1((maxY - b.y) * EASY_TO_MM);
+    if (bx >= 0 && bx <= width && by >= 0 && by <= depth) {
+      buttons.push({ x: bx, y: by, ...b.hint });
+    }
+  }
+
+  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts, buttons };
 }

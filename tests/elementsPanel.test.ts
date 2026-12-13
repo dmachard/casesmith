@@ -34,7 +34,7 @@ vi.mock("../src/cad/enclosure/enclosure", () => ({
   computeReinforcementElements: () => [],
   computeVentElements: () => [],
   getSlideEntryWall: () => "front",
-  hasLid: () => false,
+  hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
 }));
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
@@ -113,5 +113,40 @@ describe("elements panel model helpers", () => {
 
     expect(state.doc.autoElementEdits.suppressedIds).toEqual(["usb_front"]);
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
+  });
+
+  it("lists lid-button features under Lid Elements and supports size override and suppression", () => {
+    state.model.hollow = true;
+    state.model.lidClosure = "snap";
+    state.model.features = [
+      {
+        id: "lid_btn_p1_1",
+        kind: "lid-button",
+        x: 25,
+        y: 18,
+        shape: "round",
+        width: 5.5,
+        height: 5.5,
+        contactZ: 12.1,
+      },
+    ];
+    state.selectedBoxElemId = "lid_btn_p1_1";
+
+    renderBoxElements();
+    const lidList = document.getElementById("lid-elements-list")!;
+    expect(lidList.children.length).toBeGreaterThanOrEqual(1);
+
+    const lidInspector = document.getElementById("lid-elem-inspector")!;
+    const diamInput = lidInspector.querySelector<HTMLInputElement>('input[type="number"]');
+    expect(diamInput).not.toBeNull();
+    diamInput!.value = "7";
+    diamInput!.dispatchEvent(new Event("change"));
+    expect(state.doc.autoElementEdits.featureOverrides["lid_btn_p1_1"]).toMatchObject({
+      width: 7,
+      height: 7,
+    });
+
+    mocks.hoverActions.find((action) => action.del)?.onClick();
+    expect(state.doc.autoElementEdits.suppressedIds).toContain("lid_btn_p1_1");
   });
 });

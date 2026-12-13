@@ -10,7 +10,16 @@ import {
 } from "../dom";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { isVerticalPcbMount } from "../../cad/project/project";
-import { deletePcb, flipPcb, renamePcb, resetPcbPosition, rotatePcb } from "../../cad/project/projectStore";
+import {
+  addPcbButton,
+  deletePcb,
+  deletePcbButton,
+  flipPcb,
+  renamePcb,
+  resetPcbPosition,
+  rotatePcb,
+  updatePcbButton,
+} from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { t } from "../i18n";
 import { createInspectorDeleteBtn, createListHint, createListRow } from "./inspectorControls";
@@ -195,6 +204,115 @@ export function renderPcbList() {
     });
     pcbInspectorEl.appendChild(resetPosBtn);
   }
+
+  const btnSection = document.createElement("div");
+  btnSection.style.display = "flex";
+  btnSection.style.flexDirection = "column";
+  btnSection.style.gap = "5px";
+  const btnHdr = document.createElement("div");
+  btnHdr.style.display = "flex";
+  btnHdr.style.alignItems = "center";
+  btnHdr.style.justifyContent = "space-between";
+  btnHdr.style.gap = "6px";
+  btnHdr.appendChild(createListHint(t("circuits.buttonsTitle")));
+  const addBtnBtn = document.createElement("button");
+  addBtnBtn.type = "button";
+  addBtnBtn.className = "small";
+  addBtnBtn.textContent = t("circuits.addButton");
+  addBtnBtn.addEventListener("click", () => {
+    const idx = (selected.buttons?.length ?? 0) + 1;
+    actions.dispatchProject(
+      addPcbButton(selected.id, {
+        x: Math.round((selected.width / 2) * 10) / 10,
+        y: Math.round((selected.depth / 2) * 10) / 10,
+        label: `SW${idx}`,
+        shape: "round",
+        capDiameter: 5.5,
+        actuatorHeight: 3.5,
+      }),
+    );
+    actions.recomputeProposals(true);
+  });
+  btnHdr.appendChild(addBtnBtn);
+  btnSection.appendChild(btnHdr);
+
+  const makeNumInput = (
+    val: number,
+    min: number,
+    max: number,
+    step: number,
+    title: string,
+    onSave: (n: number) => void,
+  ) => {
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.min = String(min);
+    inp.max = String(max);
+    inp.step = String(step);
+    inp.value = String(val);
+    inp.title = title;
+    inp.style.width = "48px";
+    inp.addEventListener("change", () => {
+      const parsed = Number(inp.value);
+      const next = Number.isFinite(parsed) ? Math.round(Math.max(min, Math.min(max, parsed)) * 10) / 10 : val;
+      inp.value = String(next);
+      onSave(next);
+    });
+    return inp;
+  };
+
+  for (let i = 0; i < (selected.buttons?.length ?? 0); i++) {
+    const b = selected.buttons![i];
+    const row = document.createElement("div");
+    row.style.display = "flex";
+    row.style.alignItems = "center";
+    row.style.flexWrap = "wrap";
+    row.style.gap = "4px";
+    const shapeBtn = document.createElement("button");
+    shapeBtn.type = "button";
+    shapeBtn.className = "small";
+    shapeBtn.textContent = b.shape === "round" ? t("circuits.btnShapeRound") : t("circuits.btnShapeRect");
+    shapeBtn.addEventListener("click", () => {
+      const nextShape = b.shape === "round" ? "rect" : "round";
+      actions.dispatchProject(
+        updatePcbButton(selected.id, i, {
+          shape: nextShape,
+          capHeight: nextShape === "rect" ? (b.capHeight ?? b.capDiameter) : undefined,
+        }),
+      );
+      actions.recomputeProposals(true);
+    });
+    const xInp = makeNumInput(b.x, 0, selected.width, 0.5, "X (mm)", (v) => {
+      actions.dispatchProject(updatePcbButton(selected.id, i, { x: v }));
+      actions.recomputeProposals(true);
+    });
+    const yInp = makeNumInput(b.y, 0, selected.depth, 0.5, "Y (mm)", (v) => {
+      actions.dispatchProject(updatePcbButton(selected.id, i, { y: v }));
+      actions.recomputeProposals(true);
+    });
+    const dInp = makeNumInput(b.capDiameter, 2, 25, 0.5, "Ø / W (mm)", (v) => {
+      actions.dispatchProject(
+        updatePcbButton(selected.id, i, { capDiameter: v, ...(b.shape === "rect" ? { capHeight: v } : {}) }),
+      );
+      actions.recomputeProposals(true);
+    });
+    const hInp = makeNumInput(b.actuatorHeight, 0.5, 30, 0.5, t("circuits.btnHeightTitle"), (v) => {
+      actions.dispatchProject(updatePcbButton(selected.id, i, { actuatorHeight: v }));
+      actions.recomputeProposals(true);
+    });
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "small";
+    delBtn.dataset.btnDel = String(i);
+    delBtn.textContent = "✕";
+    delBtn.addEventListener("click", () => {
+      actions.dispatchProject(deletePcbButton(selected.id, i));
+      actions.recomputeProposals(true);
+    });
+    row.append(shapeBtn, xInp, yInp, dInp, hInp, delBtn);
+    btnSection.appendChild(row);
+  }
+  pcbInspectorEl.appendChild(btnSection);
 
   pcbInspectorEl.appendChild(
     createInspectorDeleteBtn(t("circuits.delete"), () => {

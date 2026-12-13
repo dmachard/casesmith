@@ -1,4 +1,5 @@
 import type { Manifold } from "manifold-3d";
+import { collectLidButtonParts } from "./enclosureButtons";
 import { LID_VENT_DEFAULTS, makeLidVentCutters } from "./enclosureElements";
 import {
   getClamshellSplitZ,
@@ -216,22 +217,24 @@ function buildClamshellLid(
   let shell = extrude2D(makeProfile2D(width, depth, r), topH, 0, [width / 2, depth / 2]);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
+  const buttonAdds: Manifold[] = [];
+  const buttonCuts: Manifold[] = [];
   try {
     const innerW = width - 2 * wallThickness;
     const innerD = depth - 2 * wallThickness;
-    if (
+    const hasCavity =
       innerW > LID.clamshellMinCavitySpanMm &&
       innerD > LID.clamshellMinCavitySpanMm &&
-      topH > opts.thickness + LID.clamshellMinCavitySpanMm
-    ) {
-      cuts.push(
-        extrude2D(
-          makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness)),
-          topH - opts.thickness + 1,
-          opts.thickness,
-          [width / 2, depth / 2],
-        ),
+      topH > opts.thickness + LID.clamshellMinCavitySpanMm;
+    if (hasCavity) {
+      // Subtract the cavity before adding the mating lip bridge and screw bosses so it does not carve them away
+      const cavity = extrude2D(
+        makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness)),
+        topH - opts.thickness + 1,
+        opts.thickness,
+        [width / 2, depth / 2],
       );
+      shell = diffAll(shell, [cavity]);
     }
     addLidVentIfEnabled(
       model,
@@ -243,18 +246,57 @@ function buildClamshellLid(
       opts.thickness,
       true,
     );
-    addInnerLip(adds, {
-      plateW: width,
-      plateD: depth,
-      wallX: wallThickness,
-      wallY: wallThickness,
-      clearance: opts.clearance,
-      cornerRadius: r,
-      z0: topH,
-      lipHeight: LID.clamshellLipHeightMm,
-      lipWall: LID.clamshellLipWallMm,
-      minSpan: LID.clamshellLipMinSpanMm,
-    });
+    const lipOuterW = width - 2 * (wallThickness + opts.clearance);
+    const lipOuterD = depth - 2 * (wallThickness + opts.clearance);
+    if (
+      lipOuterW > LID.clamshellLipWallMm * 2 + LID.clamshellLipMinSpanMm &&
+      lipOuterD > LID.clamshellLipWallMm * 2 + LID.clamshellLipMinSpanMm
+    ) {
+      if (hasCavity) {
+        // Bridge the inner face of the outer wall to the inner lip inside the upper cavity so the lip is anchored
+        const bridgeH = Math.min(1.5, Math.max(0.4, topH - opts.thickness - 0.1));
+        const bridgeInnerW = lipOuterW - 2 * LID.clamshellLipWallMm;
+        const bridgeInnerD = lipOuterD - 2 * LID.clamshellLipWallMm;
+        const bridgeOuterR = Math.max(0, r - wallThickness);
+        const bridgeInnerR = Math.max(0, r - wallThickness - opts.clearance - LID.clamshellLipWallMm);
+        adds.push(
+          extrudeProfileRing(
+            width / 2,
+            depth / 2,
+            innerW + 0.2,
+            innerD + 0.2,
+            bridgeInnerW,
+            bridgeInnerD,
+            bridgeOuterR,
+            bridgeInnerR,
+            topH - bridgeH,
+            bridgeH + 0.05,
+          ),
+        );
+      }
+      addInnerLip(adds, {
+        plateW: width,
+        plateD: depth,
+        wallX: wallThickness,
+        wallY: wallThickness,
+        clearance: opts.clearance,
+        cornerRadius: r,
+        z0: topH - 0.05,
+        lipHeight: LID.clamshellLipHeightMm + 0.05,
+        lipWall: LID.clamshellLipWallMm,
+        minSpan: LID.clamshellLipMinSpanMm,
+      });
+    }
+    if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
+      const spec = getScrewSpec(model.screwSize);
+      const bossH = topH - opts.thickness + 0.1;
+      for (const [sx, sy] of getLidScrewPositions(model)) {
+        const ly = depth - sy;
+        adds.push(cylAt(sx, ly, opts.thickness - 0.1, spec.bossRadius, bossH));
+        cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
+        cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+      }
+    }
     for (const f of model.features) {
       if (f.kind !== "wall-cutout") continue;
       if (f.z + f.height / 2 <= splitZ - LID.clamshellCutoutOverlapZMm) continue;
@@ -268,9 +310,20 @@ function buildClamshellLid(
     );
     shell = unionAll(shell, adds);
     shell = diffAll(shell, cuts);
+    // Add lid-button guide sleeves after subtracting the clamshell cavity so the cavity cut does not carve them away
+    collectLidButtonParts(
+      model,
+      opts.thickness,
+      opts.thickness + LID.clamshellCutOvertravelMm,
+      true,
+      buttonAdds,
+      buttonCuts,
+    );
+    if (buttonAdds.length > 0) shell = unionAll(shell, buttonAdds);
+    if (buttonCuts.length > 0) shell = diffAll(shell, buttonCuts);
     return { solid: shell, volume: shell.volume() };
   } catch (err) {
-    safeDelete(shell, ...adds, ...cuts);
+    safeDelete(shell, ...adds, ...cuts, ...buttonAdds, ...buttonCuts);
     throw err;
   }
 }
@@ -387,6 +440,7 @@ function buildStandardLid(
         cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
       }
       cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText));
+      collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
     } else {
       addInnerLip(adds, {
         plateW: width,
@@ -409,6 +463,7 @@ function buildStandardLid(
           skipText,
         ),
       );
+      collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
     }
 
     lid = unionAll(lid, adds);

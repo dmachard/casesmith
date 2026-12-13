@@ -1,7 +1,7 @@
 import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../errors";
-import type { PcbHole, PcbPort } from "../importers/pcbImport";
+import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -43,6 +43,7 @@ export interface ProjectConfig {
   screwSize: ScrewSize;
   screwCount: 2 | 4 | 6;
   slideLockScrew: boolean;
+  clamshellScrews: boolean;
   wallThickness: number;
   lidThickness: number;
   /** Lid fit clearance per side in mm (printer tolerance) */
@@ -84,6 +85,7 @@ type OptionalSerializeKeys =
   | "screwSize"
   | "screwCount"
   | "slideLockScrew"
+  | "clamshellScrews"
   | "wallThickness"
   | "lidThickness"
   | "lidClearance"
@@ -122,6 +124,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     screwSize: "M3",
     screwCount: 4,
     slideLockScrew: false,
+    clamshellScrews: false,
     wallThickness: 2,
     lidThickness: 2.4,
     lidClearance: DEFAULT_LID_CLEARANCE,
@@ -169,26 +172,73 @@ export function isVerticalPcbMount(doc: {
   return doc.boxForm === "box" && !doc.slopedFace && Boolean(doc.verticalMount) && doc.pcbs.length > 0;
 }
 
+/** Returns `true` when at least one active (non-obstructed, non-suppressed) PCB push-button projects onto the lid. */
+export function hasActiveLidButtons(doc: {
+  boxForm: string;
+  lidStyle?: LidStyle;
+  verticalMount?: boolean;
+  multiLayout?: MultiLayout;
+  pcbs: readonly (Partial<Immutable<PcbSpec>> & { id: string })[];
+  autoElementEdits?: Partial<Immutable<AutoElementEdits>>;
+}): boolean {
+  if (doc.pcbs.length === 0) return false;
+  if (
+    isVerticalPcbMount({ boxForm: doc.boxForm, verticalMount: doc.verticalMount, slopedFace: false, pcbs: doc.pcbs })
+  ) {
+    return false;
+  }
+  if (doc.pcbs.every((p) => !p.buttons || p.buttons.length === 0)) return false;
+
+  const pcbs: PcbSpec[] = doc.pcbs.map((p) =>
+    clonePcbSpec({
+      name: p.name ?? p.id,
+      width: p.width ?? 50,
+      depth: p.depth ?? 30,
+      height: p.height ?? 10,
+      holeInset: p.holeInset ?? 0,
+      ...p,
+    } as ProjectSnapshot["pcbs"][number]),
+  );
+  const form: BoxForm = doc.boxForm === "round" || doc.boxForm === "din" ? doc.boxForm : "box";
+  const lid: LidStyle = doc.lidStyle === "screws" ? "screws" : "snap";
+  const prop = buildEnclosureConfig(pcbs, form, doc.multiLayout ?? "col", lid, undefined, {
+    verticalMount: false,
+    slopedFace: false,
+  });
+  const suppressed = new Set(doc.autoElementEdits?.suppressedIds ?? []);
+  return prop.model.features.some((f) => f.kind === "lid-button" && !suppressed.has(f.id));
+}
+
 /** Returns the lid closure styles geometrically compatible with a given enclosure form and mount mode. */
-export function getAllowedLids(form: BoxForm, verticalMount = false, slopedFace = false): LidStyle[] {
+export function getAllowedLids(
+  form: BoxForm,
+  verticalMount = false,
+  slopedFace = false,
+  hasLidButtons = false,
+): LidStyle[] {
   if (form === "round") return ["snap", "screws", "open"];
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
+  if (hasLidButtons) return ["snap", "screws", "clamshell", "open"];
   return ["snap", "slide", "screws", "clamshell", "open"];
 }
 
-/** Falls back `doc.lidStyle` to the first allowed style whenever incompatible with `boxForm`, `verticalMount`, or `slopedFace`. */
+/** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, or active lid buttons. */
 export function normalizeProjectLid<
   T extends {
     boxForm: BoxForm;
     lidStyle: LidStyle;
+    multiLayout?: MultiLayout;
     verticalMount?: boolean;
     slopedFace?: boolean;
-    pcbs: readonly unknown[];
+    pcbs: readonly (Partial<Immutable<PcbSpec>> & { id: string })[];
+    autoElementEdits?: Partial<Immutable<AutoElementEdits>>;
   },
 >(doc: T): T {
-  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), isSlopedBox(doc));
-  return allowed.includes(doc.lidStyle) ? doc : { ...doc, lidStyle: allowed[0] };
+  const hasButtons = hasActiveLidButtons(doc);
+  const nextDoc = hasButtons && doc.slopedFace ? { ...doc, slopedFace: false } : doc;
+  const allowed = getAllowedLids(nextDoc.boxForm, isVerticalPcbMount(nextDoc), isSlopedBox(nextDoc), hasButtons);
+  return allowed.includes(nextDoc.lidStyle) ? nextDoc : { ...nextDoc, lidStyle: allowed[0] };
 }
 
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
@@ -205,6 +255,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
       slideLockScrew: doc.slideLockScrew,
+      clamshellScrews: doc.clamshellScrews,
       cornerStyle: doc.cornerStyle,
       cornerSize: doc.cornerSize,
       customWidth: isFreeOnly ? doc.customWidth : undefined,
@@ -273,6 +324,11 @@ export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
 const WALL_SIDES: readonly WallSide[] = ["front", "back", "left", "right"];
 const CUTOUT_SHAPES = ["rect", "round", "slot"] as const;
 const TEXT_ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
+const FORBIDDEN_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafeRecordKey(key: string): boolean {
+  return key.length > 0 && !FORBIDDEN_RECORD_KEYS.has(key);
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -377,6 +433,34 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     }
     spec.manualPos = { x: raw.manualPos.x, y: raw.manualPos.y };
   }
+  if (raw.buttons !== undefined) {
+    if (!Array.isArray(raw.buttons)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-buttons in project file.");
+    spec.buttons = raw.buttons.map((b): PcbButton => {
+      if (
+        !isRecord(b) ||
+        !isFiniteNum(b.x) ||
+        !isFiniteNum(b.y) ||
+        typeof b.label !== "string" ||
+        (b.shape !== "round" && b.shape !== "rect") ||
+        !isPositiveNum(b.capDiameter) ||
+        b.capDiameter > 200 ||
+        (b.capHeight !== undefined && (!isPositiveNum(b.capHeight) || b.capHeight > 200)) ||
+        !isPositiveNum(b.actuatorHeight) ||
+        b.actuatorHeight > 200
+      ) {
+        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-button in project file.");
+      }
+      return {
+        x: b.x,
+        y: b.y,
+        label: b.label,
+        shape: b.shape,
+        capDiameter: b.capDiameter,
+        ...(b.capHeight !== undefined ? { capHeight: b.capHeight } : {}),
+        actuatorHeight: b.actuatorHeight,
+      };
+    });
+  }
   return spec;
 }
 
@@ -455,6 +539,29 @@ function parseEnclosureFeature(
         height: raw.height,
         shape: raw.shape,
       };
+    case "lid-button":
+      if (
+        !isFiniteNum(raw.x) ||
+        !isFiniteNum(raw.y) ||
+        (raw.shape !== "round" && raw.shape !== "rect") ||
+        !isPositiveNum(raw.width) ||
+        raw.width > 200 ||
+        !isPositiveNum(raw.height) ||
+        raw.height > 200 ||
+        !isFiniteNum(raw.contactZ)
+      ) {
+        break;
+      }
+      return {
+        id: raw.id,
+        kind: "lid-button",
+        x: raw.x,
+        y: raw.y,
+        shape: raw.shape,
+        width: raw.width,
+        height: raw.height,
+        contactZ: raw.contactZ,
+      };
     case "text": {
       if (
         (raw.face !== "lid" && !isWallSide(raw.face)) ||
@@ -518,6 +625,9 @@ function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
   }
   const out: Record<string, SavedPcb3dSource> = {};
   for (const [key, val] of Object.entries(raw)) {
+    if (!isSafeRecordKey(key)) {
+      throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
+    }
     if (!isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
       throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
     }
@@ -559,7 +669,7 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
 
   const featureOverrides: Record<string, EnclosureFeature> = {};
   for (const [id, featureRaw] of Object.entries(featureOverridesRaw)) {
-    if (id.length === 0) throw invalid();
+    if (!isSafeRecordKey(id)) throw invalid();
     const feature = parseEnclosureFeature(
       featureRaw,
       "ERR_PROJECT_AUTO_ELEMENT_EDITS",
@@ -571,7 +681,7 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
 
   const ribPositionOverrides: Record<string, number> = {};
   for (const [id, position] of Object.entries(ribPositionOverridesRaw)) {
-    if (id.length === 0 || !isFiniteNum(position)) throw invalid();
+    if (!isSafeRecordKey(id) || !isFiniteNum(position)) throw invalid();
     ribPositionOverrides[id] = position;
   }
 
@@ -633,6 +743,7 @@ export function parseProject(rawText: string): ProjectFileData {
     screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     slideLockScrew: Boolean(obj.slideLockScrew),
+    clamshellScrews: Boolean(obj.clamshellScrews),
     wallThickness:
       isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
         ? obj.wallThickness

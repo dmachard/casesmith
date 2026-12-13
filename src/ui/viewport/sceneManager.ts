@@ -12,6 +12,7 @@ import { hasActiveEnclosure, state } from "../state";
 import {
   boxSection,
   exportBoxBtn,
+  exportButtonsBtn,
   exportDinBtn,
   exportLidBtn,
   exportSection,
@@ -70,8 +71,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, din, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, din, totalVol, elapsedMs);
+    onBuilt: ({ box, lid, din, buttons, totalVol, elapsedMs }) => {
+      applyBuiltScene(box, lid, din, buttons, totalVol, elapsedMs);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -241,6 +242,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
     lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     totalVol: number,
     elapsedMs: number,
   ) {
@@ -265,6 +267,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const lidGroup = meshDataToThreeGroup(lidMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
       lidGroupObj = lidGroup;
       lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+      if (buttonsMeshData) {
+        const buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
+        lidGroup.add(buttonsGroup);
+      }
       root.add(lidGroup);
 
       if (state.model.lidClosure === "screws") {
@@ -310,6 +316,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     exportBoxBtn.disabled = false;
     exportLidBtn.disabled = !lidAvailable;
     exportDinBtn.style.display = dinMeshData ? "block" : "none";
+    exportButtonsBtn.style.display = buttonsMeshData ? "block" : "none";
     viewport.invalidate();
   }
 
@@ -343,6 +350,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       exportBoxBtn.disabled = true;
       exportLidBtn.disabled = true;
       exportDinBtn.style.display = "none";
+      exportButtonsBtn.style.display = "none";
       viewport.invalidate();
       return;
     }
@@ -400,6 +408,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const buf = await cadWorker.exportStl("din");
     if (!buf) return;
     downloadBlob(new Blob([buf], { type: "application/octet-stream" }), t("export.dinFile"));
+  });
+  exportButtonsBtn.addEventListener("click", async () => {
+    if (!hasActiveEnclosure() || !hasLid(state.model)) return;
+    const buf = await cadWorker.exportStl("buttons");
+    if (!buf) return;
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      t("export.buttonsFile", { w: state.model.width, d: state.model.depth }),
+    );
   });
 
   // 3D material color swatches

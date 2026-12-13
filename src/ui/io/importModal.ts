@@ -3,7 +3,7 @@ import { parseEasyEdaJson } from "../../cad/importers/easyeda";
 import { parseEagleBrd } from "../../cad/importers/eagle";
 import { parseKicadPcb } from "../../cad/importers/kicad";
 import type { ObjBoundsInfo } from "../../cad/importers/easyedaObj";
-import type { PcbImportGeometry, PcbPort } from "../../cad/importers/pcbImport";
+import type { PcbButton, PcbImportGeometry, PcbPort } from "../../cad/importers/pcbImport";
 import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import type { SavedPcb3dSource } from "../../cad/project/project";
 import { byId, onClickAll, queryAll } from "../dom";
@@ -57,6 +57,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const importPreviewSection = byId("import-preview-section");
   const importPreviewSummary = byId("import-preview-summary");
   const importPreviewPortsEl = byId("import-preview-ports");
+  const importPreviewButtonsEl = byId("import-preview-buttons");
 
   let importTab: ImportType | null = null;
   let pendingPcbFile: File | null = null;
@@ -70,6 +71,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     isEagleBoard: boolean;
     isKicadBoard: boolean;
     ports: { port: PcbPort; enabled: boolean }[];
+    buttons: { button: PcbButton; enabled: boolean }[];
   } | null = null;
 
   const isRunDisabled = () =>
@@ -87,8 +89,25 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     });
   };
 
+  const makeDimInput = (initial: number, min: number, max: number, onUpdate: (val: number) => void) => {
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.min = String(min);
+    inp.max = String(max);
+    inp.step = "0.5";
+    inp.value = String(initial);
+    inp.addEventListener("change", () => {
+      const parsedVal = Number(inp.value);
+      const next = Number.isFinite(parsedVal) && parsedVal > 0 ? Math.max(min, Math.min(max, parsedVal)) : initial;
+      inp.value = String(next);
+      onUpdate(next);
+    });
+    return inp;
+  };
+
   const renderPcbPreview = () => {
     importPreviewPortsEl.replaceChildren();
+    importPreviewButtonsEl.replaceChildren();
     if (!parsedPreview) {
       importPreviewSection.style.display = "none";
       return;
@@ -101,10 +120,43 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       hint.className = "hint";
       hint.textContent = t("import.previewNoPorts");
       importPreviewPortsEl.appendChild(hint);
-      return;
+    } else {
+      for (const entry of parsedPreview.ports) {
+        const row = document.createElement("div");
+        row.className = "import-port-row";
+
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = entry.enabled;
+        checkbox.addEventListener("change", () => {
+          entry.enabled = checkbox.checked;
+          updatePreviewSummary();
+        });
+
+        const title = document.createElement("span");
+        title.textContent = entry.port.label;
+        const wallTag = document.createElement("span");
+        wallTag.className = "pcb-tag";
+        wallTag.textContent = t(`elem.wall.${entry.port.wall}`);
+        label.append(checkbox, title, wallTag);
+
+        const wInp = makeDimInput(entry.port.width, 1, 120, (v) => {
+          entry.port.width = v;
+        });
+        const sep = document.createElement("span");
+        sep.className = "hint";
+        sep.textContent = "×";
+        const hInp = makeDimInput(entry.port.height, 1, 120, (v) => {
+          entry.port.height = v;
+        });
+
+        row.append(label, wInp, sep, hInp);
+        importPreviewPortsEl.appendChild(row);
+      }
     }
 
-    for (const entry of parsedPreview.ports) {
+    for (const entry of parsedPreview.buttons) {
       const row = document.createElement("div");
       row.className = "import-port-row";
 
@@ -114,44 +166,29 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       checkbox.checked = entry.enabled;
       checkbox.addEventListener("change", () => {
         entry.enabled = checkbox.checked;
-        updatePreviewSummary();
       });
 
       const title = document.createElement("span");
-      title.textContent = entry.port.label;
-      const wallTag = document.createElement("span");
-      wallTag.className = "pcb-tag";
-      wallTag.textContent = t(`elem.wall.${entry.port.wall}`);
-      label.append(checkbox, title, wallTag);
+      title.textContent = entry.button.label;
+      const lidTag = document.createElement("span");
+      lidTag.className = "pcb-tag";
+      lidTag.textContent = t("elem.wall.lid");
+      label.append(checkbox, title, lidTag);
 
-      const makeDimInput = (initial: number, onUpdate: (val: number) => void) => {
-        const inp = document.createElement("input");
-        inp.type = "number";
-        inp.min = "1";
-        inp.max = "120";
-        inp.step = "0.5";
-        inp.value = String(initial);
-        inp.addEventListener("change", () => {
-          const parsedVal = Number(inp.value);
-          const next = Number.isFinite(parsedVal) && parsedVal > 0 ? Math.max(1, Math.min(120, parsedVal)) : initial;
-          inp.value = String(next);
-          onUpdate(next);
-        });
-        return inp;
-      };
-
-      const wInp = makeDimInput(entry.port.width, (v) => {
-        entry.port.width = v;
+      const diamInp = makeDimInput(entry.button.capDiameter, 2, 25, (v) => {
+        entry.button.capDiameter = v;
+        if (entry.button.shape === "rect") entry.button.capHeight = v;
       });
       const sep = document.createElement("span");
       sep.className = "hint";
-      sep.textContent = "×";
-      const hInp = makeDimInput(entry.port.height, (v) => {
-        entry.port.height = v;
+      sep.textContent = "H";
+      const hInp = makeDimInput(entry.button.actuatorHeight, 0.5, 30, (v) => {
+        entry.button.actuatorHeight = v;
       });
+      hInp.title = t("circuits.btnHeightTitle");
 
-      row.append(label, wInp, sep, hInp);
-      importPreviewPortsEl.appendChild(row);
+      row.append(label, diamInp, sep, hInp);
+      importPreviewButtonsEl.appendChild(row);
     }
   };
 
@@ -183,6 +220,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
           isEagleBoard,
           isKicadBoard,
           ports: parsed.usbPorts.map((p) => ({ port: { ...p }, enabled: true })),
+          buttons: (parsed.buttons ?? []).map((b) => ({ button: { ...b }, enabled: true })),
         };
         previewError = null;
       } catch (err) {
@@ -341,6 +379,9 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       const selectedPorts = parsedPreview
         ? parsedPreview.ports.filter((entry) => entry.enabled).map((entry) => entry.port)
         : (parsedPcb?.usbPorts ?? []);
+      const selectedButtons = parsedPreview
+        ? parsedPreview.buttons.filter((entry) => entry.enabled).map((entry) => entry.button)
+        : (parsedPcb?.buttons ?? []);
 
       let pcb3d: ImportedPcb3d | null = null;
       if (pendingObjFile) {
@@ -367,6 +408,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
             holeInset: 0,
             holes: parsedPcb.holes,
             ports: selectedPorts,
+            ...(selectedButtons.length > 0 ? { buttons: selectedButtons } : {}),
           },
           pcb3d,
           statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: selectedPorts.length }),

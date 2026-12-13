@@ -194,4 +194,28 @@ describe("3D tool state machine & placement tool", () => {
     projectStore.dispatch(patchBoxConfig("Set vertical PCB mounting", { verticalMount: true }));
     expect(state.tool).toEqual({ mode: "idle" });
   });
+
+  it("computes lid-aligned 3D highlight boxes for lid-button features", () => {
+    const tool = makeTool();
+    const box = tool.getCustomFeatureBox3D({
+      id: "lid_btn_p1_1",
+      kind: "lid-button",
+      x: 25,
+      y: 18,
+      shape: "round",
+      width: 5.5,
+      height: 5.5,
+      contactZ: 12.1,
+    });
+    expect(box).not.toBeNull();
+    expect(box).toMatchObject({
+      w: 5.5,
+      h: 5.5,
+      isRound: true,
+      onLid: true,
+    });
+    expect(box!.center.x).toBe(25);
+    expect(box!.center.y).toBe(18);
+    expect(box!.center.z).toBeCloseTo(tool.getLidTopWorldZ(), 4);
+  });
 });

@@ -42,4 +42,24 @@ describe("EAGLE .brd import", () => {
       ),
     ).toThrow(/EAGLE/i);
   });
+
+  it("detects push-button elements anywhere on an EAGLE board while excluding slide switches and ICs", () => {
+    const brd = `<eagle><drawing><board>
+      <plain>
+        <wire x1="10" y1="20" x2="70" y2="20" layer="20"/>
+        <wire x1="70" y1="20" x2="70" y2="60" layer="20"/>
+        <wire x1="70" y1="60" x2="10" y2="60" layer="20"/>
+        <wire x1="10" y1="60" x2="10" y2="20" layer="20"/>
+      </plain>
+      <elements>
+        <element name="BTN1" library="switch" package="TACTILE_SWITCH_SMD" value="KMR2" x="40" y="35"/>
+        <element name="SW2" library="switch" package="ROCKER_SWITCH" value="Rocker" x="50" y="35"/>
+        <element name="U1" library="ic" package="QFN-24" value="ATMEGA" x="30" y="45"/>
+      </elements>
+    </board></drawing></eagle>`;
+    const parsed = parseEagleBrd(brd);
+    expect(parsed.buttons).toEqual([
+      expect.objectContaining({ x: 30, y: 15, label: "BTN1", actuatorHeight: 3.5, shape: "round" }),
+    ]);
+  });
 });

@@ -77,4 +77,27 @@ describe("PCB inspector cache lifecycle", () => {
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
     expect(mocks.evictPcb3dCache).toHaveBeenCalledWith("pcb-1");
   });
+
+  it("allows adding, editing, and deleting PCB push-buttons from the selected PCB inspector", () => {
+    renderPcbList();
+    const inspector = document.getElementById("pcb-inspector")!;
+    const addBtn = findButtonByText(inspector, "circuits.addButton");
+    expect(addBtn).toBeDefined();
+    addBtn!.click();
+
+    expect(state.doc.pcbs[0].buttons).toHaveLength(1);
+    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
+
+    renderPcbList();
+    const nums = inspector.querySelectorAll<HTMLInputElement>('input[type="number"]');
+    expect(nums.length).toBeGreaterThanOrEqual(4);
+    nums[3].value = "5.5";
+    nums[3].dispatchEvent(new Event("change"));
+    expect(state.doc.pcbs[0].buttons?.[0].actuatorHeight).toBe(5.5);
+
+    const delBtn = inspector.querySelector<HTMLButtonElement>('[data-btn-del="0"]');
+    expect(delBtn).not.toBeNull();
+    delBtn!.click();
+    expect(state.doc.pcbs[0].buttons).toHaveLength(0);
+  });
 });

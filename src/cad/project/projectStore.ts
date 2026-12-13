@@ -1,4 +1,5 @@
 import type { EnclosureFeature } from "../enclosure/enclosure";
+import type { PcbButton } from "../importers/pcbImport";
 import { flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
 import {
   clonePcbSpec,
@@ -129,7 +130,11 @@ const roundTenth = (value: number): number => Math.round(value * 10) / 10;
 /** Returns `true` when an automatic element or rib-override key belongs to the lid assembly. */
 export function isLidAutoElementId(id: string): boolean {
   return (
-    id === "vent_lid" || id.startsWith("vent_lid_") || id.startsWith("lid_screw_") || id.startsWith("lid_slide_lock")
+    id === "vent_lid" ||
+    id.startsWith("vent_lid_") ||
+    id.startsWith("lid_screw_") ||
+    id.startsWith("lid_slide_lock") ||
+    id.startsWith("lid_btn_")
   );
 }
 
@@ -247,6 +252,53 @@ export function resetPcbPosition(pcbId: string): ProjectCommand {
   };
 }
 
+/** Appends a push-button to a PCB's button list. */
+export function addPcbButton(pcbId: string, button: PcbButton): ProjectCommand {
+  const saved = structuredClone(button);
+  return {
+    label: "Add PCB push button",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) =>
+        pcb.id === pcbId ? { ...pcb, buttons: [...(pcb.buttons ?? []), structuredClone(saved)] } : pcb,
+      ),
+    }),
+  };
+}
+
+/** Updates fields of a specific push-button on a PCB by index. */
+export function updatePcbButton(pcbId: string, index: number, patch: Partial<PcbButton>): ProjectCommand {
+  const savedPatch = structuredClone(patch);
+  return {
+    label: "Edit PCB push button",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => {
+        if (pcb.id !== pcbId || !pcb.buttons || index < 0 || index >= pcb.buttons.length) return pcb;
+        return {
+          ...pcb,
+          buttons: pcb.buttons.map((b, i) => (i === index ? { ...b, ...savedPatch } : b)),
+        };
+      }),
+    }),
+  };
+}
+
+/** Removes a push-button from a PCB by index. */
+export function deletePcbButton(pcbId: string, index: number): ProjectCommand {
+  return {
+    label: "Delete PCB push button",
+    reduce: (doc) => ({
+      ...doc,
+      pcbs: doc.pcbs.map((pcb) => {
+        if (pcb.id !== pcbId || !pcb.buttons || index < 0 || index >= pcb.buttons.length) return pcb;
+        const nextButtons = pcb.buttons.filter((_, i) => i !== index);
+        return { ...pcb, buttons: nextButtons.length > 0 ? nextButtons : [] };
+      }),
+    }),
+  };
+}
+
 /** Adds a new user-placed cutout/text item or replaces an existing one with the same ID. */
 export function upsertCustomFeature(item: SavedCustomItem, label = "Edit custom feature"): ProjectCommand {
   const saved = structuredClone(item);
@@ -330,7 +382,7 @@ export function moveAutoElement(positions: Record<string, number>): ProjectComma
   };
 }
 
-/** Restores all lid-specific automatic elements (screws, vents, slide lock) without touching box overrides. */
+/** Restores all lid-specific automatic elements (screws, vents, slide lock, push buttons) without touching box overrides. */
 export function resetLidAutoElements(): ProjectCommand {
   return {
     label: "Reset lid elements",
@@ -339,6 +391,9 @@ export function resetLidAutoElements(): ProjectCommand {
       autoElementEdits: {
         ...doc.autoElementEdits,
         suppressedIds: doc.autoElementEdits.suppressedIds.filter((id) => !isLidAutoElementId(id)),
+        featureOverrides: Object.fromEntries(
+          Object.entries(doc.autoElementEdits.featureOverrides).filter(([id]) => !isLidAutoElementId(id)),
+        ),
         ribPositionOverrides: Object.fromEntries(
           Object.entries(doc.autoElementEdits.ribPositionOverrides).filter(([id]) => !isLidAutoElementId(id)),
         ),

@@ -43,6 +43,11 @@ export const en = {
   "circuits.resetPos": "↺ Reset position",
   "circuits.dragBar": 'Drag "{name}" • R rotate • Esc finish',
   "circuits.defaultName": "PCB",
+  "circuits.buttonsTitle": "Lid push-buttons",
+  "circuits.addButton": "+ Add button",
+  "circuits.btnShapeRound": "Round",
+  "circuits.btnShapeRect": "Square",
+  "circuits.btnHeightTitle": "Actuator height above PCB (mm)",
 
   // Tab 2: Enclosure
   "box.formTitle": "Enclosure Form",
@@ -100,6 +105,7 @@ export const en = {
   "lid.screwsMeta": "Mounted on threaded posts",
   "lid.clamshell": "2-Part Shell",
   "lid.clamshellMeta": "Top and bottom half-shells",
+  "lid.clamshellScrews": "Screw half-shells",
   "lid.optionsTitle": "Lid Options",
   "lid.slideLock": "End locking screw",
   "lid.diameter": "Diameter",
@@ -135,6 +141,7 @@ export const en = {
   "elem.autoUsb": "USB Port",
   "elem.autoRound": "Auto Hole",
   "elem.autoPort": "Auto Port",
+  "elem.lidButton": "Push Button",
 
   // Tab 4: Cutouts & Text
   "custom.addTitle": "Add on 3D Model",
@@ -178,6 +185,8 @@ export const en = {
   "export.lid": "Lid STL",
   "export.din": "35 mm DIN Clip STL",
   "export.dinTitle": "35 mm DIN clip laid flat on its side (support-free)",
+  "export.buttons": "Push-Buttons STL",
+  "export.buttonsTitle": "Push-button caps laid flat face down on Z = 0 (support-free)",
 
   // Viewport & View Bar
   "view.lid": "Lid",
@@ -255,6 +264,7 @@ export const en = {
   "export.boxFile": "enclosure-{w}x{d}x{h}.stl",
   "export.lidFile": "lid-{w}x{d}.stl",
   "export.dinFile": "din-rail-clip-35mm.stl",
+  "export.buttonsFile": "push-buttons-{w}x{d}.stl",
 
   // Extra Dynamic Labels
   "circuits.namePlaceholder": "PCB name",

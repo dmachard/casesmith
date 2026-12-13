@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  buildButtonsExport: vi.fn(),
   buildDinClip: vi.fn(),
   buildEnclosure: vi.fn(),
   buildLid: vi.fn(),
+  buildLidButtonsPreview: vi.fn(),
   hasLid: vi.fn(),
   manifoldToBinaryStl: vi.fn(),
   manifoldToMeshData: vi.fn(),
@@ -43,6 +45,8 @@ describe("CAD worker solid transactions", () => {
     });
     mocks.hasLid.mockReturnValue(true);
     mocks.buildDinClip.mockReset();
+    mocks.buildButtonsExport.mockReturnValue(null);
+    mocks.buildLidButtonsPreview.mockReturnValue(null);
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
@@ -68,5 +72,70 @@ describe("CAD worker solid transactions", () => {
     await send({ type: "exportStl", reqId: 4, part: "lid" });
     const exports = messages.filter((message) => message.type === "stl");
     expect(exports.map((message) => message.buffer)).toEqual([null, null]);
+  });
+
+  it("caches printable buttons solid, includes its volume in totalVol, and exports buttons STL", async () => {
+    vi.resetModules();
+    const messages: {
+      type: string;
+      part?: string;
+      totalVol?: number;
+      buttons?: unknown;
+      buffer?: ArrayBuffer | null;
+    }[] = [];
+    const workerScope: {
+      onmessage: ((event: MessageEvent) => void) | null;
+      postMessage: (message: {
+        type: string;
+        part?: string;
+        totalVol?: number;
+        buttons?: unknown;
+        buffer?: ArrayBuffer | null;
+      }) => void;
+    } = {
+      onmessage: null,
+      postMessage: (message) => messages.push(message),
+    };
+    Object.assign(globalThis, { self: workerScope });
+
+    const boxSolid = { delete: vi.fn() };
+    const lidSolid = { delete: vi.fn() };
+    const buttonsExportSolid = { delete: vi.fn() };
+    const buttonsPreviewSolid = { delete: vi.fn() };
+    const stlBuf = new ArrayBuffer(16);
+
+    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    mocks.buildLid.mockReset().mockReturnValue({ solid: lidSolid, volume: 25 });
+    mocks.hasLid.mockReturnValue(true);
+    mocks.buildDinClip.mockReset();
+    mocks.buildButtonsExport.mockReturnValue({ solid: buttonsExportSolid, volume: 12.5 });
+    mocks.buildLidButtonsPreview.mockReturnValue({ solid: buttonsPreviewSolid, volume: 12.5 });
+    mocks.manifoldToMeshData.mockImplementation(() => ({
+      vertices: new Float32Array([0]),
+      normals: new Float32Array([0]),
+      triangles: new Uint32Array([0]),
+    }));
+    mocks.manifoldToBinaryStl.mockReset().mockReturnValue(stlBuf);
+
+    await import("../src/cad/cadWorker");
+    const send = async (data: unknown) => {
+      await workerScope.onmessage?.({ data } as MessageEvent);
+    };
+
+    await send({ type: "build", reqId: 10, model: {}, lidThickness: 2.4 });
+    const builtMsg = messages.find((m) => m.type === "built");
+    expect(builtMsg?.totalVol).toBeCloseTo(137.5, 4);
+    expect(builtMsg?.buttons).not.toBeNull();
+    // Preview solid is freed immediately after meshing, export solid stays cached
+    expect(buttonsPreviewSolid.delete).toHaveBeenCalledOnce();
+    expect(buttonsExportSolid.delete).not.toHaveBeenCalled();
+
+    await send({ type: "exportStl", reqId: 11, part: "buttons" });
+    expect(mocks.manifoldToBinaryStl).toHaveBeenCalledWith(buttonsExportSolid);
+    const stlMsg = messages.find((m) => m.type === "stl" && m.part === "buttons");
+    expect(stlMsg?.buffer).toBe(stlBuf);
+
+    await send({ type: "clear" });
+    expect(buttonsExportSolid.delete).toHaveBeenCalledOnce();
   });
 });

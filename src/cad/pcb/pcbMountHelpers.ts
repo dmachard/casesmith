@@ -1,4 +1,5 @@
 import {
+  getLidButtonMetrics,
   getScrewSpec,
   type EnclosureFeature,
   type EnclosureModel,
@@ -276,7 +277,8 @@ export function makeProposal(
   for (const pl of placements) {
     const pos = byId.get(pl.pcbId)?.manualPos;
     if (!pos) continue;
-    const others = placements.filter((o) => o !== pl);
+    const plZ = pl.z ?? floor + standoffH;
+    const others = placements.filter((o) => o !== pl && Math.abs((o.z ?? floor + standoffH) - plZ) < 1);
     const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, wall, "rounded", others, {
       x: pl.x,
       y: pl.y,
@@ -335,6 +337,52 @@ export function makeProposal(
     });
   }
 
+  // Project PCB top-actuated push-buttons onto the lid unless obstructed by an upper stacked PCB
+  for (const pl of placements) {
+    if (pl.vertical) continue;
+    const spec = byId.get(pl.pcbId);
+    if (!spec?.buttons || spec.buttons.length === 0) continue;
+    const plZ = pl.z ?? floor + standoffH;
+    const pcbTopZ = plZ + 1.6;
+    for (let i = 0; i < spec.buttons.length; i++) {
+      const b = spec.buttons[i];
+      const bx = Math.round((pl.x + b.x) * 10) / 10;
+      const by = Math.round((pl.y + b.y) * 10) / 10;
+      const bw = b.capDiameter;
+      const bh = b.shape === "rect" ? (b.capHeight ?? b.capDiameter) : b.capDiameter;
+      const obstructed = placements.some((other) => {
+        if (other === pl || other.vertical) return false;
+        const oz = other.z ?? floor + standoffH;
+        if (oz <= plZ + 0.5) return false;
+        return (
+          bx + bw / 2 > other.x - 1 &&
+          bx - bw / 2 < other.x + other.width + 1 &&
+          by + bh / 2 > other.y - 1 &&
+          by - bh / 2 < other.y + other.depth + 1
+        );
+      });
+      if (obstructed) continue;
+      features.push({
+        id: `lid_btn_${pl.pcbId}_${i + 1}`,
+        kind: "lid-button",
+        x: bx,
+        y: by,
+        shape: b.shape,
+        width: bw,
+        height: bh,
+        contactZ: Math.round((pcbTopZ + b.actuatorHeight) * 10) / 10,
+      });
+    }
+  }
+
+  const maxContactZ = features.reduce(
+    (max, f) => (f.kind === "lid-button" ? Math.max(max, f.contactZ) : max),
+    -Infinity,
+  );
+  if (Number.isFinite(maxContactZ)) {
+    height = Math.max(height, Math.ceil(maxContactZ + 5.5 + opts.extraHeight));
+  }
+
   const shelfLedges = layout === "stack" ? buildUpperShelfLedges(placements, width, depth, wall, floor, standoffH) : [];
   const pcbCradles = buildHolelessCradles(placements, pcbs, floor, standoffH);
   const useScrews = opts.screws ?? (opts.marginX >= 6 || opts.marginY >= 6);
@@ -377,6 +425,18 @@ function isScrewSpotClear(
   }
   const nearWall = model.wallThickness + bossRadius + 3.5;
   for (const f of model.features) {
+    if (f.kind === "lid-button") {
+      const m = getLidButtonMetrics(f, model);
+      const minBtnDist = bossRadius + 1.0;
+      if (f.shape === "round") {
+        if (Math.hypot(sx - f.x, sy - f.y) < m.sleeveOutW / 2 + minBtnDist) return false;
+      } else {
+        if (Math.abs(sx - f.x) < m.sleeveOutW / 2 + minBtnDist && Math.abs(sy - f.y) < m.sleeveOutH / 2 + minBtnDist) {
+          return false;
+        }
+      }
+      continue;
+    }
     if (f.kind !== "wall-cutout") continue;
     const minPortDist = f.width / 2 + bossRadius + 1.5;
     if (f.wall === "left" && sx <= nearWall && Math.abs(sy - f.pos) < minPortDist) return false;

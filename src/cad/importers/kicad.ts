@@ -3,10 +3,12 @@ import {
   addArcExtremaFromAngle,
   computePointBounds,
   inferConnectorPort,
+  inferPushButton,
   isAngleOnArc,
   normalizeAngle,
   placePortOnBoardEdge,
   round1,
+  type PcbButton,
   type PcbHole,
   type PcbImportGeometry,
   type PcbPort,
@@ -218,10 +220,11 @@ function collectFootprintData(
   maxY: number,
   width: number,
   depth: number,
-): { holes: PcbHole[]; usbPorts: PcbPort[] } {
+): { holes: PcbHole[]; usbPorts: PcbPort[]; buttons: PcbButton[] } {
   const holes: PcbHole[] = [];
   const seenHoles = new Set<string>();
   const usbPorts: PcbPort[] = [];
+  const buttons: PcbButton[] = [];
 
   for (const footprint of [...children(board, "footprint"), ...children(board, "module")]) {
     const name = atom(footprint[1]) ?? "";
@@ -240,6 +243,15 @@ function collectFootprintData(
     if (connector) {
       const port = placePortOnBoardEdge(originX - minX, maxY - originY, width, depth, connector);
       if (port) usbPorts.push(port);
+    }
+
+    const buttonHint = inferPushButton(identity, reference);
+    if (buttonHint) {
+      const bx = round1(originX - minX);
+      const by = round1(maxY - originY);
+      if (bx >= 0 && bx <= width && by >= 0 && by <= depth) {
+        buttons.push({ x: bx, y: by, ...buttonHint });
+      }
     }
 
     if (!/mount(?:ing)?[\s_-]*hole|screw[\s_-]*hole/i.test(identity)) continue;
@@ -279,7 +291,7 @@ function collectFootprintData(
     }
   }
 
-  return { holes, usbPorts };
+  return { holes, usbPorts, buttons };
 }
 
 /** Parses a KiCad `.kicad_pcb` S-expression board file into normalized outline bounds, mounting holes, and edge ports. */
@@ -314,6 +326,6 @@ export function parseKicadPcb(raw: string): PcbImportGeometry {
     throw new CadError("ERR_KICAD_DIMS", "KiCad PCB dimensions are too small or invalid.");
   }
 
-  const { holes, usbPorts } = collectFootprintData(parsed, minX, maxX, minY, maxY, width, depth);
-  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts };
+  const { holes, usbPorts, buttons } = collectFootprintData(parsed, minX, maxX, minY, maxY, width, depth);
+  return { width, depth, originMinX: minX, originMaxY: maxY, holes, usbPorts, buttons };
 }

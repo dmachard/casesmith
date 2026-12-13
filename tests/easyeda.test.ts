@@ -187,6 +187,27 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
 
     const parsed = parseEasyEdaJson(easyEdaDoc);
     expect(parsed.usbPorts).toHaveLength(0);
+    expect(parsed.buttons).toHaveLength(2);
+  });
+
+  it("detects interior tactile push buttons anywhere on the board without maxEdgeDist limit", () => {
+    const x0 = 4000;
+    const y0 = 3000;
+    const x1 = x0 + 60 * MM_TO_EASY;
+    const y1 = y0 + 40 * MM_TO_EASY;
+
+    const easyEdaDoc = {
+      shape: [
+        `TRACK~1~10~~${x0} ${y0} ${x1} ${y0} ${x1} ${y1} ${x0} ${y1} ${x0} ${y0}~gge1~0`,
+        `LIB~${x0 + 30 * MM_TO_EASY}~${y1 - 20 * MM_TO_EASY}~package\`B3F-1000_THT\`Prefix\`SW1\`~0~~gge20`,
+        `LIB~${x0 + 45 * MM_TO_EASY}~${y1 - 25 * MM_TO_EASY}~package\`SLIDE-SWITCH-SMD\`Prefix\`SW2\`~0~~gge21`,
+      ],
+    };
+
+    const parsed = parseEasyEdaJson(easyEdaDoc);
+    expect(parsed.buttons).toEqual([
+      expect.objectContaining({ x: 30, y: 20, label: "SW1", actuatorHeight: 5, shape: "round" }),
+    ]);
   });
 
   it("rejects JSON containing no EasyEDA PCB geometry", () => {

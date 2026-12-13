@@ -2,13 +2,16 @@ import { describe, it, expect, beforeAll } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
 import { layoutStrokeText, measureStrokeText } from "../src/cad/enclosure/strokeFont";
 import {
+  buildButtonsExport,
   buildEnclosure,
   buildLid,
+  buildLidButtonsPreview,
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
   featureFromSurfaceHit,
+  getLidButtonMetrics,
   getLidScrewPositions,
   getSlideEntryWall,
   getSlideGrooveMetrics,
@@ -19,6 +22,7 @@ import {
   textFeatureFromSurfaceHit,
   type EnclosureModel,
 } from "../src/cad/enclosure/enclosure";
+import { findSmartScrewPositions } from "../src/cad/pcb/pcbLayout";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -357,15 +361,61 @@ describe("3D Enclosure CSG Engine", () => {
     slideBox.solid.delete();
     slideLid.solid.delete();
 
-    // 2-part clamshell: bottom shell + top shell
+    // 2-part clamshell: bottom shell + top shell (must remain a single connected manifold)
     const clamModel: EnclosureModel = { ...base, lidClosure: "clamshell" };
     expect(hasLid(clamModel)).toBe(true);
     const clamBox = buildEnclosure(clamModel);
     const clamLid = buildLid(clamModel);
     expect(clamBox.volume).toBeGreaterThan(0);
     expect(clamLid.volume).toBeGreaterThan(0);
+    const clamParts = clamLid.solid.decompose();
+    expect(clamParts.length).toBe(1);
+    for (const p of clamParts) p.delete();
     clamBox.solid.delete();
     clamLid.solid.delete();
+
+    // Clamshell with a wall cutout crossing the split plane must still be a single connected manifold
+    const clamCutModel: EnclosureModel = {
+      ...clamModel,
+      features: [
+        {
+          id: "usb_split",
+          kind: "wall-cutout",
+          wall: "front",
+          pos: base.width / 2,
+          z: Math.round(base.height * 0.65),
+          width: 12,
+          height: 8,
+          shape: "slot",
+        },
+      ],
+    };
+    const clamCutLid = buildLid(clamCutModel);
+    const clamCutParts = clamCutLid.solid.decompose();
+    expect(clamCutParts.length).toBe(1);
+    for (const p of clamCutParts) p.delete();
+    clamCutLid.solid.delete();
+
+    // Clamshell with screws enabled: both shells must include screw bosses/holes
+    const clamScrewsModel: EnclosureModel = {
+      ...clamModel,
+      clamshellScrews: true,
+      screwSize: "M3",
+      screwCount: 4,
+    };
+    const clamScrewBox = buildEnclosure(clamScrewsModel);
+    const clamScrewLid = buildLid(clamScrewsModel);
+    const plainClamBox = buildEnclosure(clamModel);
+    const plainClamLid = buildLid(clamModel);
+    expect(clamScrewBox.volume).toBeGreaterThan(plainClamBox.volume);
+    expect(clamScrewLid.volume).not.toBeCloseTo(plainClamLid.volume, 0);
+    const clamScrewParts = clamScrewLid.solid.decompose();
+    expect(clamScrewParts.filter((p) => p.volume() > 0).length).toBe(1);
+    for (const p of clamScrewParts) p.delete();
+    clamScrewBox.solid.delete();
+    clamScrewLid.solid.delete();
+    plainClamBox.solid.delete();
+    plainClamLid.solid.delete();
 
     // Open (no lid): same full enclosure (same volume), just no lid
     const openModel: EnclosureModel = { ...base, lidClosure: "open" };
@@ -1055,5 +1105,157 @@ describe("3D Enclosure CSG Engine", () => {
     hit.delete();
     probe.delete();
     built.solid.delete();
+  });
+
+  it("builds captive lid push-buttons, lid cutout with clearance + guide sleeve, and printable Z=0 grid export", () => {
+    const btn1 = {
+      id: "lid_btn_pcb1_1",
+      kind: "lid-button" as const,
+      x: 40,
+      y: 30,
+      shape: "round" as const,
+      width: 5.5,
+      height: 5.5,
+      contactZ: 12.1,
+    };
+    const btn2 = {
+      id: "lid_btn_pcb1_2",
+      kind: "lid-button" as const,
+      x: 60,
+      y: 30,
+      shape: "rect" as const,
+      width: 6,
+      height: 5,
+      contactZ: 14.0,
+    };
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      lidClearance: 0.25,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      features: [btn1, btn2],
+    };
+
+    const m1 = getLidButtonMetrics(btn1, model);
+    expect(m1.cutW).toBeCloseTo(6.0, 2);
+    expect(m1.collarW).toBeGreaterThan(m1.cutW);
+    expect(m1.sleeveInW).toBeGreaterThan(m1.collarW);
+    expect(m1.sleeveOutW).toBeGreaterThan(m1.sleeveInW);
+    expect(m1.lidInnerWorldZ - m1.sleeveH).toBeGreaterThan(btn1.contactZ);
+    expect(m1.plungerLen).toBeCloseTo(m1.lidInnerWorldZ - m1.collarT - (btn1.contactZ + 0.25), 2);
+
+    // Lid has through-cutout at (40, depth - 30 = 40) AND concentric sleeve under lid inner face (z > 2.4)
+    const lid = buildLid(model);
+    const centerProbe = probeBox(2, 2, 40, 70 - 30, 0, 2.4);
+    const centerHit = lid.solid.intersect(centerProbe);
+    expect(centerHit.volume()).toBe(0);
+    centerHit.delete();
+    centerProbe.delete();
+
+    const sleeveProbe = probeBox(0.8, 0.8, 40 + (m1.sleeveInW + m1.sleeveOutW) / 4, 70 - 30, 2.5, 0.8);
+    const sleeveHit = lid.solid.intersect(sleeveProbe);
+    expect(sleeveHit.volume()).toBeGreaterThan(0.1);
+    sleeveHit.delete();
+    sleeveProbe.delete();
+    lid.solid.delete();
+
+    // Clamshell lid also retains its guide sleeve inside the upper shell cavity
+    const clamshellLid = buildLid({ ...model, lidClosure: "clamshell" });
+    const clamSleeveProbe = probeBox(0.8, 0.8, 40 + (m1.sleeveInW + m1.sleeveOutW) / 4, 70 - 30, 2.5, 0.8);
+    const clamSleeveHit = clamshellLid.solid.intersect(clamSleeveProbe);
+    expect(clamSleeveHit.volume()).toBeGreaterThan(0.1);
+    clamSleeveHit.delete();
+    clamSleeveProbe.delete();
+    clamshellLid.solid.delete();
+
+    // Separate STL export: buttons laid flat head-down on Z = 0, plunger pointing +Z, spacing >= 3 mm
+    const exp = buildButtonsExport(model);
+    expect(exp).not.toBeNull();
+    const bbox = exp!.solid.boundingBox();
+    expect(bbox.min[2]).toBeCloseTo(0, 3);
+    const expectedTotalH1 = m1.headH + m1.collarT + m1.plungerLen;
+    expect(bbox.max[2]).toBeCloseTo(expectedTotalH1, 2);
+    // Two buttons spaced cleanly apart in a compact grid
+    expect(bbox.max[0] - bbox.min[0]).toBeGreaterThanOrEqual(m1.collarW + 6 + 3);
+    exp!.solid.delete();
+
+    // Preview solid builds cleanly in lid-local coordinates
+    const preview = buildLidButtonsPreview(model);
+    expect(preview).not.toBeNull();
+    expect(preview!.volume).toBeCloseTo(exp!.volume, 1);
+    preview!.solid.delete();
+
+    // Open, slide, and sloped enclosures generate no buttons export or preview
+    expect(buildButtonsExport({ ...model, lidClosure: "open" })).toBeNull();
+    expect(buildLidButtonsPreview({ ...model, lidClosure: "open" })).toBeNull();
+    expect(buildButtonsExport({ ...model, lidClosure: "slide" })).toBeNull();
+    expect(buildLidButtonsPreview({ ...model, lidClosure: "slide" })).toBeNull();
+    expect(buildButtonsExport({ ...model, slopeAngleDeg: 20 })).toBeNull();
+    expect(buildLidButtonsPreview({ ...model, slopeAngleDeg: 20 })).toBeNull();
+
+    // Tight vertical space clamps plunger length >= 0.8 mm and never fails Manifold
+    const tightBtn = { ...btn1, contactZ: 27.5 };
+    const tightModel = { ...model, features: [tightBtn] };
+    const tightMetrics = getLidButtonMetrics(tightBtn, tightModel);
+    expect(tightMetrics.plungerLen).toBe(0.8);
+    expect(tightMetrics.sleeveH).toBe(0);
+    const tightExp = buildButtonsExport(tightModel);
+    expect(tightExp).not.toBeNull();
+    expect(tightExp!.volume).toBeGreaterThan(0);
+    tightExp!.solid.delete();
+  });
+
+  it("lid ventilation slots and smart screw spots avoid the full lid-button cutout and sleeve zone", () => {
+    const btn = {
+      id: "lid_btn_pcb1_1",
+      kind: "lid-button" as const,
+      x: 50,
+      y: 35,
+      shape: "round" as const,
+      width: 5.5,
+      height: 5.5,
+      contactZ: 12.1,
+    };
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      ventilation: "lid",
+      features: [btn],
+    };
+    const m = getLidButtonMetrics(btn, model);
+    const plainVents = computeVentElements({ ...model, features: [] });
+    const btnVents = computeVentElements(model);
+    const plainSlots = parseInt(plainVents[0].sizeText, 10);
+    const btnSlots = parseInt(btnVents[0].sizeText, 10);
+    expect(btnSlots).toBeLessThan(plainSlots);
+
+    // Lid vent cutters must not intersect the button sleeve zone in 3D
+    const lid = buildLid(model);
+    const sleeveProbe = probeBox(0.6, 0.6, 50 + m.sleeveOutW / 2 - 0.5, 70 - 35, 2.5, 0.8);
+    const sleeveHit = lid.solid.intersect(sleeveProbe);
+    expect(sleeveHit.volume()).toBeGreaterThan(0.1);
+    sleeveHit.delete();
+    sleeveProbe.delete();
+    lid.solid.delete();
+
+    // Corner button forces findSmartScrewPositions to avoid the full sleeve radius + bossRadius
+    const cornerBtn = { ...btn, x: 5, y: 5 };
+    const screwModel: EnclosureModel = { ...model, lidClosure: "screws", screwSize: "M3", features: [cornerBtn] };
+    const spots = findSmartScrewPositions(screwModel, [], 4);
+    expect(spots.length).toBe(4);
+    for (const [sx, sy] of spots) {
+      expect(Math.hypot(sx - cornerBtn.x, sy - cornerBtn.y)).toBeGreaterThanOrEqual(m.sleeveOutW / 2 + 3.0);
+    }
   });
 });

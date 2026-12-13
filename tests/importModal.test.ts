@@ -289,4 +289,59 @@ describe("Inline PCB import panel", () => {
     expect(previewSection.style.display).toBe("none");
     expect(portsList.children).toHaveLength(0);
   });
+
+  it("shows an inline push-button preview with enable toggle, cap diameter, and editable actuatorHeight", async () => {
+    const { getById } = mountIndexHtml();
+    mocks.parseEasyEdaJson.mockReturnValue({
+      width: 60,
+      depth: 40,
+      holes: [],
+      usbPorts: [],
+      buttons: [
+        { x: 20, y: 15, label: "SW1", shape: "round", capDiameter: 5.5, actuatorHeight: 3.5 },
+        { x: 40, y: 25, label: "SW2", shape: "round", capDiameter: 5.5, actuatorHeight: 5 },
+      ],
+      originMinX: 0,
+      originMaxY: 0,
+    });
+    const onImportComplete = vi.fn();
+    const { initImportModal } = await import("../src/ui/io/importModal");
+    initImportModal({
+      hasExistingPcbs: () => false,
+      nextPcbId: (prefix) => `${prefix}_1`,
+      onImportComplete,
+    });
+
+    getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
+    setInputFiles(getById<HTMLInputElement>("pcb-input"), [
+      new File(["{}"], "board.json", { type: "application/json" }),
+    ]);
+
+    const btnList = getById("import-preview-buttons");
+    await vi.waitFor(() => {
+      expect(btnList.children).toHaveLength(2);
+    });
+
+    const rows = Array.from(btnList.children);
+    const nums = rows[0].querySelectorAll<HTMLInputElement>('input[type="number"]');
+    expect(nums.length).toBe(2);
+    nums[0].value = "6.5";
+    nums[0].dispatchEvent(new Event("change"));
+    nums[1].value = "4.5";
+    nums[1].dispatchEvent(new Event("change"));
+
+    const secondCheckbox = rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    secondCheckbox.checked = false;
+    secondCheckbox.dispatchEvent(new Event("change"));
+
+    getById<HTMLButtonElement>("run-import").click();
+
+    await vi.waitFor(() => {
+      expect(onImportComplete).toHaveBeenCalledOnce();
+    });
+    expect(onImportComplete.mock.calls[0][0].pcb.buttons).toEqual([
+      expect.objectContaining({ label: "SW1", capDiameter: 6.5, actuatorHeight: 4.5 }),
+    ]);
+    expect(btnList.children).toHaveLength(0);
+  });
 });

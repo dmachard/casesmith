@@ -8,10 +8,13 @@ import {
 } from "../src/cad/project/project";
 import {
   ProjectStore,
+  addPcbButton,
   deleteCustomFeature,
   deletePcb,
+  deletePcbButton,
   flipPcb,
   importPcb,
+  isLidAutoElementId,
   moveAutoElement,
   movePcb,
   patchBoxConfig,
@@ -24,6 +27,7 @@ import {
   setCornerStyle,
   setGasketGroove,
   suppressAutoElement,
+  updatePcbButton,
   upsertCustomFeature,
 } from "../src/cad/project/projectStore";
 
@@ -298,5 +302,51 @@ describe("Project commands", () => {
       featureOverrides: {},
       ribPositionOverrides: {},
     });
+  });
+
+  it("manages PCB push-buttons via named commands and resets lid_btn_ edits with lid reset", () => {
+    expect(isLidAutoElementId("lid_btn_pcb1_1")).toBe(true);
+
+    const store = new ProjectStore({ ...createDefaultProjectConfig(), lidStyle: "slide" });
+    const pcb = { id: "pcb-1", name: "Main", width: 50, depth: 30, height: 12, holeInset: 3 };
+    store.dispatch(importPcb(pcb, false));
+    expect(store.getSnapshot().lidStyle).toBe("slide");
+
+    // Adding a push-button normalizes incompatible slide lid -> snap
+    store.dispatch(
+      addPcbButton("pcb-1", {
+        x: 25,
+        y: 15,
+        label: "SW1",
+        shape: "round",
+        capDiameter: 5.5,
+        actuatorHeight: 3.5,
+      }),
+    );
+    expect(store.getSnapshot().pcbs[0].buttons).toHaveLength(1);
+    expect(store.getSnapshot().lidStyle).toBe("snap");
+
+    store.dispatch(updatePcbButton("pcb-1", 0, { capDiameter: 6.5, actuatorHeight: 5 }));
+    expect(store.getSnapshot().pcbs[0].buttons?.[0]).toMatchObject({ capDiameter: 6.5, actuatorHeight: 5 });
+
+    store.dispatch(
+      setAutoPortOverride("lid_btn_pcb-1_1", {
+        id: "lid_btn_pcb-1_1",
+        kind: "lid-button",
+        x: 28,
+        y: 18,
+        shape: "round",
+        width: 7,
+        height: 7,
+        contactZ: 13.6,
+      }),
+    );
+    store.dispatch(suppressAutoElement("lid_btn_pcb-1_1"));
+    store.dispatch(resetLidAutoElements());
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toEqual([]);
+    expect(store.getSnapshot().autoElementEdits.featureOverrides["lid_btn_pcb-1_1"]).toBeUndefined();
+
+    store.dispatch(deletePcbButton("pcb-1", 0));
+    expect(store.getSnapshot().pcbs[0].buttons).toEqual([]);
   });
 });

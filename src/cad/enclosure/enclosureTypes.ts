@@ -38,6 +38,16 @@ export type EnclosureFeature =
     }
   | {
       id: string;
+      kind: "lid-button";
+      x: number;
+      y: number;
+      shape: "round" | "rect";
+      width: number;
+      height: number;
+      contactZ: number;
+    }
+  | {
+      id: string;
       kind: "text";
       face: "lid" | WallSide;
       text: string;
@@ -126,6 +136,8 @@ export interface EnclosureModel {
   screwPositions?: [number, number][];
   /** Locking screw at the end of the slide rail to secure the sliding lid */
   slideLockScrew?: boolean;
+  /** Corner screws fastening the top and bottom clamshell half-shells together */
+  clamshellScrews?: boolean;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];

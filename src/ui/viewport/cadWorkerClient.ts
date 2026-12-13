@@ -6,6 +6,7 @@ export interface CadBuildResult {
   box: MeshTransfer;
   lid: MeshTransfer | null;
   din: MeshTransfer | null;
+  buttons: MeshTransfer | null;
   totalVol: number;
   elapsedMs: number;
 }
@@ -58,6 +59,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
               box: msg.box,
               lid: msg.lid,
               din: msg.din,
+              buttons: msg.buttons ?? null,
               totalVol: msg.totalVol,
               elapsedMs: msg.elapsedMs,
             });
@@ -127,7 +129,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
     worker?.postMessage({ type: "clear" } satisfies CadWorkerRequest);
   }
 
-  function exportStl(part: "box" | "lid" | "din"): Promise<ArrayBuffer | null> {
+  function exportStl(part: "box" | "lid" | "din" | "buttons"): Promise<ArrayBuffer | null> {
     const w = getWorker();
     if (!w) return Promise.resolve(null);
     const reqId = ++seq;

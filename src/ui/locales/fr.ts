@@ -45,6 +45,11 @@ export const fr: Record<I18nKey, string> = {
   "circuits.resetPos": "↺ Réinitialiser la position",
   "circuits.dragBar": "Glisse « {name} » • R pivoter • Échap terminer",
   "circuits.defaultName": "PCB",
+  "circuits.buttonsTitle": "Boutons-poussoirs couvercle",
+  "circuits.addButton": "+ Ajouter bouton",
+  "circuits.btnShapeRound": "Rond",
+  "circuits.btnShapeRect": "Carré",
+  "circuits.btnHeightTitle": "Hauteur d'actionneur sur PCB (mm)",
 
   // Tab 2: Enclosure
   "box.formTitle": "Forme du boîtier",
@@ -102,6 +107,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.screwsMeta": "Fixation sur colonnes filetées",
   "lid.clamshell": "2 coques",
   "lid.clamshellMeta": "Demi-coques haute et basse",
+  "lid.clamshellScrews": "Visser les demi-coques",
   "lid.optionsTitle": "Options du couvercle",
   "lid.slideLock": "Vis de blocage au bout",
   "lid.diameter": "Diamètre",
@@ -137,6 +143,7 @@ export const fr: Record<I18nKey, string> = {
   "elem.autoUsb": "Prise USB",
   "elem.autoRound": "Trou auto",
   "elem.autoPort": "Prise auto",
+  "elem.lidButton": "Bouton-poussoir",
 
   // Tab 4: Cutouts & Text
   "custom.addTitle": "Ajouter sur la 3D",
@@ -180,6 +187,8 @@ export const fr: Record<I18nKey, string> = {
   "export.lid": "STL Couvercle",
   "export.din": "STL Clip DIN 35 mm",
   "export.dinTitle": "Clip DIN 35 mm orienté à plat sur le flanc (0 support)",
+  "export.buttons": "STL Boutons-poussoirs",
+  "export.buttonsTitle": "Capuchons à plat tête en bas sur Z = 0 (impression sans support)",
 
   // Viewport & View Bar
   "view.lid": "Couvercle",
@@ -257,6 +266,7 @@ export const fr: Record<I18nKey, string> = {
   "export.boxFile": "boitier-{w}x{d}x{h}.stl",
   "export.lidFile": "couvercle-{w}x{d}.stl",
   "export.dinFile": "clip-rail-din-35mm.stl",
+  "export.buttonsFile": "push-buttons-{w}x{d}.stl",
 
   // Extra Dynamic Labels
   "circuits.namePlaceholder": "Nom du PCB",
