@@ -120,12 +120,14 @@ function applyProposal(prop: EnclosureProposal) {
   state.activePlacements = prop.placements;
   state.model = structuredClone(prop.model);
   // Apply manual deletions and moves made on auto ports, ribs, and vents
-  state.model.excludedElementIds = state.suppressedAutoIds.size > 0 ? Array.from(state.suppressedAutoIds) : undefined;
+  const { suppressedIds, featureOverrides, ribPositionOverrides } = state.doc.autoElementEdits;
+  const suppressedSet = new Set(suppressedIds);
+  state.model.excludedElementIds = suppressedIds.length > 0 ? [...suppressedIds] : undefined;
   state.model.elementPositionOverrides =
-    state.autoRibPosOverrides.size > 0 ? Object.fromEntries(state.autoRibPosOverrides.entries()) : undefined;
+    Object.keys(ribPositionOverrides).length > 0 ? { ...ribPositionOverrides } : undefined;
   state.model.features = state.model.features
-    .filter((f) => !state.suppressedAutoIds.has(f.id))
-    .map((f) => state.autoFeatureOverrides.get(f.id) ?? f);
+    .filter((f) => !suppressedSet.has(f.id))
+    .map((f) => (featureOverrides[f.id] ? structuredClone(featureOverrides[f.id]) : f));
   if (state.doc.customHoles.length > 0) {
     state.model.features = [...state.model.features, ...state.doc.customHoles.map((h) => h.feature)];
   }

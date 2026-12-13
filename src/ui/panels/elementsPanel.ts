@@ -243,10 +243,11 @@ export function renderBoxElements() {
   }
 
   tabCountBox.textContent = String(items.length);
+  const { suppressedIds, featureOverrides, ribPositionOverrides } = state.doc.autoElementEdits;
   const hasBoxOverrides =
-    Array.from(state.suppressedAutoIds).some((id) => !isLidAutoElementId(id)) ||
-    Array.from(state.autoFeatureOverrides.keys()).some((id) => !isLidAutoElementId(id)) ||
-    Array.from(state.autoRibPosOverrides.keys()).some((id) => !isLidAutoElementId(id));
+    suppressedIds.some((id) => !isLidAutoElementId(id)) ||
+    Object.keys(featureOverrides).some((id) => !isLidAutoElementId(id)) ||
+    Object.keys(ribPositionOverrides).some((id) => !isLidAutoElementId(id));
   resetAutoPortsBtn.style.display = hasBoxOverrides ? "inline-flex" : "none";
 
   const lidAutoEls = computeLidElements(state.model);
@@ -430,9 +431,9 @@ function renderLidElements(lidPorts: AutoPortFeature[]) {
   }
 
   tabCountLid.textContent = String(items.length);
+  const { suppressedIds, ribPositionOverrides } = state.doc.autoElementEdits;
   const hasLidOverrides =
-    Array.from(state.suppressedAutoIds).some(isLidAutoElementId) ||
-    Array.from(state.autoRibPosOverrides.keys()).some(isLidAutoElementId);
+    suppressedIds.some(isLidAutoElementId) || Object.keys(ribPositionOverrides).some(isLidAutoElementId);
   resetLidElementsBtn.style.display = hasLidOverrides ? "inline-flex" : "none";
 
   lidElementsListEl.replaceChildren();

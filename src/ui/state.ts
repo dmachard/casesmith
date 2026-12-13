@@ -63,16 +63,7 @@ function notifyToolChange(event: ToolTransitionEvent): void {
 
 export const projectStore = new ProjectStore(createDefaultProjectConfig());
 
-let suppressedAutoIds = new Set<string>();
-let autoFeatureOverrides = new Map<string, EnclosureFeature>();
-let autoRibPosOverrides = new Map<string, number>();
-
 projectStore.subscribe((doc) => {
-  suppressedAutoIds = new Set(doc.autoElementEdits.suppressedIds);
-  autoFeatureOverrides = new Map(
-    Object.entries(doc.autoElementEdits.featureOverrides).map(([id, feature]) => [id, structuredClone(feature)]),
-  );
-  autoRibPosOverrides = new Map(Object.entries(doc.autoElementEdits.ribPositionOverrides));
   const activeTool = state.tool;
   if (
     activeTool.mode === "movingPcb" &&
@@ -107,17 +98,6 @@ export const state = {
     lidClosure: "snap",
     features: [],
   } as EnclosureModel,
-
-  // --- Auto elements: user overrides ---
-  get suppressedAutoIds(): ReadonlySet<string> {
-    return suppressedAutoIds;
-  },
-  get autoFeatureOverrides(): ReadonlyMap<string, EnclosureFeature> {
-    return autoFeatureOverrides;
-  },
-  get autoRibPosOverrides(): ReadonlyMap<string, number> {
-    return autoRibPosOverrides;
-  },
 
   // --- Selection & active 3D tool ---
   selectedPcbId: null as string | null,

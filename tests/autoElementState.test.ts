@@ -32,8 +32,6 @@ describe("Auto element project state", () => {
 
     expect(snapshotAutoElementEdits()).toEqual(edits);
     expect(state.doc.autoElementEdits).toEqual(edits);
-    expect(state.suppressedAutoIds.has("new_vent")).toBe(true);
-    expect(state.autoRibPosOverrides.get("new_rib")).toBe(19);
   });
 
   it("clears project overrides when replacing the imported PCB set", () => {
