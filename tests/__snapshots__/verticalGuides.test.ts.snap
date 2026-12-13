@@ -1,0 +1,131 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`addVerticalGuides geometry regression net > keeps every guide scenario geometrically identical 1`] = `
+{
+  "axisY": {
+    "area": 35979.859,
+    "tris": 420,
+    "volume": 34925.541,
+  },
+  "axisYNear": {
+    "area": 34941.459,
+    "tris": 376,
+    "volume": 34844.581,
+  },
+  "ceilingClamp": {
+    "area": 31075.059,
+    "tris": 364,
+    "volume": 31038.661,
+  },
+  "cylinderFar": {
+    "area": 36271.808,
+    "tris": 628,
+    "volume": 35234.15,
+  },
+  "cylinderNear": {
+    "area": 26395.288,
+    "tris": 644,
+    "volume": 25995.052,
+  },
+  "cylinderOffCenter": {
+    "area": 23832.468,
+    "tris": 548,
+    "volume": 23324.464,
+  },
+  "cylinderSupport": {
+    "area": 26215.288,
+    "tris": 666,
+    "volume": 26175.052,
+  },
+  "farFromWalls": {
+    "area": 32059.859,
+    "tris": 396,
+    "volume": 31045.541,
+  },
+  "farOneSide": {
+    "area": 31540.659,
+    "tris": 378,
+    "volume": 31005.061,
+  },
+  "nearWalls": {
+    "area": 31021.459,
+    "tris": 364,
+    "volume": 30964.581,
+  },
+  "oneRibRejected": {
+    "area": 30320.251,
+    "tris": 362,
+    "volume": 30945.253,
+  },
+  "pcbSupport": {
+    "area": 30841.459,
+    "tris": 382,
+    "volume": 31144.581,
+  },
+  "pcbSupportFar": {
+    "area": 31879.859,
+    "tris": 408,
+    "volume": 31225.541,
+  },
+  "pcbSupportTooLow": {
+    "area": 31021.459,
+    "tris": 364,
+    "volume": 30964.581,
+  },
+  "portNearRail": {
+    "area": 30804.757,
+    "tris": 514,
+    "volume": 30491.543,
+  },
+  "portOnBackStop": {
+    "area": 30426.84,
+    "tris": 474,
+    "volume": 30114.444,
+  },
+  "portOnRail": {
+    "area": 30525.457,
+    "tris": 512,
+    "volume": 30240.173,
+  },
+  "portOtherWall": {
+    "area": 30971.007,
+    "tris": 512,
+    "volume": 30855.963,
+  },
+  "ribBeyondWall": {
+    "area": 29880.251,
+    "tris": 308,
+    "volume": 29980.773,
+  },
+  "ribInsideWall": {
+    "area": 30567.034,
+    "tris": 316,
+    "volume": 29998.04,
+  },
+  "tinySpan": {
+    "area": 30431.859,
+    "tris": 364,
+    "volume": 30058.181,
+  },
+  "tooShortRail": {
+    "area": 29842.259,
+    "tris": 284,
+    "volume": 29334.821,
+  },
+  "twoGuides": {
+    "area": 50492.659,
+    "tris": 492,
+    "volume": 49675.461,
+  },
+  "upperTierFar": {
+    "area": 39624.107,
+    "tris": 284,
+    "volume": 39114.252,
+  },
+  "upperTierNear": {
+    "area": 40662.987,
+    "tris": 378,
+    "volume": 40447.692,
+  },
+}
+`;

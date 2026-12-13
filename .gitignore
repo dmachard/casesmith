@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.log
 .github/context-mode/
+.agents/

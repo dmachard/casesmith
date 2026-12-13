@@ -90,23 +90,171 @@ function addStabilizerFoot(ctx: EnclosureBuildCtx): void {
   adds.push(extrude2D(fp, 3, 0, [model.width / 2, model.depth / 2]));
 }
 
+const GUIDE_RAIL = {
+  /** Half of the 2.0 mm card-edge slot (1.6 mm PCB + 0.4 mm sliding clearance). */
+  halfSlotMm: 1.0,
+  /** Thickness of each side rib forming the U-channel. */
+  ribThicknessMm: 1.8,
+  /** Overlap of each rib alongside the PCB edge. */
+  pcbOverlapMm: 2.2,
+  /** Outward extension of a standalone post when too far from the wall. */
+  postOutwardMm: 2.2,
+  /** Minimum Z offset above floor to treat a guide as an upper-tier rail. */
+  upperTierThresholdMm: 0.5,
+  /** Clearance kept below enclosure top rim for guide rails. */
+  topClearanceMm: 2,
+  /** Minimum usable rail/backstop height. */
+  minRailHeightMm: 3,
+  /** Margin kept around wall cutouts so rails do not obstruct ports. */
+  cutoutClearanceMm: 1.5,
+  /** Radial overlap into cylindrical walls for a watertight CSG union. */
+  cylinderWallFuseMm: 0.6,
+  /** Minimum radial margin from cylinder inner wall before skipping a rib. */
+  cylinderEdgeMarginMm: 0.5,
+  /** Overlap into flat rectangular walls for a watertight CSG union. */
+  boxWallOverlapMm: 0.5,
+  /** Maximum PCB-to-wall gap that still spans continuously to the wall. */
+  maxWallSpanGapMm: 10,
+  /** Minimum rib span length to emit geometry. */
+  minRibSpanMm: 1.2,
+  /** Thickness of the U-channel end backstop. */
+  backstopThicknessMm: 1.8,
+  /** Axial clearance between PCB edge and end backstop. */
+  backstopGapMm: 0.3,
+  /** Minimum backstop length to emit geometry. */
+  minBackstopLenMm: 0.8,
+  /** Minimum lift above z0 before emitting a raised-PCB bottom support. */
+  minSupportLiftMm: 0.5,
+  /** Clearance kept below enclosure top rim for PCB bottom supports. */
+  supportTopClearanceMm: 3,
+  /** Outward extension of the PCB bottom support beyond the PCB edge. */
+  supportOutwardMm: 0.5,
+  /** Minimum height and length for the PCB bottom support block. */
+  minSupportHeightMm: 0.8,
+  minSupportLenMm: 1.0,
+} as const;
+
+type WallCutoutFeature = Extract<EnclosureFeature, { kind: "wall-cutout" }>;
+type VerticalGuide = NonNullable<EnclosureModel["verticalGuides"]>[number];
+
+function guideBoxAt(
+  axis: VerticalGuide["axis"],
+  spanMid: number,
+  perpCenter: number,
+  z0: number,
+  spanLen: number,
+  perpWidth: number,
+  height: number,
+): Manifold {
+  return axis === "x"
+    ? boxAt(spanMid, perpCenter, z0, spanLen, perpWidth, height)
+    : boxAt(perpCenter, spanMid, z0, perpWidth, spanLen, height);
+}
+
+function clampHeightForWallCutouts(
+  wall: WallSide,
+  center: number,
+  halfSpan: number,
+  maxHeight: number,
+  z0: number,
+  wallCutouts: readonly WallCutoutFeature[],
+): number {
+  let height = maxHeight;
+  for (const p of wallCutouts) {
+    if (p.wall !== wall) continue;
+    if (Math.abs(center - p.pos) < p.width / 2 + halfSpan + GUIDE_RAIL.cutoutClearanceMm) {
+      height = Math.min(height, p.z - p.height / 2 - GUIDE_RAIL.cutoutClearanceMm - z0);
+    }
+  }
+  return height;
+}
+
+function computeGuideWallBounds(
+  guide: VerticalGuide,
+  perpPos: number,
+  model: EnclosureModel,
+  shape: ProfileShape,
+): { wallStart: number; wallEnd: number } | null {
+  const { width, depth, wallThickness } = model;
+  if (shape === "cylinder") {
+    const radius = Math.min(width, depth) / 2;
+    const rFuse = Math.min(
+      radius - GUIDE_RAIL.cylinderWallFuseMm,
+      radius - wallThickness + GUIDE_RAIL.cylinderWallFuseMm,
+    );
+    const dx = Math.abs(perpPos - width / 2) + GUIDE_RAIL.ribThicknessMm / 2;
+    if (dx >= rFuse - GUIDE_RAIL.cylinderEdgeMarginMm) return null;
+    const wallHalf = Math.sqrt(rFuse * rFuse - dx * dx);
+    return { wallStart: depth / 2 - wallHalf, wallEnd: depth / 2 + wallHalf };
+  }
+  const perpMax = guide.axis === "x" ? depth : width;
+  if (
+    perpPos - GUIDE_RAIL.ribThicknessMm / 2 < wallThickness ||
+    perpPos + GUIDE_RAIL.ribThicknessMm / 2 > perpMax - wallThickness
+  ) {
+    return null;
+  }
+  const spanMax = guide.axis === "x" ? width : depth;
+  return {
+    wallStart: wallThickness - GUIDE_RAIL.boxWallOverlapMm,
+    wallEnd: spanMax - wallThickness + GUIDE_RAIL.boxWallOverlapMm,
+  };
+}
+
+function addGuideBackstopAndSupport(
+  ctx: EnclosureBuildCtx,
+  guide: VerticalGuide,
+  end: { wall: WallSide; isStart: boolean },
+  z0: number,
+  backHeight: number,
+  minSpanA: number,
+  maxSpanB: number,
+  wallCutouts: readonly WallCutoutFeature[],
+): void {
+  const { effectiveHeight, adds } = ctx;
+  const { halfSlotMm, ribThicknessMm, pcbOverlapMm } = GUIDE_RAIL;
+  const uWidth = 2 * (halfSlotMm + ribThicknessMm);
+  const clampedBackH = clampHeightForWallCutouts(end.wall, guide.slotCenter, uWidth / 2, backHeight, z0, wallCutouts);
+  const backStart = end.isStart
+    ? Math.max(minSpanA, guide.spanStart - GUIDE_RAIL.backstopGapMm - GUIDE_RAIL.backstopThicknessMm)
+    : guide.spanEnd + GUIDE_RAIL.backstopGapMm;
+  const backEnd = end.isStart
+    ? guide.spanStart - GUIDE_RAIL.backstopGapMm
+    : Math.min(maxSpanB, guide.spanEnd + GUIDE_RAIL.backstopGapMm + GUIDE_RAIL.backstopThicknessMm);
+  const backLen = backEnd - backStart;
+  if (clampedBackH >= GUIDE_RAIL.minRailHeightMm && backLen >= GUIDE_RAIL.minBackstopLenMm) {
+    adds.push(guideBoxAt(guide.axis, (backStart + backEnd) / 2, guide.slotCenter, z0, backLen, uWidth, clampedBackH));
+  }
+
+  if (guide.pcbBottomZ === undefined || guide.pcbBottomZ <= z0 + GUIDE_RAIL.minSupportLiftMm) return;
+  const restH = Math.min(guide.pcbBottomZ, effectiveHeight - GUIDE_RAIL.supportTopClearanceMm) - z0;
+  const restStart = end.isStart
+    ? Math.max(minSpanA, guide.spanStart - GUIDE_RAIL.supportOutwardMm)
+    : guide.spanEnd - pcbOverlapMm;
+  const restEnd = end.isStart
+    ? guide.spanStart + pcbOverlapMm
+    : Math.min(maxSpanB, guide.spanEnd + GUIDE_RAIL.supportOutwardMm);
+  const restLen = restEnd - restStart;
+  if (restH >= GUIDE_RAIL.minSupportHeightMm && restLen >= GUIDE_RAIL.minSupportLenMm) {
+    const restWidth = 2 * halfSlotMm + ribThicknessMm;
+    adds.push(guideBoxAt(guide.axis, (restStart + restEnd) / 2, guide.slotCenter, z0, restLen, restWidth, restH));
+  }
+}
+
 function addVerticalGuides(ctx: EnclosureBuildCtx): void {
   const { model, shape, effectiveHeight, adds } = ctx;
-  const { width, depth, wallThickness, floorThickness, features } = model;
+  const { floorThickness, features } = model;
   if (!model.verticalGuides || model.verticalGuides.length === 0) return;
 
-  const halfSlot = 1.0;
-  const ribT = 1.8;
-  const overlapOnPcb = 2.2;
-  const wallCutouts = features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
-  );
+  const { halfSlotMm, ribThicknessMm, pcbOverlapMm, postOutwardMm } = GUIDE_RAIL;
+  const wallCutouts = features.filter((f): f is WallCutoutFeature => f.kind === "wall-cutout");
 
   for (const g of model.verticalGuides) {
     const z0 = Math.max(floorThickness, g.zStart ?? floorThickness);
-    const isUpperFloor = z0 > floorThickness + 0.5;
-    const baseRailH = Math.max(0, Math.min(effectiveHeight - 2, g.zEnd) - z0);
-    if (baseRailH < 3) continue;
+    const isUpperFloor = z0 > floorThickness + GUIDE_RAIL.upperTierThresholdMm;
+    const baseRailH = Math.max(0, Math.min(effectiveHeight - GUIDE_RAIL.topClearanceMm, g.zEnd) - z0);
+    if (baseRailH < GUIDE_RAIL.minRailHeightMm) continue;
+
     const ends: { wall: WallSide; isStart: boolean }[] =
       g.axis === "x"
         ? [
@@ -125,102 +273,38 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
       let maxSpanB = -Infinity;
 
       for (const side of [-1, 1]) {
-        const perpPos = g.slotCenter + side * (halfSlot + ribT / 2);
-        let railH = baseRailH;
-        for (const p of wallCutouts) {
-          if (p.wall !== end.wall) continue;
-          if (Math.abs(perpPos - p.pos) < p.width / 2 + ribT / 2 + 1.5) {
-            railH = Math.min(railH, p.z - p.height / 2 - 1.5 - z0);
-          }
-        }
-        if (railH < 3) continue;
+        const perpPos = g.slotCenter + side * (halfSlotMm + ribThicknessMm / 2);
+        const railH = clampHeightForWallCutouts(end.wall, perpPos, ribThicknessMm / 2, baseRailH, z0, wallCutouts);
+        if (railH < GUIDE_RAIL.minRailHeightMm) continue;
 
-        let wallStart: number;
-        let wallEnd: number;
-        if (shape === "cylinder") {
-          const R = Math.min(width, depth) / 2;
-          const rFuse = Math.min(R - 0.6, R - wallThickness + 0.6);
-          const dx = Math.abs(perpPos - width / 2) + ribT / 2;
-          if (dx >= rFuse - 0.5) continue;
-          const wallHalf = Math.sqrt(rFuse * rFuse - dx * dx);
-          wallStart = depth / 2 - wallHalf;
-          wallEnd = depth / 2 + wallHalf;
-        } else {
-          if (
-            perpPos - ribT / 2 < wallThickness ||
-            perpPos + ribT / 2 > (g.axis === "x" ? depth : width) - wallThickness
-          ) {
-            continue;
-          }
-          const maxAxis = g.axis === "x" ? width : depth;
-          wallStart = wallThickness - 0.5;
-          wallEnd = maxAxis - wallThickness + 0.5;
-        }
+        const bounds = computeGuideWallBounds(g, perpPos, model, shape);
+        if (!bounds) continue;
+        const { wallStart, wallEnd } = bounds;
 
         const distToWall = end.isStart ? g.spanStart - wallStart : wallEnd - g.spanEnd;
-        const postOut = 2.2;
         let spanA: number;
         let spanB: number;
-        if (distToWall <= 10) {
-          spanA = end.isStart ? wallStart : g.spanEnd - overlapOnPcb;
-          spanB = end.isStart ? g.spanStart + overlapOnPcb : wallEnd;
+        if (distToWall <= GUIDE_RAIL.maxWallSpanGapMm) {
+          spanA = end.isStart ? wallStart : g.spanEnd - pcbOverlapMm;
+          spanB = end.isStart ? g.spanStart + pcbOverlapMm : wallEnd;
         } else {
           if (isUpperFloor) continue;
-          spanA = end.isStart ? Math.max(wallStart, g.spanStart - postOut) : g.spanEnd - overlapOnPcb;
-          spanB = end.isStart ? g.spanStart + overlapOnPcb : Math.min(wallEnd, g.spanEnd + postOut);
+          spanA = end.isStart ? Math.max(wallStart, g.spanStart - postOutwardMm) : g.spanEnd - pcbOverlapMm;
+          spanB = end.isStart ? g.spanStart + pcbOverlapMm : Math.min(wallEnd, g.spanEnd + postOutwardMm);
         }
 
         const spanLen = spanB - spanA;
-        if (spanLen < 1.2) continue;
-        const spanMid = (spanA + spanB) / 2;
+        if (spanLen < GUIDE_RAIL.minRibSpanMm) continue;
         builtRibs++;
         backH = Math.min(backH, railH);
         minSpanA = Math.min(minSpanA, spanA);
         maxSpanB = Math.max(maxSpanB, spanB);
 
-        const rx = g.axis === "x" ? spanMid : perpPos;
-        const ry = g.axis === "x" ? perpPos : spanMid;
-        const rw = g.axis === "x" ? spanLen : ribT;
-        const rd = g.axis === "x" ? ribT : spanLen;
-        adds.push(boxAt(rx, ry, z0, rw, rd, railH));
+        adds.push(guideBoxAt(g.axis, (spanA + spanB) / 2, perpPos, z0, spanLen, ribThicknessMm, railH));
       }
 
       if (builtRibs === 2) {
-        const uWidth = 2 * (halfSlot + ribT);
-        const backT = 1.8;
-        const backGap = 0.3;
-        for (const p of wallCutouts) {
-          if (p.wall !== end.wall) continue;
-          if (Math.abs(g.slotCenter - p.pos) < p.width / 2 + uWidth / 2 + 1.5) {
-            backH = Math.min(backH, p.z - p.height / 2 - 1.5 - z0);
-          }
-        }
-        const backStart = end.isStart ? Math.max(minSpanA, g.spanStart - backGap - backT) : g.spanEnd + backGap;
-        const backEnd = end.isStart ? g.spanStart - backGap : Math.min(maxSpanB, g.spanEnd + backGap + backT);
-        const backLen = backEnd - backStart;
-        if (backH >= 3 && backLen >= 0.8) {
-          const backMid = (backStart + backEnd) / 2;
-          const bx = g.axis === "x" ? backMid : g.slotCenter;
-          const by = g.axis === "x" ? g.slotCenter : backMid;
-          const bw = g.axis === "x" ? backLen : uWidth;
-          const bd = g.axis === "x" ? uWidth : backLen;
-          adds.push(boxAt(bx, by, z0, bw, bd, backH));
-        }
-        if (g.pcbBottomZ !== undefined && g.pcbBottomZ > z0 + 0.5) {
-          const restH = Math.min(g.pcbBottomZ, effectiveHeight - 3) - z0;
-          const restStart = end.isStart ? Math.max(minSpanA, g.spanStart - 0.5) : g.spanEnd - overlapOnPcb;
-          const restEnd = end.isStart ? g.spanStart + overlapOnPcb : Math.min(maxSpanB, g.spanEnd + 0.5);
-          const restLen = restEnd - restStart;
-          if (restH >= 0.8 && restLen >= 1.0) {
-            const restMid = (restStart + restEnd) / 2;
-            const restW = 2 * halfSlot + ribT;
-            const rx = g.axis === "x" ? restMid : g.slotCenter;
-            const ry = g.axis === "x" ? g.slotCenter : restMid;
-            const rw = g.axis === "x" ? restLen : restW;
-            const rd = g.axis === "x" ? restW : restLen;
-            adds.push(boxAt(rx, ry, z0, rw, rd, restH));
-          }
-        }
+        addGuideBackstopAndSupport(ctx, g, end, z0, backH, minSpanA, maxSpanB, wallCutouts);
       }
     }
   }

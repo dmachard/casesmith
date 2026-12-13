@@ -17,6 +17,116 @@ import {
 import { extrude2D, makeProfile2D } from "./manifoldPrimitives";
 import { measureStrokeText } from "./strokeFont";
 
+const REINFORCEMENT = {
+  /** Minimum inner cavity span (mm) and height (mm) required to add anti-torsion ribs. */
+  minInnerSpanMm: 14,
+  minInnerHeightMm: 4,
+  /** Maximum floor rib height (mm) and required clearance below the lid. */
+  maxFloorRibHeightMm: 2.5,
+  floorRibTopClearanceMm: 3,
+  minFloorRibHeightMm: 1.2,
+  /** Width/thickness (mm) of floor and wall ribs. */
+  ribWidthMm: 2.0,
+  /** Overlap into walls (mm) for watertight CSG union. */
+  wallFuseMm: 0.4,
+  /** Top clearance above vertical ribs (slide lid adds groove + rail + 0.6 mm). */
+  slideTopExtraClearanceMm: 0.6,
+  standardTopClearanceMm: 2.4,
+  /** Threshold inner span (mm) to switch from 1 centered floor rib to 2 ribs at 1/3 and 2/3. */
+  twoFloorRibsThresholdMm: 45,
+  /** Wall margin (mm) when clamping user-moved floor ribs. */
+  floorRibWallMarginMm: 3,
+  /** Default radial inset (mm) and length factor for circular/octagonal floor ribs. */
+  roundFloorInsetMm: 1,
+  roundFloorLengthFactor: 0.94,
+  minRoundFloorLenMm: 4,
+  /** Clearance (mm) kept around PCB footprints and screw bosses. */
+  pcbClearanceMm: 0.8,
+  bossClearanceMm: 1.5,
+  /** Minimum vertical rib height (mm) and corner gusset size (mm). */
+  minVertHeightMm: 4,
+  gussetSizeMm: 3.0,
+  /** Overlap (mm) of gussets/wall ribs into the inner wall. */
+  wallOverlapMm: 0.3,
+  /** Clearance (mm) around wall cutouts for corner gussets and wall ribs. */
+  gussetPortClearanceMm: 1.5,
+  wallRibPortClearanceMm: 3.5,
+  /** Wall rib placement rules: minimum wall span, 3-rib threshold, spacing, search step, edge margins. */
+  minWallSpanMm: 40,
+  threeRibsWallSpanMm: 110,
+  minRibSpacingMm: 18,
+  searchStepMm: 2,
+  searchEdgeMarginMm: 5,
+  clampEdgeMarginMm: 4,
+} as const;
+
+const VENT = {
+  /** Margin (mm) around ports and engraved text when filtering vent slots. */
+  wallPortClearanceMm: 2.5,
+  textClearanceMm: 2.0,
+  lidCutoutClearanceMm: 2.0,
+  /** Side-wall vent slot geometry. */
+  wallSlotWidthMm: 2.0,
+  wallSlotPitchMm: 4.8,
+  wallWidthMarginMm: 22,
+  wallMaxSlots: 10,
+  wallMaxSlotHeightMm: 8,
+  wallMinSlotHeightMm: 4,
+  wallBottomMarginMm: 4,
+  wallStandardTopMarginMm: 3.5,
+  wallSlideTopExtraMm: 2.8,
+  wallCutDepthPadMm: 0.8,
+  /** Lid vent slot geometry. */
+  lidSlotWidthMm: 2.4,
+  lidSlotPitchMm: 5.5,
+  lidSlotCornerRadiusMm: 1.1,
+  lidMinSlotLenMm: 6,
+  lidMaxSlots: 8,
+  lidOverrideEdgeMarginMm: 4,
+  lidCutDepthPadMm: 2,
+  /** Default available width/depth margins for lid vents (shared with enclosureLid.ts). */
+  lidWidthMarginMm: 26,
+  lidDepthMarginMm: 24,
+  lidMaxSlotLenMm: 34,
+} as const;
+
+export const LID_VENT_DEFAULTS = {
+  widthMarginMm: VENT.lidWidthMarginMm,
+  depthMarginMm: VENT.lidDepthMarginMm,
+  maxSlotLenMm: VENT.lidMaxSlotLenMm,
+} as const;
+
+const KEYHOLE = {
+  /** Minimum outer enclosure size (mm) to place floor keyholes. */
+  minEnclosureSpanMm: 24,
+  /** Inset from inner walls (extra Y margin at bottom for the Ø7.6 mm keyhole head). */
+  wallInsetXMm: 6,
+  wallInsetBottomMm: 9.5,
+  wallInsetTopMm: 6,
+  /** Clearance (mm) around floor obstacles (standoffs, holes, cutouts, ribs, cradles). */
+  obstacleMarginMm: 1.6,
+  /** DIN clip M3 hole radius + half cradle pad (mm). */
+  dinHoleRadiusMm: 3.2,
+  cradleFootHalfPadMm: 2.5,
+  /** Cylinder inner radius safety margin (mm). */
+  cylinderWallMarginMm: 1.5,
+  /** Keyhole geometry: Ø7.6 head (r=3.8) at y-4, 4.2×8.2 slot (halfW=2.1, halfH=4.1). */
+  headRadiusMm: 3.8,
+  headOffsetYMm: 4,
+  slotHalfWidthMm: 2.1,
+  slotHalfHeightMm: 4.1,
+  footprintTopOffsetMm: 7.8,
+  /** Minimum center-to-center spacing (mm) between two keyholes, and width threshold for 2 keyholes. */
+  minSpacingMm: 12,
+  twoKeyholesMinSpanMm: 18,
+  centerHalfGapMm: 4,
+  defaultYFraction: 0.6,
+  targetXLeftFraction: 0.25,
+  targetXRightFraction: 0.75,
+  searchStepMm: 2,
+  epsilonMm: 1e-4,
+} as const;
+
 /**
  * Computes each individual anti-torsion reinforcement (floor ribs, corner gussets, wall ribs),
  * excluding user-deleted IDs. Single source of truth for both 3D geometry and the UI list.
@@ -29,7 +139,12 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
   const innerH = effectiveHeight - floorThickness;
-  if (!(innerW > 14 && innerD > 14 && innerH > 4)) return [];
+  if (!(
+    innerW > REINFORCEMENT.minInnerSpanMm &&
+    innerD > REINFORCEMENT.minInnerSpanMm &&
+    innerH > REINFORCEMENT.minInnerHeightMm
+  ))
+    return [];
 
   const excluded = new Set(model.excludedElementIds ?? []);
   const posOverrides = model.elementPositionOverrides ?? {};
@@ -38,21 +153,26 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     if (!excluded.has(el.id)) out.push(el);
   };
 
-  const floorRibH = Math.min(2.5, Math.max(0, innerH - 3));
-  const ribW = 2.0;
+  const floorRibH = Math.min(
+    REINFORCEMENT.maxFloorRibHeightMm,
+    Math.max(0, innerH - REINFORCEMENT.floorRibTopClearanceMm),
+  );
+  const ribW = REINFORCEMENT.ribWidthMm;
   const topClear =
     model.lidClosure === "slide"
-      ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
-      : 2.4;
+      ? getSlideGrooveMetrics(model).grooveH +
+        getSlideGrooveMetrics(model).topRail +
+        REINFORCEMENT.slideTopExtraClearanceMm
+      : REINFORCEMENT.standardTopClearanceMm;
   const vertH = Math.max(0, effectiveHeight - topClear - floorThickness);
   const wallCutouts = features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
 
   if (shape !== "rounded") {
-    if (floorRibH >= 1.2) {
-      const R = Math.min(width, depth) / 2 - wallThickness - 1;
-      const len = Math.max(4, 2 * R * 0.94);
+    if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
+      const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
+      const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
       pushIf({
         id: "rib_floor_x_0",
         kind: "rib",
@@ -74,39 +194,57 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   }
 
   // 1. Floor rib grid
-  if (floorRibH >= 1.2) {
-    const yFracs = innerD >= 45 ? [1 / 3, 2 / 3] : [0.5];
+  if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
+    const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
     yFracs.forEach((yf, i) => {
       const id = `rib_floor_x_${i}`;
       const rawCy = posOverrides[id] ?? wallThickness + innerD * yf;
-      const cy = r1(clamp(rawCy, wallThickness + 3, depth - wallThickness - 3));
+      const cy = r1(
+        clamp(
+          rawCy,
+          wallThickness + REINFORCEMENT.floorRibWallMarginMm,
+          depth - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
+        ),
+      );
       pushIf({
         id,
         kind: "rib",
         label: `Floor rib X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
         faceLabel: "Floor",
         sizeText: `${Math.round(innerW)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 0.8, d: ribW, h: floorRibH },
+        box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 2 * REINFORCEMENT.wallFuseMm, d: ribW, h: floorRibH },
       });
     });
-    const xFracs = innerW >= 45 ? [1 / 3, 2 / 3] : [0.5];
+    const xFracs = innerW >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
     xFracs.forEach((xf, i) => {
       const id = `rib_floor_y_${i}`;
       const rawCx = posOverrides[id] ?? wallThickness + innerW * xf;
-      const cx = r1(clamp(rawCx, wallThickness + 3, width - wallThickness - 3));
+      const cx = r1(
+        clamp(
+          rawCx,
+          wallThickness + REINFORCEMENT.floorRibWallMarginMm,
+          width - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
+        ),
+      );
       pushIf({
         id,
         kind: "rib",
         label: `Floor rib Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
         faceLabel: "Floor",
         sizeText: `${Math.round(innerD)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 0.8, h: floorRibH },
+        box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 2 * REINFORCEMENT.wallFuseMm, h: floorRibH },
       });
     });
   }
 
   const zones = model.pcbZones ?? [];
-  const hitsPcb = (cx: number, cy: number, bw: number, bd: number, clear = 0.8): boolean =>
+  const hitsPcb = (
+    cx: number,
+    cy: number,
+    bw: number,
+    bd: number,
+    clear: number = REINFORCEMENT.pcbClearanceMm,
+  ): boolean =>
     zones.some(
       (z) =>
         cx - bw / 2 < z.x + z.width + clear &&
@@ -283,11 +421,15 @@ export function computeWallVentSlotXs(
   const wallTexts = features
     .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === wallSide)
     .map(getTextBounds2D);
-  const textMargin = 2.0;
+  const textMargin = VENT.textClearanceMm;
   const xs: number[] = [];
   for (let i = 0; i < count; i++) {
     const sx = startX + i * pitch;
-    if (wallPorts.some((p) => p.kind === "wall-cutout" && Math.abs(sx - p.pos) < p.width / 2 + slotW / 2 + 2.5)) {
+    if (
+      wallPorts.some(
+        (p) => p.kind === "wall-cutout" && Math.abs(sx - p.pos) < p.width / 2 + slotW / 2 + VENT.wallPortClearanceMm,
+      )
+    ) {
       continue;
     }
     if (
@@ -314,12 +456,12 @@ function computeLidVentSlotXs(
   slotLen: number,
   mirrorY: boolean,
 ): { xs: number[]; slotW: number } {
-  const slotW = 2.4;
-  const pitch = 5.5;
-  if (availW < slotW || slotLen < 6) return { xs: [], slotW };
-  const count = Math.min(8, Math.floor((availW + pitch - slotW) / pitch));
+  const slotW = VENT.lidSlotWidthMm;
+  const pitch = VENT.lidSlotPitchMm;
+  if (availW < slotW || slotLen < VENT.lidMinSlotLenMm) return { xs: [], slotW };
+  const count = Math.min(VENT.lidMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const startX = cx - ((count - 1) * pitch) / 2;
-  const margin = 2.0;
+  const margin = VENT.lidCutoutClearanceMm;
   const lidCutouts = model.features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "lid-cutout" }> =>
       f.kind === "lid-cutout" && f.width > 0 && f.height > 0,
@@ -362,15 +504,15 @@ function getLidVentCenter(
 ): [number, number] {
   const ov = model.elementPositionOverrides;
   if (!ov) return [defCx, defCy];
-  const slotW = 2.4;
-  const pitch = 5.5;
-  const count = Math.min(8, Math.floor((availW + pitch - slotW) / pitch));
+  const slotW = VENT.lidSlotWidthMm;
+  const pitch = VENT.lidSlotPitchMm;
+  const count = Math.min(VENT.lidMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const halfW = ((Math.max(1, count) - 1) * pitch + slotW) / 2;
   const halfD = slotLen / 2;
-  const minX = model.wallThickness + 4 + halfW;
-  const maxX = Math.max(minX, model.width - model.wallThickness - 4 - halfW);
-  const minY = model.wallThickness + 4 + halfD;
-  const maxY = Math.max(minY, model.depth - model.wallThickness - 4 - halfD);
+  const minX = model.wallThickness + VENT.lidOverrideEdgeMarginMm + halfW;
+  const maxX = Math.max(minX, model.width - model.wallThickness - VENT.lidOverrideEdgeMarginMm - halfW);
+  const minY = model.wallThickness + VENT.lidOverrideEdgeMarginMm + halfD;
+  const maxY = Math.max(minY, model.depth - model.wallThickness - VENT.lidOverrideEdgeMarginMm - halfD);
   const cx = ov["vent_lid_x"] !== undefined ? r1(clamp(ov["vent_lid_x"], minX, maxX)) : defCx;
   const cy = ov["vent_lid_y"] !== undefined ? r1(clamp(ov["vent_lid_y"], minY, maxY)) : defCy;
   return [cx, cy];
@@ -388,13 +530,19 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   const out: BoxAutoElement[] = [];
 
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
-    const slotW = 2.0;
-    const pitch = 4.8;
-    const availW = width - 22;
-    const topMargin = model.lidClosure === "slide" ? getSlideGrooveMetrics(model).grooveH + 2.8 : 3.5;
-    const slotH = Math.min(8, effectiveHeight - floorThickness - topMargin - 4);
-    if (availW >= slotW && slotH >= 4) {
-      const count = Math.min(10, Math.floor((availW + pitch - slotW) / pitch));
+    const slotW = VENT.wallSlotWidthMm;
+    const pitch = VENT.wallSlotPitchMm;
+    const availW = width - VENT.wallWidthMarginMm;
+    const topMargin =
+      model.lidClosure === "slide"
+        ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
+        : VENT.wallStandardTopMarginMm;
+    const slotH = Math.min(
+      VENT.wallMaxSlotHeightMm,
+      effectiveHeight - floorThickness - topMargin - VENT.wallBottomMarginMm,
+    );
+    if (availW >= slotW && slotH >= VENT.wallMinSlotHeightMm) {
+      const count = Math.min(VENT.wallMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
       const startX = width / 2 - ((count - 1) * pitch) / 2;
       const centerZ = effectiveHeight - topMargin - slotH / 2;
       for (const [id, wallSide, faceLabel, cy] of [
@@ -412,7 +560,7 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
             label: "Wall vent",
             faceLabel,
             sizeText: `${xs.length} slots`,
-            box: { cx, cy, z0: centerZ - slotH / 2, w: spanW, d: wallThickness + 0.8, h: slotH },
+            box: { cx, cy, z0: centerZ - slotH / 2, w: spanW, d: wallThickness + VENT.wallCutDepthPadMm, h: slotH },
           });
         }
       }
@@ -420,8 +568,8 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   }
 
   if (hasLid(model) && (model.ventilation === "lid" || model.ventilation === "both") && !excluded.has("vent_lid")) {
-    const availW = width - 26;
-    const slotLen = Math.min(34, depth - 24);
+    const availW = width - VENT.lidWidthMarginMm;
+    const slotLen = Math.min(VENT.lidMaxSlotLenMm, depth - VENT.lidDepthMarginMm);
     const [vcx, vcy] = getLidVentCenter(model, width / 2, depth / 2, availW, slotLen);
     const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, false);
     if (xs.length > 0) {
@@ -509,7 +657,12 @@ export function makeLidVentCutters(
   const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, mirrorY);
   const out: Manifold[] = [];
   for (const sx of xs) {
-    out.push(extrude2D(makeProfile2D(slotW, slotLen, 1.1), thickness + 2, -1, [sx, vcy]));
+    out.push(
+      extrude2D(makeProfile2D(slotW, slotLen, VENT.lidSlotCornerRadiusMm), thickness + VENT.lidCutDepthPadMm, -1, [
+        sx,
+        vcy,
+      ]),
+    );
   }
   return out;
 }
@@ -519,15 +672,16 @@ export function makeLidVentCutters(
  * automatically avoiding all PCB standoffs, screw posts, floor holes, and cradles.
  */
 export function computeKeyholePositions(model: EnclosureModel): [number, number][] {
-  if (!model.keyholeMounts || model.width < 24 || model.depth < 24) return [];
+  if (!model.keyholeMounts || model.width < KEYHOLE.minEnclosureSpanMm || model.depth < KEYHOLE.minEnclosureSpanMm)
+    return [];
   const { width, depth, wallThickness, features } = model;
-  const minX = wallThickness + 6;
-  const maxX = width - wallThickness - 6;
-  const minY = wallThickness + 9.5;
-  const maxY = depth - wallThickness - 6;
+  const minX = wallThickness + KEYHOLE.wallInsetXMm;
+  const maxX = width - wallThickness - KEYHOLE.wallInsetXMm;
+  const minY = wallThickness + KEYHOLE.wallInsetBottomMm;
+  const maxY = depth - wallThickness - KEYHOLE.wallInsetTopMm;
   if (maxX < minX || maxY < minY) return [];
 
-  const margin = 1.6;
+  const margin = KEYHOLE.obstacleMarginMm;
   const circles: { x: number; y: number; r: number }[] = [];
   const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
 
@@ -561,11 +715,11 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
     circles.push({ x: sx, y: sy, r: spec.bossRadius + margin });
   }
   if (model.dinRailClip) {
-    circles.push({ x: width / 2, y: depth / 2 - 10, r: 3.2 + margin });
-    circles.push({ x: width / 2, y: depth / 2 + 10, r: 3.2 + margin });
+    circles.push({ x: width / 2, y: depth / 2 - 10, r: KEYHOLE.dinHoleRadiusMm + margin });
+    circles.push({ x: width / 2, y: depth / 2 + 10, r: KEYHOLE.dinHoleRadiusMm + margin });
   }
   for (const c of model.pcbCradles ?? []) {
-    const pad = 2.5 + margin;
+    const pad = KEYHOLE.cradleFootHalfPadMm + margin;
     for (const [cx, cy] of [
       [c.x, c.y],
       [c.x + c.width, c.y],
@@ -586,11 +740,18 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
   }
 
   const isInsideShape = (kx: number, ky: number): boolean => {
-    if (kx < minX - 1e-4 || kx > maxX + 1e-4 || ky < minY - 1e-4 || ky > maxY + 1e-4) return false;
+    if (
+      kx < minX - KEYHOLE.epsilonMm ||
+      kx > maxX + KEYHOLE.epsilonMm ||
+      ky < minY - KEYHOLE.epsilonMm ||
+      ky > maxY + KEYHOLE.epsilonMm
+    ) {
+      return false;
+    }
     if (model.profileShape === "cylinder") {
-      const R = Math.min(width, depth) / 2 - wallThickness - 1.5;
-      const dHead = Math.hypot(kx - width / 2, ky - 4 - depth / 2) + 3.8;
-      const dTop = Math.hypot(kx - width / 2, ky + 4.1 - depth / 2) + 2.1;
+      const R = Math.min(width, depth) / 2 - wallThickness - KEYHOLE.cylinderWallMarginMm;
+      const dHead = Math.hypot(kx - width / 2, ky - KEYHOLE.headOffsetYMm - depth / 2) + KEYHOLE.headRadiusMm;
+      const dTop = Math.hypot(kx - width / 2, ky + KEYHOLE.slotHalfHeightMm - depth / 2) + KEYHOLE.slotHalfWidthMm;
       return dHead <= R && dTop <= R;
     }
     return true;
@@ -599,31 +760,41 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
   const hitsObstacle = (kx: number, ky: number, placed: [number, number][]): boolean => {
     if (!isInsideShape(kx, ky)) return true;
     for (const [px, py] of placed) {
-      if (Math.hypot(kx - px, ky - py) < 12) return true;
+      if (Math.hypot(kx - px, ky - py) < KEYHOLE.minSpacingMm) return true;
     }
     // Keyhole footprint: Ø7.6 head at (kx, ky - 4) + 4.2×8.2 slot at (kx, ky)
     for (const c of circles) {
-      if (Math.hypot(kx - c.x, ky - 4 - c.y) < 3.8 + c.r) return true;
-      const nearX = clamp(c.x, kx - 2.1, kx + 2.1);
-      const nearY = clamp(c.y, ky - 4.1, ky + 4.1);
+      if (Math.hypot(kx - c.x, ky - KEYHOLE.headOffsetYMm - c.y) < KEYHOLE.headRadiusMm + c.r) return true;
+      const nearX = clamp(c.x, kx - KEYHOLE.slotHalfWidthMm, kx + KEYHOLE.slotHalfWidthMm);
+      const nearY = clamp(c.y, ky - KEYHOLE.slotHalfHeightMm, ky + KEYHOLE.slotHalfHeightMm);
       if (Math.hypot(c.x - nearX, c.y - nearY) < c.r) return true;
     }
-    const khX0 = kx - 3.8;
-    const khX1 = kx + 3.8;
-    const khY0 = ky - 7.8;
-    const khY1 = ky + 4.1;
+    const khX0 = kx - KEYHOLE.headRadiusMm;
+    const khX1 = kx + KEYHOLE.headRadiusMm;
+    const khY0 = ky - KEYHOLE.footprintTopOffsetMm;
+    const khY1 = ky + KEYHOLE.slotHalfHeightMm;
     for (const rc of rects) {
       if (khX0 < rc.x1 && khX1 > rc.x0 && khY0 < rc.y1 && khY1 > rc.y0) return true;
     }
     return false;
   };
 
-  const wantTwo = maxX - minX >= 18;
-  const ky0 = clamp(depth * 0.6, minY, maxY);
+  const wantTwo = maxX - minX >= KEYHOLE.twoKeyholesMinSpanMm;
+  const ky0 = clamp(depth * KEYHOLE.defaultYFraction, minY, maxY);
   const targets: { tx: number; ty: number; xMin: number; xMax: number }[] = wantTwo
     ? [
-        { tx: Math.max(minX, width * 0.25), ty: ky0, xMin: minX, xMax: width / 2 - 4 },
-        { tx: Math.min(maxX, width * 0.75), ty: ky0, xMin: width / 2 + 4, xMax: maxX },
+        {
+          tx: Math.max(minX, width * KEYHOLE.targetXLeftFraction),
+          ty: ky0,
+          xMin: minX,
+          xMax: width / 2 - KEYHOLE.centerHalfGapMm,
+        },
+        {
+          tx: Math.min(maxX, width * KEYHOLE.targetXRightFraction),
+          ty: ky0,
+          xMin: width / 2 + KEYHOLE.centerHalfGapMm,
+          xMax: maxX,
+        },
       ]
     : [{ tx: width / 2, ty: ky0, xMin: minX, xMax: maxX }];
 
@@ -635,8 +806,8 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
     }
     let best: [number, number] | null = null;
     let bestDist = Infinity;
-    for (let x = t.xMin; x <= t.xMax + 0.01; x += 2) {
-      for (let y = minY; y <= maxY + 0.01; y += 2) {
+    for (let x = t.xMin; x <= t.xMax + 0.01; x += KEYHOLE.searchStepMm) {
+      for (let y = minY; y <= maxY + 0.01; y += KEYHOLE.searchStepMm) {
         if (hitsObstacle(x, y, placed)) continue;
         const d = Math.hypot(x - t.tx, y - t.ty);
         if (d < bestDist) {

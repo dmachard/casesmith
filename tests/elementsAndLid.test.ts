@@ -1,0 +1,122 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Module from "manifold-3d";
+import {
+  buildLid,
+  computeKeyholePositions,
+  computeLidElements,
+  computeReinforcementElements,
+  computeVentElements,
+  setManifold,
+  type EnclosureModel,
+} from "../src/cad/enclosure/enclosure";
+
+function baseModel(overrides: Partial<EnclosureModel> = {}): EnclosureModel {
+  return {
+    width: 100,
+    depth: 70,
+    height: 36,
+    hollow: true,
+    wallThickness: 2,
+    floorThickness: 2,
+    cornerRadius: 4,
+    lidClosure: "snap",
+    features: [],
+    ...overrides,
+  };
+}
+
+const LID_CASES: Record<string, EnclosureModel> = {
+  snap: baseModel(),
+  snapGasket: baseModel({ wallThickness: 3, gasketGroove: true }),
+  screwsM3: baseModel({ lidClosure: "screws", screwSize: "M3", screwCount: 4 }),
+  slideWithLock: baseModel({ lidClosure: "slide", slideLockScrew: true, screwSize: "M3" }),
+  clamshellWithWallCutout: baseModel({
+    lidClosure: "clamshell",
+    ventilation: "lid",
+    features: [
+      { id: "w1", kind: "wall-cutout", wall: "front", pos: 50, z: 26, width: 12, height: 6, shape: "slot" },
+      { id: "l1", kind: "lid-cutout", x: 25, y: 25, width: 10, height: 10, shape: "round" },
+    ],
+  }),
+  sloped: baseModel({ slopeAngleDeg: 20, ventilation: "lid" }),
+  ventedSnapWithCutoutAndText: baseModel({
+    ventilation: "both",
+    features: [
+      { id: "l1", kind: "lid-cutout", x: 50, y: 35, width: 14, height: 8, shape: "slot" },
+      { id: "t1", kind: "text", face: "lid", u: 25, v: 55, text: "CASE", fontSize: 6, depth: 0.6 },
+    ],
+  }),
+};
+
+const ELEMENT_CASES: Record<string, EnclosureModel> = {
+  reinforcedBox: baseModel({
+    width: 130,
+    depth: 80,
+    reinforced: true,
+    ventilation: "both",
+    keyholeMounts: true,
+    pcbZones: [{ x: 20, y: 15, width: 40, depth: 30 }],
+    features: [
+      { id: "p1", kind: "wall-cutout", wall: "front", pos: 65, z: 18, width: 12, height: 6, shape: "slot" },
+      { id: "s1", kind: "standoff", x: 25, y: 20, outerDiameter: 6, holeDiameter: 2.5, height: 5 },
+    ],
+  }),
+  reinforcedCylinder: baseModel({
+    width: 70,
+    depth: 70,
+    profileShape: "cylinder",
+    cornerRadius: 35,
+    reinforced: true,
+    keyholeMounts: true,
+  }),
+  slideVentedScrews: baseModel({
+    lidClosure: "slide",
+    slideLockScrew: true,
+    reinforced: true,
+    ventilation: "both",
+    dinRailClip: true,
+    keyholeMounts: true,
+  }),
+  screwedVented: baseModel({
+    lidClosure: "screws",
+    screwSize: "M4",
+    screwCount: 4,
+    reinforced: true,
+    ventilation: "lid",
+  }),
+};
+
+describe("enclosureElements & enclosureLid regression net", () => {
+  beforeAll(async () => {
+    const api = await Module();
+    api.setup();
+    setManifold(api);
+  }, 30_000);
+
+  it("keeps lid CSG geometry identical across lid modes", () => {
+    const report: Record<string, { volume: number; area: number; tris: number }> = {};
+    for (const [name, m] of Object.entries(LID_CASES)) {
+      const res = buildLid(m);
+      report[name] = {
+        volume: Math.round(res.volume * 1000) / 1000,
+        area: Math.round(res.solid.surfaceArea() * 1000) / 1000,
+        tris: res.solid.numTri(),
+      };
+      res.solid.delete();
+    }
+    expect(report).toMatchSnapshot();
+  });
+
+  it("keeps auto-elements and keyhole positions identical", () => {
+    const report: Record<string, unknown> = {};
+    for (const [name, m] of Object.entries(ELEMENT_CASES)) {
+      report[name] = {
+        reinforcements: computeReinforcementElements(m),
+        vents: computeVentElements(m),
+        lidElements: computeLidElements(m),
+        keyholes: computeKeyholePositions(m),
+      };
+    }
+    expect(report).toMatchSnapshot();
+  });
+});
