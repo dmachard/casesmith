@@ -232,4 +232,61 @@ describe("Inline PCB import panel", () => {
       }),
     );
   });
+
+  it("shows an inline port preview before importing so false positives can be unchecked and dimensions adjusted", async () => {
+    const { getById } = mountIndexHtml();
+    mocks.parseEasyEdaJson.mockReturnValue({
+      width: 60,
+      depth: 40,
+      holes: [{ x: 4, y: 4, diameter: 3 }],
+      usbPorts: [
+        { wall: "left", pos: 20, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" },
+        { wall: "back", pos: 30, label: "USB-A", width: 15, height: 7.5, centerAbovePcb: 3.5, shape: "rect" },
+      ],
+      originMinX: 0,
+      originMaxY: 0,
+    });
+    const onImportComplete = vi.fn();
+    const { initImportModal } = await import("../src/ui/io/importModal");
+    initImportModal({
+      hasExistingPcbs: () => false,
+      nextPcbId: (prefix) => `${prefix}_1`,
+      onImportComplete,
+    });
+
+    getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
+    const previewSection = getById("import-preview-section");
+    expect(previewSection.style.display).toBe("none");
+
+    const input = getById<HTMLInputElement>("pcb-input");
+    setInputFiles(input, [new File(["{}"], "board.json", { type: "application/json" })]);
+
+    const portsList = getById("import-preview-ports");
+    await vi.waitFor(() => {
+      expect(previewSection.style.display).toBe("flex");
+      expect(portsList.children).toHaveLength(2);
+    });
+
+    const rows = Array.from(portsList.children);
+    const firstNums = rows[0].querySelectorAll<HTMLInputElement>('input[type="number"]');
+    firstNums[0].value = "12.5";
+    firstNums[0].dispatchEvent(new Event("change"));
+    firstNums[1].value = "6";
+    firstNums[1].dispatchEvent(new Event("change"));
+
+    const secondCheckbox = rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    secondCheckbox.checked = false;
+    secondCheckbox.dispatchEvent(new Event("change"));
+
+    getById<HTMLButtonElement>("run-import").click();
+
+    await vi.waitFor(() => {
+      expect(onImportComplete).toHaveBeenCalledOnce();
+    });
+    expect(onImportComplete.mock.calls[0][0].pcb.ports).toEqual([
+      expect.objectContaining({ label: "USB-C", width: 12.5, height: 6 }),
+    ]);
+    expect(previewSection.style.display).toBe("none");
+    expect(portsList.children).toHaveLength(0);
+  });
 });

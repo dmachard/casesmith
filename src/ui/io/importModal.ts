@@ -3,6 +3,7 @@ import { parseEasyEdaJson } from "../../cad/importers/easyeda";
 import { parseEagleBrd } from "../../cad/importers/eagle";
 import { parseKicadPcb } from "../../cad/importers/kicad";
 import type { ObjBoundsInfo } from "../../cad/importers/easyedaObj";
+import type { PcbImportGeometry, PcbPort } from "../../cad/importers/pcbImport";
 import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import type { SavedPcb3dSource } from "../../cad/project/project";
 import { byId, onClickAll, queryAll } from "../dom";
@@ -53,13 +54,153 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const runImportBtn = byId<HTMLButtonElement>("run-import");
   const importAppendInput = byId<HTMLInputElement>("import-append");
   const importErrorEl = byId("import-error");
+  const importPreviewSection = byId("import-preview-section");
+  const importPreviewSummary = byId("import-preview-summary");
+  const importPreviewPortsEl = byId("import-preview-ports");
 
   let importTab: ImportType | null = null;
   let pendingPcbFile: File | null = null;
   let pendingObjFile: File | null = null;
+  let previewSeq = 0;
+  let pendingPreviewPromise: Promise<void> | null = null;
+  let previewError: unknown = null;
+  let parsedPreview: {
+    file: File;
+    parsed: PcbImportGeometry;
+    isEagleBoard: boolean;
+    isKicadBoard: boolean;
+    ports: { port: PcbPort; enabled: boolean }[];
+  } | null = null;
 
   const isRunDisabled = () =>
     importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoEditor.hasPhoto();
+
+  const updatePreviewSummary = () => {
+    if (!parsedPreview) return;
+    const { parsed, ports } = parsedPreview;
+    const enabledCount = ports.filter((p) => p.enabled).length;
+    importPreviewSummary.textContent = t("import.previewSummary", {
+      w: parsed.width,
+      d: parsed.depth,
+      holes: parsed.holes.length,
+      ports: enabledCount,
+    });
+  };
+
+  const renderPcbPreview = () => {
+    importPreviewPortsEl.replaceChildren();
+    if (!parsedPreview) {
+      importPreviewSection.style.display = "none";
+      return;
+    }
+    importPreviewSection.style.display = "flex";
+    updatePreviewSummary();
+
+    if (parsedPreview.ports.length === 0) {
+      const hint = document.createElement("span");
+      hint.className = "hint";
+      hint.textContent = t("import.previewNoPorts");
+      importPreviewPortsEl.appendChild(hint);
+      return;
+    }
+
+    for (const entry of parsedPreview.ports) {
+      const row = document.createElement("div");
+      row.className = "import-port-row";
+
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = entry.enabled;
+      checkbox.addEventListener("change", () => {
+        entry.enabled = checkbox.checked;
+        updatePreviewSummary();
+      });
+
+      const title = document.createElement("span");
+      title.textContent = entry.port.label;
+      const wallTag = document.createElement("span");
+      wallTag.className = "pcb-tag";
+      wallTag.textContent = t(`elem.wall.${entry.port.wall}`);
+      label.append(checkbox, title, wallTag);
+
+      const makeDimInput = (initial: number, onUpdate: (val: number) => void) => {
+        const inp = document.createElement("input");
+        inp.type = "number";
+        inp.min = "1";
+        inp.max = "120";
+        inp.step = "0.5";
+        inp.value = String(initial);
+        inp.addEventListener("change", () => {
+          const parsedVal = Number(inp.value);
+          const next = Number.isFinite(parsedVal) && parsedVal > 0 ? Math.max(1, Math.min(120, parsedVal)) : initial;
+          inp.value = String(next);
+          onUpdate(next);
+        });
+        return inp;
+      };
+
+      const wInp = makeDimInput(entry.port.width, (v) => {
+        entry.port.width = v;
+      });
+      const sep = document.createElement("span");
+      sep.className = "hint";
+      sep.textContent = "×";
+      const hInp = makeDimInput(entry.port.height, (v) => {
+        entry.port.height = v;
+      });
+
+      row.append(label, wInp, sep, hInp);
+      importPreviewPortsEl.appendChild(row);
+    }
+  };
+
+  const parsePcbFile = async (file: File) => {
+    const isEagleBoard = file.name.toLowerCase().endsWith(".brd");
+    const isKicadBoard = file.name.toLowerCase().endsWith(".kicad_pcb");
+    const text = await file.text();
+    const parsed = isEagleBoard
+      ? parseEagleBrd(text)
+      : isKicadBoard
+        ? parseKicadPcb(text)
+        : parseEasyEdaJson(JSON.parse(text) as unknown);
+    return { parsed, isEagleBoard, isKicadBoard };
+  };
+
+  const loadPendingPcbFile = (file: File) => {
+    pendingPcbFile = file;
+    parsedPreview = null;
+    previewError = null;
+    const seq = ++previewSeq;
+    refreshImportModal();
+    const task = (async () => {
+      try {
+        const { parsed, isEagleBoard, isKicadBoard } = await parsePcbFile(file);
+        if (seq !== previewSeq) return;
+        parsedPreview = {
+          file,
+          parsed,
+          isEagleBoard,
+          isKicadBoard,
+          ports: parsed.usbPorts.map((p) => ({ port: { ...p }, enabled: true })),
+        };
+        previewError = null;
+      } catch (err) {
+        if (seq !== previewSeq) return;
+        parsedPreview = null;
+        previewError = err;
+      } finally {
+        if (seq === previewSeq) {
+          renderPcbPreview();
+          if (previewError) {
+            importErrorEl.textContent = localizeError(previewError);
+            importErrorEl.style.display = "block";
+          }
+        }
+      }
+    })();
+    pendingPreviewPromise = task;
+  };
 
   const refreshImportModal = () => {
     slotPcb.classList.toggle("loaded", Boolean(pendingPcbFile));
@@ -69,7 +210,8 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     slotPhoto.classList.toggle("loaded", photoEditor.hasPhoto());
     slotPhotoFileEl.textContent = photoEditor.getStatusText();
     runImportBtn.disabled = isRunDisabled();
-    importErrorEl.style.display = "none";
+    if (!previewError) importErrorEl.style.display = "none";
+    renderPcbPreview();
   };
 
   const setImportTab = (tab: ImportType | null) => {
@@ -93,8 +235,12 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   });
 
   const resetAndCollapse = () => {
+    previewSeq++;
     pendingPcbFile = null;
     pendingObjFile = null;
+    parsedPreview = null;
+    previewError = null;
+    pendingPreviewPromise = null;
     photoEditor.reset();
     pcbInput.value = "";
     objInput.value = "";
@@ -128,8 +274,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
 
   pcbInput.addEventListener("change", () => {
     if (pcbInput.files?.[0]) {
-      pendingPcbFile = pcbInput.files[0];
-      refreshImportModal();
+      loadPendingPcbFile(pcbInput.files[0]);
     }
   });
   objInput.addEventListener("change", () => {
@@ -150,7 +295,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
         return;
       }
       if (lower.endsWith(".json") || lower.endsWith(".brd") || lower.endsWith(".kicad_pcb")) {
-        pendingPcbFile = file;
+        loadPendingPcbFile(file);
         sawPcbFile = true;
       } else if (lower.endsWith(".zip") || lower.endsWith(".obj")) {
         pendingObjFile = file;
@@ -186,15 +331,16 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
         return;
       }
 
-      const isEagleBoard = pendingPcbFile?.name.toLowerCase().endsWith(".brd") ?? false;
-      const isKicadBoard = pendingPcbFile?.name.toLowerCase().endsWith(".kicad_pcb") ?? false;
-      const parsedPcb = pendingPcbFile
-        ? isEagleBoard
-          ? parseEagleBrd(await pendingPcbFile.text())
-          : isKicadBoard
-            ? parseKicadPcb(await pendingPcbFile.text())
-            : parseEasyEdaJson(JSON.parse(await pendingPcbFile.text()) as unknown)
-        : null;
+      if (pendingPreviewPromise) await pendingPreviewPromise;
+      if (previewError) throw previewError;
+
+      const isEagleBoard = parsedPreview?.isEagleBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".brd") ?? false;
+      const isKicadBoard =
+        parsedPreview?.isKicadBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".kicad_pcb") ?? false;
+      const parsedPcb = parsedPreview?.parsed ?? (pendingPcbFile ? (await parsePcbFile(pendingPcbFile)).parsed : null);
+      const selectedPorts = parsedPreview
+        ? parsedPreview.ports.filter((entry) => entry.enabled).map((entry) => entry.port)
+        : (parsedPcb?.usbPorts ?? []);
 
       let pcb3d: ImportedPcb3d | null = null;
       if (pendingObjFile) {
@@ -220,10 +366,10 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
             height: pcbH,
             holeInset: 0,
             holes: parsedPcb.holes,
-            ports: parsedPcb.usbPorts,
+            ports: selectedPorts,
           },
           pcb3d,
-          statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: parsedPcb.usbPorts.length }),
+          statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: selectedPorts.length }),
         });
       } else if (pcb3d) {
         cb.onImportComplete({

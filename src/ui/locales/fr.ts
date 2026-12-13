@@ -244,6 +244,8 @@ export const fr: Record<I18nKey, string> = {
   "import.photoLoaded": "✓ {name} ({count} trou(s))",
   "import.statusPhoto": "{name} ({w}×{d}×{h} mm • {posts} plot(s))",
   "import.statusPcb": "{posts} trous • {ports} prise(s)",
+  "import.previewSummary": "{w}×{d} mm • {holes} trou(s) • {ports} prise(s)",
+  "import.previewNoPorts": "Aucune prise détectée sur les bords.",
   "import.status3d": "PCB 3D ({w}×{d}×{h} mm)",
 
   // Save Modal & File Names

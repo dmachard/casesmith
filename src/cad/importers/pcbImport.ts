@@ -29,6 +29,10 @@ export interface ConnectorPortHint extends Omit<PcbPort, "wall" | "pos"> {
   maxEdgeDist: number;
 }
 
+const NON_CONNECTOR_USB_RE =
+  /(?:USBLC|TPD\d|SRV05|PRTR5V|ESD|CH34\d|CP210\d|FT232|PL2303|SOT-?23|SOIC|SSOP|TSSOP|MSOP|QFN|DFN|LQFP|TQFP)/;
+const PIN_HEADER_RE = /(?:PIN[-_ ]?HEADER|PIN[-_ ]?SOCKET|(?:^|[^A-Z0-9])HEADER(?:[-_ 0-9]|$))/;
+
 /** Matches a component footprint/package name against common connector patterns (USB-C, RJ45, Barrel Jack, etc.). */
 export function inferConnectorPort(identifier: string): ConnectorPortHint | null {
   const upper = identifier.toUpperCase();
@@ -41,13 +45,19 @@ export function inferConnectorPort(identifier: string): ConnectorPortHint | null
   if (upper.includes("MINI") && upper.includes("USB")) {
     return { label: "Mini-USB", width: 10.5, height: 5.8, centerAbovePcb: 2, shape: "slot", maxEdgeDist: 9 };
   }
-  if (upper.includes("USB")) {
+  if (upper.includes("USB") && !NON_CONNECTOR_USB_RE.test(upper)) {
     return { label: "USB-A", width: 15, height: 7.5, centerAbovePcb: 3.5, shape: "rect", maxEdgeDist: 9 };
   }
-  if (upper.includes("HDMI") || upper.includes("DVI")) {
+  if (upper.includes("HDMI")) {
     return { label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot", maxEdgeDist: 9 };
   }
-  if (upper.includes("S2B-PH") || upper.includes("JST") || /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper)) {
+  if (upper.includes("DVI")) {
+    return { label: "DVI", width: 24, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 };
+  }
+  if (
+    !PIN_HEADER_RE.test(upper) &&
+    (upper.includes("S2B-PH") || upper.includes("JST") || /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper))
+  ) {
     return { label: "JST / Conn", width: 9, height: 6, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 };
   }
   if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {

@@ -242,6 +242,8 @@ export const en = {
   "import.photoLoaded": "✓ {name} ({count} hole(s))",
   "import.statusPhoto": "{name} ({w}×{d}×{h} mm • {posts} post(s))",
   "import.statusPcb": "{posts} holes • {ports} port(s)",
+  "import.previewSummary": "{w}×{d} mm • {holes} hole(s) • {ports} port(s)",
+  "import.previewNoPorts": "No edge ports detected.",
   "import.status3d": "3D PCB ({w}×{d}×{h} mm)",
 
   // Save Modal & File Names
