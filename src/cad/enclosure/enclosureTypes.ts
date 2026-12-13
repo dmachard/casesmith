@@ -269,6 +269,27 @@ export function getConsoleSlopeMetrics(model: EnclosureModel): {
   return { angleDeg, frontH, backH, slopeLen };
 }
 
+/** Shared TPU/O-ring gasket groove & mating lid compression ridge dimensions (mm). */
+export function getGasketGrooveMetrics(wallThickness: number): {
+  supported: boolean;
+  grooveW: number;
+  grooveD: number;
+  ridgeW: number;
+  ridgeH: number;
+  minInnerSpan: number;
+} {
+  const grooveW = Math.max(1.2, Math.min(1.6, wallThickness - 1.4));
+  const ridgeW = Math.max(0.8, grooveW - 0.4);
+  return {
+    supported: wallThickness >= 2.8,
+    grooveW,
+    grooveD: 1.2,
+    ridgeW,
+    ridgeH: 0.8,
+    minInnerSpan: 4,
+  };
+}
+
 /** Computes default `[x, y]` lid screw boss positions before user exclusions or manual overrides. */
 export function getBaseLidScrewPositions(model: EnclosureModel): [number, number][] {
   if (model.screwPositions && model.screwPositions.length > 0) {

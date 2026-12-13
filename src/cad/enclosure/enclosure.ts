@@ -1,8 +1,15 @@
 import type { Manifold } from "manifold-3d";
-import { computeKeyholePositions, computeReinforcementElements, computeWallVentSlotXs } from "./enclosureElements";
+import {
+  computeKeyholePositions,
+  computeReinforcementElements,
+  computeWallVentSlotXs,
+  getWallVentLayout,
+  KEYHOLE_CUTOUT,
+} from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getGasketGrooveMetrics,
   getLidScrewPositions,
   getScrewSpec,
   getSlideEntryWall,
@@ -470,24 +477,32 @@ function addDinClipHoles(ctx: EnclosureBuildCtx): void {
 
 function addKeyholes(ctx: EnclosureBuildCtx): void {
   const { model, cuts } = ctx;
+  const cutH = model.floorThickness + 2;
   for (const [kx, ky] of computeKeyholePositions(model)) {
     // Ø7.6 mm screw head at the bottom + Ø4.2 mm locking slot upward
-    cuts.push(cylAt(kx, ky - 4, -1, 3.8, model.floorThickness + 2));
-    cuts.push(extrude2D(makeProfile2D(4.2, 8.2, 2.0), model.floorThickness + 2, -1, [kx, ky]));
+    cuts.push(cylAt(kx, ky - KEYHOLE_CUTOUT.headOffsetYMm, -1, KEYHOLE_CUTOUT.headRadiusMm, cutH));
+    cuts.push(
+      extrude2D(
+        makeProfile2D(KEYHOLE_CUTOUT.slotWidthMm, KEYHOLE_CUTOUT.slotLengthMm, KEYHOLE_CUTOUT.slotCornerRadiusMm),
+        cutH,
+        -1,
+        [kx, ky],
+      ),
+    );
   }
 }
 
 function addGasketGroove(ctx: EnclosureBuildCtx): void {
   const { model, r, shape, angleDeg, isSloped, effectiveHeight, cuts } = ctx;
   const { width, depth, wallThickness } = model;
-  if (!(model.hollow && model.gasketGroove && wallThickness >= 2.8 && !isSloped && model.lidClosure !== "clamshell")) {
+  const gasket = getGasketGrooveMetrics(wallThickness);
+  if (!(model.hollow && model.gasketGroove && gasket.supported && !isSloped && model.lidClosure !== "clamshell")) {
     return;
   }
-  const grooveW = Math.max(1.2, Math.min(1.6, wallThickness - 1.4));
-  const grooveD = 1.2;
+  const { grooveW, grooveD, minInnerSpan } = gasket;
   const gInnerW = width - wallThickness - grooveW;
   const gInnerD = depth - wallThickness - grooveW;
-  if (gInnerW <= 4 || gInnerD <= 4) return;
+  if (gInnerW <= minInnerSpan || gInnerD <= minInnerSpan) return;
   cuts.push(
     extrudeProfileRing(
       width / 2,
@@ -542,7 +557,7 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
 
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, cuts } = ctx;
-  const { width, depth, wallThickness, floorThickness, features } = model;
+  const { depth, wallThickness, features } = model;
   if (!(
     model.hollow &&
     model.lidClosure !== "clamshell" &&
@@ -550,16 +565,9 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   )) {
     return;
   }
-  const slotW = 2.0;
-  const pitch = 4.8;
-  const availW = width - 22;
-  const topMargin = model.lidClosure === "slide" ? getSlideGrooveMetrics(model).grooveH + 2.8 : 3.5;
-  const slotH = Math.min(8, effectiveHeight - floorThickness - topMargin - 4);
-  if (availW < slotW || slotH < 4) return;
-
-  const count = Math.min(10, Math.floor((availW + pitch - slotW) / pitch));
-  const startX = width / 2 - ((count - 1) * pitch) / 2;
-  const centerZ = effectiveHeight - topMargin - slotH / 2;
+  const layout = getWallVentLayout(model, effectiveHeight);
+  if (!layout) return;
+  const { slotW, slotH, pitch, count, startX, centerZ } = layout;
   const cutDepth = wallThickness + 2;
   const excludedVents = new Set(model.excludedElementIds ?? []);
   for (const [wallSide, ty] of [

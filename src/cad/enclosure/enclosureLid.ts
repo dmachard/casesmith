@@ -3,6 +3,7 @@ import { LID_VENT_DEFAULTS, makeLidVentCutters } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getGasketGrooveMetrics,
   getLidClearance,
   getLidScrewPositions,
   getScrewSpec,
@@ -54,14 +55,6 @@ const LID = {
   clamshellCutoutOverlapZMm: 2,
   /** Standard screw lid counterbore depth (mm) and gasket compression ridge parameters. */
   screwCounterboreDepthMm: 1.2,
-  gasketMinWallMm: 2.8,
-  gasketGrooveInsetMm: 1.4,
-  gasketMinGrooveWidthMm: 1.2,
-  gasketMaxGrooveWidthMm: 1.6,
-  gasketRidgeShrinkMm: 0.4,
-  gasketMinRidgeWidthMm: 0.8,
-  gasketMinInnerSpanMm: 4,
-  gasketRidgeHeightMm: 0.8,
   /** Minimum slope angle (deg) to build a sloped console lid. */
   minSlopeAngleDeg: 0.1,
 } as const;
@@ -350,15 +343,12 @@ function buildStandardLid(
   const cuts: Manifold[] = [];
   try {
     // Compression rib pressing against the TPU/O-ring gasket (outdoor enclosure)
-    if (model.gasketGroove && wallThickness >= LID.gasketMinWallMm) {
-      const grooveW = Math.max(
-        LID.gasketMinGrooveWidthMm,
-        Math.min(LID.gasketMaxGrooveWidthMm, wallThickness - LID.gasketGrooveInsetMm),
-      );
-      const ridgeW = Math.max(LID.gasketMinRidgeWidthMm, grooveW - LID.gasketRidgeShrinkMm);
+    const gasket = getGasketGrooveMetrics(wallThickness);
+    if (model.gasketGroove && gasket.supported) {
+      const { ridgeW, ridgeH, minInnerSpan } = gasket;
       const rInnerW = width - wallThickness - ridgeW;
       const rInnerD = depth - wallThickness - ridgeW;
-      if (rInnerW > LID.gasketMinInnerSpanMm && rInnerD > LID.gasketMinInnerSpanMm) {
+      if (rInnerW > minInnerSpan && rInnerD > minInnerSpan) {
         adds.push(
           extrudeProfileRing(
             width / 2,
@@ -370,7 +360,7 @@ function buildStandardLid(
             Math.max(0, r - (wallThickness - ridgeW) / 2),
             Math.max(0, r - (wallThickness + ridgeW) / 2),
             opts.thickness,
-            LID.gasketRidgeHeightMm,
+            ridgeH,
             shape,
             angleDeg,
           ),

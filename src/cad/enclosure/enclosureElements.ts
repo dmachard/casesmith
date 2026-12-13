@@ -96,6 +96,110 @@ export const LID_VENT_DEFAULTS = {
   maxSlotLenMm: VENT.lidMaxSlotLenMm,
 } as const;
 
+/** Shared keyhole cutout geometry (mm) used by both placement and 3D CSG cutting. */
+export const KEYHOLE_CUTOUT = {
+  headRadiusMm: 3.8,
+  headOffsetYMm: 4,
+  slotWidthMm: 4.2,
+  slotLengthMm: 8.2,
+  slotCornerRadiusMm: 2.0,
+} as const;
+
+/** Computes shared side-wall ventilation slot grid parameters, or `null` if the wall is too small. */
+export function getWallVentLayout(
+  model: EnclosureModel,
+  effectiveHeight: number,
+): { slotW: number; slotH: number; pitch: number; count: number; startX: number; centerZ: number } | null {
+  const slotW = VENT.wallSlotWidthMm;
+  const pitch = VENT.wallSlotPitchMm;
+  const availW = model.width - VENT.wallWidthMarginMm;
+  const topMargin =
+    model.lidClosure === "slide"
+      ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
+      : VENT.wallStandardTopMarginMm;
+  const slotH = Math.min(
+    VENT.wallMaxSlotHeightMm,
+    effectiveHeight - model.floorThickness - topMargin - VENT.wallBottomMarginMm,
+  );
+  if (availW < slotW || slotH < VENT.wallMinSlotHeightMm) return null;
+  const count = Math.min(VENT.wallMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
+  const startX = model.width / 2 - ((count - 1) * pitch) / 2;
+  const centerZ = effectiveHeight - topMargin - slotH / 2;
+  return { slotW, slotH, pitch, count, startX, centerZ };
+}
+
+/** Collects active lid/slide-lock screw boss circles that floor elements must not overlap. */
+function collectScrewBosses(
+  model: EnclosureModel,
+  excluded: ReadonlySet<string>,
+): { x: number; y: number; r: number }[] {
+  const bosses: { x: number; y: number; r: number }[] = [];
+  const spec = getScrewSpec(model.screwSize);
+  if (model.lidClosure === "screws") {
+    for (const [sx, sy] of getLidScrewPositions(model)) {
+      bosses.push({ x: sx, y: sy, r: spec.bossRadius });
+    }
+  }
+  if (model.lidClosure === "slide" && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
+    const [sx, sy] = getSlideLockScrewPos(model);
+    bosses.push({ x: sx, y: sy, r: spec.bossRadius });
+  }
+  return bosses;
+}
+
+/** Collects 2D floor obstacle circles and rectangles padded by `margin` (mm). */
+function collectFloorObstacles(
+  model: EnclosureModel,
+  excluded: ReadonlySet<string>,
+  margin: number,
+): { circles: { x: number; y: number; r: number }[]; rects: { x0: number; x1: number; y0: number; y1: number }[] } {
+  const circles: { x: number; y: number; r: number }[] = [];
+  const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
+
+  for (const f of model.features) {
+    if (f.kind === "standoff" && f.outerDiameter > 0) {
+      circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
+    } else if (f.kind === "hole" && f.diameter > 0) {
+      circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
+    } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
+      rects.push({
+        x0: f.x - f.width / 2 - margin,
+        x1: f.x + f.width / 2 + margin,
+        y0: f.y - f.height / 2 - margin,
+        y1: f.y + f.height / 2 + margin,
+      });
+    }
+  }
+  for (const b of collectScrewBosses(model, excluded)) {
+    circles.push({ x: b.x, y: b.y, r: b.r + margin });
+  }
+  if (model.dinRailClip) {
+    circles.push({ x: model.width / 2, y: model.depth / 2 - 10, r: KEYHOLE.dinHoleRadiusMm + margin });
+    circles.push({ x: model.width / 2, y: model.depth / 2 + 10, r: KEYHOLE.dinHoleRadiusMm + margin });
+  }
+  for (const c of model.pcbCradles ?? []) {
+    const pad = KEYHOLE.cradleFootHalfPadMm + margin;
+    for (const [cx, cy] of [
+      [c.x, c.y],
+      [c.x + c.width, c.y],
+      [c.x, c.y + c.depth],
+      [c.x + c.width, c.y + c.depth],
+    ]) {
+      rects.push({ x0: cx - pad, x1: cx + pad, y0: cy - pad, y1: cy + pad });
+    }
+  }
+  for (const el of computeReinforcementElements(model)) {
+    const { cx, cy, w, d } = el.box;
+    rects.push({
+      x0: cx - w / 2 - margin,
+      x1: cx + w / 2 + margin,
+      y0: cy - d / 2 - margin,
+      y1: cy + d / 2 + margin,
+    });
+  }
+  return { circles, rects };
+}
+
 const KEYHOLE = {
   /** Minimum outer enclosure size (mm) to place floor keyholes. */
   minEnclosureSpanMm: 24,
@@ -254,17 +358,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     );
 
   // Existing screw posts (screw mode or slide locking screw) that must never be overlapped
-  const screwBosses: { x: number; y: number; r: number }[] = [];
-  const screwSpec = getScrewSpec(model.screwSize);
-  if (model.lidClosure === "screws") {
-    for (const [sx, sy] of getLidScrewPositions(model)) {
-      screwBosses.push({ x: sx, y: sy, r: screwSpec.bossRadius });
-    }
-  }
-  if (model.lidClosure === "slide" && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
-    const [sx, sy] = getSlideLockScrewPos(model);
-    screwBosses.push({ x: sx, y: sy, r: screwSpec.bossRadius });
-  }
+  const screwBosses = collectScrewBosses(model, excluded);
   const hitsBoss = (cx: number, cy: number, bw: number, bd: number, clear = 1.5): boolean =>
     screwBosses.some((b) => {
       const nearX = Math.max(cx - bw / 2, Math.min(b.x, cx + bw / 2));
@@ -525,26 +619,14 @@ function getLidVentCenter(
 export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.ventilation || model.ventilation === "none") return [];
   const excluded = new Set(model.excludedElementIds ?? []);
-  const { width, depth, height, wallThickness, floorThickness, features } = model;
+  const { width, depth, height, wallThickness, features } = model;
   const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
   const out: BoxAutoElement[] = [];
 
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
-    const slotW = VENT.wallSlotWidthMm;
-    const pitch = VENT.wallSlotPitchMm;
-    const availW = width - VENT.wallWidthMarginMm;
-    const topMargin =
-      model.lidClosure === "slide"
-        ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
-        : VENT.wallStandardTopMarginMm;
-    const slotH = Math.min(
-      VENT.wallMaxSlotHeightMm,
-      effectiveHeight - floorThickness - topMargin - VENT.wallBottomMarginMm,
-    );
-    if (availW >= slotW && slotH >= VENT.wallMinSlotHeightMm) {
-      const count = Math.min(VENT.wallMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
-      const startX = width / 2 - ((count - 1) * pitch) / 2;
-      const centerZ = effectiveHeight - topMargin - slotH / 2;
+    const layout = getWallVentLayout(model, effectiveHeight);
+    if (layout) {
+      const { slotW, slotH, pitch, count, startX, centerZ } = layout;
       for (const [id, wallSide, faceLabel, cy] of [
         ["vent_front", "front", "Front", wallThickness / 2],
         ["vent_back", "back", "Back", depth - wallThickness / 2],
@@ -674,70 +756,18 @@ export function makeLidVentCutters(
 export function computeKeyholePositions(model: EnclosureModel): [number, number][] {
   if (!model.keyholeMounts || model.width < KEYHOLE.minEnclosureSpanMm || model.depth < KEYHOLE.minEnclosureSpanMm)
     return [];
-  const { width, depth, wallThickness, features } = model;
+  const { width, depth, wallThickness } = model;
   const minX = wallThickness + KEYHOLE.wallInsetXMm;
   const maxX = width - wallThickness - KEYHOLE.wallInsetXMm;
   const minY = wallThickness + KEYHOLE.wallInsetBottomMm;
   const maxY = depth - wallThickness - KEYHOLE.wallInsetTopMm;
   if (maxX < minX || maxY < minY) return [];
 
-  const margin = KEYHOLE.obstacleMarginMm;
-  const circles: { x: number; y: number; r: number }[] = [];
-  const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
-
-  for (const f of features) {
-    if (f.kind === "standoff" && f.outerDiameter > 0) {
-      circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
-    } else if (f.kind === "hole" && f.diameter > 0) {
-      circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
-    } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-      rects.push({
-        x0: f.x - f.width / 2 - margin,
-        x1: f.x + f.width / 2 + margin,
-        y0: f.y - f.height / 2 - margin,
-        y1: f.y + f.height / 2 + margin,
-      });
-    }
-  }
-  if (model.lidClosure === "screws") {
-    const spec = getScrewSpec(model.screwSize);
-    for (const [sx, sy] of getLidScrewPositions(model)) {
-      circles.push({ x: sx, y: sy, r: spec.bossRadius + margin });
-    }
-  }
-  if (
-    model.lidClosure === "slide" &&
-    model.slideLockScrew &&
-    !(model.excludedElementIds ?? []).includes("lid_slide_lock")
-  ) {
-    const spec = getScrewSpec(model.screwSize);
-    const [sx, sy] = getSlideLockScrewPos(model);
-    circles.push({ x: sx, y: sy, r: spec.bossRadius + margin });
-  }
-  if (model.dinRailClip) {
-    circles.push({ x: width / 2, y: depth / 2 - 10, r: KEYHOLE.dinHoleRadiusMm + margin });
-    circles.push({ x: width / 2, y: depth / 2 + 10, r: KEYHOLE.dinHoleRadiusMm + margin });
-  }
-  for (const c of model.pcbCradles ?? []) {
-    const pad = KEYHOLE.cradleFootHalfPadMm + margin;
-    for (const [cx, cy] of [
-      [c.x, c.y],
-      [c.x + c.width, c.y],
-      [c.x, c.y + c.depth],
-      [c.x + c.width, c.y + c.depth],
-    ]) {
-      rects.push({ x0: cx - pad, x1: cx + pad, y0: cy - pad, y1: cy + pad });
-    }
-  }
-  for (const el of computeReinforcementElements(model)) {
-    const { cx, cy, w, d } = el.box;
-    rects.push({
-      x0: cx - w / 2 - margin,
-      x1: cx + w / 2 + margin,
-      y0: cy - d / 2 - margin,
-      y1: cy + d / 2 + margin,
-    });
-  }
+  const { circles, rects } = collectFloorObstacles(
+    model,
+    new Set(model.excludedElementIds ?? []),
+    KEYHOLE.obstacleMarginMm,
+  );
 
   const isInsideShape = (kx: number, ky: number): boolean => {
     if (
