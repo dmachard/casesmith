@@ -14,6 +14,15 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["manifold-3d"],
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "vendor-three", test: /node_modules\/three\// }],
+        },
+      },
+    },
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,
