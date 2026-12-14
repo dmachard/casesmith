@@ -105,6 +105,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.wallThickness).toBe(2);
     expect(a.lidThickness).toBe(2.4);
     expect(a.lidClearance).toBe(0.2);
+    expect(a.cornerStyle).toBe("square");
     expect(a.screwSize).toBe("M3");
     expect(a.screwCount).toBe(4);
     expect(a.screwsInverted).toBe(false);

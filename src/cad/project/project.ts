@@ -186,7 +186,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     wallThickness: 2,
     lidThickness: 2.4,
     lidClearance: DEFAULT_LID_CLEARANCE,
-    cornerStyle: "rounded",
+    cornerStyle: "square",
     cornerSize: undefined,
     customWidth: 80,
     customDepth: 60,

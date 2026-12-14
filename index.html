@@ -1003,41 +1003,6 @@ LORA</textarea>
             </div>
           </div>
         </div>
-
-        <div id="export-section" class="sidebar-footer" style="display: none">
-          <div id="metrics" class="hint" style="text-align: center">—</div>
-          <div class="grid2">
-            <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>
-            <button id="export-lid" disabled data-i18n="export.lid">Lid STL</button>
-          </div>
-          <button
-            id="export-din"
-            style="display: none; width: 100%"
-            title="35 mm DIN clip laid flat on its side (support-free)"
-            data-i18n="export.din"
-            data-i18n-title="export.dinTitle"
-          >
-            35 mm DIN Clip STL
-          </button>
-          <button
-            id="export-buttons"
-            style="display: none; width: 100%"
-            title="Push-button caps laid flat face down on Z = 0 (support-free)"
-            data-i18n="export.buttons"
-            data-i18n-title="export.buttonsTitle"
-          >
-            Push-Buttons STL
-          </button>
-          <button
-            id="export-feet"
-            style="display: none; width: 100%"
-            title="4 snap-in feet laid flat on Z = 0 (support-free)"
-            data-i18n="export.feet"
-            data-i18n-title="export.feetTitle"
-          >
-            Feet STL
-          </button>
-        </div>
       </aside>
 
       <main id="pane-3d">
@@ -1070,6 +1035,38 @@ LORA</textarea>
         </div>
         <div id="dim-badge-1" class="dim-badge"></div>
         <div id="dim-badge-2" class="dim-badge"></div>
+        <div id="export-section" class="export-dock" style="display: none">
+          <span id="metrics" class="hint" style="padding: 0 4px; font-variant-numeric: tabular-nums">—</span>
+          <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>
+          <button id="export-lid" disabled data-i18n="export.lid">Lid STL</button>
+          <button
+            id="export-din"
+            style="display: none"
+            title="35 mm DIN clip laid flat on its side (support-free)"
+            data-i18n="export.din"
+            data-i18n-title="export.dinTitle"
+          >
+            35 mm DIN Clip STL
+          </button>
+          <button
+            id="export-buttons"
+            style="display: none"
+            title="Push-button caps laid flat face down on Z = 0 (support-free)"
+            data-i18n="export.buttons"
+            data-i18n-title="export.buttonsTitle"
+          >
+            Push-Buttons STL
+          </button>
+          <button
+            id="export-feet"
+            style="display: none"
+            title="4 snap-in feet laid flat on Z = 0 (support-free)"
+            data-i18n="export.feet"
+            data-i18n-title="export.feetTitle"
+          >
+            Feet STL
+          </button>
+        </div>
         <div id="loading-overlay">
           <div class="loading-card">
             <span class="loading-spinner"></span>

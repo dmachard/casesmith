@@ -175,13 +175,13 @@ describe("UI boot smoke test", () => {
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "box")!.click();
     const cornerToggle = getById<HTMLButtonElement>("corner-toggle-btn");
-    expect(getById("corner-opts-row").style.display).toBe("flex");
-    cornerToggle.click();
-    expect(projectStore.getSnapshot().cornerStyle).toBe("square");
     expect(getById("corner-opts-row").style.display).toBe("none");
     cornerToggle.click();
     expect(projectStore.getSnapshot().cornerStyle).toBe("rounded");
     expect(getById("corner-opts-row").style.display).toBe("flex");
+    cornerToggle.click();
+    expect(projectStore.getSnapshot().cornerStyle).toBe("square");
+    expect(getById("corner-opts-row").style.display).toBe("none");
 
     const dividersBtn = getById<HTMLButtonElement>("dividers-btn");
     dividersBtn.click();
