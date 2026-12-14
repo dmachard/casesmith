@@ -120,16 +120,38 @@ describe("enclosureElements & enclosureLid regression net", () => {
     expect(report).toMatchSnapshot();
   });
 
-  it("shifts front/back wall vent grilles along X when overridden", () => {
+  it("shifts front/back wall vent grilles along X and Z when overridden", () => {
     const model = baseModel({
       width: 100,
+      height: 36,
       ventilation: "sides",
-      elementPositionOverrides: { vent_front: 70 },
+      elementPositionOverrides: { vent_front: 70, vent_front_z: 14 },
     });
     const vents = computeVentElements(model);
     const front = vents.find((v) => v.id === "vent_front");
     const back = vents.find((v) => v.id === "vent_back");
     expect(front?.box.cx).toBeCloseTo(70, 1);
+    expect((front?.box.z0 ?? 0) + (front?.box.h ?? 0) / 2).toBeCloseTo(14, 1);
     expect(back?.box.cx).toBeCloseTo(50, 1);
+  });
+
+  it("respects configurable wall and lid ventilation slot counts and lengths", () => {
+    const model = baseModel({
+      width: 100,
+      depth: 70,
+      height: 40,
+      ventilation: "both",
+      wallVentCount: 4,
+      wallVentHeight: 16,
+      lidVentCount: 3,
+      lidVentLength: 20,
+    });
+    const vents = computeVentElements(model);
+    const front = vents.find((v) => v.id === "vent_front");
+    const lid = vents.find((v) => v.id === "vent_lid");
+    expect(front?.sizeText).toBe("4 slots");
+    expect(front?.box.h).toBeCloseTo(16, 1);
+    expect(lid?.sizeText).toBe("3 slots");
+    expect(lid?.box.d).toBeCloseTo(20, 1);
   });
 });

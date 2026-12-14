@@ -557,7 +557,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         {
           x: movingRib.el.onLid ? basePx + lidOffset.x : basePx,
           y: movingRib.el.onLid ? basePy + lidOffset.y : basePy,
-          z: movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
+          z: movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : movingRib.axis === "xz" ? movingRib.curZ : z0 + h / 2,
         },
         { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
       );

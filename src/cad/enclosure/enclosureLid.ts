@@ -235,10 +235,12 @@ function addLidVentIfEnabled(
   availD: number,
   thickness: number,
   mirrorY: boolean,
+  defaultMaxLen: number = LID_VENT_DEFAULTS.maxSlotLenMm,
 ): void {
   if ((model.excludedElementIds ?? []).includes("vent_lid")) return;
   if (model.ventilation === "lid" || model.ventilation === "both") {
-    cuts.push(...makeLidVentCutters(model, cx, cy, availW, availD, thickness, mirrorY));
+    const slotLen = Math.max(6, Math.min(model.lidVentLength ?? defaultMaxLen, availD));
+    cuts.push(...makeLidVentCutters(model, cx, cy, availW, slotLen, thickness, mirrorY));
   }
 }
 
@@ -273,7 +275,7 @@ function buildOuterSlideLid(
       width / 2,
       depth / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       true,
     );
@@ -366,9 +368,10 @@ function buildSlideLid(
       cx,
       cy,
       plateW - LID.slideVentWidthMarginMm,
-      Math.min(LID.slideVentMaxLenMm, plateD - LID.slideVentDepthMarginMm),
+      Math.max(0, plateD - LID.slideVentDepthMarginMm),
       opts.thickness,
       false,
+      LID.slideVentMaxLenMm,
     );
     if (model.slideLockScrew && !(model.excludedElementIds ?? []).includes("lid_slide_lock")) {
       const spec = getScrewSpec(model.screwSize);
@@ -449,7 +452,7 @@ function buildClamshellLid(
       width / 2,
       depth / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       true,
     );
@@ -563,7 +566,7 @@ function buildSwivelLid(
       width / 2,
       depth / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       true,
     );
@@ -625,7 +628,7 @@ function buildHingeLid(
       width / 2,
       depth / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       true,
     );
@@ -692,7 +695,7 @@ function buildSlopedLid(
       width / 2,
       plateD / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, plateD - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, plateD - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       false,
     );
@@ -761,7 +764,7 @@ function buildStandardLid(
       width / 2,
       depth / 2,
       width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
       opts.thickness,
       true,
     );

@@ -81,6 +81,7 @@ export const fr: Record<I18nKey, string> = {
   "box.corner.rounded": "Arrondis",
   "box.corner.chamfer": "Chanfrein",
   "box.vent": "Aération",
+  "box.ventCount": "Fentes",
   "box.vent.none": "Aucune",
   "box.vent.lid": "Dessus",
   "box.vent.sides": "Côtés",
@@ -149,6 +150,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.chamfer": "Chanfrein dessus",
   "lid.pattern": "Motif dessus",
   "lid.border": "Cadre en relief",
+  "lid.ventLength": "Long.",
   "lid.elementsTitle": "Éléments du couvercle",
   "lid.resetTitle": "Restaurer les éléments couvercle supprimés ou déplacés",
 

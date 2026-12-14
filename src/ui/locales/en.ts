@@ -79,6 +79,7 @@ export const en = {
   "box.corner.rounded": "Rounded",
   "box.corner.chamfer": "Chamfer",
   "box.vent": "Ventilation",
+  "box.ventCount": "Slots",
   "box.vent.none": "None",
   "box.vent.lid": "Top",
   "box.vent.sides": "Sides",
@@ -147,6 +148,7 @@ export const en = {
   "lid.chamfer": "Top chamfer",
   "lid.pattern": "Top pattern",
   "lid.border": "Raised border",
+  "lid.ventLength": "Len",
   "lid.elementsTitle": "Lid Elements",
   "lid.resetTitle": "Restore deleted or moved lid elements",
 

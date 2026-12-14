@@ -81,9 +81,12 @@ function findNearestFeatureHit<T>(
   return bestItem;
 }
 
+type WallRaycaster = (e: MouseEvent, yPlane: number) => { x: number; z: number } | null;
+
 function handleRibDragMove(
   e: PointerEvent,
   raycastHorizontalPlane: HorizontalRaycaster,
+  raycastWallPlane: WallRaycaster,
   deps: ViewportInteractionsDeps,
 ): void {
   if (state.tool.mode !== "movingRib") return;
@@ -91,13 +94,43 @@ function handleRibDragMove(
   const { placement } = deps;
   const { cx, cy, z0, h } = movingRib.el.box;
   const movingRibLabel = localizeAutoElement(movingRib.el).label;
+  const wall = state.model.wallThickness;
+
+  if (movingRib.axis === "xz") {
+    const hit = raycastWallPlane(e, cy);
+    if (!hit) return;
+    const minX = wall + 4;
+    const maxX = Math.max(minX, state.model.width - wall - 4);
+    const minZ = state.model.floorThickness + h / 2 + 2;
+    const maxZ = Math.max(minZ, state.model.height - h / 2 - 2);
+    const clampedX = Math.round(Math.max(minX, Math.min(maxX, hit.x)) * 10) / 10;
+    const clampedZ = Math.round(Math.max(minZ, Math.min(maxZ, hit.z)) * 10) / 10;
+    updateMovingRibPos(clampedX, cy, clampedZ);
+    placement.refreshCustomHighlight();
+    const dx1 = clampedX - wall;
+    const dx2 = state.model.width - wall - clampedX;
+    const nearX = dx1 <= dx2 ? wall : state.model.width - wall;
+    const pA = new THREE.Vector3(clampedX, cy, clampedZ);
+    const pBX = new THREE.Vector3(nearX, cy, clampedZ);
+    const pBZ = new THREE.Vector3(clampedX, cy, state.model.floorThickness);
+    placement.setDimGuideLines([pA, pBX, pA, pBZ]);
+    placement.positionBadge(dimBadge1, pA.clone().lerp(pBX, 0.5), `${Math.min(dx1, dx2).toFixed(1)} mm`, false);
+    placement.positionBadge(
+      dimBadge2,
+      pA.clone().lerp(pBZ, 0.5),
+      `${(clampedZ - state.model.floorThickness).toFixed(1)} mm`,
+      false,
+    );
+    placeBarLabelEl.textContent = `${movingRibLabel} : X=${clampedX.toFixed(1)}, Z=${clampedZ.toFixed(1)} mm`;
+    return;
+  }
+
   const isLid = Boolean(movingRib.el.onLid);
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const zPlane = isLid ? placement.getLidTopWorldZ() : z0 + h / 2;
   const hit = raycastHorizontalPlane(e, zPlane);
   if (!hit) return;
 
-  const wall = state.model.wallThickness;
   const rawX = isLid ? hit.x - lidOffset.x : hit.x;
   const rawY = isLid ? hit.y - lidOffset.y : hit.y;
   const minX = wall + 4;
@@ -154,7 +187,9 @@ function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
   const positions =
     movingRib.axis === "xy"
       ? { [`${id}_x`]: movingRib.curX, [`${id}_y`]: movingRib.curY }
-      : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
+      : movingRib.axis === "xz"
+        ? { [id]: movingRib.curX, [`${id}_z`]: movingRib.curZ }
+        : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
   actions.dispatchProject(moveAutoElement(positions));
   cancelActiveTool();
   state.selectedBoxElemId = id;
@@ -416,6 +451,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     return raycaster.ray.intersectPlane(plane, out) ? { x: out.x, y: out.y } : null;
   };
 
+  const raycastWallPlane: WallRaycaster = (e, yPlane) => {
+    setPointerNdc(e, renderer.domElement, pointerNdc);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -yPlane);
+    const out = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(plane, out) ? { x: out.x, z: out.z } : null;
+  };
+
   const raycastEnclosure: EnclosureRaycaster = (e) => {
     const targets: THREE.Object3D[] = [];
     const boxMesh = deps.sceneManager.getBoxMesh();
@@ -478,7 +521,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   renderer.domElement.addEventListener("pointermove", (e) => {
-    if (state.tool.mode === "movingRib") return handleRibDragMove(e, raycastHorizontalPlane, deps);
+    if (state.tool.mode === "movingRib") return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, deps);
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
     if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, placement);

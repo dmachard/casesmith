@@ -50,9 +50,10 @@ function isMovableRib(el: BoxAutoElement): boolean {
   return false;
 }
 
-/** Returns the allowed drag axis(es) for an auto element ("x", "y", or "xy"). */
-export function getRibMoveAxis(id: string): "x" | "y" | "xy" {
+/** Returns the allowed drag axis(es) for an auto element ("x", "y", "xy", or "xz"). */
+export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" {
   if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
+  if (id === "vent_front" || id === "vent_back") return "xz";
   if (id === "lid_slide_lock") {
     const entry = getSlideEntryWall(state.model);
     return entry === "left" || entry === "right" ? "y" : "x";
@@ -396,9 +397,12 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
 
   if (isMovableRib(el)) {
     const axis = getRibMoveAxis(el.id);
-    const makeCoordInput = (ax: "x" | "y", key: string, curVal: number) => {
-      const maxCoord = (ax === "x" ? state.model.width : state.model.depth) - state.model.wallThickness - 4;
-      const minCoord = state.model.wallThickness + 4;
+    const makeCoordInput = (ax: "x" | "y" | "z", key: string, curVal: number) => {
+      const maxCoord =
+        ax === "z"
+          ? state.model.height - el.box.h / 2 - 2
+          : (ax === "x" ? state.model.width : state.model.depth) - state.model.wallThickness - 4;
+      const minCoord = ax === "z" ? state.model.floorThickness + el.box.h / 2 + 2 : state.model.wallThickness + 4;
       return createScalarMmRow({
         label: t("elem.positionAxis", { axis: ax.toUpperCase() }),
         value: Math.round(curVal * 10) / 10,
@@ -422,6 +426,13 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
       xyRow.style.flexWrap = "wrap";
       xyRow.append(makeCoordInput("x", `${el.id}_x`, el.box.cx), makeCoordInput("y", `${el.id}_y`, el.box.cy));
       container.appendChild(xyRow);
+    } else if (axis === "xz") {
+      const xzRow = document.createElement("div");
+      xzRow.style.display = "flex";
+      xzRow.style.gap = "8px";
+      xzRow.style.flexWrap = "wrap";
+      xzRow.append(makeCoordInput("x", el.id, el.box.cx), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
+      container.appendChild(xzRow);
     } else {
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }

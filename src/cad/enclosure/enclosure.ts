@@ -4,6 +4,7 @@ import {
   computeKeyholePositions,
   computeReinforcementElements,
   computeWallVentSlotXs,
+  getWallVentCenterZ,
   getWallVentLayout,
   getWallVentStartX,
   KEYHOLE_CUTOUT,
@@ -853,6 +854,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   const ventBlockedXs = (wallSide: WallSide): number[] => {
     if (!ventLayout || (wallSide !== "front" && wallSide !== "back") || excluded.has(`vent_${wallSide}`)) return [];
     const startX = getWallVentStartX(model, wallSide, ventLayout);
+    const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, ventLayout);
     return computeWallVentSlotXs(
       features,
       wallSide,
@@ -860,7 +862,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       ventLayout.count,
       ventLayout.pitch,
       ventLayout.slotW,
-      ventLayout.centerZ,
+      centerZ,
       ventLayout.slotH,
     );
   };
@@ -1104,7 +1106,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   }
   const layout = getWallVentLayout(model, effectiveHeight);
   if (!layout) return;
-  const { slotW, slotH, pitch, count, centerZ } = layout;
+  const { slotW, slotH, pitch, count } = layout;
   const cutDepth = wallThickness + 2;
   const excludedVents = new Set(model.excludedElementIds ?? []);
   for (const [wallSide, ty] of [
@@ -1113,6 +1115,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   ] as [WallSide, number][]) {
     if (excludedVents.has(`vent_${wallSide}`)) continue;
     const startX = getWallVentStartX(model, wallSide, layout);
+    const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, layout);
     const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
     for (const sx of xs) {
       const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);

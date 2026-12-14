@@ -42,6 +42,12 @@ import {
   clamshellScrewsBtn,
   ventToggleBtn,
   lidVentBtn,
+  wallVentDimsRow,
+  wallVentCountInput,
+  wallVentHeightInput,
+  lidVentDimsRow,
+  lidVentCountInput,
+  lidVentLengthInput,
   slopedFaceBtn,
   swivelModeBtns,
   swivelOptsEl,
@@ -189,7 +195,13 @@ export function syncBoxInputs() {
   const sidesVentOn = doc.ventilation === "sides" || doc.ventilation === "both";
   const lidVentOn = doc.ventilation === "lid" || doc.ventilation === "both";
   ventToggleBtn.classList.toggle("selected", sidesVentOn);
+  wallVentDimsRow.style.display = sidesVentOn ? "flex" : "none";
+  wallVentCountInput.value = String(doc.wallVentCount);
+  wallVentHeightInput.value = String(doc.wallVentHeight);
   lidVentBtn.classList.toggle("selected", lidVentOn);
+  lidVentDimsRow.style.display = lidVentOn ? "flex" : "none";
+  lidVentCountInput.value = String(doc.lidVentCount);
+  lidVentLengthInput.value = String(doc.lidVentLength);
   const sloped = isSlopedBox(doc);
   const hasButtons = hasActiveLidButtons(doc);
   slopedFaceBtn.style.display = doc.boxForm === "box" ? "flex" : "none";
@@ -416,6 +428,26 @@ export function initBoxConfigPanel(): void {
     const sidesOn = cur === "sides" || cur === "both";
     const lidOn = cur === "lid" || cur === "both";
     setVent(combineVentilation(sidesOn, !lidOn));
+  });
+  wallVentCountInput.addEventListener("change", () => {
+    const v = Math.max(1, Math.min(30, Math.round(Number(wallVentCountInput.value) || 10)));
+    dispatchConfig("Change wall vent count", { wallVentCount: v });
+    actions.recomputeProposals(true);
+  });
+  wallVentHeightInput.addEventListener("change", () => {
+    const v = Math.max(4, Math.min(80, Math.round((Number(wallVentHeightInput.value) || 8) * 10) / 10));
+    dispatchConfig("Change wall vent height", { wallVentHeight: v });
+    actions.recomputeProposals(true);
+  });
+  lidVentCountInput.addEventListener("change", () => {
+    const v = Math.max(1, Math.min(24, Math.round(Number(lidVentCountInput.value) || 8)));
+    dispatchConfig("Change lid vent count", { lidVentCount: v });
+    actions.recomputeProposals(true);
+  });
+  lidVentLengthInput.addEventListener("change", () => {
+    const v = Math.max(6, Math.min(120, Math.round((Number(lidVentLengthInput.value) || 34) * 10) / 10));
+    dispatchConfig("Change lid vent length", { lidVentLength: v });
+    actions.recomputeProposals(true);
   });
   slopedFaceBtn.addEventListener("click", () => {
     if (slopedFaceBtn.disabled) return;

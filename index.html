@@ -262,6 +262,27 @@
                   <span class="o-title" data-i18n="box.vent">Ventilation</span>
                   <span class="switch"></span>
                 </button>
+                <div id="wall-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.ventCount">Slots</span>
+                    <input
+                      id="wall-vent-count-input"
+                      type="number"
+                      min="1"
+                      max="30"
+                      step="1"
+                      value="10"
+                      style="width: 48px; text-align: center"
+                    />
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.opt.handleH">H</span>
+                    <div class="input-unit">
+                      <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                </div>
                 <button id="sloped-face-btn" class="opt-row clickable" type="button">
                   <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
                   <span class="switch"></span>
@@ -580,6 +601,27 @@
                   <span class="o-title" data-i18n="box.vent">Ventilation</span>
                   <span class="switch"></span>
                 </button>
+                <div id="lid-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.ventCount">Slots</span>
+                    <input
+                      id="lid-vent-count-input"
+                      type="number"
+                      min="1"
+                      max="24"
+                      step="1"
+                      value="8"
+                      style="width: 48px; text-align: center"
+                    />
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="lid.ventLength">Len</span>
+                    <div class="input-unit">
+                      <input id="lid-vent-length-input" type="number" min="6" max="120" step="1" value="34" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                </div>
 
                 <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
                   <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>

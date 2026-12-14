@@ -67,6 +67,10 @@ export interface ProjectConfig {
   customHeight?: number;
   multiLayout: MultiLayout;
   ventilation: VentilationMode;
+  wallVentCount: number;
+  wallVentHeight: number;
+  lidVentCount: number;
+  lidVentLength: number;
   mountingTabs: boolean;
   mountingTabScrewSize: ScrewSize;
   keyholeMounts: boolean;
@@ -144,6 +148,10 @@ type OptionalSerializeKeys =
   | "lidChamferSize"
   | "lidFlutes"
   | "lidBorder"
+  | "wallVentCount"
+  | "wallVentHeight"
+  | "lidVentCount"
+  | "lidVentLength"
   | "lidPattern"
   | "feet"
   | "feetHeight"
@@ -199,6 +207,10 @@ export function createDefaultProjectConfig(): ProjectConfig {
     customHeight: undefined,
     multiLayout: "col",
     ventilation: "none",
+    wallVentCount: 10,
+    wallVentHeight: 8,
+    lidVentCount: 8,
+    lidVentLength: 34,
     mountingTabs: false,
     mountingTabScrewSize: "M4",
     keyholeMounts: false,
@@ -385,6 +397,10 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
     model: {
       ...prop.model,
       ventilation: doc.ventilation,
+      wallVentCount: doc.wallVentCount,
+      wallVentHeight: doc.wallVentHeight,
+      lidVentCount: doc.lidVentCount,
+      lidVentLength: doc.lidVentLength,
       mountingTabs: doc.mountingTabs,
       lidClearance: doc.lidClearance,
     },
@@ -888,6 +904,22 @@ export function parseProject(rawText: string): ProjectFileData {
     ventilation: validVents.includes(obj.ventilation as VentilationMode)
       ? (obj.ventilation as VentilationMode)
       : def.ventilation,
+    wallVentCount:
+      isFiniteNum(obj.wallVentCount) && obj.wallVentCount >= 1 && obj.wallVentCount <= 30
+        ? Math.round(obj.wallVentCount)
+        : def.wallVentCount,
+    wallVentHeight:
+      isFiniteNum(obj.wallVentHeight) && obj.wallVentHeight >= 4 && obj.wallVentHeight <= 80
+        ? Math.round(obj.wallVentHeight * 10) / 10
+        : def.wallVentHeight,
+    lidVentCount:
+      isFiniteNum(obj.lidVentCount) && obj.lidVentCount >= 1 && obj.lidVentCount <= 24
+        ? Math.round(obj.lidVentCount)
+        : def.lidVentCount,
+    lidVentLength:
+      isFiniteNum(obj.lidVentLength) && obj.lidVentLength >= 6 && obj.lidVentLength <= 120
+        ? Math.round(obj.lidVentLength * 10) / 10
+        : def.lidVentLength,
     mountingTabs: Boolean(obj.mountingTabs),
     mountingTabScrewSize: validScrewSizes.includes(obj.mountingTabScrewSize as ScrewSize)
       ? (obj.mountingTabScrewSize as ScrewSize)

@@ -118,12 +118,11 @@ export function getWallVentLayout(
     model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
       : VENT.wallStandardTopMarginMm;
-  const slotH = Math.min(
-    VENT.wallMaxSlotHeightMm,
-    effectiveHeight - model.floorThickness - topMargin - VENT.wallBottomMarginMm,
-  );
+  const maxH = Math.max(VENT.wallMinSlotHeightMm, Math.min(80, model.wallVentHeight ?? VENT.wallMaxSlotHeightMm));
+  const slotH = Math.min(maxH, effectiveHeight - model.floorThickness - topMargin - VENT.wallBottomMarginMm);
   if (availW < slotW || slotH < VENT.wallMinSlotHeightMm) return null;
-  const count = Math.min(VENT.wallMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
+  const maxSlots = Math.max(1, Math.min(30, Math.round(model.wallVentCount ?? VENT.wallMaxSlots)));
+  const count = Math.min(maxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const startX = model.width / 2 - ((count - 1) * pitch) / 2;
   const centerZ = effectiveHeight - topMargin - slotH / 2;
   return { slotW, slotH, pitch, count, startX, centerZ };
@@ -143,6 +142,24 @@ export function getWallVentStartX(
   if (minCx > maxCx) return layout.startX;
   const cx = r1(clamp(ov, minCx, maxCx));
   return cx - ((layout.count - 1) * layout.pitch) / 2;
+}
+
+/** Returns the center Z for a front/back wall vent grille, honoring `elementPositionOverrides`. */
+export function getWallVentCenterZ(
+  model: EnclosureModel,
+  wallSide: WallSide,
+  effectiveHeight: number,
+  layout: NonNullable<ReturnType<typeof getWallVentLayout>>,
+): number {
+  const ov = model.elementPositionOverrides?.[`vent_${wallSide}_z`];
+  if (ov === undefined) return layout.centerZ;
+  const topMargin =
+    model.lidClosure === "slide" && !model.slideOuter
+      ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
+      : VENT.wallStandardTopMarginMm;
+  const minZ = model.floorThickness + layout.slotH / 2 + 2;
+  const maxZ = Math.max(minZ, effectiveHeight - topMargin - layout.slotH / 2);
+  return r1(clamp(ov, minZ, maxZ));
 }
 
 /** Collects active lid/slide-lock screw boss circles that floor elements must not overlap. */
@@ -640,7 +657,8 @@ function computeLidVentSlotXs(
   const slotW = VENT.lidSlotWidthMm;
   const pitch = VENT.lidSlotPitchMm;
   if (availW < slotW || slotLen < VENT.lidMinSlotLenMm) return { xs: [], slotW };
-  const count = Math.min(VENT.lidMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
+  const maxSlots = Math.max(1, Math.min(24, Math.round(model.lidVentCount ?? VENT.lidMaxSlots)));
+  const count = Math.min(maxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const startX = cx - ((count - 1) * pitch) / 2;
   const margin = VENT.lidCutoutClearanceMm;
   const lidObstacles = model.features
@@ -695,7 +713,8 @@ function getLidVentCenter(
   if (!ov) return [defCx, defCy];
   const slotW = VENT.lidSlotWidthMm;
   const pitch = VENT.lidSlotPitchMm;
-  const count = Math.min(VENT.lidMaxSlots, Math.floor((availW + pitch - slotW) / pitch));
+  const maxSlots = Math.max(1, Math.min(24, Math.round(model.lidVentCount ?? VENT.lidMaxSlots)));
+  const count = Math.min(maxSlots, Math.floor((availW + pitch - slotW) / pitch));
   const halfW = ((Math.max(1, count) - 1) * pitch + slotW) / 2;
   const halfD = slotLen / 2;
   const minX = model.wallThickness + VENT.lidOverrideEdgeMarginMm + halfW;
@@ -721,13 +740,14 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
     const layout = getWallVentLayout(model, effectiveHeight);
     if (layout) {
-      const { slotW, slotH, pitch, count, centerZ } = layout;
+      const { slotW, slotH, pitch, count } = layout;
       for (const [id, wallSide, faceLabel, cy] of [
         ["vent_front", "front", "Front", wallThickness / 2],
         ["vent_back", "back", "Back", depth - wallThickness / 2],
       ] as [string, WallSide, string, number][]) {
         if (excluded.has(id)) continue;
         const startX = getWallVentStartX(model, wallSide, layout);
+        const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, layout);
         const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
         if (xs.length > 0) {
           const spanW = xs[xs.length - 1] - xs[0] + slotW;
@@ -747,7 +767,10 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
 
   if (hasLid(model) && (model.ventilation === "lid" || model.ventilation === "both") && !excluded.has("vent_lid")) {
     const availW = width - VENT.lidWidthMarginMm;
-    const slotLen = Math.min(VENT.lidMaxSlotLenMm, depth - VENT.lidDepthMarginMm);
+    const slotLen = Math.max(
+      VENT.lidMinSlotLenMm,
+      Math.min(model.lidVentLength ?? VENT.lidMaxSlotLenMm, depth - VENT.lidDepthMarginMm),
+    );
     const [vcx, vcy] = getLidVentCenter(model, width / 2, depth / 2, availW, slotLen);
     const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, false);
     if (xs.length > 0) {

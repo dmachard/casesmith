@@ -156,6 +156,10 @@ export interface EnclosureModel {
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];
   ventilation?: VentilationMode;
+  wallVentCount?: number;
+  wallVentHeight?: number;
+  lidVentCount?: number;
+  lidVentLength?: number;
   mountingTabs?: boolean;
   /** Screw size for external mounting tabs (defaults to M4) */
   mountingTabScrewSize?: ScrewSize;

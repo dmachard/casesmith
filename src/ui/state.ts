@@ -44,10 +44,11 @@ export interface PcbDragState {
 
 export interface MovingRibState {
   id: string;
-  axis: "x" | "y" | "xy";
+  axis: "x" | "y" | "xy" | "xz";
   el: BoxAutoElement;
   curX: number;
   curY: number;
+  curZ: number;
 }
 
 export type ToolState =
@@ -249,7 +250,7 @@ export function endPcbDrag(): { pcbId: string; drag: PcbDragState } | null {
 }
 
 /** Enters (or exits when `el` is null) 3D rib/screw/vent repositioning mode. */
-export function enterMovingRibTool(el: BoxAutoElement | null, axis: "x" | "y" | "xy" = "x"): boolean {
+export function enterMovingRibTool(el: BoxAutoElement | null, axis: "x" | "y" | "xy" | "xz" = "x"): boolean {
   if (!el) {
     if (state.tool.mode === "movingRib") cancelActiveTool();
     return false;
@@ -259,17 +260,26 @@ export function enterMovingRibTool(el: BoxAutoElement | null, axis: "x" | "y" | 
   const restoredBackup = restoreDetachedEditBackup(prev, true);
   state.selectedCustomId = null;
   state.selectedBoxElemId = el.id;
-  const next: ToolState = { mode: "movingRib", id: el.id, axis, el, curX: el.box.cx, curY: el.box.cy };
+  const next: ToolState = {
+    mode: "movingRib",
+    id: el.id,
+    axis,
+    el,
+    curX: el.box.cx,
+    curY: el.box.cy,
+    curZ: el.box.z0 + el.box.h / 2,
+  };
   state.tool = next;
   notifyToolChange({ prev, next, restoredBackup });
   return true;
 }
 
-/** Updates the live X/Y preview coordinates of the currently moved rib/screw/vent. */
-export function updateMovingRibPos(curX: number, curY: number): void {
+/** Updates the live X/Y/Z preview coordinates of the currently moved rib/screw/vent. */
+export function updateMovingRibPos(curX: number, curY: number, curZ?: number): void {
   if (state.tool.mode !== "movingRib") return;
   state.tool.curX = curX;
   state.tool.curY = curY;
+  if (curZ !== undefined) state.tool.curZ = curZ;
 }
 
 /** Enters (or exits when `active` is false) interactive 3D ruler measurement mode. */
