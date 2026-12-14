@@ -15,6 +15,7 @@ import {
   getHingeMetrics,
   getInvertedLidBossHeight,
   getLidScrewPositions,
+  getOuterSlideMetrics,
   getScrewSpec,
   getSlideEntryWall,
   getSlideGrooveMetrics,
@@ -32,6 +33,7 @@ import {
   extrude2D,
   extrudeChamferedBase,
   extrudeProfileRing,
+  extrudeWallRail,
   getApi,
   makeProfile2D,
   makeTextCutters,
@@ -48,6 +50,7 @@ export {
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getLidScrewPositions,
+  getOuterSlideMetrics,
   getScrewSpec,
   getSlideEntryWall,
   getSlideGrooveMetrics,
@@ -421,6 +424,42 @@ function addSlideGroove(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, innerW, innerD, innerH, adds, cuts } = ctx;
   const { width, depth, wallThickness, floorThickness } = model;
   if (!(model.lidClosure === "slide" && innerW > 6 && innerD > 6 && innerH > 5)) return;
+
+  if (model.slideOuter) {
+    const { railOut, railH, railTopLand, horiz, railSpan } = getOuterSlideMetrics(model);
+    const axis = horiz ? "x" : "y";
+    const centerAxis = horiz ? width / 2 : depth / 2;
+    const farPos = horiz ? depth : width;
+    adds.push(
+      extrudeWallRail(
+        [
+          [0, -railH],
+          [0, 0],
+          [railOut, 0],
+          [railOut, -railTopLand],
+        ],
+        railSpan,
+        axis,
+        centerAxis,
+        farPos,
+        effectiveHeight,
+      ),
+      extrudeWallRail(
+        [
+          [0, -railH],
+          [-railOut, -railTopLand],
+          [-railOut, 0],
+          [0, 0],
+        ],
+        railSpan,
+        axis,
+        centerAxis,
+        0,
+        effectiveHeight,
+      ),
+    );
+    return;
+  }
 
   const { grooveH, topRail } = getSlideGrooveMetrics(model);
   const grooveZ = effectiveHeight - topRail - grooveH;

@@ -115,7 +115,7 @@ export function getWallVentLayout(
   const pitch = VENT.wallSlotPitchMm;
   const availW = model.width - VENT.wallWidthMarginMm;
   const topMargin =
-    model.lidClosure === "slide"
+    model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
       : VENT.wallStandardTopMarginMm;
   const slotH = Math.min(
@@ -141,7 +141,7 @@ function collectScrewBosses(
       bosses.push({ x: sx, y: sy, r: spec.bossRadius });
     }
   }
-  if (model.lidClosure === "slide" && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
+  if (model.lidClosure === "slide" && !model.slideOuter && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
     const [sx, sy] = getSlideLockScrewPos(model);
     bosses.push({ x: sx, y: sy, r: spec.bossRadius });
   }
@@ -264,7 +264,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   );
   const ribW = REINFORCEMENT.ribWidthMm;
   const topClear =
-    model.lidClosure === "slide"
+    model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH +
         getSlideGrooveMetrics(model).topRail +
         REINFORCEMENT.slideTopExtraClearanceMm
@@ -492,7 +492,7 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   if (innerW < 10 || innerD < 10) return [];
 
   const topClear =
-    model.lidClosure === "slide"
+    model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
       : model.lidClosure === "snap"
         ? 2.4
@@ -785,7 +785,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   }
 
   // 3. Locking screw (Sliding mode)
-  if (model.lidClosure === "slide" && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
+  if (model.lidClosure === "slide" && !model.slideOuter && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
     const spec = getScrewSpec(model.screwSize);
     const sizeLabel = model.screwSize ?? "M3";
     const [sx, sy] = getSlideLockScrewPos(model);

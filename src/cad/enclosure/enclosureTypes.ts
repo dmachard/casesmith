@@ -139,6 +139,8 @@ export interface EnclosureModel {
   screwPositions?: [number, number][];
   /** Locking screw at the end of the slide rail to secure the sliding lid */
   slideLockScrew?: boolean;
+  /** Outer wrap-around sliding cap instead of internal groove */
+  slideOuter?: boolean;
   /** Shallow thumb grip notch on the top face of the sliding lid near the entry edge */
   slideThumbNotch?: boolean;
   /** Corner screws fastening the top and bottom clamshell half-shells together */
@@ -257,6 +259,21 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   const topRail = 1.2;
   const grooveZ = model.height - topRail - grooveH;
   return { lidThickness, grooveH, topRail, grooveZ };
+}
+
+export function getOuterSlideMetrics(model: EnclosureModel) {
+  const railOut = 1.4;
+  const railH = 2.2;
+  const railTopLand = 0.8;
+  const skirtWall = 1.6;
+  const clear = getLidClearance(model);
+  const capPad = railOut + clear + skirtWall;
+  const skirtDrop = railH + clear + 1.0;
+  const entry = getSlideEntryWall(model);
+  const horiz = entry === "left" || entry === "right";
+  const r = model.cornerRadius ?? 0;
+  const railSpan = Math.max(8, (horiz ? model.width : model.depth) - 2 * Math.max(r, 2.5));
+  return { railOut, railH, railTopLand, skirtWall, clear, capPad, skirtDrop, entry, horiz, railSpan };
 }
 
 /** Returns shared 4-corner snap-in feet positions and pocket/stem dimensions (in mm). */

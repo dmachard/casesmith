@@ -52,6 +52,7 @@ export const screwSizeBtns = queryAll<HTMLButtonElement>(
 export const screwCountBtns = queryAll<HTMLButtonElement>("#screw-count-pills .seg-btn");
 export const screwsInvertedBtn = byId<HTMLButtonElement>("screws-inverted-btn");
 export const slideOptsEl = byId("slide-opts");
+export const slideStyleBtns = queryAll<HTMLButtonElement>("#slide-style-pills .seg-btn");
 export const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
 export const slideThumbBtn = byId<HTMLButtonElement>("slide-thumb-btn");
 export const slideScrewSizeRow = byId("slide-screw-size-row");

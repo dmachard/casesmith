@@ -30,6 +30,7 @@ import {
   cornerSizeInput,
   lidThickSection,
   slideOptsEl,
+  slideStyleBtns,
   slideLockBtn,
   slideThumbBtn,
   slideScrewSizeRow,
@@ -142,9 +143,13 @@ export function renderConfigSelectors() {
   cornerSizeInput.value = String(doc.cornerSize ?? defCorner);
   lidThickSection.style.display = doc.lidStyle === "open" ? "none" : "flex";
   slideOptsEl.style.display = doc.lidStyle === "slide" ? "block" : "none";
+  for (const btn of slideStyleBtns) {
+    btn.classList.toggle("selected", (btn.dataset.slideOuter === "1") === doc.slideOuter);
+  }
+  slideLockBtn.style.display = doc.slideOuter ? "none" : "flex";
   slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
   slideThumbBtn.classList.toggle("selected", doc.slideThumbNotch);
-  slideScrewSizeRow.style.display = doc.slideLockScrew ? "flex" : "none";
+  slideScrewSizeRow.style.display = !doc.slideOuter && doc.slideLockScrew ? "flex" : "none";
   clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
 }
@@ -251,6 +256,10 @@ export function initBoxConfigPanel(): void {
   });
   screwsInvertedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle inverted screws", { screwsInverted: !state.doc.screwsInverted });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(slideStyleBtns, (btn) => {
+    dispatchConfig("Change slide rail style", { slideOuter: btn.dataset.slideOuter === "1" });
     actions.recomputeProposals(true);
   });
   slideLockBtn.addEventListener("click", () => {

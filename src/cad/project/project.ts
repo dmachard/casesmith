@@ -44,6 +44,7 @@ export interface ProjectConfig {
   screwCount: 2 | 4 | 6;
   screwsInverted: boolean;
   slideLockScrew: boolean;
+  slideOuter: boolean;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
   wallThickness: number;
@@ -102,6 +103,7 @@ type OptionalSerializeKeys =
   | "screwCount"
   | "screwsInverted"
   | "slideLockScrew"
+  | "slideOuter"
   | "slideThumbNotch"
   | "clamshellScrews"
   | "wallThickness"
@@ -157,6 +159,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     screwCount: 4,
     screwsInverted: false,
     slideLockScrew: false,
+    slideOuter: false,
     slideThumbNotch: false,
     clamshellScrews: false,
     wallThickness: 2,
@@ -315,6 +318,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       dividerCount: doc.dividerCount,
       dividerThickness: doc.dividerThickness,
       slideLockScrew: doc.slideLockScrew,
+      slideOuter: doc.slideOuter,
       slideThumbNotch: doc.slideThumbNotch,
       clamshellScrews: doc.clamshellScrews,
       screwsInverted: doc.screwsInverted,
@@ -809,6 +813,7 @@ export function parseProject(rawText: string): ProjectFileData {
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     screwsInverted: Boolean(obj.screwsInverted),
     slideLockScrew: Boolean(obj.slideLockScrew),
+    slideOuter: Boolean(obj.slideOuter),
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     clamshellScrews: Boolean(obj.clamshellScrews),
     wallThickness:

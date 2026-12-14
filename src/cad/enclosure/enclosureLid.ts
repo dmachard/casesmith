@@ -9,6 +9,7 @@ import {
   getInvertedLidBossHeight,
   getLidClearance,
   getLidScrewPositions,
+  getOuterSlideMetrics,
   getScrewSpec,
   getSlideEntryWall,
   getSlideLockScrewPos,
@@ -23,6 +24,7 @@ import {
   extrude2D,
   extrudeChamferedBase,
   extrudeProfileRing,
+  extrudeWallRail,
   getApi,
   makeProfile2D,
   makeTextCutters,
@@ -169,11 +171,96 @@ function addLidVentIfEnabled(
   }
 }
 
+function buildOuterSlideLid(
+  model: EnclosureModel,
+  opts: LidOptions,
+  skipText: boolean,
+): { solid: Manifold; volume: number } {
+  const { width, depth } = model;
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const { railOut, railH, railTopLand, clear, capPad, skirtDrop, horiz, railSpan } = getOuterSlideMetrics(model);
+
+  let lid = makeLidPlate(
+    model,
+    width + 2 * capPad,
+    depth + 2 * capPad,
+    opts.thickness,
+    r + capPad,
+    shape,
+    angleDeg,
+    width / 2,
+    depth / 2,
+  );
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  try {
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      depth / 2,
+      width - LID_VENT_DEFAULTS.widthMarginMm,
+      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      opts.thickness,
+      true,
+    );
+    // In lid local coords (flipped around X when closed): Y_lid = depth - Y_box
+    // For horiz ("left"|"right"), rail walls are box Y=0 (lid Y=depth) and box Y=depth (lid Y=0)
+    // For !horiz ("front"|"back"), rail walls are box X=0 and box X=width
+    const axis = horiz ? "x" : "y";
+    const centerAxis = horiz ? width / 2 : depth / 2;
+    const farPos = horiz ? depth : width;
+    // Far side (+out) and near side (-out) 45-deg hook rails matching box dovetails with `clear` gap
+    adds.push(
+      extrudeWallRail(
+        [
+          [clear, railH + clear],
+          [railOut + clear, railTopLand + clear],
+          [railOut + clear, 0],
+          [capPad, 0],
+          [capPad, skirtDrop],
+          [clear, skirtDrop],
+        ],
+        railSpan,
+        axis,
+        centerAxis,
+        farPos,
+        opts.thickness,
+      ),
+      extrudeWallRail(
+        [
+          [-capPad, 0],
+          [-(railOut + clear), 0],
+          [-(railOut + clear), railTopLand + clear],
+          [-clear, railH + clear],
+          [-clear, skirtDrop],
+          [-capPad, skirtDrop],
+        ],
+        railSpan,
+        axis,
+        centerAxis,
+        0,
+        opts.thickness,
+      ),
+    );
+    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText));
+    lid = unionAll(lid, adds);
+    lid = diffAll(lid, cuts);
+    return { solid: lid, volume: lid.volume() };
+  } catch (err) {
+    safeDelete(lid, ...adds, ...cuts);
+    throw err;
+  }
+}
+
 function buildSlideLid(
   model: EnclosureModel,
   opts: LidOptions,
   skipText: boolean,
 ): { solid: Manifold; volume: number } {
+  if (model.slideOuter) return buildOuterSlideLid(model, opts, skipText);
   const { width, depth, wallThickness } = model;
   const entry = getSlideEntryWall(model);
   const grooveInset = Math.min(LID.maxSlideGrooveInsetMm, wallThickness * 0.5);

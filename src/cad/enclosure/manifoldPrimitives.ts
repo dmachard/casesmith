@@ -231,6 +231,44 @@ export function extrudeChamferedBase(
   }
 }
 
+/**
+ * Extrudes a 2D `[out, zOffset]` cross-section along `axis` (`"x"` or `"y"`) centered at `centerAxis`,
+ * positioned at `(perpPos, zRef)`, freeing all intermediate WASM objects.
+ */
+export function extrudeWallRail(
+  pts: [number, number][],
+  span: number,
+  axis: "x" | "y",
+  centerAxis: number,
+  perpPos: number,
+  zRef: number,
+): Manifold {
+  const { CrossSection } = getApi();
+  // For axis "x", rotate([0, 90, 0]) maps (x2d, y2d, z) -> (z, y2d, -x2d), so pass (-zOffset, out)
+  // For axis "y", rotate([90, 0, 0]) maps (x2d, y2d, z) -> (x2d, -z, y2d), so pass (out, zOffset)
+  const polyPts = axis === "x" ? pts.map(([out, z]) => [-z, out] as [number, number]) : [...pts];
+  // Manifold CrossSection requires CCW winding; reverse automatically if CW
+  let area2 = 0;
+  for (let i = 0; i < polyPts.length; i++) {
+    const [x1, y1] = polyPts[i];
+    const [x2, y2] = polyPts[(i + 1) % polyPts.length];
+    area2 += x1 * y2 - x2 * y1;
+  }
+  if (area2 < 0) polyPts.reverse();
+  const poly = CrossSection.ofPolygons([polyPts]);
+  let raw: Manifold | undefined;
+  let rot: Manifold | undefined;
+  try {
+    raw = poly.extrude(span);
+    rot = raw.rotate(axis === "x" ? [0, 90, 0] : [90, 0, 0]);
+    return rot.translate(
+      axis === "x" ? [centerAxis - span / 2, perpPos, zRef] : [perpPos, centerAxis + span / 2, zRef],
+    );
+  } finally {
+    safeDelete(rot, raw, poly);
+  }
+}
+
 /** Boolean-unions `parts` onto `base`, freeing `base` and all consumed `parts` (emptying `parts`). */
 export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
   if (parts.length === 0) return base;

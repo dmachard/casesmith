@@ -98,6 +98,8 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
     getById<HTMLButtonElement>("slide-thumb-btn").click();
     expect(projectStore.getSnapshot().slideThumbNotch).toBe(true);
+    dom.slideStyleBtns.find((btn) => btn.dataset.slideOuter === "1")!.click();
+    expect(projectStore.getSnapshot().slideOuter).toBe(true);
     getById<HTMLButtonElement>("lid-chamfer-btn").click();
     expect(projectStore.getSnapshot().lidChamfer).toBe(true);
     const lidChamferSize = getById<HTMLInputElement>("lid-chamfer-size-input");

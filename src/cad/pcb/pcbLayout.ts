@@ -57,6 +57,7 @@ interface ResolvedConfigOpts {
   dividerCount: number;
   dividerThickness: number;
   slideLockScrew: boolean;
+  slideOuter: boolean;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
   screwsInverted: boolean;
@@ -111,6 +112,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
+      slideOuter: p.model.lidClosure === "slide" && opts.slideOuter ? true : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
@@ -343,6 +345,7 @@ export function buildEnclosureConfig(
     dividerCount?: number;
     dividerThickness?: number;
     slideLockScrew?: boolean;
+    slideOuter?: boolean;
     slideThumbNotch?: boolean;
     clamshellScrews?: boolean;
     screwsInverted?: boolean;
@@ -379,6 +382,7 @@ export function buildEnclosureConfig(
     dividerCount: thicknessOpts?.dividerCount ?? 3,
     dividerThickness: thicknessOpts?.dividerThickness ?? 1.5,
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
+    slideOuter: Boolean(thicknessOpts?.slideOuter),
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),

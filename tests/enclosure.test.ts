@@ -1748,4 +1748,67 @@ describe("3D Enclosure CSG Engine", () => {
     withFeet.solid.delete();
     plain.solid.delete();
   });
+
+  it("builds an outer-rail sliding cap enclosure and lid with zero 3D collision closed and slid open", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "slide",
+      slideOuter: true,
+      lidThickness: 2.4,
+      features: [],
+    };
+    const box = buildEnclosure(model);
+    const lid = buildLid(model);
+    expect(box.volume).toBeGreaterThan(1000);
+    expect(lid.volume).toBeGreaterThan(1000);
+    expect(lid.solid.boundingBox().min[0]).toBeLessThan(-2);
+    expect(lid.solid.boundingBox().max[0]).toBeGreaterThan(model.width + 2);
+
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const closed = flipped.translate([0, model.depth, model.height + 2.4]);
+    const colClosed = box.solid.intersect(closed);
+    expect(colClosed.volume()).toBeLessThan(0.01);
+
+    // Slide 1 mm, 10 mm, and 20 mm along entry ("right" by default) and verify zero collision
+    for (const dx of [1, 10, 20]) {
+      const slid = closed.translate([dx, 0, 0]);
+      const colSlid = box.solid.intersect(slid);
+      expect(colSlid.volume()).toBeLessThan(0.01);
+      colSlid.delete();
+      slid.delete();
+    }
+
+    // Also test entry === "front" (when right, back, left have cutouts) slides -Y with zero collision
+    const frontModel: EnclosureModel = {
+      ...model,
+      features: [
+        { id: "c1", kind: "wall-cutout", wall: "right", pos: 20, z: 10, width: 6, height: 4, shape: "rect" },
+        { id: "c2", kind: "wall-cutout", wall: "back", pos: 20, z: 10, width: 6, height: 4, shape: "rect" },
+        { id: "c3", kind: "wall-cutout", wall: "left", pos: 20, z: 10, width: 6, height: 4, shape: "rect" },
+      ],
+    };
+    const frontBox = buildEnclosure(frontModel);
+    const frontLid = buildLid(frontModel);
+    const frontFlipped = frontLid.solid.rotate([180, 0, 0]);
+    const frontSlid = frontFlipped.translate([0, model.depth - 20, model.height + 2.4]);
+    const colFrontSlid = frontBox.solid.intersect(frontSlid);
+    expect(colFrontSlid.volume()).toBeLessThan(0.01);
+
+    colFrontSlid.delete();
+    frontSlid.delete();
+    frontFlipped.delete();
+    frontLid.solid.delete();
+    frontBox.solid.delete();
+    colClosed.delete();
+    closed.delete();
+    flipped.delete();
+    lid.solid.delete();
+    box.solid.delete();
+  });
 });

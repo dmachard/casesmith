@@ -220,14 +220,22 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + (state.lidExploded ? 15 : 0);
     } else if (state.model.lidClosure === "slide") {
       const entry = getSlideEntryWall(state.model);
-      const { grooveZ } = getSlideGrooveMetrics(state.model);
       const slideOut = state.lidExploded ? 24 : 0;
-      lidGroupObj.position.z = grooveZ + 0.15;
+      if (state.model.slideOuter) {
+        lidGroupObj.rotation.x = Math.PI;
+        lidGroupObj.position.y = state.model.depth;
+        lidGroupObj.position.z = state.model.height + lidT;
+      } else {
+        lidGroupObj.position.z = getSlideGrooveMetrics(state.model).grooveZ + 0.15;
+      }
       if (entry === "right") lidGroupObj.position.x = slideOut;
       else if (entry === "left") lidGroupObj.position.x = -slideOut;
-      else if (entry === "back") lidGroupObj.position.y = slideOut;
-      else lidGroupObj.position.y = -slideOut;
-      lidVisualOffset = { x: lidGroupObj.position.x, y: lidGroupObj.position.y };
+      else if (entry === "back") lidGroupObj.position.y += slideOut;
+      else lidGroupObj.position.y -= slideOut;
+      lidVisualOffset = {
+        x: lidGroupObj.position.x,
+        y: state.model.slideOuter ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
+      };
     } else if (state.model.lidClosure === "clamshell") {
       lidGroupObj.rotation.x = Math.PI;
       lidGroupObj.position.y = state.model.depth;
