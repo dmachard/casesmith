@@ -208,9 +208,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
     if (feetGroupObj) {
       feetGroupObj.position.z = state.lidExploded ? -6 : 0;
-      viewport.setGroundZ(-getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0));
+      viewport.setGroundZ(
+        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
+        state.model.width / 2,
+        state.model.depth / 2,
+      );
     } else {
-      viewport.setGroundZ(0);
+      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
     }
     if (!lidGroupObj) return;
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
@@ -355,9 +359,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       if (state.lidExploded) feetGroup.position.z = -6;
       feetGroupObj = feetGroup;
       root.add(feetGroup);
-      viewport.setGroundZ(-getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0));
+      viewport.setGroundZ(
+        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
+        state.model.width / 2,
+        state.model.depth / 2,
+      );
     } else {
-      viewport.setGroundZ(0);
+      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
     }
 
     scene.add(root);

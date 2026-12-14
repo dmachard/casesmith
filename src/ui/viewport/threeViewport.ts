@@ -10,7 +10,7 @@ export interface ThreeViewport {
   resize: () => void;
   invalidate: () => void;
   setDarkTheme: (isDark: boolean) => void;
-  setGroundZ: (z: number) => void;
+  setGroundZ: (z: number, cx?: number, cy?: number) => void;
 }
 
 /**
@@ -76,21 +76,25 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   scene.add(fillLight);
 
   // Offset shadow plane and grid slightly below groundZ to avoid z-fighting
+  let groundX = 0;
+  let groundY = 0;
   let groundZ = 0;
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.28 }));
   shadowFloor.position.z = -0.05;
   shadowFloor.receiveShadow = true;
   scene.add(shadowFloor);
 
-  let grid = new THREE.GridHelper(240, 24, 0xcbd5e1, 0xe2e8f0);
+  let grid = new THREE.GridHelper(360, 36, 0xcbd5e1, 0xe2e8f0);
   grid.rotation.x = Math.PI / 2;
   grid.position.z = -0.06;
   scene.add(grid);
 
-  const setGroundZ = (z: number) => {
+  const setGroundZ = (z: number, cx?: number, cy?: number) => {
     groundZ = z;
-    shadowFloor.position.z = z - 0.05;
-    grid.position.z = z - 0.06;
+    if (cx !== undefined) groundX = cx;
+    if (cy !== undefined) groundY = cy;
+    shadowFloor.position.set(groundX, groundY, z - 0.05);
+    grid.position.set(groundX, groundY, z - 0.06);
     invalidate();
   };
 
@@ -100,9 +104,9 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     grid.geometry.dispose();
     const gm = Array.isArray(grid.material) ? grid.material : [grid.material];
     for (const m of gm) m.dispose();
-    grid = new THREE.GridHelper(240, 24, isDark ? 0x3b4556 : 0xcbd5e1, isDark ? 0x242b36 : 0xe2e8f0);
+    grid = new THREE.GridHelper(360, 36, isDark ? 0x3b4556 : 0xcbd5e1, isDark ? 0x242b36 : 0xe2e8f0);
     grid.rotation.x = Math.PI / 2;
-    grid.position.z = groundZ - 0.06;
+    grid.position.set(groundX, groundY, groundZ - 0.06);
     scene.add(grid);
     invalidate();
   };
