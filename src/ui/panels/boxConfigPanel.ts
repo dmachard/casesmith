@@ -28,6 +28,7 @@ import {
   lidThickSection,
   slideOptsEl,
   slideLockBtn,
+  slideThumbBtn,
   slideScrewSizeRow,
   clamshellOptsEl,
   clamshellScrewsBtn,
@@ -133,6 +134,7 @@ export function renderConfigSelectors() {
   lidThickSection.style.display = doc.lidStyle === "open" ? "none" : "flex";
   slideOptsEl.style.display = doc.lidStyle === "slide" ? "block" : "none";
   slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
+  slideThumbBtn.classList.toggle("selected", doc.slideThumbNotch);
   slideScrewSizeRow.style.display = doc.slideLockScrew ? "flex" : "none";
   clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
@@ -241,6 +243,10 @@ export function initBoxConfigPanel(): void {
   });
   slideLockBtn.addEventListener("click", () => {
     dispatchConfig("Toggle slide lock screw", { slideLockScrew: !state.doc.slideLockScrew });
+    actions.recomputeProposals(true);
+  });
+  slideThumbBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle slide thumb notch", { slideThumbNotch: !state.doc.slideThumbNotch });
     actions.recomputeProposals(true);
   });
   clamshellScrewsBtn.addEventListener("click", () => {

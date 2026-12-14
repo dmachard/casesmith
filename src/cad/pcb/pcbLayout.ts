@@ -53,6 +53,7 @@ interface ResolvedConfigOpts {
   dividerCount: number;
   dividerThickness: number;
   slideLockScrew: boolean;
+  slideThumbNotch: boolean;
   clamshellScrews: boolean;
   screwsInverted: boolean;
   cornerStyle: CornerStyle;
@@ -102,6 +103,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       baseChamfer: opts.baseChamfer || undefined,
       baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
+      slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
       dividerCount: opts.dividers ? opts.dividerCount : undefined,
@@ -329,6 +331,7 @@ export function buildEnclosureConfig(
     dividerCount?: number;
     dividerThickness?: number;
     slideLockScrew?: boolean;
+    slideThumbNotch?: boolean;
     clamshellScrews?: boolean;
     screwsInverted?: boolean;
     cornerStyle?: CornerStyle;
@@ -360,6 +363,7 @@ export function buildEnclosureConfig(
     dividerCount: thicknessOpts?.dividerCount ?? 3,
     dividerThickness: thicknessOpts?.dividerThickness ?? 1.5,
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
+    slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",

@@ -96,6 +96,8 @@ describe("UI boot smoke test", () => {
     lidClearanceInput.value = "0.15";
     lidClearanceInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
+    getById<HTMLButtonElement>("slide-thumb-btn").click();
+    expect(projectStore.getSnapshot().slideThumbNotch).toBe(true);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);

@@ -53,6 +53,7 @@ export const screwCountBtns = queryAll<HTMLButtonElement>("#screw-count-pills .s
 export const screwsInvertedBtn = byId<HTMLButtonElement>("screws-inverted-btn");
 export const slideOptsEl = byId("slide-opts");
 export const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
+export const slideThumbBtn = byId<HTMLButtonElement>("slide-thumb-btn");
 export const slideScrewSizeRow = byId("slide-screw-size-row");
 export const clamshellOptsEl = byId("clamshell-opts");
 export const clamshellScrewsBtn = byId<HTMLButtonElement>("clamshell-screws-btn");

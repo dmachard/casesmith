@@ -139,6 +139,8 @@ export interface EnclosureModel {
   screwPositions?: [number, number][];
   /** Locking screw at the end of the slide rail to secure the sliding lid */
   slideLockScrew?: boolean;
+  /** Shallow thumb grip notch on the top face of the sliding lid near the entry edge */
+  slideThumbNotch?: boolean;
   /** Corner screws fastening the top and bottom clamshell half-shells together */
   clamshellScrews?: boolean;
   verticalGuides?: VerticalPcbGuide[];

@@ -119,6 +119,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.clamshellScrews": "Visser les demi-coques",
   "lid.optionsTitle": "Options du couvercle",
   "lid.slideLock": "Vis de blocage au bout",
+  "lid.slideThumb": "Encoche",
   "lid.diameter": "Diamètre",
   "lid.screwCount": "Nombre de vis",
   "lid.screwsInverted": "Inverser les vis (par le fond)",

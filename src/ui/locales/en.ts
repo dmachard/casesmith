@@ -117,6 +117,7 @@ export const en = {
   "lid.clamshellScrews": "Screw half-shells",
   "lid.optionsTitle": "Lid Options",
   "lid.slideLock": "End locking screw",
+  "lid.slideThumb": "Notch",
   "lid.diameter": "Diameter",
   "lid.screwCount": "Screw count",
   "lid.screwsInverted": "Invert screws (from bottom)",

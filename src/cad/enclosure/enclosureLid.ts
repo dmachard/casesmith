@@ -197,6 +197,27 @@ function buildSlideLid(
         cylAt(sx, sy, opts.thickness - cbDepth, spec.counterboreRadius, cbDepth + LID.slideLockCounterborePadMm),
       );
     }
+    if (model.slideThumbNotch) {
+      const horiz = entry === "left" || entry === "right";
+      const crossSpan = horiz ? plateD : plateW;
+      const alongSpan = horiz ? plateW : plateD;
+      const entryDist = model.slideLockScrew ? 13 : 6;
+      if (crossSpan >= 22 && alongSpan >= entryDist + 8) {
+        const notchDepth = Math.min(0.9, opts.thickness * 0.4);
+        const gripSpan = Math.min(16, crossSpan - 12);
+        const gripThick = 5.5;
+        const nx = entry === "right" ? width - entryDist : entry === "left" ? entryDist : width / 2;
+        const ny = entry === "back" ? depth - entryDist : entry === "front" ? entryDist : depth / 2;
+        cuts.push(
+          extrude2D(
+            makeProfile2D(horiz ? gripThick : gripSpan, horiz ? gripSpan : gripThick, 2.5),
+            notchDepth + 0.5,
+            opts.thickness - notchDepth,
+            [nx, ny],
+          ),
+        );
+      }
+    }
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText));
     lid = diffAll(lid, cuts);
     return { solid: lid, volume: lid.volume() };

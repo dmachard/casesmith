@@ -1625,4 +1625,25 @@ describe("3D Enclosure CSG Engine", () => {
     both3.solid.delete();
     thickVert3.solid.delete();
   });
+
+  it("carves a thumb grip notch on the top of a sliding lid when slideThumbNotch is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      hollow: true,
+      lidClosure: "slide",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plain = buildLid(base);
+    const withNotch = buildLid({ ...base, slideThumbNotch: true });
+    expect(withNotch.volume).toBeLessThan(plain.volume - 40);
+    expect(withNotch.volume).toBeGreaterThan(plain.volume - 200);
+    plain.solid.delete();
+    withNotch.solid.delete();
+  });
 });
