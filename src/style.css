@@ -980,6 +980,9 @@ select:focus {
     gap: 6px;
   }
   .github-link {
+    padding: 5px;
+  }
+  .github-label {
     display: none;
   }
   .header-actions {
@@ -1006,8 +1009,10 @@ select:focus {
   }
   .pane-title {
     top: 8px;
-    left: 10px;
-    font-size: 11px;
+    bottom: auto;
+    left: 8px;
+    padding: 3px 8px;
+    font-size: 10.5px;
   }
   .view-bar {
     top: 8px;
@@ -1037,6 +1042,16 @@ select:focus {
     font-size: 10.5px;
     width: 100%;
     text-align: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand-name {
+    display: none;
+  }
+  .hdr-btn {
+    padding: 4px 5px;
+    font-size: 10.5px;
   }
 }
 
