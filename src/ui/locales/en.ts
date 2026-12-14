@@ -153,7 +153,7 @@ export const en = {
   "lid.clearance": "Lid fit clearance",
   "lid.chamfer": "Top chamfer",
   "lid.pattern": "Top pattern",
-  "lid.border": "Raised border",
+  "lid.border": "Border",
   "lid.ventLength": "Len",
   "lid.elementsTitle": "Lid Elements",
   "lid.resetTitle": "Restore deleted or moved lid elements",

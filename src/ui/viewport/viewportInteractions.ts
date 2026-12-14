@@ -24,6 +24,8 @@ import {
   customTextRow,
   dimBadge1,
   dimBadge2,
+  dimBadge3,
+  dimBadge4,
   placeBarLabelEl,
   placeCancelBtn,
   placeRotateBtn,
@@ -122,20 +124,22 @@ function handleRibDragMove(
     const clampedZ = Math.round(Math.max(minZ, Math.min(maxZ, hit.z)) * 10) / 10;
     updateMovingRibPos(clampedX, cy, clampedZ);
     placement.refreshCustomHighlight();
-    const dx1 = clampedX - wall;
-    const dx2 = state.model.width - wall - clampedX;
-    const nearX = dx1 <= dx2 ? wall : state.model.width - wall;
+    const dx1 = Math.max(0, clampedX - wall);
+    const dx2 = Math.max(0, state.model.width - wall - clampedX);
+    const dz1 = Math.max(0, clampedZ - state.model.floorThickness);
+    const dz2 = Math.max(0, state.model.height - clampedZ);
+    const cX = Math.abs(dx1 - dx2) < 0.2;
+    const cZ = Math.abs(dz1 - dz2) < 0.2;
     const pA = new THREE.Vector3(clampedX, cy, clampedZ);
-    const pBX = new THREE.Vector3(nearX, cy, clampedZ);
-    const pBZ = new THREE.Vector3(clampedX, cy, state.model.floorThickness);
-    placement.setDimGuideLines([pA, pBX, pA, pBZ]);
-    placement.positionBadge(dimBadge1, pA.clone().lerp(pBX, 0.5), `${Math.min(dx1, dx2).toFixed(1)} mm`, false);
-    placement.positionBadge(
-      dimBadge2,
-      pA.clone().lerp(pBZ, 0.5),
-      `${(clampedZ - state.model.floorThickness).toFixed(1)} mm`,
-      false,
-    );
+    const pL = new THREE.Vector3(wall, cy, clampedZ);
+    const pR = new THREE.Vector3(state.model.width - wall, cy, clampedZ);
+    const pB = new THREE.Vector3(clampedX, cy, state.model.floorThickness);
+    const pT = new THREE.Vector3(clampedX, cy, state.model.height);
+    placement.setDimGuideLines([pA, pL, pA, pR, pA, pB, pA, pT]);
+    placement.positionBadge(dimBadge1, pA.clone().lerp(pL, 0.5), `${dx1.toFixed(1)} mm`, cX);
+    placement.positionBadge(dimBadge2, pA.clone().lerp(pR, 0.5), `${dx2.toFixed(1)} mm`, cX);
+    placement.positionBadge(dimBadge3, pA.clone().lerp(pB, 0.5), `${dz1.toFixed(1)} mm`, cZ);
+    placement.positionBadge(dimBadge4, pA.clone().lerp(pT, 0.5), `${dz2.toFixed(1)} mm`, cZ);
     placeBarLabelEl.textContent = `${movingRibLabel} : X=${clampedX.toFixed(1)}, Z=${clampedZ.toFixed(1)} mm`;
     return;
   }
@@ -160,19 +164,25 @@ function handleRibDragMove(
     placement.refreshCustomHighlight();
     const wx = isLid ? clampedX + lidOffset.x : clampedX;
     const wy = isLid ? clampedY + lidOffset.y : clampedY;
-    const dx1 = clampedX - wall;
-    const dx2 = state.model.width - wall - clampedX;
-    const nearX = (dx1 <= dx2 ? wall : state.model.width - wall) + (isLid ? lidOffset.x : 0);
-    const dy1 = clampedY - wall;
-    const dy2 = state.model.depth - wall - clampedY;
-    const nearY = (dy1 <= dy2 ? wall : state.model.depth - wall) + (isLid ? lidOffset.y : 0);
+    const dx1 = Math.max(0, clampedX - wall);
+    const dx2 = Math.max(0, state.model.width - wall - clampedX);
+    const dy1 = Math.max(0, clampedY - wall);
+    const dy2 = Math.max(0, state.model.depth - wall - clampedY);
+    const cX = Math.abs(dx1 - dx2) < 0.2;
+    const cY = Math.abs(dy1 - dy2) < 0.2;
+    const offX = isLid ? lidOffset.x : 0;
+    const offY = isLid ? lidOffset.y : 0;
     const zGuide = zPlane + 0.5;
     const pA = new THREE.Vector3(wx, wy, zGuide);
-    const pBX = new THREE.Vector3(nearX, wy, zGuide);
-    const pBY = new THREE.Vector3(wx, nearY, zGuide);
-    placement.setDimGuideLines([pA, pBX, pA, pBY]);
-    placement.positionBadge(dimBadge1, pA.clone().lerp(pBX, 0.5), `${Math.min(dx1, dx2).toFixed(1)} mm`, false);
-    placement.positionBadge(dimBadge2, pA.clone().lerp(pBY, 0.5), `${Math.min(dy1, dy2).toFixed(1)} mm`, false);
+    const pL = new THREE.Vector3(wall + offX, wy, zGuide);
+    const pR = new THREE.Vector3(state.model.width - wall + offX, wy, zGuide);
+    const pF = new THREE.Vector3(wx, wall + offY, zGuide);
+    const pB = new THREE.Vector3(wx, state.model.depth - wall + offY, zGuide);
+    placement.setDimGuideLines([pA, pL, pA, pR, pA, pF, pA, pB]);
+    placement.positionBadge(dimBadge1, pA.clone().lerp(pL, 0.5), `${dx1.toFixed(1)} mm`, cX);
+    placement.positionBadge(dimBadge2, pA.clone().lerp(pR, 0.5), `${dx2.toFixed(1)} mm`, cX);
+    placement.positionBadge(dimBadge3, pA.clone().lerp(pF, 0.5), `${dy1.toFixed(1)} mm`, cY);
+    placement.positionBadge(dimBadge4, pA.clone().lerp(pB, 0.5), `${dy2.toFixed(1)} mm`, cY);
     placeBarLabelEl.textContent = `${movingRibLabel} : X=${clampedX.toFixed(1)}, Y=${clampedY.toFixed(1)} mm`;
     return;
   }
@@ -181,17 +191,21 @@ function handleRibDragMove(
   const pos = isX ? clampedX : clampedY;
   updateMovingRibPos(isX ? pos : movingRib.curX, isX ? movingRib.curY : pos);
   placement.refreshCustomHighlight();
-  const d1 = pos - wall;
-  const d2 = (isX ? state.model.width : state.model.depth) - wall - pos;
-  const nearWallCoord = d1 <= d2 ? wall : (isX ? state.model.width : state.model.depth) - wall;
+  const d1 = Math.max(0, pos - wall);
+  const d2 = Math.max(0, (isX ? state.model.width : state.model.depth) - wall - pos);
+  const c12 = Math.abs(d1 - d2) < 0.2;
   const offX = isLid ? lidOffset.x : 0;
   const offY = isLid ? lidOffset.y : 0;
   const zGuide = isLid ? zPlane + 0.5 : z0 + h + 0.5;
   const pA = new THREE.Vector3((isX ? pos : cx) + offX, (isX ? cy : pos) + offY, zGuide);
-  const pB = new THREE.Vector3((isX ? nearWallCoord : cx) + offX, (isX ? cy : nearWallCoord) + offY, zGuide);
-  placement.setDimGuideLines([pA, pB]);
-  placement.positionBadge(dimBadge1, pA.clone().lerp(pB, 0.5), `${Math.min(d1, d2).toFixed(1)} mm`, false);
-  dimBadge2.style.display = "none";
+  const p1 = new THREE.Vector3((isX ? wall : cx) + offX, (isX ? cy : wall) + offY, zGuide);
+  const farCoord = (isX ? state.model.width : state.model.depth) - wall;
+  const p2 = new THREE.Vector3((isX ? farCoord : cx) + offX, (isX ? cy : farCoord) + offY, zGuide);
+  placement.setDimGuideLines([pA, p1, pA, p2]);
+  placement.positionBadge(dimBadge1, pA.clone().lerp(p1, 0.5), `${d1.toFixed(1)} mm`, c12);
+  placement.positionBadge(dimBadge2, pA.clone().lerp(p2, 0.5), `${d2.toFixed(1)} mm`, c12);
+  dimBadge3.style.display = "none";
+  dimBadge4.style.display = "none";
   placeBarLabelEl.textContent = `${movingRibLabel} : ${movingRib.axis.toUpperCase()} = ${pos.toFixed(1)} mm`;
 }
 

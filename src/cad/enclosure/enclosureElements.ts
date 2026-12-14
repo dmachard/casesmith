@@ -1037,7 +1037,7 @@ export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
     const hasBottomParts =
       c === "snap" || c === "clamshell" || c === "thread" || (c === "slide" && getSlideStyle(model) !== "inner");
     const hasTopEmboss =
-      Boolean(model.lidBorder) ||
+      (Boolean(model.lidBorder) && model.lidBorderMode !== "engrave") ||
       (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||
       model.features.some((f) => f.kind === "text" && f.face === "lid" && f.mode === "emboss");
     if (hasBottomParts && hasTopEmboss) out.push("lidEmbossOverhang");

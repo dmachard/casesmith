@@ -672,10 +672,14 @@ describe("3D Enclosure CSG Engine", () => {
     };
     const plain = buildLid(model);
     const bordered = buildLid({ ...model, lidBorder: true });
+    const engraved = buildLid({ ...model, lidBorder: true, lidBorderMode: "engrave" });
     expect(bordered.volume).toBeGreaterThan(plain.volume);
     expect(bordered.solid.boundingBox().min[2]).toBeCloseTo(plain.solid.boundingBox().min[2] - 0.6, 2);
+    expect(engraved.volume).toBeLessThan(plain.volume);
+    expect(engraved.solid.boundingBox().min[2]).toBeCloseTo(plain.solid.boundingBox().min[2], 2);
     plain.solid.delete();
     bordered.solid.delete();
+    engraved.solid.delete();
   });
 
   it("builds a flush-skirt sliding enclosure and lid with zero 3D collision closed and slid open", () => {

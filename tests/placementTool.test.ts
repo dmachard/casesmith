@@ -31,6 +31,8 @@ vi.mock("../src/ui/dom", () => {
     customTextSize: element(),
     dimBadge1: element(),
     dimBadge2: element(),
+    dimBadge3: element(),
+    dimBadge4: element(),
     pane3d: element(),
     placeBarEl: element(),
     placeBarLabelEl: element(),

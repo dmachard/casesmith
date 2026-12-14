@@ -128,6 +128,7 @@ function addLidPatternIfEnabled(
 function addLidBorderIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
+  cuts: Manifold[],
   plateW: number,
   plateD: number,
   cx: number,
@@ -148,8 +149,10 @@ function addLidBorderIfEnabled(
   const rIn = Math.max(0, rOut - rimW);
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const z0 = mirrorY ? -rimH : thickness - 0.2;
-  adds.push(extrudeProfileRing(cx, cy, outerW, outerD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
+  const engrave = model.lidBorderMode === "engrave";
+  const z0 = engrave ? (mirrorY ? -0.2 : thickness - rimH) : mirrorY ? -rimH : thickness - 0.2;
+  const target = engrave ? cuts : adds;
+  target.push(extrudeProfileRing(cx, cy, outerW, outerD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
 }
 
 function makeLidPlate(
@@ -319,7 +322,7 @@ function buildThreadLid(
     }
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -408,7 +411,7 @@ function buildFlushSlideLid(
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -497,7 +500,7 @@ function buildOuterSlideLid(
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
     return { solid: lid, volume: lid.volume() };
@@ -567,7 +570,7 @@ function buildSlideLid(
     addSlideThumbNotchIfEnabled(model, cuts, plateW, plateD, opts.thickness, false);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
-    addLidBorderIfEnabled(model, adds, plateW, plateD, cx, cy, opts.thickness, false);
+    addLidBorderIfEnabled(model, adds, cuts, plateW, plateD, cx, cy, opts.thickness, false);
     // Flush entry-edge rim so all 4 box walls appear continuous when the sliding lid is closed
     const { topRail } = getSlideGrooveMetrics(model);
     const entryLipH = topRail + (opts.clearance + 0.1) / 2;
@@ -719,7 +722,7 @@ function buildClamshellLid(
       ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.clamshellCutOvertravelMm, true, skipText, adds),
     );
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     shell = unionAll(shell, adds);
     shell = diffAll(shell, cuts);
     // Add lid-button guide sleeves after subtracting the clamshell cavity so the cavity cut does not carve them away
@@ -791,7 +794,7 @@ function buildSwivelLid(
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
 
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -846,7 +849,7 @@ function buildHingeLid(
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -904,7 +907,7 @@ function buildSlopedLid(
         adds,
       ),
     );
-    addLidBorderIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, cuts, width, plateD, width / 2, plateD / 2, opts.thickness, true);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
     return { solid: lid, volume: lid.volume() };
@@ -985,10 +988,10 @@ function buildStandardLid(
         ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds),
       );
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-      addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-      addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     } else {
       addInnerLip(adds, {
         plateW: width,
@@ -1014,7 +1017,7 @@ function buildStandardLid(
       );
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-      addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     }
 
     lid = unionAll(lid, adds);

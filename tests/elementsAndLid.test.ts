@@ -162,6 +162,7 @@ describe("enclosureElements & enclosureLid regression net", () => {
     expect(getPrintWarnings(baseModel({ lidClosure: "screws", lidBorder: true }))).toEqual([]);
     expect(getPrintWarnings(baseModel({ lidClosure: "hinge", lidBorder: true }))).toEqual([]);
     expect(getPrintWarnings(baseModel({ lidClosure: "snap", lidBorder: true }))).toContain("lidEmbossOverhang");
+    expect(getPrintWarnings(baseModel({ lidClosure: "snap", lidBorder: true, lidBorderMode: "engrave" }))).toEqual([]);
     expect(
       getPrintWarnings(
         baseModel({

@@ -707,9 +707,24 @@
                   </div>
                 </div>
                 <button id="lid-border-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.border">Raised border</span>
+                  <span class="o-title" data-i18n="lid.border">Border</span>
                   <span class="switch"></span>
                 </button>
+                <div id="lid-border-mode-row" class="opt-row opt-sub" style="display: none">
+                  <div class="seg-bar" id="lid-border-mode-pills">
+                    <button
+                      class="seg-btn selected"
+                      data-bordermode="emboss"
+                      type="button"
+                      data-i18n="custom.modeEmboss"
+                    >
+                      Emboss
+                    </button>
+                    <button class="seg-btn" data-bordermode="engrave" type="button" data-i18n="custom.modeEngrave">
+                      Engrave
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1125,6 +1140,8 @@ TEXT</textarea>
         </div>
         <div id="dim-badge-1" class="dim-badge"></div>
         <div id="dim-badge-2" class="dim-badge"></div>
+        <div id="dim-badge-3" class="dim-badge"></div>
+        <div id="dim-badge-4" class="dim-badge"></div>
         <div id="export-section" class="export-dock" style="display: none">
           <span id="metrics" class="hint" style="padding: 0 4px; font-variant-numeric: tabular-nums">—</span>
           <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>

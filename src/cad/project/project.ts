@@ -89,6 +89,7 @@ export interface ProjectConfig {
   lidChamferSize: number;
   lidFlutes: boolean;
   lidBorder: boolean;
+  lidBorderMode: "emboss" | "engrave";
   lidPattern: WallPattern;
   lidPatternMode: TextMode;
   feet: boolean;
@@ -156,6 +157,7 @@ type OptionalSerializeKeys =
   | "lidChamferSize"
   | "lidFlutes"
   | "lidBorder"
+  | "lidBorderMode"
   | "wallVentCount"
   | "wallVentHeight"
   | "lidVentCount"
@@ -237,6 +239,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidChamferSize: 0.6,
     lidFlutes: false,
     lidBorder: false,
+    lidBorderMode: "emboss",
     lidPattern: "flutes",
     lidPatternMode: "engrave",
     feet: false,
@@ -374,6 +377,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidChamferSize: doc.lidChamferSize,
       lidFlutes: doc.lidFlutes,
       lidBorder: doc.lidBorder,
+      lidBorderMode: doc.lidBorderMode,
       lidPattern: doc.lidPattern,
       feet: doc.feet,
       feetHeight: doc.feetHeight,
@@ -977,6 +981,7 @@ export function parseProject(rawText: string): ProjectFileData {
         : def.lidChamferSize,
     lidFlutes: Boolean(obj.lidFlutes),
     lidBorder: Boolean(obj.lidBorder),
+    lidBorderMode: obj.lidBorderMode === "engrave" ? "engrave" : "emboss",
     lidPattern:
       obj.lidPattern === "flutes" ||
       obj.lidPattern === "rings" ||

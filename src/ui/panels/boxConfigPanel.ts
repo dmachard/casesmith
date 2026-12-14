@@ -31,6 +31,8 @@ import {
   lidChamferSizeInput,
   lidFlutesBtn,
   lidBorderBtn,
+  lidBorderModeRow,
+  lidBorderModeBtns,
   lidPatternRow,
   lidPatternBtns,
   lidPatternModeBtns,
@@ -157,6 +159,10 @@ export function renderConfigSelectors() {
   lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
+  lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
+  for (const btn of lidBorderModeBtns) {
+    btn.classList.toggle("selected", btn.dataset.bordermode === doc.lidBorderMode);
+  }
   lidPatternRow.style.display = doc.lidFlutes ? "flex" : "none";
   for (const btn of lidPatternBtns) {
     btn.classList.toggle("selected", btn.dataset.pattern === doc.lidPattern);
@@ -402,6 +408,11 @@ export function initBoxConfigPanel(): void {
   });
   lidBorderBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidBorderModeBtns, (btn) => {
+    const next = btn.dataset.bordermode === "engrave" ? "engrave" : "emboss";
+    dispatchConfig("Change lid border mode", { lidBorderMode: next });
     actions.recomputeProposals(true);
   });
   onClickAll(lidPatternBtns, (btn) => {

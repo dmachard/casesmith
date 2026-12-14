@@ -55,6 +55,7 @@ interface ResolvedConfigOpts {
   lidChamferSize: number;
   lidFlutes: boolean;
   lidBorder: boolean;
+  lidBorderMode?: "emboss" | "engrave";
   lidPattern: WallPattern;
   feet: boolean;
   feetHeight: number;
@@ -125,6 +126,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidChamferSize: opts.lidChamfer ? opts.lidChamferSize : undefined,
       lidFlutes: opts.lidFlutes || undefined,
       lidBorder: opts.lidBorder || undefined,
+      lidBorderMode: opts.lidBorder ? opts.lidBorderMode : undefined,
       lidPattern: opts.lidFlutes ? opts.lidPattern : undefined,
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
@@ -365,6 +367,7 @@ export function buildEnclosureConfig(
     lidChamferSize?: number;
     lidFlutes?: boolean;
     lidBorder?: boolean;
+    lidBorderMode?: "emboss" | "engrave";
     lidPattern?: WallPattern;
     feet?: boolean;
     feetHeight?: number;
@@ -412,6 +415,7 @@ export function buildEnclosureConfig(
     lidChamferSize: thicknessOpts?.lidChamferSize ?? 0.6,
     lidFlutes: Boolean(thicknessOpts?.lidFlutes),
     lidBorder: Boolean(thicknessOpts?.lidBorder),
+    lidBorderMode: thicknessOpts?.lidBorderMode ?? "emboss",
     lidPattern: thicknessOpts?.lidPattern ?? "flutes",
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,
