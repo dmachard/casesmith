@@ -20,6 +20,9 @@ import {
   wallThickInput,
   lidThickInput,
   lidClearanceInput,
+  lidChamferBtn,
+  lidChamferSizeRow,
+  lidChamferSizeInput,
   cornerToggleBtn,
   cornerOptsRow,
   cornerStyleBtns,
@@ -118,6 +121,9 @@ export function renderConfigSelectors() {
   wallThickInput.value = String(doc.wallThickness);
   lidThickInput.value = String(doc.lidThickness);
   lidClearanceInput.value = String(doc.lidClearance);
+  lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
+  lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
+  lidChamferSizeInput.value = String(doc.lidChamferSize);
   const isRound = doc.boxForm === "round";
   if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
   const cornerActive = !isRound && doc.cornerStyle !== "square";
@@ -278,6 +284,20 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v)) {
       const clamped = Math.max(0.05, Math.min(1, Math.round(v * 100) / 100));
       dispatchConfig("Change lid fit clearance", { lidClearance: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  lidChamferBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
+    actions.recomputeProposals(true);
+  });
+  lidChamferSizeInput.addEventListener("change", () => {
+    const v = Number(lidChamferSizeInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(0.2, Math.min(2, v)) * 10) / 10;
+      dispatchConfig("Change lid chamfer size", { lidChamferSize: clamped });
       actions.recomputeProposals(true);
     } else {
       renderConfigSelectors();

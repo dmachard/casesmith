@@ -201,6 +201,36 @@ export function xCylAt(
   }
 }
 
+/** Extrudes a `ProfileShape` body with a 45° bottom chamfer of size `c` (used for enclosure base and lid outer edge). */
+export function extrudeChamferedBase(
+  w: number,
+  d: number,
+  h: number,
+  r: number,
+  shape: ProfileShape,
+  angleDeg: number,
+  c: number,
+  cx: number,
+  cy: number,
+): Manifold {
+  const outerProf = makeProfile2D(w, d, r, shape, angleDeg);
+  const eps = 0.05;
+  const { Manifold } = getApi();
+  let botSlice: Manifold | null = null;
+  let topSlice: Manifold | null = null;
+  let chamferBase: Manifold | null = null;
+  let upperBody: Manifold | null = null;
+  try {
+    botSlice = extrude2D(makeProfile2D(w - 2 * c, d - 2 * c, Math.max(0, r - c), shape, angleDeg), eps, 0, [cx, cy]);
+    topSlice = extrude2D(outerProf, eps, c - eps, [cx, cy]);
+    chamferBase = Manifold.hull([botSlice, topSlice]);
+    upperBody = extrude2D(makeProfile2D(w, d, r, shape, angleDeg), h - c + eps, c - eps, [cx, cy]);
+    return unionAll(chamferBase, [upperBody]);
+  } finally {
+    safeDelete(botSlice, topSlice, chamferBase, upperBody);
+  }
+}
+
 /** Boolean-unions `parts` onto `base`, freeing `base` and all consumed `parts` (emptying `parts`). */
 export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
   if (parts.length === 0) return base;

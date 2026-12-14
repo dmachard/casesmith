@@ -21,6 +21,7 @@ import {
   cylAt,
   diffAll,
   extrude2D,
+  extrudeChamferedBase,
   extrudeProfileRing,
   getApi,
   makeProfile2D,
@@ -62,6 +63,24 @@ const LID = {
   /** Minimum slope angle (deg) to build a sloped console lid. */
   minSlopeAngleDeg: 0.1,
 } as const;
+
+function makeLidPlate(
+  model: EnclosureModel,
+  w: number,
+  d: number,
+  h: number,
+  r: number,
+  shape: ProfileShape,
+  angleDeg: number,
+  cx: number,
+  cy: number,
+): Manifold {
+  if (model.lidChamfer && h > 1 && w > 4 && d > 4) {
+    const c = Math.max(0.2, Math.min(2, h * 0.5, model.lidChamferSize ?? 0.6));
+    return extrudeChamferedBase(w, d, h, r, shape, angleDeg, c, cx, cy);
+  }
+  return extrude2D(makeProfile2D(w, d, r, shape, angleDeg), h, 0, [cx, cy]);
+}
 
 function collectLidCutouts(
   model: EnclosureModel,
@@ -177,7 +196,7 @@ function buildSlideLid(
   else if (entry === "back") cy = depth - plateD / 2;
   else cy = plateD / 2;
 
-  let lid = extrude2D(makeProfile2D(plateW, plateD, LID.slideCornerRadiusMm), opts.thickness, 0, [cx, cy]);
+  let lid = makeLidPlate(model, plateW, plateD, opts.thickness, LID.slideCornerRadiusMm, "rounded", 0, cx, cy);
   const cuts: Manifold[] = [];
   try {
     addLidVentIfEnabled(
@@ -238,7 +257,7 @@ function buildClamshellLid(
   const r = model.cornerRadius ?? 0;
   const splitZ = getClamshellSplitZ(model);
   const topH = Math.max(opts.thickness + LID.clamshellMinTopPadMm, height - splitZ);
-  let shell = extrude2D(makeProfile2D(width, depth, r), topH, 0, [width / 2, depth / 2]);
+  let shell = makeLidPlate(model, width, depth, topH, r, "rounded", 0, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   const buttonAdds: Manifold[] = [];
@@ -368,7 +387,7 @@ function buildHingeLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW } = getHingeMetrics(model);
 
-  let lid = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), opts.thickness, 0, [width / 2, depth / 2]);
+  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -474,7 +493,7 @@ function buildStandardLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  let lid = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), opts.thickness, 0, [width / 2, depth / 2]);
+  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {

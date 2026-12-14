@@ -98,6 +98,12 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
     getById<HTMLButtonElement>("slide-thumb-btn").click();
     expect(projectStore.getSnapshot().slideThumbNotch).toBe(true);
+    getById<HTMLButtonElement>("lid-chamfer-btn").click();
+    expect(projectStore.getSnapshot().lidChamfer).toBe(true);
+    const lidChamferSize = getById<HTMLInputElement>("lid-chamfer-size-input");
+    lidChamferSize.value = "0.9";
+    lidChamferSize.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().lidChamferSize).toBe(0.9);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);

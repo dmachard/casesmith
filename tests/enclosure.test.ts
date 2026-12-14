@@ -1689,4 +1689,25 @@ describe("3D Enclosure CSG Engine", () => {
     lid.solid.delete();
     box.solid.delete();
   });
+
+  it("chamfers the top outer edge of a lid when lidChamfer is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plain = buildLid(base);
+    const chamfered = buildLid({ ...base, lidChamfer: true, lidChamferSize: 0.8 });
+    expect(chamfered.volume).toBeLessThan(plain.volume - 20);
+    expect(chamfered.volume).toBeGreaterThan(plain.volume - 300);
+    plain.solid.delete();
+    chamfered.solid.delete();
+  });
 });

@@ -65,6 +65,8 @@ export interface ProjectConfig {
   wallFlutes: boolean;
   baseChamfer: boolean;
   baseChamferSize: number;
+  lidChamfer: boolean;
+  lidChamferSize: number;
   lidPryNotch: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
@@ -114,6 +116,8 @@ type OptionalSerializeKeys =
   | "wallFlutes"
   | "baseChamfer"
   | "baseChamferSize"
+  | "lidChamfer"
+  | "lidChamferSize"
   | "lidPryNotch"
   | "dividers"
   | "dividerDir"
@@ -169,6 +173,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     wallFlutes: false,
     baseChamfer: false,
     baseChamferSize: 0.6,
+    lidChamfer: false,
+    lidChamferSize: 0.6,
     lidPryNotch: false,
     dividers: false,
     dividerDir: "vertical",
@@ -293,6 +299,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       wallFlutes: doc.wallFlutes,
       baseChamfer: doc.baseChamfer,
       baseChamferSize: doc.baseChamferSize,
+      lidChamfer: doc.lidChamfer,
+      lidChamferSize: doc.lidChamferSize,
       lidPryNotch: doc.lidPryNotch,
       dividers: doc.dividers,
       dividerDir: doc.dividerDir,
@@ -834,6 +842,11 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.baseChamferSize) && obj.baseChamferSize >= 0.2 && obj.baseChamferSize <= 2
         ? obj.baseChamferSize
         : def.baseChamferSize,
+    lidChamfer: Boolean(obj.lidChamfer),
+    lidChamferSize:
+      isFiniteNum(obj.lidChamferSize) && obj.lidChamferSize >= 0.2 && obj.lidChamferSize <= 2
+        ? obj.lidChamferSize
+        : def.lidChamferSize,
     lidPryNotch: Boolean(obj.lidPryNotch),
     dividers: Boolean(obj.dividers),
     dividerDir:

@@ -29,6 +29,7 @@ import {
   cylAt,
   diffAll,
   extrude2D,
+  extrudeChamferedBase,
   extrudeProfileRing,
   getApi,
   makeProfile2D,
@@ -776,32 +777,11 @@ function buildOuterBody(
   baseChamfer: boolean | undefined,
   baseChamferSize: number | undefined,
 ): Manifold {
-  const outerProf = makeProfile2D(width, depth, r, shape, angleDeg);
   if (!(baseChamfer && effectiveHeight > 2 && width > 4 && depth > 4)) {
-    return extrude2D(outerProf, effectiveHeight, 0, [width / 2, depth / 2]);
+    return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight, 0, [width / 2, depth / 2]);
   }
   const c = Math.max(0.2, Math.min(2, wallThickness * 0.8, baseChamferSize ?? 0.6));
-  const eps = 0.05;
-  const { Manifold } = getApi();
-  let botSlice: Manifold | null = null;
-  let topSlice: Manifold | null = null;
-  let chamferBase: Manifold | null = null;
-  let upperBody: Manifold | null = null;
-  try {
-    botSlice = extrude2D(makeProfile2D(width - 2 * c, depth - 2 * c, Math.max(0, r - c), shape, angleDeg), eps, 0, [
-      width / 2,
-      depth / 2,
-    ]);
-    topSlice = extrude2D(outerProf, eps, c - eps, [width / 2, depth / 2]);
-    chamferBase = Manifold.hull([botSlice, topSlice]);
-    upperBody = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight - c + eps, c - eps, [
-      width / 2,
-      depth / 2,
-    ]);
-    return unionAll(chamferBase, [upperBody]);
-  } finally {
-    safeDelete(botSlice, topSlice, chamferBase, upperBody);
-  }
+  return extrudeChamferedBase(width, depth, effectiveHeight, r, shape, angleDeg, c, width / 2, depth / 2);
 }
 
 function addLidPryNotch(ctx: EnclosureBuildCtx): void {

@@ -163,6 +163,8 @@ export interface EnclosureModel {
   /** 45-degree chamfer size (mm) on the bottom outer perimeter (defaults to 0.6 mm) */
   baseChamfer?: boolean;
   baseChamferSize?: number;
+  lidChamfer?: boolean;
+  lidChamferSize?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
   /** Interior compartment divider walls */

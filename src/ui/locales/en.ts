@@ -125,6 +125,7 @@ export const en = {
   "lid.screwsInverted": "Invert screws (from bottom)",
   "lid.thickness": "Lid thickness",
   "lid.clearance": "Lid fit clearance",
+  "lid.chamfer": "Top chamfer",
   "lid.elementsTitle": "Lid Elements",
   "lid.resetTitle": "Restore deleted or moved lid elements",
 

@@ -127,6 +127,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.screwsInverted": "Inverser les vis (par le fond)",
   "lid.thickness": "Épaisseur couvercle",
   "lid.clearance": "Jeu d'ajustement couvercle",
+  "lid.chamfer": "Chanfrein dessus",
   "lid.elementsTitle": "Éléments du couvercle",
   "lid.resetTitle": "Restaurer les éléments couvercle supprimés ou déplacés",
 
