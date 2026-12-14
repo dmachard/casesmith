@@ -74,6 +74,7 @@ interface ResolvedConfigOpts {
   customDepth?: number;
   customHeight?: number;
   keyholeMounts: boolean;
+  dinRailClip: boolean;
   mountingTabs?: boolean;
   mountingTabScrewSize: ScrewSize;
   gasketGroove: boolean;
@@ -152,7 +153,7 @@ function buildFreeBoxConfig(
   const isRound = form === "round";
   const width = Math.max(20, Math.round((opts.customWidth ?? 80) * 10) / 10);
   const rawDepth = isRound ? width : Math.max(20, Math.round((opts.customDepth ?? 60) * 10) / 10);
-  const depth = form === "din" ? Math.max(44, rawDepth) : rawDepth;
+  const depth = form === "box" && opts.dinRailClip ? Math.max(44, rawDepth) : rawDepth;
   const height = Math.max(12, Math.round((opts.customHeight ?? 35) * 10) / 10);
   const isSloped = form === "box" && opts.slopedFace;
   const effLid: LidStyle = isSloped
@@ -184,7 +185,7 @@ function buildFreeBoxConfig(
     slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
     clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
     slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
-    dinRailClip: form === "din" ? true : undefined,
+    dinRailClip: form === "box" && opts.dinRailClip ? true : undefined,
     features: [],
   };
   return applyEnclosureModifiers(
@@ -374,6 +375,7 @@ export function buildEnclosureConfig(
     customDepth?: number;
     customHeight?: number;
     keyholeMounts?: boolean;
+    dinRailClip?: boolean;
     mountingTabs?: boolean;
     mountingTabScrewSize?: ScrewSize;
     gasketGroove?: boolean;
@@ -417,6 +419,7 @@ export function buildEnclosureConfig(
     customDepth: thicknessOpts?.customDepth,
     customHeight: thicknessOpts?.customHeight,
     keyholeMounts: Boolean(thicknessOpts?.keyholeMounts),
+    dinRailClip: Boolean(thicknessOpts?.dinRailClip),
     mountingTabs: thicknessOpts?.mountingTabs,
     mountingTabScrewSize: thicknessOpts?.mountingTabScrewSize ?? "M4",
     gasketGroove,
@@ -440,9 +443,10 @@ export function buildEnclosureConfig(
     return { ...rectCfg, model: { ...rectCfg.model, slopeAngleDeg: 20 } };
   }
 
-  if (form === "din") {
+  if (form === "box" && opts.dinRailClip && !opts.slopedFace) {
     const rectCfg = buildEnclosureConfig(pcbs, "box", layout, lid, screwOpts, {
       ...thicknessOpts,
+      dinRailClip: false,
       verticalMount: false,
     });
     const minDinD = 44;

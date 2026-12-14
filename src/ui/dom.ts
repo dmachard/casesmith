@@ -99,6 +99,7 @@ export const mountingTabsBtn = byId<HTMLButtonElement>("mounting-tabs-btn");
 export const mountingTabsSizeRow = byId("mounting-tabs-size-row");
 export const mountingTabsSizeBtns = queryAll<HTMLButtonElement>("#mounting-tabs-size-pills .seg-btn");
 export const keyholeMountsBtn = byId<HTMLButtonElement>("keyhole-mounts-btn");
+export const dinClipBtn = byId<HTMLButtonElement>("din-clip-btn");
 export const gasketGrooveBtn = byId<HTMLButtonElement>("gasket-groove-btn");
 export const wallFlutesBtn = byId<HTMLButtonElement>("wall-flutes-btn");
 export const wallPatternRow = byId("wall-pattern-row");

@@ -560,7 +560,7 @@ describe("PCB Layout & Enclosure Generator", () => {
     };
 
     // 1. 35 mm DIN rail (2 support-free parts)
-    const dinCfg = buildEnclosureConfig([pcb], "din", "col", "snap");
+    const dinCfg = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, { dinRailClip: true });
     const dinBox = buildEnclosure(dinCfg.model);
     expect(dinBox.volume).toBeGreaterThan(2000);
     expect(dinCfg.model.dinRailClip).toBe(true);
@@ -689,7 +689,8 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(round.model.width).toBe(90);
     expect(round.model.depth).toBe(90);
 
-    const din = buildEnclosureConfig([], "din", "col", "snap", undefined, {
+    const din = buildEnclosureConfig([], "box", "col", "snap", undefined, {
+      dinRailClip: true,
       customWidth: 60,
       customDepth: 30,
       customHeight: 35,

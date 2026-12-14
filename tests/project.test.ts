@@ -124,6 +124,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.feet).toBe(false);
     expect(a.feetHeight).toBe(4);
     expect(a.handles).toBe(false);
+    expect(a.dinRailClip).toBe(false);
     expect(a.handleWidth).toBeUndefined();
     expect(a.handleHeight).toBeUndefined();
     expect(a.slopeAngleDeg).toBe(20);
@@ -161,6 +162,7 @@ describe("Casesmith Project Save / Load", () => {
       mountingTabs: true,
       mountingTabScrewSize: "M2",
       keyholeMounts: true,
+      dinRailClip: true,
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
@@ -236,6 +238,7 @@ describe("Casesmith Project Save / Load", () => {
       mountingTabs: true,
       mountingTabScrewSize: "M2",
       keyholeMounts: true,
+      dinRailClip: true,
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,

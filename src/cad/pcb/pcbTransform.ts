@@ -22,7 +22,7 @@ export interface PcbSpec {
 }
 
 export type MultiLayout = "col" | "row" | "stack";
-export type BoxForm = "box" | "round" | "din";
+export type BoxForm = "box" | "round";
 export type CornerStyle = "rounded" | "chamfer" | "square";
 export type LidStyle = Exclude<LidClosure, "tower">;
 

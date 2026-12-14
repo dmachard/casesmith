@@ -47,7 +47,7 @@ describe("UI boot smoke test", () => {
     const dom = await import("../src/ui/dom");
 
     expect(dom.sidebarTabBtns).toHaveLength(3);
-    expect(dom.formPillBtns).toHaveLength(3);
+    expect(dom.formPillBtns).toHaveLength(2);
     expect(dom.lidPillBtns).toHaveLength(6);
     expect(dom.wallThickInput.value).toBe("2");
     expect(dom.ventPillBtns).toHaveLength(3);
@@ -114,7 +114,7 @@ describe("UI boot smoke test", () => {
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
-    expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "din"]);
+    expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round"]);
     expect(getById("pcb-mount-section").style.display).toBe("none");
 
     const slopedFaceBtn = getById<HTMLButtonElement>("sloped-face-btn");
@@ -127,6 +127,8 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().feetHeight).toBe(6);
     getById<HTMLButtonElement>("handles-btn").click();
     expect(projectStore.getSnapshot().handles).toBe(true);
+    getById<HTMLButtonElement>("din-clip-btn").click();
+    expect(projectStore.getSnapshot().dinRailClip).toBe(true);
     const handleW = getById<HTMLInputElement>("handle-w-input");
     handleW.value = "32";
     handleW.dispatchEvent(new Event("change"));

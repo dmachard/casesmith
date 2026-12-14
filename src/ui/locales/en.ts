@@ -88,6 +88,7 @@ export const en = {
   "box.opt.reinforced": "Anti-torsion ribs",
   "box.opt.mountingTabs": "Wall mounting tabs",
   "box.opt.keyholes": "Keyhole mounts (floor)",
+  "box.opt.din": "DIN rail clip (35 mm)",
   "box.opt.gasket": "TPU gasket groove",
   "box.opt.wallFlutes": "Wall pattern",
   "box.opt.patFlutes": "Flutes",

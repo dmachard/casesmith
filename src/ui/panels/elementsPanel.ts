@@ -125,7 +125,7 @@ function disableBoxOption(id: BoxOptionId): void {
   } else if (id === "__gasket__") {
     actions.dispatchProject(setGasketGroove(false, "Disable gasket groove"));
   } else if (id === "__din__") {
-    actions.dispatchProject(patchBoxConfig("Change enclosure form", { boxForm: "box" }));
+    actions.dispatchProject(patchBoxConfig("Disable DIN rail clip", { dinRailClip: false }));
   }
   actions.recomputeProposals(true);
 }

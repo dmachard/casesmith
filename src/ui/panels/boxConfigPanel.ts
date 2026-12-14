@@ -50,6 +50,7 @@ import {
   mountingTabsSizeRow,
   mountingTabsSizeBtns,
   keyholeMountsBtn,
+  dinClipBtn,
   gasketGrooveBtn,
   wallFlutesBtn,
   wallPatternRow,
@@ -195,6 +196,10 @@ export function syncBoxInputs() {
     btn.classList.toggle("selected", btn.dataset.size === doc.mountingTabScrewSize);
   }
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
+  const dinOk = !sloped && doc.boxForm === "box";
+  dinClipBtn.disabled = !dinOk;
+  dinClipBtn.style.opacity = dinOk ? "1" : "0.35";
+  dinClipBtn.classList.toggle("selected", doc.dinRailClip);
   gasketGrooveBtn.disabled = sloped;
   gasketGrooveBtn.style.opacity = sloped ? "0.35" : "1";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
@@ -531,6 +536,11 @@ export function initBoxConfigPanel(): void {
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
+  });
+  dinClipBtn.addEventListener("click", () => {
+    if (dinClipBtn.disabled) return;
+    dispatchConfig("Toggle DIN rail clip", { dinRailClip: !state.doc.dinRailClip });
+    actions.recomputeProposals(true);
   });
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;

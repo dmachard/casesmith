@@ -68,6 +68,7 @@ export interface ProjectConfig {
   mountingTabs: boolean;
   mountingTabScrewSize: ScrewSize;
   keyholeMounts: boolean;
+  dinRailClip: boolean;
   gasketGroove: boolean;
   reinforced: boolean;
   wallFlutes: boolean;
@@ -128,6 +129,7 @@ type OptionalSerializeKeys =
   | "customDepth"
   | "customHeight"
   | "keyholeMounts"
+  | "dinRailClip"
   | "gasketGroove"
   | "reinforced"
   | "wallFlutes"
@@ -194,6 +196,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     mountingTabs: false,
     mountingTabScrewSize: "M4",
     keyholeMounts: false,
+    dinRailClip: false,
     gasketGroove: false,
     reinforced: false,
     wallFlutes: false,
@@ -275,7 +278,7 @@ export function hasActiveLidButtons(doc: {
       ...p,
     } as ProjectSnapshot["pcbs"][number]),
   );
-  const form: BoxForm = doc.boxForm === "round" || doc.boxForm === "din" ? doc.boxForm : "box";
+  const form: BoxForm = doc.boxForm === "round" ? "round" : "box";
   const lid: LidStyle = doc.lidStyle === "screws" ? "screws" : "snap";
   const prop = buildEnclosureConfig(pcbs, form, doc.multiLayout ?? "col", lid, undefined, {
     verticalMount: false,
@@ -359,6 +362,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       customDepth: isFreeOnly ? doc.customDepth : undefined,
       customHeight: doc.customHeight,
       keyholeMounts: doc.keyholeMounts,
+      dinRailClip: doc.dinRailClip,
       mountingTabs: doc.mountingTabs,
       mountingTabScrewSize: doc.mountingTabScrewSize,
       gasketGroove: doc.gasketGroove,
@@ -821,13 +825,14 @@ export function parseProject(rawText: string): ProjectFileData {
   const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
-  const validForms: BoxForm[] = ["box", "round", "din"];
+  const validForms: BoxForm[] = ["box", "round"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
   const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
   const validScrewCounts = [2, 4, 6] as const;
 
   const rawForm = obj.boxForm;
+  const isLegacyDin = rawForm === "din";
   const boxForm: BoxForm = validForms.includes(rawForm as BoxForm) ? (rawForm as BoxForm) : def.boxForm;
   const cornerStyle: CornerStyle = validCorners.includes(obj.cornerStyle as CornerStyle)
     ? (obj.cornerStyle as CornerStyle)
@@ -878,6 +883,7 @@ export function parseProject(rawText: string): ProjectFileData {
       ? (obj.mountingTabScrewSize as ScrewSize)
       : def.mountingTabScrewSize,
     keyholeMounts: Boolean(obj.keyholeMounts),
+    dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     wallFlutes: Boolean(obj.wallFlutes),

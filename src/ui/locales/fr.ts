@@ -90,6 +90,7 @@ export const fr: Record<I18nKey, string> = {
   "box.opt.reinforced": "Renforts anti-torsion",
   "box.opt.mountingTabs": "Pattes murales",
   "box.opt.keyholes": "Trous de serrure (fond)",
+  "box.opt.din": "Clip rail DIN (35 mm)",
   "box.opt.gasket": "Gorge joint TPU",
   "box.opt.wallFlutes": "Motif parois",
   "box.opt.patFlutes": "Strié",
