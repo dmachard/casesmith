@@ -49,7 +49,7 @@ describe("Inline PCB import panel", () => {
     expect(document.getElementById("import-modal")).toBeNull();
     expect(document.getElementById("open-import")).toBeNull();
 
-    const pcbPane = getById("tab-pane-circuits");
+    const pcbPane = getById("tab-pane-custom");
     const importPills = getById("import-pills");
     const optionsSection = getById("import-options-section");
     const pcbList = getById("pcb-list");
@@ -168,7 +168,7 @@ describe("Inline PCB import panel", () => {
     });
 
     getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
-    const pcbPane = getById("tab-pane-circuits");
+    const pcbPane = getById("tab-pane-custom");
     expect(getById("pcb-input").getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
     dispatchFileDrop(pcbPane, [new File(["<eagle/>"], "DVI.brd", { type: "application/xml" })]);
     getById<HTMLButtonElement>("run-import").click();
@@ -210,7 +210,7 @@ describe("Inline PCB import panel", () => {
     });
 
     getById("import-pills").querySelector<HTMLButtonElement>('[data-import="pcb"]')!.click();
-    const pcbPane = getById("tab-pane-circuits");
+    const pcbPane = getById("tab-pane-custom");
     expect(getById("pcb-input").getAttribute("accept")).toBe(".json,.brd,.kicad_pcb");
     dispatchFileDrop(pcbPane, [new File(["(kicad_pcb)"], "ecc83-pp.kicad_pcb", { type: "application/octet-stream" })]);
     getById<HTMLButtonElement>("run-import").click();

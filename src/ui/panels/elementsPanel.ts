@@ -23,14 +23,7 @@ import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
-import {
-  createInspectorDeleteBtn,
-  createInspectorMoveBtn,
-  createListHint,
-  createListRow,
-  createRectDimRow,
-  createScalarMmRow,
-} from "./inspectorControls";
+import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import {
   tabCountBox,
   tabCountLid,
@@ -302,21 +295,16 @@ export function renderBoxElements() {
     }
 
     const sel = items.find((it) => it.id === state.selectedBoxElemId);
-    if (!sel) {
+    if (!sel || sel.kind === "opt") {
       boxElemInspectorSection.style.display = "none";
     } else {
-      boxElemInspectorSection.style.display = "flex";
       boxElemInspectorEl.replaceChildren();
       if (sel.kind === "port") {
         renderAutoPortInspector(boxElemInspectorEl, sel.feature);
       } else if (sel.kind === "autoEl") {
-        renderAutoElInspector(boxElemInspectorEl, sel.el, sel.title);
-      } else if (sel.kind === "opt") {
-        const optId = sel.id;
-        const label =
-          optId === "__din__" ? t("elem.backToRect") : t("elem.disableOpt", { name: sel.title.toLowerCase() });
-        boxElemInspectorEl.appendChild(createInspectorDeleteBtn(label, () => disableBoxOption(optId)));
+        renderAutoElInspector(boxElemInspectorEl, sel.el);
       }
+      boxElemInspectorSection.style.display = boxElemInspectorEl.children.length > 0 ? "flex" : "none";
     }
   }
 
@@ -348,7 +336,6 @@ function renderLidButtonInspector(container: HTMLElement, f: LidButtonFeature) {
           onChange: (w, h) => updateButton({ ...f, width: w, height: h }),
         }),
   );
-  container.appendChild(createInspectorDeleteBtn(t("elem.deleteBtn"), () => deleteAutoPort(f.id)));
 }
 
 function renderAutoPortInspector(
@@ -378,11 +365,9 @@ function renderAutoPortInspector(
           onChange: (w, h) => updatePort({ ...f, width: w, height: h }),
         }),
   );
-  container.appendChild(createInspectorMoveBtn(t("elem.moveBtn"), () => startEditingAutoPort(f)));
-  container.appendChild(createInspectorDeleteBtn(t("elem.deleteBtn"), () => deleteAutoPort(f.id)));
 }
 
-function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title: string) {
+function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
   if (el.kind === "screw") {
     const sizeRow = document.createElement("div");
     sizeRow.style.display = "flex";
@@ -440,22 +425,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement, title
     } else {
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }
-
-    const isMoving = state.tool.mode === "movingRib" && state.tool.id === el.id;
-    container.appendChild(
-      createInspectorMoveBtn(
-        isMoving ? t("elem.moveDone") : t("elem.moveBtn"),
-        () => actions.setMovingRib(isMoving ? null : el),
-        isMoving,
-      ),
-    );
   }
-
-  container.appendChild(
-    createInspectorDeleteBtn(t("elem.deleteNamed", { name: title }), () =>
-      deleteAutoElement(el.id, "Delete automatic element"),
-    ),
-  );
 }
 
 function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFeature[] = []) {
@@ -525,15 +495,15 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
     lidElemInspectorSection.style.display = "none";
     return;
   }
-  lidElemInspectorSection.style.display = "flex";
   lidElemInspectorEl.replaceChildren();
   if (sel.kind === "port") {
     renderAutoPortInspector(lidElemInspectorEl, sel.feature);
   } else if (sel.kind === "button") {
     renderLidButtonInspector(lidElemInspectorEl, sel.feature);
   } else {
-    renderAutoElInspector(lidElemInspectorEl, sel.el, sel.title);
+    renderAutoElInspector(lidElemInspectorEl, sel.el);
   }
+  lidElemInspectorSection.style.display = lidElemInspectorEl.children.length > 0 ? "flex" : "none";
 }
 
 /** Wires reset buttons for enclosure and lid automatic element overrides. */

@@ -1,13 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import {
-  createInspectorDeleteBtn,
-  createInspectorMoveBtn,
-  createListHint,
-  createListRow,
-  createRectDimRow,
-  createScalarMmRow,
-} from "../src/ui/panels/inspectorControls";
+import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "../src/ui/panels/inspectorControls";
 
 describe("shared inspector DOM controls", () => {
   it("createScalarMmRow clamps input values to [min, max], falls back on invalid input, and fires optional rotate", () => {
@@ -85,20 +78,5 @@ describe("shared inspector DOM controls", () => {
     expect(hint.className).toBe("hint");
     expect(hint.textContent).toBe("<b>none</b>");
     expect(hint.children).toHaveLength(0);
-  });
-
-  it("createInspectorMoveBtn and createInspectorDeleteBtn wire labels, classes, and click callbacks", () => {
-    const onMove = vi.fn();
-    const onDelete = vi.fn();
-    const moveBtn = createInspectorMoveBtn("Move in 3D", onMove, true);
-    const delBtn = createInspectorDeleteBtn("Delete", onDelete);
-
-    expect(moveBtn.className).toBe("primary");
-    expect(delBtn.className).toBe("pcb-del-btn");
-
-    moveBtn.click();
-    delBtn.click();
-    expect(onMove).toHaveBeenCalledOnce();
-    expect(onDelete).toHaveBeenCalledOnce();
   });
 });

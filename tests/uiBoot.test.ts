@@ -46,7 +46,7 @@ describe("UI boot smoke test", () => {
     const { projectStore, state } = await import("../src/ui/state");
     const dom = await import("../src/ui/dom");
 
-    expect(dom.sidebarTabBtns).toHaveLength(4);
+    expect(dom.sidebarTabBtns).toHaveLength(3);
     expect(dom.formPillBtns).toHaveLength(3);
     expect(dom.lidPillBtns).toHaveLength(5);
     expect(dom.wallThickInput.value).toBe("2");
@@ -65,7 +65,8 @@ describe("UI boot smoke test", () => {
     setLang("en");
     expect(presetNameSpan.textContent).toBe("SMA Antenna");
 
-    expect(getById("tab-pane-circuits").classList.contains("active")).toBe(true);
+    expect(dom.sidebarTabBtns.map((btn) => btn.dataset.tab)).toEqual(["box", "lid", "custom"]);
+    expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(getById("app-version").textContent).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(getById("github-link").getAttribute("href")).toBe("https://github.com/dmachard/casesmith");
     expect(document.getElementById("github-icon")).not.toBeNull();
@@ -75,6 +76,14 @@ describe("UI boot smoke test", () => {
     expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
     expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
+    dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "custom")!.click();
+    expect(getById("tab-pane-custom").classList.contains("active")).toBe(true);
+    expect(getById("pcb-import-panel").style.display).toBe("none");
+    expect(getById("pcb-list-section").style.display).toBe("none");
+    getById<HTMLButtonElement>("custom-pcb-btn").click();
+    expect(getById("pcb-import-panel").style.display).toBe("flex");
+    getById<HTMLButtonElement>("custom-pcb-btn").click();
+    expect(getById("pcb-import-panel").style.display).toBe("none");
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "din"]);

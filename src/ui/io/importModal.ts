@@ -38,7 +38,7 @@ type ImportType = "pcb" | "photo";
  * 2. Calibrated breakout photo with interactive crop rectangle and mounting-hole clicks
  */
 export function initImportModal(cb: ImportModalCallbacks): { collapse: () => void } {
-  const tabPaneCircuits = byId("tab-pane-circuits");
+  const tabPaneCustom = byId("tab-pane-custom");
   const importOptionsSection = byId("import-options-section");
   const importPillBtns = queryAll<HTMLButtonElement>("#import-pills [data-import]");
   const importPanePcb = byId("import-pane-pcb");
@@ -284,6 +284,9 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     objInput.value = "";
     refreshImportModal();
     setImportTab(null);
+    const pcbImportPanel = document.getElementById("pcb-import-panel");
+    if (pcbImportPanel) pcbImportPanel.style.display = "none";
+    document.getElementById("custom-pcb-btn")?.classList.remove("selected");
   };
 
   slotPcb.addEventListener("click", () => pcbInput.click());
@@ -294,7 +297,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   });
 
   window.addEventListener("paste", (e) => {
-    if (!tabPaneCircuits.classList.contains("active")) return;
+    if (!tabPaneCustom.classList.contains("active")) return;
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName.toLowerCase();
     if (target?.isContentEditable || tag === "input" || tag === "textarea") return;
@@ -322,8 +325,8 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     }
   });
 
-  tabPaneCircuits.addEventListener("dragover", (e) => e.preventDefault());
-  tabPaneCircuits.addEventListener("drop", (e) => {
+  tabPaneCustom.addEventListener("dragover", (e) => e.preventDefault());
+  tabPaneCustom.addEventListener("drop", (e) => {
     e.preventDefault();
     let sawPcbFile = false;
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {

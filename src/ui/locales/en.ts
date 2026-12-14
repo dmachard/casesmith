@@ -17,10 +17,9 @@ export const en = {
   "color.orange": "Orange",
 
   // Sidebar Tabs
-  "tab.circuits": "PCB",
   "tab.box": "Enclosure",
   "tab.lid": "Lid",
-  "tab.custom": "Cutouts",
+  "tab.custom": "Add",
 
   // Tab 1: PCB
   "circuits.importTitle": "Import PCB",
@@ -156,10 +155,11 @@ export const en = {
 
   // Tab 4: Cutouts & Text
   "custom.addTitle": "Add on 3D Model",
-  "custom.presets": "+ Ports",
-  "custom.round": "+ Round",
+  "custom.presets": "+ Presets",
+  "custom.round": "+ Hole",
   "custom.rect": "+ Rect.",
   "custom.text": "+ Text",
+  "custom.pcb": "+ Import PCB / Photo",
   "custom.place": "Place",
   "custom.widthTitle": "Width (mm)",
   "custom.heightTitle": "Height (mm)",
@@ -176,7 +176,7 @@ export const en = {
   "custom.listTitle": "Placed Elements",
   "custom.none": "No cutouts or engravings.",
   "custom.diameterLabel": "Diameter Ø",
-  "custom.roundLabel": "Round",
+  "custom.roundLabel": "Hole",
   "custom.rectLabel": "Rectangle",
 
   // Presets

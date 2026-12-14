@@ -3,7 +3,8 @@ import {
   placeBarEl,
   placeRotateBtn,
   placeBarLabelEl,
-  tabCountCircuits,
+  tabCountCustom,
+  pcbListSection,
   pcbListEl,
   pcbInspectorSection,
   pcbInspectorEl,
@@ -22,7 +23,7 @@ import {
 } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { t } from "../i18n";
-import { createInspectorDeleteBtn, createListHint, createListRow } from "./inspectorControls";
+import { createListHint, createListRow } from "./inspectorControls";
 
 onToolChange(({ prev, next }) => {
   if (next.mode === "movingPcb") {
@@ -54,17 +55,18 @@ export function setMovingPcb(id: string | null) {
 // --- Circuits & Layouts Panel ---
 /** Renders the imported PCB list, hover actions, multi-board layout toggles, and selected PCB inspector. */
 export function renderPcbList() {
-  tabCountCircuits.textContent = String(state.doc.pcbs.length);
+  tabCountCustom.textContent = String(state.doc.pcbs.length + state.doc.customHoles.length);
   if (state.selectedPcbId && !state.doc.pcbs.some((p) => p.id === state.selectedPcbId)) {
     state.selectedPcbId = null;
   }
   const activeMovingPcbId = state.tool.mode === "movingPcb" ? state.tool.pcbId : null;
   pcbListEl.replaceChildren();
   if (state.doc.pcbs.length === 0) {
-    pcbListEl.appendChild(createListHint(state.doc.freeBox ? t("circuits.emptyFree") : t("circuits.emptyNone")));
+    pcbListSection.style.display = "none";
     pcbInspectorSection.style.display = "none";
     return;
   }
+  pcbListSection.style.display = "flex";
   for (const pcb of state.doc.pcbs) {
     const isSelected = pcb.id === state.selectedPcbId;
     const tags = [
@@ -176,21 +178,6 @@ export function renderPcbList() {
   actionsEl.appendChild(rotBtn);
   actionsEl.appendChild(flipBtn);
   pcbInspectorEl.appendChild(actionsEl);
-
-  const canMove = !isVerticalPcbMount(state.doc);
-  const isMoving = activeMovingPcbId === selected.id;
-  const moveBtn = document.createElement("button");
-  moveBtn.type = "button";
-  moveBtn.className = isMoving ? "primary" : "";
-  moveBtn.style.padding = "6px 8px";
-  moveBtn.style.fontSize = "11.5px";
-  moveBtn.disabled = !canMove;
-  moveBtn.title = canMove ? t("circuits.moveTooltipOk") : t("circuits.moveTooltipDisabled");
-  moveBtn.textContent = isMoving ? t("circuits.moveDone") : t("circuits.moveBtn");
-  moveBtn.addEventListener("click", () => {
-    setMovingPcb(isMoving ? null : selected.id);
-  });
-  pcbInspectorEl.appendChild(moveBtn);
 
   if (selected.manualPos) {
     const resetPosBtn = document.createElement("button");
@@ -313,15 +300,6 @@ export function renderPcbList() {
     btnSection.appendChild(row);
   }
   pcbInspectorEl.appendChild(btnSection);
-
-  pcbInspectorEl.appendChild(
-    createInspectorDeleteBtn(t("circuits.delete"), () => {
-      state.selectedPcbId = null;
-      actions.dispatchProject(deletePcb(selected.id));
-      actions.recomputeProposals(true);
-      actions.evictPcb3dCache(selected.id);
-    }),
-  );
 }
 
 /** Rotates the currently 3D-dragged PCB by 90° around its center while preserving any uncommitted drag offset. */

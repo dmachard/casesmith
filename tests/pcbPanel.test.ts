@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   setOrbitEnabled: vi.fn(),
   setCanvasCursor: vi.fn(),
   hidePlacementGuides: vi.fn(),
+  attachRowHoverActions: vi.fn(),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -25,7 +26,7 @@ vi.mock("../src/ui/actions", () => ({
     hidePlacementGuides: mocks.hidePlacementGuides,
   },
 }));
-vi.mock("../src/ui/viewport/sceneHelpers", () => ({ attachRowHoverActions: vi.fn() }));
+vi.mock("../src/ui/viewport/sceneHelpers", () => ({ attachRowHoverActions: mocks.attachRowHoverActions }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | undefined {
@@ -50,6 +51,7 @@ describe("PCB inspector cache lifecycle", () => {
     mocks.recomputeProposals.mockClear();
     mocks.evictPcb3dCache.mockClear();
     mocks.refreshPcbPreviewGroup.mockClear();
+    mocks.attachRowHoverActions.mockClear();
   });
 
   it("keeps the cached 3D model when rotating a PCB in the inspector", () => {
@@ -65,13 +67,17 @@ describe("PCB inspector cache lifecycle", () => {
     expect(mocks.evictPcb3dCache).not.toHaveBeenCalled();
   });
 
-  it("evicts the cached 3D model when deleting a PCB from the inspector", () => {
+  it("evicts the cached 3D model when deleting a PCB via row actions and omits duplicate inspector move/delete buttons", () => {
     renderPcbList();
 
     const inspector = document.getElementById("pcb-inspector")!;
-    const deleteButton = findButtonByText(inspector, "circuits.delete");
-    expect(deleteButton).toBeDefined();
-    deleteButton!.click();
+    expect(findButtonByText(inspector, "circuits.delete")).toBeUndefined();
+    expect(findButtonByText(inspector, "circuits.moveBtn")).toBeUndefined();
+
+    const rowActions = mocks.attachRowHoverActions.mock.calls.at(-1)?.[1] as { del?: boolean; onClick: () => void }[];
+    const deleteAction = rowActions?.find((a) => a.del);
+    expect(deleteAction).toBeDefined();
+    deleteAction!.onClick();
 
     expect(state.doc.pcbs).toHaveLength(0);
     expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);

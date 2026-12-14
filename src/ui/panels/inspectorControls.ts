@@ -112,28 +112,6 @@ export function createRectDimRow(opts: {
   return row;
 }
 
-/** Builds an inspector "Move in 3D" toggle/action button, highlighted with `.primary` while active. */
-export function createInspectorMoveBtn(label: string, onClick: () => void, active = false): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = active ? "primary" : "";
-  btn.style.padding = "6px 8px";
-  btn.style.fontSize = "11.5px";
-  btn.textContent = label;
-  btn.addEventListener("click", onClick);
-  return btn;
-}
-
-/** Builds a destructive inspector delete/disable button styled with `.pcb-del-btn`. */
-export function createInspectorDeleteBtn(label: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "pcb-del-btn";
-  btn.textContent = label;
-  btn.addEventListener("click", onClick);
-  return btn;
-}
-
 /** Creates a muted `<span class="hint">` used as an empty-list placeholder (text only, never markup). */
 export function createListHint(text: string): HTMLSpanElement {
   return makeHintSpan(text);

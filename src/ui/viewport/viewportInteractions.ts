@@ -29,7 +29,7 @@ export interface ViewportInteractionsDeps {
   sceneManager: SceneManager;
   getMeasureTool: () => MeasureTool | null;
   setMeasureMode: (active: boolean) => void;
-  switchSidebarTab: (tab: "circuits" | "box" | "lid" | "custom") => void;
+  switchSidebarTab: (tab: "box" | "lid" | "custom") => void;
   recomputeProposals: (autoApply: boolean) => void;
   rebuild3D: () => void;
 }
@@ -391,7 +391,7 @@ function handleDoubleClick(
   // 2. Double-click on a PCB -> select and start 3D move
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
-    deps.switchSidebarTab("circuits");
+    deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
   }
 }

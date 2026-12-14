@@ -7,6 +7,8 @@ import {
   customDiamRow,
   customRectRow,
   customTextRow,
+  customPcbBtn,
+  pcbImportPanel,
   customPresetBtn,
   customTextInput,
   customTextSize,
@@ -29,14 +31,7 @@ import { type SavedCustomItem } from "../../cad/project/project";
 import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
 import { measureStrokeText, type TextAlign } from "../../cad/enclosure/strokeFont";
 import { actions } from "../actions";
-import {
-  createInspectorDeleteBtn,
-  createInspectorMoveBtn,
-  createListHint,
-  createListRow,
-  createRectDimRow,
-  createScalarMmRow,
-} from "./inspectorControls";
+import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import { localizeFeatureFace, t } from "../i18n";
 
 /**
@@ -44,7 +39,7 @@ import { localizeFeatureFace, t } from "../i18n";
  * inline dimension/position inspectors, and placement tool toggles.
  */
 export function renderCustomHoles() {
-  tabCountCustom.textContent = String(state.doc.customHoles.length);
+  tabCountCustom.textContent = String(state.doc.pcbs.length + state.doc.customHoles.length);
   if (state.selectedCustomId && !state.doc.customHoles.some((h) => h.id === state.selectedCustomId)) {
     state.selectedCustomId = null;
   }
@@ -173,16 +168,6 @@ export function renderCustomHoles() {
       }),
     );
   }
-
-  customInspectorEl.appendChild(createInspectorMoveBtn(t("elem.moveBtn"), () => actions.startEditingItem(selected)));
-  customInspectorEl.appendChild(
-    createInspectorDeleteBtn(t("elem.deleteBtn"), () => {
-      state.selectedCustomId = null;
-      actions.dispatchProject(deleteCustomFeature(selected.id));
-      actions.recomputeProposals(true);
-      renderCustomHoles();
-    }),
-  );
 }
 
 function closeAllCustomEditors() {
@@ -190,7 +175,12 @@ function closeAllCustomEditors() {
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
   customTextRow.style.display = "none";
+  pcbImportPanel.style.display = "none";
   customPresetBtn.classList.remove("selected");
+  customHoleBtn.classList.remove("selected");
+  customRectBtn.classList.remove("selected");
+  customTextBtn.classList.remove("selected");
+  customPcbBtn.classList.remove("selected");
 }
 
 function syncActiveTextPlacement() {
@@ -239,16 +229,17 @@ export function initCustomPanel(): void {
     customPresetGrid.appendChild(btn);
   }
   customPresetBtn.addEventListener("click", () => {
-    const opening = customPresetRow.style.display === "none";
+    const opening = customPresetRow.style.display !== "flex";
     closeAllCustomEditors();
     customPresetRow.style.display = opening ? "flex" : "none";
     customPresetBtn.classList.toggle("selected", opening);
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "hole") actions.setPlacingHole(null);
   });
   customHoleBtn.addEventListener("click", () => {
-    const opening = customDiamRow.style.display === "none";
+    const opening = customDiamRow.style.display !== "flex";
     closeAllCustomEditors();
     customDiamRow.style.display = opening ? "flex" : "none";
+    customHoleBtn.classList.toggle("selected", opening);
     if (
       !opening &&
       state.tool.mode === "placing" &&
@@ -262,9 +253,10 @@ export function initCustomPanel(): void {
     actions.setPlacingHole({ kind: "hole", label: t("custom.roundLabel"), width: diam, height: diam, shape: "round" });
   });
   customRectBtn.addEventListener("click", () => {
-    const opening = customRectRow.style.display === "none";
+    const opening = customRectRow.style.display !== "flex";
     closeAllCustomEditors();
     customRectRow.style.display = opening ? "flex" : "none";
+    customRectBtn.classList.toggle("selected", opening);
     if (
       !opening &&
       state.tool.mode === "placing" &&
@@ -279,10 +271,17 @@ export function initCustomPanel(): void {
     actions.setPlacingHole({ kind: "hole", label: t("custom.rectLabel"), width: w, height: h, shape: "rect" });
   });
   customTextBtn.addEventListener("click", () => {
-    const opening = customTextRow.style.display === "none";
+    const opening = customTextRow.style.display !== "flex";
     closeAllCustomEditors();
     customTextRow.style.display = opening ? "flex" : "none";
+    customTextBtn.classList.toggle("selected", opening);
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "text") actions.setPlacingHole(null);
+  });
+  customPcbBtn.addEventListener("click", () => {
+    const opening = pcbImportPanel.style.display !== "flex";
+    closeAllCustomEditors();
+    pcbImportPanel.style.display = opening ? "flex" : "none";
+    customPcbBtn.classList.toggle("selected", opening);
   });
   for (const btn of customTextAlignBtns) {
     btn.addEventListener("click", () => {

@@ -311,25 +311,48 @@ aside {
   font-variant-numeric: tabular-nums;
 }
 .action-btn {
-  padding: 7px 6px;
-  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  font-size: 12px;
   font-weight: 500;
   text-align: center;
-  background: var(--card);
-  border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition:
+    background 0.14s,
+    border-color 0.14s,
+    color 0.14s,
+    box-shadow 0.14s;
+}
+.action-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+.action-btn.full-span {
+  grid-column: 1 / -1;
 }
 .action-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
-  background: var(--panel);
+  background: rgba(37, 99, 235, 0.06);
 }
 .action-btn.selected {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
   font-weight: 600;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+}
+.action-btn.selected svg {
+  opacity: 1;
 }
 .section {
   display: flex;
@@ -561,7 +584,8 @@ select:focus {
   pointer-events: none;
   transition: opacity 0.12s ease;
 }
-.pcb-row:hover .row-hover-actions {
+.pcb-row:hover .row-hover-actions,
+.pcb-row.selected .row-hover-actions {
   opacity: 1;
   pointer-events: auto;
 }

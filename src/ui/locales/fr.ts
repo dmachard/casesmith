@@ -19,7 +19,6 @@ export const fr: Record<I18nKey, string> = {
   "color.orange": "Orange",
 
   // Sidebar Tabs
-  "tab.circuits": "PCB",
   "tab.box": "Boîtier",
   "tab.lid": "Couvercle",
   "tab.custom": "Ajouts",
@@ -158,10 +157,11 @@ export const fr: Record<I18nKey, string> = {
 
   // Tab 4: Cutouts & Text
   "custom.addTitle": "Ajouter sur la 3D",
-  "custom.presets": "+ Prises",
-  "custom.round": "+ Rond",
+  "custom.presets": "+ Modèles",
+  "custom.round": "+ Trou",
   "custom.rect": "+ Rect.",
   "custom.text": "+ Texte",
+  "custom.pcb": "+ Importer un PCB / Photo",
   "custom.place": "Placer",
   "custom.widthTitle": "Largeur mm",
   "custom.heightTitle": "Hauteur mm",
@@ -178,7 +178,7 @@ export const fr: Record<I18nKey, string> = {
   "custom.listTitle": "Éléments posés",
   "custom.none": "Aucune découpe ni gravure.",
   "custom.diameterLabel": "Diamètre Ø",
-  "custom.roundLabel": "Rond",
+  "custom.roundLabel": "Trou",
   "custom.rectLabel": "Rectangle",
 
   // Presets

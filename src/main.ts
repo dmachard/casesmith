@@ -46,18 +46,18 @@ import { initViewportInteractions } from "./ui/viewport/viewportInteractions";
 
 declare const __APP_VERSION__: string;
 
-function switchSidebarTab(tab: "circuits" | "box" | "lid" | "custom") {
+function switchSidebarTab(tab: "box" | "lid" | "custom") {
   for (const btn of sidebarTabBtns) {
     btn.classList.toggle("active", btn.dataset.tab === tab);
   }
-  for (const name of ["circuits", "box", "lid", "custom"] as const) {
+  for (const name of ["box", "lid", "custom"] as const) {
     document.getElementById(`tab-pane-${name}`)?.classList.toggle("active", name === tab);
   }
 }
 for (const btn of sidebarTabBtns) {
   btn.addEventListener("click", () => {
     const tab = btn.dataset.tab;
-    if (tab === "circuits" || tab === "box" || tab === "lid" || tab === "custom") switchSidebarTab(tab);
+    if (tab === "box" || tab === "lid" || tab === "custom") switchSidebarTab(tab);
   });
 }
 
@@ -327,7 +327,7 @@ onLangChange(() => {
 appVersionEl.textContent = `v${__APP_VERSION__}`;
 applyI18n();
 renderCustomHoles();
-switchSidebarTab("circuits");
+switchSidebarTab("box");
 sceneManager.warmUp();
 recomputeProposals(true);
 resize3D();
