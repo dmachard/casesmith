@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
 import {
   buildLid,
+  computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
@@ -221,5 +222,20 @@ describe("enclosureElements & enclosureLid regression net", () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  it("recomputes perpendicular grid divider segment bounds when a segment is moved", () => {
+    const elems = computeDividerElements(
+      baseModel({
+        dividers: true,
+        dividerDir: "both",
+        dividerCount: 3,
+        elementPositionOverrides: { div_x_0_s1: 18 },
+      }),
+    );
+    const horz = elems.find((e) => e.id === "div_y_0_s1");
+    expect(horz).toBeDefined();
+    // div_x_0_s1 moved left to x=18 -> div_y_0_s1 must extend to x=18 (left edge <= 18)
+    expect(horz!.box.cx - horz!.box.w / 2).toBeLessThanOrEqual(18);
   });
 });

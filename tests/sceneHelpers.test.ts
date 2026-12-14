@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   disposePcb3dModel,
   disposeSceneObject,
+  getHingeLidTransform,
   getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
@@ -119,6 +120,34 @@ describe("3D PCB model disposal", () => {
         const worldOpposite = group.localToWorld(new THREE.Vector3(width, depth, 0));
         expect(worldOpposite.x).toBeCloseTo(width, 5);
         expect(worldOpposite.y).toBeCloseTo(0, 5);
+      }
+    }
+  });
+
+  it("pivots the hinge lid around its rear pin axis and swings the front edge upward at 45 deg", () => {
+    const depth = 60;
+    const height = 28;
+    const lidT = 2.4;
+    const yOffset = 2.8;
+    const pivotZ = 1.2;
+
+    for (const angle of [0, Math.PI / 4]) {
+      const { position, rotation } = getHingeLidTransform(depth, height, lidT, yOffset, pivotZ, angle);
+      const group = new THREE.Group();
+      group.rotation.set(rotation[0], rotation[1], rotation[2]);
+      group.position.set(position[0], position[1], position[2]);
+      group.updateMatrixWorld(true);
+
+      const worldPivot = group.localToWorld(new THREE.Vector3(0, -yOffset, pivotZ));
+      expect(worldPivot.y).toBeCloseTo(depth + yOffset, 5);
+      expect(worldPivot.z).toBeCloseTo(height + lidT - pivotZ, 5);
+
+      const frontEdge = group.localToWorld(new THREE.Vector3(0, depth, 0));
+      if (angle === 0) {
+        expect(frontEdge.y).toBeCloseTo(0, 5);
+        expect(frontEdge.z).toBeCloseTo(height + lidT, 5);
+      } else {
+        expect(frontEdge.z).toBeGreaterThan(height + lidT + 30);
       }
     }
   });

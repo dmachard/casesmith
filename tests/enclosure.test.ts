@@ -883,6 +883,30 @@ describe("3D Enclosure CSG Engine", () => {
     box.solid.delete();
   });
 
+  it("keeps sliding lid and entry rim strictly within large rounded box corners (cornerRadius = 6)", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 6,
+      lidClosure: "slide",
+      features: [],
+    };
+    const outerBox = buildEnclosure({ ...model, hollow: false, lidClosure: "open" });
+    const lid = buildLid(model, { thickness: 2.4, lipHeight: 2, clearance: 0.2 });
+    const grooveZ = model.height - 1.2 - 2.7;
+    const closed = lid.solid.translate([0, 0, grooveZ + 0.15]);
+    const overhang = closed.subtract(outerBox.solid);
+    expect(overhang.volume()).toBeLessThan(0.01);
+    overhang.delete();
+    closed.delete();
+    lid.solid.delete();
+    outerBox.solid.delete();
+  });
+
   it("adapts wall and lid thickness (including collision-free 4 mm sliding groove)", () => {
     const thin: EnclosureModel = {
       width: 80,

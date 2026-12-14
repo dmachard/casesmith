@@ -61,6 +61,7 @@ export {
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getHandleMetrics,
+  getHingeMetrics,
   getLidScrewPositions,
   getOuterSlideMetrics,
   getScrewSpec,
@@ -646,15 +647,35 @@ function addSlideGroove(ctx: EnclosureBuildCtx): void {
   const gCy = depth / 2 + (entry === "back" ? -grooveInset / 2 : entry === "front" ? grooveInset / 2 : 0);
   cuts.push(boxAt(gCx, gCy, grooveZ, gW, gD, grooveH));
 
-  const openH = topRail + grooveH + 0.5;
+  const rCorner = model.cornerRadius ?? 0;
+  const edgeMargin = Math.max(wallThickness, rCorner);
+  const lipSpanD = Math.max(0, depth - 2 * edgeMargin);
+  const lipSpanW = Math.max(0, width - 2 * edgeMargin);
+  const fullOpenH = grooveH + topRail + 0.5;
   if (entry === "right") {
-    cuts.push(boxAt(width - wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, openH));
+    cuts.push(
+      boxAt(width - wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, grooveH),
+    );
+    if (lipSpanD >= 8) {
+      cuts.push(boxAt(width - wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, lipSpanD, fullOpenH));
+    }
   } else if (entry === "left") {
-    cuts.push(boxAt(wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, openH));
+    cuts.push(boxAt(wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, grooveH));
+    if (lipSpanD >= 8) {
+      cuts.push(boxAt(wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, lipSpanD, fullOpenH));
+    }
   } else if (entry === "back") {
-    cuts.push(boxAt(width / 2, depth - wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, openH));
+    cuts.push(
+      boxAt(width / 2, depth - wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, grooveH),
+    );
+    if (lipSpanW >= 8) {
+      cuts.push(boxAt(width / 2, depth - wallThickness / 2, grooveZ, lipSpanW, wallThickness + 2, fullOpenH));
+    }
   } else {
-    cuts.push(boxAt(width / 2, wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, openH));
+    cuts.push(boxAt(width / 2, wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, grooveH));
+    if (lipSpanW >= 8) {
+      cuts.push(boxAt(width / 2, wallThickness / 2, grooveZ, lipSpanW, wallThickness + 2, fullOpenH));
+    }
   }
 
   // Locking screw post at the end of the slide groove (stops directly beneath the lid at grooveZ)

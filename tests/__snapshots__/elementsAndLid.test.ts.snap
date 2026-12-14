@@ -1035,9 +1035,9 @@ exports[`enclosureElements & enclosureLid regression net > keeps lid CSG geometr
     "volume": 16610.741,
   },
   "slideWithLock": {
-    "area": 14137.428,
-    "tris": 400,
-    "volume": 15954.205,
+    "area": 14293.272,
+    "tris": 424,
+    "volume": 16107.115,
   },
   "sloped": {
     "area": 17055.035,

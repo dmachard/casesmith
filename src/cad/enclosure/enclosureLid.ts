@@ -13,6 +13,7 @@ import {
   getOuterSlideMetrics,
   getScrewSpec,
   getSlideEntryWall,
+  getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
@@ -536,7 +537,10 @@ function buildSlideLid(
   else if (entry === "back") cy = depth - plateD / 2;
   else cy = plateD / 2;
 
-  let lid = makeLidPlate(model, plateW, plateD, opts.thickness, LID.slideCornerRadiusMm, "rounded", 0, cx, cy);
+  const boxR = model.cornerRadius ?? 0;
+  const edgeInset = wallThickness - grooveInset + slideClear;
+  const slideR = boxR > 0 ? Math.max(LID.slideCornerRadiusMm, boxR - edgeInset) : 0;
+  let lid = makeLidPlate(model, plateW, plateD, opts.thickness, slideR, "rounded", 0, cx, cy);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -564,8 +568,35 @@ function buildSlideLid(
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
     addLidBorderIfEnabled(model, adds, plateW, plateD, cx, cy, opts.thickness, false);
+    // Flush entry-edge rim so all 4 box walls appear continuous when the sliding lid is closed
+    const { topRail } = getSlideGrooveMetrics(model);
+    const entryLipH = topRail + (opts.clearance + 0.1) / 2;
+    const edgeMargin = Math.max(wallThickness, boxR);
+    const lipSpanD = depth - 2 * edgeMargin - 2 * slideClear;
+    const lipSpanW = width - 2 * edgeMargin - 2 * slideClear;
+    if (entry === "right" && lipSpanD >= 6) {
+      adds.push(boxAt(width - wallThickness / 2, cy, opts.thickness - 0.1, wallThickness, lipSpanD, entryLipH + 0.1));
+    } else if (entry === "left" && lipSpanD >= 6) {
+      adds.push(boxAt(wallThickness / 2, cy, opts.thickness - 0.1, wallThickness, lipSpanD, entryLipH + 0.1));
+    } else if (entry === "back" && lipSpanW >= 6) {
+      adds.push(boxAt(cx, depth - wallThickness / 2, opts.thickness - 0.1, lipSpanW, wallThickness, entryLipH + 0.1));
+    } else if (entry === "front" && lipSpanW >= 6) {
+      adds.push(boxAt(cx, wallThickness / 2, opts.thickness - 0.1, lipSpanW, wallThickness, entryLipH + 0.1));
+    }
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
+    if (boxR > 0) {
+      const outerClip = extrude2D(
+        makeProfile2D(width, depth, boxR, model.profileShape ?? "rounded", model.profileAngleDeg ?? 0),
+        opts.thickness + entryLipH + 4,
+        -1,
+        [width / 2, depth / 2],
+      );
+      const clipped = lid.intersect(outerClip);
+      outerClip.delete();
+      lid.delete();
+      lid = clipped;
+    }
     return { solid: lid, volume: lid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);

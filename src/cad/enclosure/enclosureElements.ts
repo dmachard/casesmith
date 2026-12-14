@@ -591,14 +591,31 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
       return;
     }
 
+    const crossAxis = isX ? "y" : "x";
+    const getCrossBound = (crossIdx: number, fallback: number, pickMin: boolean): number => {
+      const cBase = `div_${crossAxis}_${crossIdx}`;
+      if (excluded.has(cBase)) return fallback;
+      const vals: number[] = [];
+      for (const segIdx of [idx, idx + 1]) {
+        const cSeg = `${cBase}_s${segIdx}`;
+        if (!excluded.has(cSeg)) {
+          vals.push(r1(clamp(posOverrides[cSeg] ?? fallback, wallThickness + 3, crossSpan - wallThickness - 3)));
+        }
+      }
+      if (vals.length === 0) return fallback;
+      return pickMin ? Math.min(...vals) : Math.max(...vals);
+    };
+
     const sorted = [...crossBreaks].filter((b) => b > cMin + 1 && b < cMax - 1).sort((a, b) => a - b);
     const pts = [cMin, ...sorted, cMax];
     for (let s = 0; s < pts.length - 1; s++) {
       const segId = `${baseId}_s${s}`;
       if (excluded.has(segId)) continue;
       const pos = r1(clamp(posOverrides[segId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
-      const a = pts[s] - (s > 0 ? divT / 2 : 0);
-      const b = pts[s + 1] + (s < pts.length - 2 ? divT / 2 : 0);
+      const startPt = s > 0 ? getCrossBound(s - 1, pts[s], true) : pts[s];
+      const endPt = s < pts.length - 2 ? getCrossBound(s, pts[s + 1], false) : pts[s + 1];
+      const a = startPt - (s > 0 ? divT / 2 : 0);
+      const b = endPt + (s < pts.length - 2 ? divT / 2 : 0);
       const segLen = b - a;
       if (segLen < 1) continue;
       const mid = (a + b) / 2;

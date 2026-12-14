@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
+  getHingeMetrics,
   getLidScrewPositions,
   getPrintWarnings,
   getSlideEntryWall,
@@ -33,6 +34,7 @@ import {
 import {
   disposeSceneObject,
   downloadBlob,
+  getHingeLidTransform,
   getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
@@ -247,6 +249,19 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const { socketX, socketY, px, py } = getSwivelMetrics(state.model);
       const theta = state.lidExploded ? -Math.PI / 4 : 0;
       const { position, rotation } = getSwivelLidTransform(socketX, px, py, state.model.height + lidT, theta, socketY);
+      lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
+      lidGroupObj.position.set(position[0], position[1], position[2]);
+    } else if (state.model.lidClosure === "hinge") {
+      const { yOffset, pivotZ } = getHingeMetrics(state.model);
+      const angle = state.lidExploded ? Math.PI / 4 : 0;
+      const { position, rotation } = getHingeLidTransform(
+        state.model.depth,
+        state.model.height,
+        lidT,
+        yOffset,
+        pivotZ,
+        angle,
+      );
       lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "clamshell") {

@@ -1,8 +1,23 @@
 import * as THREE from "three";
-import { featureFromSurfaceHit, textFeatureFromSurfaceHit, type EnclosureFeature } from "../../cad/enclosure/enclosure";
+import {
+  computeDividerElements,
+  computeLidElements,
+  computeReinforcementElements,
+  computeVentElements,
+  featureFromSurfaceHit,
+  textFeatureFromSurfaceHit,
+  type BoxAutoElement,
+  type EnclosureFeature,
+} from "../../cad/enclosure/enclosure";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/project";
-import { moveAutoElement, movePcb, setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
+import {
+  isLidAutoElementId,
+  moveAutoElement,
+  movePcb,
+  setAutoPortOverride,
+  upsertCustomFeature,
+} from "../../cad/project/projectStore";
 import {
   customDiamRow,
   customRectRow,
@@ -14,7 +29,7 @@ import {
   placeRotateBtn,
 } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
-import { getAutoPortFeatures, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
+import { getAutoPortFeatures, isMovableRib, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
 import { rotateMovingPcb, setMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
@@ -393,6 +408,77 @@ function handlePlacementCommit(
   deps.recomputeProposals(true);
 }
 
+function findNearestAutoElementHit(hit: SurfaceHit, deps: ViewportInteractionsDeps): BoxAutoElement | null {
+  const model = state.model;
+  if (!model) return null;
+  const lidOff = hit.onLid ? deps.sceneManager.getLidVisualOffset() : { x: 0, y: 0 };
+  const px = hit.point.x - lidOff.x;
+  const py = hit.point.y - lidOff.y;
+  const pz = hit.point.z;
+  const candidates = [
+    ...computeVentElements(model),
+    ...computeReinforcementElements(model),
+    ...computeDividerElements(model),
+    ...computeLidElements(model),
+  ];
+  const pad = 2.5;
+  let bestEl: BoxAutoElement | null = null;
+  let bestDist = Infinity;
+  for (const el of candidates) {
+    const onLid = isLidAutoElementId(el.id);
+    if (onLid !== hit.onLid) continue;
+    const { cx, cy, z0, w, d, h } = el.box;
+    const cz = z0 + h / 2;
+    if (Math.abs(px - cx) > w / 2 + pad || Math.abs(py - cy) > d / 2 + pad) continue;
+    if (!onLid && Math.abs(pz - cz) > h / 2 + pad) continue;
+    const dist = onLid ? Math.hypot(px - cx, py - cy) : Math.hypot(px - cx, py - cy, pz - cz);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestEl = el;
+    }
+  }
+  return bestEl;
+}
+
+function handleIdleClick(e: MouseEvent, raycastEnclosure: EnclosureRaycaster, deps: ViewportInteractionsDeps): void {
+  const hit = raycastEnclosure(e);
+  if (hit) {
+    const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
+    if (bestItem) {
+      state.selectedBoxElemId = null;
+      state.selectedCustomId = bestItem.id;
+      deps.switchSidebarTab("custom");
+      renderBoxElements();
+      renderCustomHoles();
+      return;
+    }
+    const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
+    if (bestAuto) {
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = bestAuto.id;
+      deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
+      renderCustomHoles();
+      renderBoxElements();
+      return;
+    }
+    const bestElem = findNearestAutoElementHit(hit, deps);
+    if (bestElem) {
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = bestElem.id;
+      deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
+      renderCustomHoles();
+      renderBoxElements();
+      return;
+    }
+  }
+  if (state.selectedCustomId || state.selectedBoxElemId) {
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    renderCustomHoles();
+    renderBoxElements();
+  }
+}
+
 function handleDoubleClick(
   e: MouseEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -402,26 +488,33 @@ function handleDoubleClick(
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
 
   // 1. Double-click on a cutout, engraved text, or auto enclosure port -> select and start 3D move
-  if (state.doc.customHoles.length > 0) {
-    const hit = raycastEnclosure(e);
-    if (hit) {
-      const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
-      if (bestItem) {
-        deps.switchSidebarTab("custom");
-        state.selectedBoxElemId = null;
-        state.selectedCustomId = bestItem.id;
-        deps.placement.startEditingItem(bestItem);
-        return;
-      }
+  const hit = raycastEnclosure(e);
+  if (hit) {
+    const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
+    if (bestItem) {
+      deps.switchSidebarTab("custom");
+      state.selectedBoxElemId = null;
+      state.selectedCustomId = bestItem.id;
+      deps.placement.startEditingItem(bestItem);
+      return;
+    }
 
-      const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
-      if (bestAuto) {
-        deps.switchSidebarTab("box");
-        state.selectedCustomId = null;
-        state.selectedBoxElemId = bestAuto.id;
-        startEditingAutoPort(bestAuto);
-        return;
-      }
+    const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
+    if (bestAuto) {
+      deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = bestAuto.id;
+      startEditingAutoPort(bestAuto);
+      return;
+    }
+
+    const bestElem = findNearestAutoElementHit(hit, deps);
+    if (bestElem && isMovableRib(bestElem)) {
+      deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = bestElem.id;
+      actions.setMovingRib(bestElem);
+      return;
     }
   }
 
@@ -530,7 +623,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (handlePcbDragStart(e, raycastHorizontalPlane, viewport, placement)) return;
     if (
-      (state.tool.mode === "placing" || state.tool.mode === "measuring" || state.tool.mode === "movingRib") &&
+      (state.tool.mode === "idle" ||
+        state.tool.mode === "placing" ||
+        state.tool.mode === "measuring" ||
+        state.tool.mode === "movingRib") &&
       e.button === 0
     ) {
       state.pointerDownXY = [e.clientX, e.clientY];
@@ -548,6 +644,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     state.pointerDownXY = null;
     if (dist > 5) return; // User orbited the camera
 
+    if (state.tool.mode === "idle") return handleIdleClick(e, raycastEnclosure, deps);
     if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
     if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);

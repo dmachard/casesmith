@@ -424,3 +424,25 @@ export function getSwivelLidTransform(
     position: [px - (socketX * c - socketY * s), py + (socketX * s + socketY * c), z],
   };
 }
+
+/**
+ * Compute world position and XYZ Euler rotation for a hinged lid so that its
+ * rear pin axis `(0, -yOffset, pivotZ)` stays pinned to `(0, depth + yOffset, height + lidT - pivotZ)`
+ * while swinging open by `angleRad` (0 = closed, Math.PI / 4 = 45 deg open).
+ */
+export function getHingeLidTransform(
+  depth: number,
+  height: number,
+  lidT: number,
+  yOffset: number,
+  pivotZ: number,
+  angleRad: number,
+): { position: [number, number, number]; rotation: [number, number, number] } {
+  const rx = Math.PI - angleRad;
+  const c = Math.cos(rx);
+  const s = Math.sin(rx);
+  return {
+    rotation: [rx, 0, 0],
+    position: [0, depth + yOffset - (-yOffset * c - pivotZ * s), height + lidT - pivotZ - (-yOffset * s + pivotZ * c)],
+  };
+}

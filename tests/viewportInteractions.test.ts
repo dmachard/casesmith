@@ -1,10 +1,12 @@
+import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
-import { importPcb } from "../src/cad/project/projectStore";
+import { importPcb, upsertCustomFeature } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
   recomputeProposals: vi.fn(),
   action: vi.fn(),
+  setMovingRib: vi.fn(),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -12,6 +14,7 @@ vi.mock("../src/ui/actions", () => ({
     dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     setMeasureMode: mocks.action,
     setPlacingHole: mocks.action,
+    setMovingRib: mocks.setMovingRib,
     hidePlacementGuides: mocks.action,
   },
 }));
@@ -31,6 +34,7 @@ vi.mock("../src/ui/dom", () => {
 vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));
 vi.mock("../src/ui/panels/elementsPanel", () => ({
   getAutoPortFeatures: () => [],
+  isMovableRib: (el: { id: string }) => el.id === "vent_front",
   renderBoxElements: vi.fn(),
   startEditingAutoPort: vi.fn(),
 }));
@@ -102,5 +106,137 @@ describe("viewport interactions", () => {
 
     windowListeners.get("keydown")?.({ key: "Escape" });
     expect(state.tool).toEqual({ mode: "idle" });
+  });
+
+  it("selects a custom feature on single-click in idle mode without starting drag", () => {
+    cancelActiveTool({ restoreBackup: false });
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "hole_1",
+        label: "USB",
+        sizeText: "12×6",
+        faceLabel: "Front",
+        feature: {
+          id: "hole_1",
+          kind: "wall-cutout",
+          wall: "front",
+          shape: "rect",
+          pos: 40,
+          z: 14,
+          width: 12,
+          height: 6,
+        },
+      }),
+    );
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, {
+      window: { addEventListener: vi.fn() },
+    });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 60, 28));
+    boxMesh.position.set(40, 30, 14);
+    boxMesh.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -60, 14);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 14);
+    camera.updateMatrixWorld(true);
+
+    const switchSidebarTab = vi.fn();
+    const startEditingItem = vi.fn();
+    const placement = {
+      hidePlacementGuides: vi.fn(),
+      startEditingItem,
+      getCustomFeatureBox3D: () => ({
+        center: new THREE.Vector3(40, 0, 14),
+        normal: new THREE.Vector3(0, -1, 0),
+        w: 12,
+        h: 6,
+        onLid: false,
+      }),
+    };
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: placement as never,
+      sceneManager: {
+        getBoxMesh: () => boxMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab,
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+
+    expect(state.selectedCustomId).toBe("hole_1");
+    expect(state.tool).toEqual({ mode: "idle" });
+    expect(switchSidebarTab).toHaveBeenCalledWith("custom");
+    expect(startEditingItem).not.toHaveBeenCalled();
+
+    // Double-click enters 3D move mode on the feature
+    canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(startEditingItem).toHaveBeenCalledOnce();
+  });
+
+  it("enters 3D move mode on double-click of a movable auto element like front vent", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      ventilation: "sides",
+      features: [],
+    };
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 60, 28));
+    boxMesh.position.set(40, 30, 14);
+    boxMesh.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -60, 14);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 14);
+    camera.updateMatrixWorld(true);
+
+    mocks.setMovingRib.mockClear();
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: { hidePlacementGuides: vi.fn(), getCustomFeatureBox3D: () => null } as never,
+      sceneManager: {
+        getBoxMesh: () => boxMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(mocks.setMovingRib).toHaveBeenCalledWith(expect.objectContaining({ id: "vent_front" }));
   });
 });

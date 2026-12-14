@@ -43,7 +43,7 @@ import {
  * Enclosure & Lid Auto-Elements panel: lists auto-generated ports, ribs, gussets,
  * vents, and lid screws with per-item deletion, 3D repositioning, and inspectors.
  */
-function isMovableRib(el: BoxAutoElement): boolean {
+export function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
   if (el.id === "vent_lid" || el.id === "vent_front" || el.id === "vent_back") return true;
