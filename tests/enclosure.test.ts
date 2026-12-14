@@ -1547,4 +1547,34 @@ describe("3D Enclosure CSG Engine", () => {
     plain.solid.delete();
     fluted.solid.delete();
   });
+
+  it("skips cylinder wallFlutes in front of side ventilation slots", () => {
+    const cylVented: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      ventilation: "sides",
+      features: [],
+    };
+    const plain = buildEnclosure(cylVented);
+    const fluted = buildEnclosure({ ...cylVented, wallFlutes: true });
+
+    // Front center (x=30, y=0.2, z=8..14, below the vent slot) must remain solid (flutes skipped in vent zone)
+    const centerProbe = probeBox(12, 0.4, 30, 0.2, 8, 6);
+    const plainCenter = plain.solid.intersect(centerProbe);
+    const flutedCenter = fluted.solid.intersect(centerProbe);
+    expect(flutedCenter.volume()).toBeCloseTo(plainCenter.volume(), 2);
+
+    centerProbe.delete();
+    plainCenter.delete();
+    flutedCenter.delete();
+    plain.solid.delete();
+    fluted.solid.delete();
+  });
 });
