@@ -114,10 +114,13 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.mountingTabs).toBe(false);
     expect(a.verticalMount).toBe(false);
     expect(a.wallFlutes).toBe(false);
+    expect(a.wallPattern).toBe("flutes");
     expect(a.baseChamfer).toBe(false);
     expect(a.baseChamferSize).toBe(0.6);
     expect(a.lidChamfer).toBe(false);
     expect(a.lidChamferSize).toBe(0.6);
+    expect(a.lidFlutes).toBe(false);
+    expect(a.lidPattern).toBe("flutes");
     expect(a.feet).toBe(false);
     expect(a.feetHeight).toBe(4);
     expect(a.handles).toBe(false);
@@ -161,10 +164,13 @@ describe("Casesmith Project Save / Load", () => {
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
+      wallPattern: "geo",
       baseChamfer: true,
       baseChamferSize: 1.2,
       lidChamfer: true,
       lidChamferSize: 1.0,
+      lidFlutes: true,
+      lidPattern: "geo",
       feet: true,
       feetHeight: 6,
       handles: true,
@@ -233,10 +239,13 @@ describe("Casesmith Project Save / Load", () => {
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
+      wallPattern: "geo",
       baseChamfer: true,
       baseChamferSize: 1.2,
       lidChamfer: true,
       lidChamferSize: 1.0,
+      lidFlutes: true,
+      lidPattern: "geo",
       feet: true,
       feetHeight: 6,
       handles: true,

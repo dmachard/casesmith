@@ -24,8 +24,10 @@ import {
   type EnclosureFeature,
   type EnclosureModel,
   type ProfileShape,
+  type WallPattern,
   type WallSide,
 } from "./enclosureTypes";
+import { buildWallPattern2D } from "./wallPatterns";
 import { CadError } from "../errors";
 import {
   boxAt,
@@ -74,6 +76,7 @@ export {
   type SurfaceHit,
   type VentilationMode,
   type VerticalPcbGuide,
+  type WallPattern,
   type WallShelfLedge,
   type WallSide,
 } from "./enclosureTypes";
@@ -817,6 +820,57 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
 
   if (shape === "cylinder") {
     const radius = Math.min(width, depth) / 2;
+    if (model.wallPattern === "rings") {
+      const zMax = effectiveHeight - topClear;
+      const bandH = 1.3;
+      const ringPitch = 4.2;
+      const ringCount = Math.floor((zMax - zMin) / ringPitch);
+      for (let i = 0; i < ringCount; i++) {
+        const rz = zMin + (zMax - zMin - (ringCount - 1) * ringPitch) / 2 + i * ringPitch - bandH / 2;
+        const hitsPort = wallCutouts.some((p) => Math.abs(rz + bandH / 2 - p.z) < p.height / 2 + bandH + 1);
+        const hitsVent = ventLayout && Math.abs(rz + bandH / 2 - ventLayout.centerZ) < ventLayout.slotH / 2 + bandH + 1;
+        if (hitsPort || hitsVent) continue;
+        const outD = (radius + 1) * 2;
+        const inD = (radius - grooveDepth) * 2;
+        cuts.push(extrudeProfileRing(width / 2, depth / 2, outD, outD, inD, inD, 0, 0, rz, bandH, "cylinder", 0));
+      }
+      return;
+    }
+    if (model.wallPattern && model.wallPattern !== "flutes") {
+      const zMax = effectiveHeight - topClear;
+      const slotH = zMax - zMin;
+      if (slotH < WALL_FLUTES.minSlotHeightMm) return;
+      const tileW = Math.min(16, radius * 0.45);
+      const count = Math.max(8, Math.floor((2 * Math.PI * radius) / tileW));
+      const actualW = (2 * Math.PI * radius) / count;
+      const sag = radius - Math.sqrt(Math.max(0, radius * radius - (actualW / 2) ** 2));
+      const pat2d = buildWallPattern2D(actualW + 0.6, slotH, model.wallPattern, []);
+      if (!pat2d) return;
+      const tileCutDepth = grooveDepth + sag + 0.8;
+      const tileProto = extrude2D(pat2d, tileCutDepth, -(grooveDepth + 0.4));
+      try {
+        for (let i = 0; i < count; i++) {
+          const angle = (i * 2 * Math.PI) / count;
+          const px = width / 2 + Math.cos(angle) * radius;
+          const py = depth / 2 + Math.sin(angle) * radius;
+          if (model.mountingTabs && Math.abs(py - depth / 2) < WALL_FLUTES.mountingTabClearanceMm) continue;
+          const hitsPort = wallCutouts.some((p) => {
+            const dist = p.wall === "front" || p.wall === "back" ? Math.abs(px - p.pos) : Math.abs(py - p.pos);
+            return dist < p.width / 2 + actualW / 2 + WALL_FLUTES.portMarginMm;
+          });
+          if (hitsPort) continue;
+          const rot = tileProto.rotate([90, 0, (angle * 180) / Math.PI + 90]);
+          try {
+            cuts.push(rot.translate([px, py, (zMin + zMax) / 2]));
+          } finally {
+            safeDelete(rot);
+          }
+        }
+      } finally {
+        safeDelete(tileProto);
+      }
+      return;
+    }
     const count = Math.floor((2 * Math.PI * radius) / pitch);
     if (count < 4) return;
     const frontVents = ventBlockedXs("front");
@@ -864,6 +918,47 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
     { wallSide: "left", isHoriz: false, span: depth, wallCoord: 0 },
     { wallSide: "right", isHoriz: false, span: depth, wallCoord: width },
   ];
+
+  const pattern: WallPattern = model.wallPattern ?? "flutes";
+  if (pattern !== "flutes") {
+    for (const { wallSide, isHoriz, span, wallCoord } of walls) {
+      const avail = span - 2 * (r + WALL_FLUTES.cornerPadMm);
+      const zMax = wallTopAtY(isHoriz ? wallCoord : depth / 2) - topClear;
+      const slotH = zMax - zMin;
+      if (avail < 8 || slotH < WALL_FLUTES.minSlotHeightMm) continue;
+      const wallCenterU = span / 2;
+      const wallCenterZ = (zMin + zMax) / 2;
+      const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
+      for (const p of wallCutouts) {
+        if (p.wall === wallSide) {
+          exclusions.push({
+            cx: p.pos - wallCenterU,
+            cy: p.z - wallCenterZ,
+            w: p.width + WALL_FLUTES.portMarginMm * 2,
+            h: p.height + WALL_FLUTES.portMarginMm * 2,
+          });
+        }
+      }
+      if (ventLayout && (wallSide === "front" || wallSide === "back") && !excluded.has(`vent_${wallSide}`)) {
+        for (const vx of ventBlockedXs(wallSide)) {
+          exclusions.push({
+            cx: vx - wallCenterU,
+            cy: ventLayout.centerZ - wallCenterZ,
+            w: ventLayout.slotW + WALL_FLUTES.ventMarginMm * 2,
+            h: ventLayout.slotH + WALL_FLUTES.ventMarginMm * 2,
+          });
+        }
+      }
+      const pat2d = buildWallPattern2D(avail, slotH, pattern, exclusions);
+      if (!pat2d) continue;
+      const raw = extrude2D(pat2d, cutDepth, -cutDepth / 2);
+      const pos: [number, number, number] = isHoriz
+        ? [wallCenterU, wallCoord, wallCenterZ]
+        : [wallCoord, wallCenterU, wallCenterZ];
+      cuts.push(rotateAndTranslate(raw, [90, 0, isHoriz ? 0 : 90], pos));
+    }
+    return;
+  }
 
   for (const { wallSide, isHoriz, span, wallCoord } of walls) {
     const avail = span - 2 * (r + WALL_FLUTES.cornerPadMm);

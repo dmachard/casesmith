@@ -106,6 +106,11 @@ describe("UI boot smoke test", () => {
     lidChamferSize.value = "0.9";
     lidChamferSize.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidChamferSize).toBe(0.9);
+    getById<HTMLButtonElement>("lid-flutes-btn").click();
+    expect(projectStore.getSnapshot().lidFlutes).toBe(true);
+    expect(getById("lid-pattern-row").style.display).toBe("flex");
+    dom.lidPatternBtns.find((btn) => btn.dataset.pattern === "geo")!.click();
+    expect(projectStore.getSnapshot().lidPattern).toBe("geo");
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
@@ -130,6 +135,12 @@ describe("UI boot smoke test", () => {
     handleH.value = "11";
     handleH.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().handleHeight).toBe(11);
+    getById<HTMLButtonElement>("wall-flutes-btn").click();
+    expect(getById("wall-pattern-row").style.display).toBe("flex");
+    dom.wallPatternBtns.find((btn) => btn.dataset.pattern === "geo")!.click();
+    expect(projectStore.getSnapshot().wallPattern).toBe("geo");
+    getById<HTMLButtonElement>("wall-flutes-btn").click();
+    expect(projectStore.getSnapshot().wallFlutes).toBe(false);
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
     expect(getById<HTMLButtonElement>("gasket-groove-btn").disabled).toBe(true);

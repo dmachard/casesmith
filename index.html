@@ -325,9 +325,31 @@
                     <span class="switch"></span>
                   </button>
                   <button id="wall-flutes-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.wallFlutes">Fluted grip walls</span>
+                    <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
                     <span class="switch"></span>
                   </button>
+                  <div id="wall-pattern-row" class="opt-row" style="display: none">
+                    <div id="wall-pattern-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-pattern="flutes"
+                        type="button"
+                        data-i18n="box.opt.patFlutes"
+                      >
+                        Flutes
+                      </button>
+                      <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
+                        Rings
+                      </button>
+                      <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
+                        Chevron
+                      </button>
+                      <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
+                        Diamond
+                      </button>
+                      <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+                    </div>
+                  </div>
                   <button id="base-chamfer-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
                     <span class="switch"></span>
@@ -569,6 +591,28 @@
                   <div class="input-unit">
                     <input id="lid-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
                     <span>mm</span>
+                  </div>
+                </div>
+
+                <button id="lid-flutes-btn" class="opt-row clickable" type="button">
+                  <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
+                  <span class="switch"></span>
+                </button>
+                <div id="lid-pattern-row" class="opt-row" style="display: none">
+                  <div id="lid-pattern-pills" class="seg-bar" style="flex: 1">
+                    <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
+                      Flutes
+                    </button>
+                    <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
+                      Rings
+                    </button>
+                    <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
+                      Chevron
+                    </button>
+                    <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
+                      Diamond
+                    </button>
+                    <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
                   </div>
                 </div>
               </div>

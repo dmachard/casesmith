@@ -1,5 +1,5 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import { getHandleMetrics, type DividerDirection } from "../../cad/enclosure/enclosure";
+import { getHandleMetrics, type DividerDirection, type WallPattern } from "../../cad/enclosure/enclosure";
 import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
@@ -23,6 +23,9 @@ import {
   lidChamferBtn,
   lidChamferSizeRow,
   lidChamferSizeInput,
+  lidFlutesBtn,
+  lidPatternRow,
+  lidPatternBtns,
   cornerToggleBtn,
   cornerOptsRow,
   cornerStyleBtns,
@@ -49,6 +52,8 @@ import {
   keyholeMountsBtn,
   gasketGrooveBtn,
   wallFlutesBtn,
+  wallPatternRow,
+  wallPatternBtns,
   baseChamferBtn,
   baseChamferSizeRow,
   baseChamferSizeInput,
@@ -132,6 +137,11 @@ export function renderConfigSelectors() {
   lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
   lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
   lidChamferSizeInput.value = String(doc.lidChamferSize);
+  lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
+  lidPatternRow.style.display = doc.lidFlutes ? "flex" : "none";
+  for (const btn of lidPatternBtns) {
+    btn.classList.toggle("selected", btn.dataset.pattern === doc.lidPattern);
+  }
   const isRound = doc.boxForm === "round";
   if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
   const cornerActive = !isRound && doc.cornerStyle !== "square";
@@ -189,6 +199,12 @@ export function syncBoxInputs() {
   gasketGrooveBtn.style.opacity = sloped ? "0.35" : "1";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
   wallFlutesBtn.classList.toggle("selected", doc.wallFlutes);
+  wallPatternRow.style.display = doc.wallFlutes ? "flex" : "none";
+  for (const btn of wallPatternBtns) {
+    btn.disabled = false;
+    btn.style.opacity = "1";
+    btn.classList.toggle("selected", btn.dataset.pattern === doc.wallPattern);
+  }
   baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
   baseChamferSizeRow.style.display = doc.baseChamfer ? "flex" : "none";
   baseChamferSizeInput.value = String(doc.baseChamferSize);
@@ -330,6 +346,15 @@ export function initBoxConfigPanel(): void {
       renderConfigSelectors();
     }
   });
+  lidFlutesBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle lid pattern", { lidFlutes: !state.doc.lidFlutes });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidPatternBtns, (btn) => {
+    const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
+    dispatchConfig("Change lid pattern", { lidPattern: next });
+    actions.recomputeProposals(true);
+  });
   mountFlatBtn.addEventListener("click", () => {
     dispatchConfig("Set flat PCB mounting", { verticalMount: false });
     actions.recomputeProposals(true);
@@ -387,7 +412,12 @@ export function initBoxConfigPanel(): void {
     actions.recomputeProposals(true);
   });
   wallFlutesBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle fluted grip walls", { wallFlutes: !state.doc.wallFlutes });
+    dispatchConfig("Toggle wall pattern", { wallFlutes: !state.doc.wallFlutes });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(wallPatternBtns, (btn) => {
+    const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
+    dispatchConfig("Change wall pattern", { wallPattern: next });
     actions.recomputeProposals(true);
   });
   baseChamferBtn.addEventListener("click", () => {

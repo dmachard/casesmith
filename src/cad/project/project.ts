@@ -1,4 +1,11 @@
-import type { DividerDirection, EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
+import type {
+  DividerDirection,
+  EnclosureFeature,
+  ScrewSize,
+  VentilationMode,
+  WallPattern,
+  WallSide,
+} from "../enclosure/enclosure";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -64,10 +71,13 @@ export interface ProjectConfig {
   gasketGroove: boolean;
   reinforced: boolean;
   wallFlutes: boolean;
+  wallPattern: WallPattern;
   baseChamfer: boolean;
   baseChamferSize: number;
   lidChamfer: boolean;
   lidChamferSize: number;
+  lidFlutes: boolean;
+  lidPattern: WallPattern;
   feet: boolean;
   feetHeight: number;
   handles: boolean;
@@ -121,10 +131,13 @@ type OptionalSerializeKeys =
   | "gasketGroove"
   | "reinforced"
   | "wallFlutes"
+  | "wallPattern"
   | "baseChamfer"
   | "baseChamferSize"
   | "lidChamfer"
   | "lidChamferSize"
+  | "lidFlutes"
+  | "lidPattern"
   | "feet"
   | "feetHeight"
   | "handles"
@@ -184,10 +197,13 @@ export function createDefaultProjectConfig(): ProjectConfig {
     gasketGroove: false,
     reinforced: false,
     wallFlutes: false,
+    wallPattern: "flutes",
     baseChamfer: false,
     baseChamferSize: 0.6,
     lidChamfer: false,
     lidChamferSize: 0.6,
+    lidFlutes: false,
+    lidPattern: "flutes",
     feet: false,
     feetHeight: 4,
     handles: false,
@@ -315,10 +331,13 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
       wallFlutes: doc.wallFlutes,
+      wallPattern: doc.wallPattern,
       baseChamfer: doc.baseChamfer,
       baseChamferSize: doc.baseChamferSize,
       lidChamfer: doc.lidChamfer,
       lidChamferSize: doc.lidChamferSize,
+      lidFlutes: doc.lidFlutes,
+      lidPattern: doc.lidPattern,
       feet: doc.feet,
       feetHeight: doc.feetHeight,
       handles: doc.handles,
@@ -862,6 +881,14 @@ export function parseProject(rawText: string): ProjectFileData {
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     wallFlutes: Boolean(obj.wallFlutes),
+    wallPattern:
+      obj.wallPattern === "flutes" ||
+      obj.wallPattern === "rings" ||
+      obj.wallPattern === "chevron" ||
+      obj.wallPattern === "diamond" ||
+      obj.wallPattern === "geo"
+        ? obj.wallPattern
+        : def.wallPattern,
     baseChamfer: Boolean(obj.baseChamfer),
     baseChamferSize:
       isFiniteNum(obj.baseChamferSize) && obj.baseChamferSize >= 0.2 && obj.baseChamferSize <= 2
@@ -872,6 +899,15 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.lidChamferSize) && obj.lidChamferSize >= 0.2 && obj.lidChamferSize <= 2
         ? obj.lidChamferSize
         : def.lidChamferSize,
+    lidFlutes: Boolean(obj.lidFlutes),
+    lidPattern:
+      obj.lidPattern === "flutes" ||
+      obj.lidPattern === "rings" ||
+      obj.lidPattern === "chevron" ||
+      obj.lidPattern === "diamond" ||
+      obj.lidPattern === "geo"
+        ? obj.lidPattern
+        : def.lidPattern,
     feet: Boolean(obj.feet),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,

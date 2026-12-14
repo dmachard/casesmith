@@ -4,6 +4,7 @@ export type WallSide = "front" | "back" | "left" | "right";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
+export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo";
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
@@ -162,11 +163,14 @@ export interface EnclosureModel {
   reinforced?: boolean;
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
+  wallPattern?: WallPattern;
   /** 45-degree chamfer size (mm) on the bottom outer perimeter (defaults to 0.6 mm) */
   baseChamfer?: boolean;
   baseChamferSize?: number;
   lidChamfer?: boolean;
   lidChamferSize?: number;
+  lidFlutes?: boolean;
+  lidPattern?: WallPattern;
   feet?: boolean;
   feetHeight?: number;
   handles?: boolean;

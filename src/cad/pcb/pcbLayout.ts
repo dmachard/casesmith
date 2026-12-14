@@ -5,6 +5,7 @@ import {
   type DividerDirection,
   type EnclosureModel,
   type ScrewSize,
+  type WallPattern,
 } from "../enclosure/enclosure";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
 import { adjustLayoutForLidClosure, findSmartScrewPositions, makeProposal } from "./pcbMountHelpers";
@@ -45,10 +46,13 @@ interface ResolvedConfigOpts {
   lidT: number;
   reinforced: boolean;
   wallFlutes: boolean;
+  wallPattern: WallPattern;
   baseChamfer: boolean;
   baseChamferSize: number;
   lidChamfer: boolean;
   lidChamferSize: number;
+  lidFlutes: boolean;
+  lidPattern: WallPattern;
   feet: boolean;
   feetHeight: number;
   handles: boolean;
@@ -108,10 +112,13 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
       reinforced: opts.reinforced || undefined,
       wallFlutes: opts.wallFlutes || undefined,
+      wallPattern: opts.wallFlutes ? opts.wallPattern : undefined,
       baseChamfer: opts.baseChamfer || undefined,
       baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
       lidChamfer: opts.lidChamfer || undefined,
       lidChamferSize: opts.lidChamfer ? opts.lidChamferSize : undefined,
+      lidFlutes: opts.lidFlutes || undefined,
+      lidPattern: opts.lidFlutes ? opts.lidPattern : undefined,
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
       handles: opts.handles || undefined,
@@ -339,10 +346,13 @@ export function buildEnclosureConfig(
     lid?: number;
     reinforced?: boolean;
     wallFlutes?: boolean;
+    wallPattern?: WallPattern;
     baseChamfer?: boolean;
     baseChamferSize?: number;
     lidChamfer?: boolean;
     lidChamferSize?: number;
+    lidFlutes?: boolean;
+    lidPattern?: WallPattern;
     feet?: boolean;
     feetHeight?: number;
     handles?: boolean;
@@ -379,10 +389,13 @@ export function buildEnclosureConfig(
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
     reinforced: Boolean(thicknessOpts?.reinforced),
     wallFlutes: Boolean(thicknessOpts?.wallFlutes),
+    wallPattern: thicknessOpts?.wallPattern ?? "flutes",
     baseChamfer: Boolean(thicknessOpts?.baseChamfer),
     baseChamferSize: thicknessOpts?.baseChamferSize ?? 0.6,
     lidChamfer: Boolean(thicknessOpts?.lidChamfer),
     lidChamferSize: thicknessOpts?.lidChamferSize ?? 0.6,
+    lidFlutes: Boolean(thicknessOpts?.lidFlutes),
+    lidPattern: thicknessOpts?.lidPattern ?? "flutes",
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,
     handles: Boolean(thicknessOpts?.handles),

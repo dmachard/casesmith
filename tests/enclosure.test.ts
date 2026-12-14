@@ -1836,4 +1836,57 @@ describe("3D Enclosure CSG Engine", () => {
     plain.solid.delete();
     withHandles.solid.delete();
   });
+
+  it("carves rings, chevron, diamond, and geometric wall patterns cleanly", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 36,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    for (const wallPattern of ["rings", "chevron", "diamond", "geo"] as const) {
+      const res = buildEnclosure({ ...base, wallFlutes: true, wallPattern });
+      expect(res.volume).toBeLessThan(plain.volume - 50);
+      res.solid.delete();
+    }
+    const cylBase: EnclosureModel = { ...base, width: 70, depth: 70, profileShape: "cylinder" };
+    const plainCyl = buildEnclosure(cylBase);
+    const flutesCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: "flutes" });
+    for (const pat of ["rings", "chevron", "diamond", "geo"] as const) {
+      const patCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: pat });
+      expect(patCyl.volume).toBeLessThan(plainCyl.volume - 50);
+      expect(Math.abs(patCyl.volume - flutesCyl.volume)).toBeGreaterThan(5);
+      patCyl.solid.delete();
+    }
+    flutesCyl.solid.delete();
+    plainCyl.solid.delete();
+    plain.solid.delete();
+  });
+
+  it("carves decorative patterns on the top face of the lid when lidFlutes is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plain = buildLid(base);
+    for (const lidPattern of ["flutes", "rings", "chevron", "diamond", "geo"] as const) {
+      const res = buildLid({ ...base, lidFlutes: true, lidPattern });
+      expect(res.volume).toBeLessThan(plain.volume - 30);
+      res.solid.delete();
+    }
+    plain.solid.delete();
+  });
 });
