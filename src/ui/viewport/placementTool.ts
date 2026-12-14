@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  computeDividerElements,
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
@@ -557,9 +558,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
     if (!state.selectedCustomId && state.selectedBoxElemId) {
-      // Check if the selected item is an auto element (reinforcement, vent, lid screw)
+      // Check if the selected item is an auto element (reinforcement, divider, vent, lid screw)
       const autoEl = [
         ...computeReinforcementElements(state.model),
+        ...computeDividerElements(state.model),
         ...computeVentElements(state.model),
         ...computeLidElements(state.model),
       ].find((e) => e.id === state.selectedBoxElemId);

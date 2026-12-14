@@ -218,4 +218,29 @@ describe("3D tool state machine & placement tool", () => {
     expect(box!.center.y).toBe(18);
     expect(box!.center.z).toBeCloseTo(tool.getLidTopWorldZ(), 4);
   });
+
+  it("highlights selected divider auto-elements in orange", () => {
+    const scene = new THREE.Scene();
+    const tool = createPlacementTool(
+      {
+        scene,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: { domElement: { style: {} }, shadowMap: { needsUpdate: false } },
+      } as never,
+      {
+        rebuild3D: vi.fn(),
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      },
+    );
+    state.model.dividers = true;
+    state.model.dividerDir = "vertical";
+    state.model.dividerCount = 3;
+    state.selectedBoxElemId = "div_x_0";
+    tool.refreshCustomHighlight();
+    const highlightGroup = scene.children.find(
+      (c) => c instanceof THREE.Group && c !== tool.ghostGroup && c.children.length > 0,
+    );
+    expect(highlightGroup).toBeDefined();
+    state.model.dividers = false;
+  });
 });
