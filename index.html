@@ -339,13 +339,11 @@
                   </div>
                 </div>
 
-                <div style="display: flex; flex-direction: column; gap: 5px">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
                   <span class="hint" data-i18n="box.wallThick">Wall thickness</span>
-                  <div id="wall-thick-pills" class="seg-bar">
-                    <button class="seg-btn selected" data-wall="2" type="button">2 mm</button>
-                    <button class="seg-btn" data-wall="2.5" type="button">2.5 mm</button>
-                    <button class="seg-btn" data-wall="3" type="button">3 mm</button>
-                    <button class="seg-btn" data-wall="4" type="button">4 mm</button>
+                  <div class="input-unit">
+                    <input id="wall-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
+                    <span>mm</span>
                   </div>
                 </div>
 
@@ -418,9 +416,25 @@
                   </div>
                 </div>
 
-                <div id="corner-opts-row" style="display: flex; flex-direction: column; gap: 5px">
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px">
-                    <span class="hint" data-i18n="box.corners">Corners</span>
+                <div class="opt-stack" style="background: var(--panel)">
+                  <button id="corner-toggle-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.corners">Corners</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="corner-opts-row" class="opt-row" style="display: flex; gap: 6px">
+                    <div id="corner-style-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-corner="rounded"
+                        type="button"
+                        data-i18n="box.corner.rounded"
+                      >
+                        Rounded
+                      </button>
+                      <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">
+                        Chamfer
+                      </button>
+                    </div>
                     <div id="corner-size-wrap" style="display: flex; align-items: center; gap: 4px">
                       <input
                         id="corner-size-input"
@@ -436,42 +450,44 @@
                       <span class="hint">mm</span>
                     </div>
                   </div>
-                  <div id="corner-style-pills" class="seg-bar">
-                    <button class="seg-btn" data-corner="square" type="button" data-i18n="box.corner.square">
-                      Sharp
-                    </button>
-                    <button class="seg-btn selected" data-corner="rounded" type="button" data-i18n="box.corner.rounded">
-                      Rounded
-                    </button>
-                    <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">
-                      Chamfer
-                    </button>
-                  </div>
-                </div>
-
-                <div style="display: flex; flex-direction: column; gap: 5px">
-                  <span class="hint" data-i18n="box.vent">Ventilation</span>
-                  <div id="vent-pills" class="seg-bar">
-                    <button class="seg-btn selected" data-vent="none" data-i18n="box.vent.none">None</button>
-                    <button class="seg-btn" data-vent="lid" data-i18n="box.vent.lid">Top</button>
-                    <button class="seg-btn" data-vent="sides" data-i18n="box.vent.sides">Sides</button>
-                    <button class="seg-btn" data-vent="both" data-i18n="box.vent.both">Both</button>
-                  </div>
-                </div>
-
-                <div class="opt-stack" style="background: var(--panel)">
-                  <button id="sloped-face-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face (20°)</span>
+                  <button id="vent-toggle-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
                   </button>
+                  <div id="vent-zone-row" class="opt-row" style="display: none">
+                    <div id="vent-pills" class="seg-bar" style="width: 100%">
+                      <button class="seg-btn" data-vent="lid" data-i18n="box.vent.lid">Top</button>
+                      <button class="seg-btn" data-vent="sides" data-i18n="box.vent.sides">Sides</button>
+                      <button class="seg-btn selected" data-vent="both" data-i18n="box.vent.both">Both</button>
+                    </div>
+                  </div>
+                  <button id="sloped-face-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="sloped-angle-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="box.opt.slopeAngle">Angle</span>
+                    <div class="input-unit">
+                      <input id="sloped-angle-input" type="number" min="5" max="35" step="1" value="20" />
+                      <span>°</span>
+                    </div>
+                  </div>
                   <button id="reinforced-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
                     <span class="switch"></span>
                   </button>
                   <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs (M4)</span>
+                    <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
                     <span class="switch"></span>
                   </button>
+                  <div id="mounting-tabs-size-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                    <div id="mounting-tabs-size-pills" class="seg-bar" style="width: 140px">
+                      <button class="seg-btn" data-size="M2" type="button">M2</button>
+                      <button class="seg-btn" data-size="M3" type="button">M3</button>
+                      <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+                    </div>
+                  </div>
                   <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
                     <span class="switch"></span>
@@ -485,9 +501,16 @@
                     <span class="switch"></span>
                   </button>
                   <button id="base-chamfer-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer (0.6 mm)</span>
+                    <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
                     <span class="switch"></span>
                   </button>
+                  <div id="base-chamfer-size-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="custom.size">Size</span>
+                    <div class="input-unit">
+                      <input id="base-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
+                      <span>mm</span>
+                    </div>
+                  </div>
                   <button id="lid-pry-notch-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
                     <span class="switch"></span>

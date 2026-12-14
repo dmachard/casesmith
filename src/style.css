@@ -182,7 +182,7 @@ button:disabled {
   min-height: 0;
 }
 aside {
-  width: 316px;
+  width: 356px;
   padding: 0;
   background: var(--panel);
   border-right: 1px solid var(--border);
@@ -453,6 +453,16 @@ select:focus {
   color: var(--accent);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+.opt-stack .opt-row .seg-bar {
+  background: transparent;
+  border: none;
+  padding: 0;
+  gap: 4px;
+}
+.opt-stack .opt-row .seg-btn.selected {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .inline-editor {
   display: none;
@@ -944,4 +954,18 @@ select:focus {
 .import-port-row input[type="number"] {
   width: 48px;
   text-align: center;
+}
+
+.input-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.input-unit input {
+  width: 56px;
+  text-align: center;
+}
+.input-unit span {
+  font-size: 11px;
+  color: var(--muted);
 }

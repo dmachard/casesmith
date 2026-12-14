@@ -57,14 +57,17 @@ export interface ProjectConfig {
   multiLayout: MultiLayout;
   ventilation: VentilationMode;
   mountingTabs: boolean;
+  mountingTabScrewSize: ScrewSize;
   keyholeMounts: boolean;
   gasketGroove: boolean;
   reinforced: boolean;
   wallFlutes: boolean;
   baseChamfer: boolean;
+  baseChamferSize: number;
   lidPryNotch: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
+  slopeAngleDeg: number;
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];
@@ -104,9 +107,12 @@ type OptionalSerializeKeys =
   | "reinforced"
   | "wallFlutes"
   | "baseChamfer"
+  | "baseChamferSize"
   | "lidPryNotch"
   | "verticalMount"
   | "slopedFace"
+  | "slopeAngleDeg"
+  | "mountingTabScrewSize"
   | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
@@ -145,14 +151,17 @@ export function createDefaultProjectConfig(): ProjectConfig {
     multiLayout: "col",
     ventilation: "none",
     mountingTabs: false,
+    mountingTabScrewSize: "M4",
     keyholeMounts: false,
     gasketGroove: false,
     reinforced: false,
     wallFlutes: false,
     baseChamfer: false,
+    baseChamferSize: 0.6,
     lidPryNotch: false,
     verticalMount: false,
     slopedFace: false,
+    slopeAngleDeg: 20,
     boxColor: 0x4a6fa5,
     lidColor: 0x7c9bc9,
     customHoles: [],
@@ -268,6 +277,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       reinforced: doc.reinforced,
       wallFlutes: doc.wallFlutes,
       baseChamfer: doc.baseChamfer,
+      baseChamferSize: doc.baseChamferSize,
       lidPryNotch: doc.lidPryNotch,
       slideLockScrew: doc.slideLockScrew,
       clamshellScrews: doc.clamshellScrews,
@@ -278,9 +288,12 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       customDepth: isFreeOnly ? doc.customDepth : undefined,
       customHeight: doc.customHeight,
       keyholeMounts: doc.keyholeMounts,
+      mountingTabs: doc.mountingTabs,
+      mountingTabScrewSize: doc.mountingTabScrewSize,
       gasketGroove: doc.gasketGroove,
       verticalMount: doc.verticalMount,
       slopedFace: doc.slopedFace,
+      slopeAngleDeg: doc.slopeAngleDeg,
     },
   );
   return {
@@ -788,14 +801,25 @@ export function parseProject(rawText: string): ProjectFileData {
       ? (obj.ventilation as VentilationMode)
       : def.ventilation,
     mountingTabs: Boolean(obj.mountingTabs),
+    mountingTabScrewSize: validScrewSizes.includes(obj.mountingTabScrewSize as ScrewSize)
+      ? (obj.mountingTabScrewSize as ScrewSize)
+      : def.mountingTabScrewSize,
     keyholeMounts: Boolean(obj.keyholeMounts),
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     wallFlutes: Boolean(obj.wallFlutes),
     baseChamfer: Boolean(obj.baseChamfer),
+    baseChamferSize:
+      isFiniteNum(obj.baseChamferSize) && obj.baseChamferSize >= 0.2 && obj.baseChamferSize <= 2
+        ? obj.baseChamferSize
+        : def.baseChamferSize,
     lidPryNotch: Boolean(obj.lidPryNotch),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
+    slopeAngleDeg:
+      isFiniteNum(obj.slopeAngleDeg) && obj.slopeAngleDeg >= 5 && obj.slopeAngleDeg <= 35
+        ? obj.slopeAngleDeg
+        : def.slopeAngleDeg,
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
     customHoles,

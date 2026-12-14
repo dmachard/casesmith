@@ -145,6 +145,8 @@ export interface EnclosureModel {
   pcbCradles?: PcbCornerCradle[];
   ventilation?: VentilationMode;
   mountingTabs?: boolean;
+  /** Screw size for external mounting tabs (defaults to M4) */
+  mountingTabScrewSize?: ScrewSize;
   /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
   keyholeMounts?: boolean;
   dinRailClip?: boolean;
@@ -155,8 +157,9 @@ export interface EnclosureModel {
   reinforced?: boolean;
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
-  /** 0.6 mm 45-degree chamfer on the bottom outer perimeter (anti-elephant-foot) */
+  /** 45-degree chamfer size (mm) on the bottom outer perimeter (defaults to 0.6 mm) */
   baseChamfer?: boolean;
+  baseChamferSize?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */

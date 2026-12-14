@@ -115,6 +115,9 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.verticalMount).toBe(false);
     expect(a.wallFlutes).toBe(false);
     expect(a.baseChamfer).toBe(false);
+    expect(a.baseChamferSize).toBe(0.6);
+    expect(a.slopeAngleDeg).toBe(20);
+    expect(a.mountingTabScrewSize).toBe("M4");
     expect(a.lidPryNotch).toBe(false);
     a.pcbs.push({ id: "p1", name: "Test", width: 30, depth: 20, height: 10, holeInset: 0 });
     expect(b.pcbs).toHaveLength(0);
@@ -142,11 +145,14 @@ describe("Casesmith Project Save / Load", () => {
       multiLayout: "row",
       ventilation: "both",
       mountingTabs: true,
+      mountingTabScrewSize: "M2",
       keyholeMounts: true,
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
       baseChamfer: true,
+      baseChamferSize: 1.2,
+      slopeAngleDeg: 15,
       lidPryNotch: true,
       boxColor: 0x223344,
       lidColor: 0x556677,
@@ -200,11 +206,14 @@ describe("Casesmith Project Save / Load", () => {
       customHeight: 35,
       ventilation: "both",
       mountingTabs: true,
+      mountingTabScrewSize: "M2",
       keyholeMounts: true,
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
       baseChamfer: true,
+      baseChamferSize: 1.2,
+      slopeAngleDeg: 15,
       lidPryNotch: true,
     };
 

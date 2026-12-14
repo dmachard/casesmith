@@ -470,6 +470,7 @@ function addStandoffs(ctx: EnclosureBuildCtx): void {
 function addMountingTabs(ctx: EnclosureBuildCtx): void {
   const { model, adds, cuts } = ctx;
   if (!model.mountingTabs) return;
+  const spec = getScrewSpec(model.mountingTabScrewSize ?? "M4");
   const tabW = 12;
   const tabD = Math.min(16, model.depth);
   const tabH = 3;
@@ -478,7 +479,7 @@ function addMountingTabs(ctx: EnclosureBuildCtx): void {
     const cx = side < 0 ? -tabW / 2 + 1 : model.width + tabW / 2 - 1;
     const holeX = side < 0 ? -tabW / 2 : model.width + tabW / 2;
     adds.push(extrude2D(makeProfile2D(tabW + 2, tabD, 3), tabH, 0, [cx, cy]));
-    cuts.push(cylAt(holeX, cy, -1, 2.1, tabH + 2));
+    cuts.push(cylAt(holeX, cy, -1, spec.throughRadius, tabH + 2));
   }
 }
 
@@ -595,9 +596,9 @@ const WALL_FLUTES = {
 } as const;
 
 function addWallFlutes(ctx: EnclosureBuildCtx): void {
-  const { model, r, shape, isSloped, effectiveHeight, cuts } = ctx;
+  const { model, r, shape, slope, isSloped, effectiveHeight, cuts } = ctx;
   const { width, depth, wallThickness, floorThickness, features } = model;
-  if (!(model.hollow && model.wallFlutes && !isSloped)) return;
+  if (!(model.hollow && model.wallFlutes)) return;
 
   const grooveDepth = Math.min(WALL_FLUTES.maxDepthMm, wallThickness * WALL_FLUTES.depthWallRatio);
   const zMin = floorThickness + WALL_FLUTES.bottomMarginMm;
@@ -605,13 +606,12 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
     model.lidClosure === "slide"
       ? getSlideGrooveMetrics(model).grooveH + WALL_FLUTES.slideTopExtraMm
       : WALL_FLUTES.topMarginMm;
-  const zMax = effectiveHeight - topClear;
-  const slotH = zMax - zMin;
-  if (slotH < WALL_FLUTES.minSlotHeightMm || grooveDepth < 0.15) return;
+  if (grooveDepth < 0.15) return;
 
+  const slopeTan = isSloped ? Math.tan((slope.angleDeg * Math.PI) / 180) : 0;
+  const wallTopAtY = (y: number): number => (isSloped ? slope.frontH + y * slopeTan : effectiveHeight);
   const slotW = WALL_FLUTES.slotWidthMm;
   const pitch = WALL_FLUTES.pitchMm;
-  const centerZ = (zMin + zMax) / 2;
   const cutDepth = grooveDepth * 2;
   const wallCutouts = features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
@@ -626,8 +626,11 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       const px = width / 2 + Math.cos(angle) * radius;
       const py = depth / 2 + Math.sin(angle) * radius;
       if (model.mountingTabs && Math.abs(py - depth / 2) < WALL_FLUTES.mountingTabClearanceMm) continue;
+      const zMax = wallTopAtY(py) - topClear;
+      const slotH = zMax - zMin;
+      if (slotH < WALL_FLUTES.minSlotHeightMm) continue;
       const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
-      cuts.push(rotateAndTranslate(raw, [90, 0, (angle * 180) / Math.PI + 90], [px, py, centerZ]));
+      cuts.push(rotateAndTranslate(raw, [90, 0, (angle * 180) / Math.PI + 90], [px, py, (zMin + zMax) / 2]));
     }
     return;
   }
@@ -686,12 +689,15 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       ) {
         continue;
       }
+      const zMax = wallTopAtY(isHoriz ? wallCoord : pos) - topClear;
+      const slotH = zMax - zMin;
+      if (slotH < WALL_FLUTES.minSlotHeightMm) continue;
       const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
       cuts.push(
         rotateAndTranslate(
           raw,
           isHoriz ? [90, 0, 0] : [90, 0, 90],
-          isHoriz ? [pos, wallCoord, centerZ] : [wallCoord, pos, centerZ],
+          isHoriz ? [pos, wallCoord, (zMin + zMax) / 2] : [wallCoord, pos, (zMin + zMax) / 2],
         ),
       );
     }
@@ -702,16 +708,18 @@ function buildOuterBody(
   width: number,
   depth: number,
   effectiveHeight: number,
+  wallThickness: number,
   r: number,
   shape: ProfileShape,
   angleDeg: number,
   baseChamfer: boolean | undefined,
+  baseChamferSize: number | undefined,
 ): Manifold {
   const outerProf = makeProfile2D(width, depth, r, shape, angleDeg);
   if (!(baseChamfer && effectiveHeight > 2 && width > 4 && depth > 4)) {
     return extrude2D(outerProf, effectiveHeight, 0, [width / 2, depth / 2]);
   }
-  const c = 0.6;
+  const c = Math.max(0.2, Math.min(2, wallThickness * 0.8, baseChamferSize ?? 0.6));
   const eps = 0.05;
   const { Manifold } = getApi();
   let botSlice: Manifold | null = null;
@@ -802,7 +810,17 @@ export function buildEnclosure(
         ? Math.ceil(slope.backH + 2)
         : height;
 
-  let solid: Manifold | null = buildOuterBody(width, depth, effectiveHeight, r, shape, angleDeg, model.baseChamfer);
+  let solid: Manifold | null = buildOuterBody(
+    width,
+    depth,
+    effectiveHeight,
+    wallThickness,
+    r,
+    shape,
+    angleDeg,
+    model.baseChamfer,
+    model.baseChamferSize,
+  );
 
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];

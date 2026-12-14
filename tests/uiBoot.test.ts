@@ -49,8 +49,8 @@ describe("UI boot smoke test", () => {
     expect(dom.sidebarTabBtns).toHaveLength(4);
     expect(dom.formPillBtns).toHaveLength(3);
     expect(dom.lidPillBtns).toHaveLength(5);
-    expect(dom.wallThickBtns).toHaveLength(4);
-    expect(dom.ventPillBtns).toHaveLength(4);
+    expect(dom.wallThickInput.value).toBe("2");
+    expect(dom.ventPillBtns).toHaveLength(3);
 
     const smaPresetBtn = dom.customPresetGrid.children[3] as HTMLButtonElement;
     const presetNameSpan = smaPresetBtn.querySelector<HTMLElement>(".pr-name")!;
@@ -84,7 +84,8 @@ describe("UI boot smoke test", () => {
     expect(slopedFaceBtn.style.display).toBe("flex");
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
-    expect(getById("gasket-groove-btn").style.display).toBe("none");
+    expect(getById<HTMLButtonElement>("gasket-groove-btn").disabled).toBe(true);
+    expect(getById("gasket-groove-btn").style.opacity).toBe("0.35");
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(false);
 
@@ -101,10 +102,25 @@ describe("UI boot smoke test", () => {
     getById<HTMLButtonElement>("screws-inverted-btn").click();
     expect(projectStore.getSnapshot().screwsInverted).toBe(false);
     dom.lidPillBtns.find((btn) => btn.dataset.lid === "open")!.click();
-    dom.wallThickBtns.find((btn) => btn.dataset.wall === "3")!.click();
+    dom.wallThickInput.value = "3";
+    dom.wallThickInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().wallThickness).toBe(3);
+    expect(getById("vent-zone-row").style.display).toBe("none");
+    getById<HTMLButtonElement>("vent-toggle-btn").click();
+    expect(projectStore.getSnapshot().ventilation).toBe("both");
+    expect(getById("vent-zone-row").style.display).toBe("flex");
     dom.ventPillBtns.find((btn) => btn.dataset.vent === "sides")!.click();
     expect(projectStore.getSnapshot().ventilation).toBe("sides");
+
+    dom.formPillBtns.find((btn) => btn.dataset.form === "box")!.click();
+    const cornerToggle = getById<HTMLButtonElement>("corner-toggle-btn");
+    expect(getById("corner-opts-row").style.display).toBe("flex");
+    cornerToggle.click();
+    expect(projectStore.getSnapshot().cornerStyle).toBe("square");
+    expect(getById("corner-opts-row").style.display).toBe("none");
+    cornerToggle.click();
+    expect(projectStore.getSnapshot().cornerStyle).toBe("rounded");
+    expect(getById("corner-opts-row").style.display).toBe("flex");
 
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
@@ -164,6 +180,13 @@ describe("UI boot smoke test", () => {
       btn.click();
       expect(projectStore.getSnapshot()[key]).toBe(true);
       expect(state.model[key]).toBe(true);
+      if (key === "baseChamfer") {
+        expect(getById("base-chamfer-size-row").style.display).toBe("flex");
+        const sizeInp = getById<HTMLInputElement>("base-chamfer-size-input");
+        sizeInp.value = "1.2";
+        sizeInp.dispatchEvent(new Event("change"));
+        expect(projectStore.getSnapshot().baseChamferSize).toBe(1.2);
+      }
       btn.click();
       expect(projectStore.getSnapshot()[key]).toBe(false);
     }

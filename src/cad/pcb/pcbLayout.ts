@@ -45,6 +45,7 @@ interface ResolvedConfigOpts {
   reinforced: boolean;
   wallFlutes: boolean;
   baseChamfer: boolean;
+  baseChamferSize: number;
   lidPryNotch: boolean;
   slideLockScrew: boolean;
   clamshellScrews: boolean;
@@ -55,9 +56,12 @@ interface ResolvedConfigOpts {
   customDepth?: number;
   customHeight?: number;
   keyholeMounts: boolean;
+  mountingTabs?: boolean;
+  mountingTabScrewSize: ScrewSize;
   gasketGroove: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
+  slopeAngleDeg: number;
 }
 
 function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
@@ -91,7 +95,10 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       reinforced: opts.reinforced || undefined,
       wallFlutes: opts.wallFlutes || undefined,
       baseChamfer: opts.baseChamfer || undefined,
+      baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
+      mountingTabScrewSize: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabScrewSize : undefined,
+      slopeAngleDeg: p.model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
       gasketGroove: opts.gasketGroove || undefined,
       pcbZones:
@@ -142,7 +149,7 @@ function buildFreeBoxConfig(
     screwCount: effLid === "screws" || (effLid === "clamshell" && opts.clamshellScrews) ? screwCount : undefined,
     slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
     clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
-    slopeAngleDeg: isSloped ? 20 : undefined,
+    slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
     dinRailClip: form === "din" ? true : undefined,
     features: [],
   };
@@ -306,6 +313,7 @@ export function buildEnclosureConfig(
     reinforced?: boolean;
     wallFlutes?: boolean;
     baseChamfer?: boolean;
+    baseChamferSize?: number;
     lidPryNotch?: boolean;
     slideLockScrew?: boolean;
     clamshellScrews?: boolean;
@@ -316,9 +324,12 @@ export function buildEnclosureConfig(
     customDepth?: number;
     customHeight?: number;
     keyholeMounts?: boolean;
+    mountingTabs?: boolean;
+    mountingTabScrewSize?: ScrewSize;
     gasketGroove?: boolean;
     verticalMount?: boolean;
     slopedFace?: boolean;
+    slopeAngleDeg?: number;
   },
 ): EnclosureProposal {
   const slopedFace = form === "box" && Boolean(thicknessOpts?.slopedFace);
@@ -329,6 +340,7 @@ export function buildEnclosureConfig(
     reinforced: Boolean(thicknessOpts?.reinforced),
     wallFlutes: Boolean(thicknessOpts?.wallFlutes),
     baseChamfer: Boolean(thicknessOpts?.baseChamfer),
+    baseChamferSize: thicknessOpts?.baseChamferSize ?? 0.6,
     lidPryNotch: Boolean(thicknessOpts?.lidPryNotch),
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
@@ -339,9 +351,12 @@ export function buildEnclosureConfig(
     customDepth: thicknessOpts?.customDepth,
     customHeight: thicknessOpts?.customHeight,
     keyholeMounts: Boolean(thicknessOpts?.keyholeMounts),
+    mountingTabs: thicknessOpts?.mountingTabs,
+    mountingTabScrewSize: thicknessOpts?.mountingTabScrewSize ?? "M4",
     gasketGroove,
     verticalMount: Boolean(thicknessOpts?.verticalMount) && !slopedFace,
     slopedFace,
+    slopeAngleDeg: thicknessOpts?.slopeAngleDeg ?? 20,
   };
 
   if (pcbs.length === 0) return buildFreeBoxConfig(form, lid, screwOpts, opts);

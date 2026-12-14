@@ -232,7 +232,13 @@ export function renderBoxElements() {
     items.push({ id: r.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: r });
   }
   if (state.model.mountingTabs) {
-    items.push({ id: "__tabs__", kind: "opt", title: t("elem.tabs"), meta: t("elem.tabsMeta"), tag: "M4" });
+    items.push({
+      id: "__tabs__",
+      kind: "opt",
+      title: t("elem.tabs"),
+      meta: t("elem.tabsMeta"),
+      tag: state.model.mountingTabScrewSize ?? "M4",
+    });
   }
   if (state.model.keyholeMounts) {
     items.push({

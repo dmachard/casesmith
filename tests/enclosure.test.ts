@@ -1493,4 +1493,58 @@ describe("3D Enclosure CSG Engine", () => {
     chamfered.solid.delete();
     notched.solid.delete();
   });
+
+  it("respects configurable baseChamferSize and mountingTabScrewSize", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const smallChamfer = buildEnclosure({ ...base, baseChamfer: true, baseChamferSize: 0.4 });
+    const largeChamfer = buildEnclosure({ ...base, baseChamfer: true, baseChamferSize: 1.4 });
+    expect(largeChamfer.volume).toBeLessThan(smallChamfer.volume - 50);
+
+    const tabsM4 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M4" });
+    const tabsM2 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M2" });
+    expect(tabsM2.volume).toBeGreaterThan(tabsM4.volume + 30);
+
+    smallChamfer.solid.delete();
+    largeChamfer.solid.delete();
+    tabsM4.solid.delete();
+    tabsM2.solid.delete();
+  });
+
+  it("adapts wallFlutes height to sloped console walls without cutting above the front rim", () => {
+    const slopedBase: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 22,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      slopeAngleDeg: 20,
+      features: [],
+    };
+    const plain = buildEnclosure(slopedBase);
+    const fluted = buildEnclosure({ ...slopedBase, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Front wall top rim (y=0.2, z=20.5..22) remains intact (flutes stop 3 mm below frontH=22)
+    const frontRimProbe = probeBox(60, 0.4, 40, 0.2, 20.5, 1.4);
+    const frontRimHit = fluted.solid.intersect(frontRimProbe);
+    expect(frontRimHit.volume()).toBeGreaterThan(60 * 0.4 * 1.4 - 0.1);
+    frontRimHit.delete();
+    frontRimProbe.delete();
+
+    plain.solid.delete();
+    fluted.solid.delete();
+  });
 });

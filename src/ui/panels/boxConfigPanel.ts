@@ -16,9 +16,10 @@ import {
   screwSizeBtns,
   screwCountBtns,
   screwsInvertedBtn,
-  wallThickBtns,
+  wallThickInput,
   lidThickBtns,
   lidClearanceBtns,
+  cornerToggleBtn,
   cornerOptsRow,
   cornerStyleBtns,
   cornerSizeWrap,
@@ -29,14 +30,22 @@ import {
   slideScrewSizeRow,
   clamshellOptsEl,
   clamshellScrewsBtn,
+  ventToggleBtn,
+  ventZoneRow,
   ventPillBtns,
   slopedFaceBtn,
+  slopedAngleRow,
+  slopedAngleInput,
   reinforcedBtn,
   mountingTabsBtn,
+  mountingTabsSizeRow,
+  mountingTabsSizeBtns,
   keyholeMountsBtn,
   gasketGrooveBtn,
   wallFlutesBtn,
   baseChamferBtn,
+  baseChamferSizeRow,
+  baseChamferSizeInput,
   lidPryNotchBtn,
   freeWidthRow,
   freeWidthLabel,
@@ -56,6 +65,8 @@ import { t } from "../i18n";
 function dispatchConfig(label: string, patch: BoxConfigPatch): void {
   actions.dispatchProject(patchBoxConfig(label, patch));
 }
+
+let lastCornerStyle: Exclude<CornerStyle, "square"> = "rounded";
 
 /** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
 export function renderConfigSelectors() {
@@ -96,20 +107,24 @@ export function renderConfigSelectors() {
     btn.classList.toggle("selected", Number(btn.dataset.count) === doc.screwCount);
   }
   screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
-  for (const btn of wallThickBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.wall) === doc.wallThickness);
-  }
+  wallThickInput.value = String(doc.wallThickness);
   for (const btn of lidThickBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.lidT) === doc.lidThickness);
   }
   for (const btn of lidClearanceBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.lidClear) === doc.lidClearance);
   }
-  cornerOptsRow.style.display = doc.boxForm === "round" ? "none" : "flex";
+  const isRound = doc.boxForm === "round";
+  if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
+  const cornerActive = !isRound && doc.cornerStyle !== "square";
+  cornerToggleBtn.disabled = isRound;
+  cornerToggleBtn.style.opacity = isRound ? "0.35" : "1";
+  cornerToggleBtn.classList.toggle("selected", cornerActive);
+  cornerOptsRow.style.display = cornerActive ? "flex" : "none";
   for (const btn of cornerStyleBtns) {
     btn.classList.toggle("selected", btn.dataset.corner === doc.cornerStyle);
   }
-  cornerSizeWrap.style.display = doc.cornerStyle === "square" ? "none" : "flex";
+  cornerSizeWrap.style.display = cornerActive ? "flex" : "none";
   const defCorner = doc.cornerStyle === "chamfer" ? 6 : 3;
   cornerSizeInput.value = String(doc.cornerSize ?? defCorner);
   lidThickSection.style.display = doc.lidStyle === "open" ? "none" : "flex";
@@ -120,9 +135,15 @@ export function renderConfigSelectors() {
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
 }
 
+let lastVentZone: Exclude<VentilationMode, "none"> = "both";
+
 /** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
 export function syncBoxInputs() {
   const { doc } = state;
+  const ventActive = doc.ventilation !== "none";
+  if (ventActive) lastVentZone = doc.ventilation;
+  ventToggleBtn.classList.toggle("selected", ventActive);
+  ventZoneRow.style.display = ventActive ? "flex" : "none";
   for (const btn of ventPillBtns) {
     btn.classList.toggle("selected", btn.dataset.vent === doc.ventilation);
   }
@@ -132,16 +153,25 @@ export function syncBoxInputs() {
   slopedFaceBtn.disabled = doc.boxForm === "box" && hasButtons;
   slopedFaceBtn.style.opacity = slopedFaceBtn.disabled ? "0.35" : "1";
   slopedFaceBtn.classList.toggle("selected", sloped);
+  slopedAngleRow.style.display = sloped ? "flex" : "none";
+  slopedAngleInput.value = String(doc.slopeAngleDeg);
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
+  mountingTabsSizeRow.style.display = doc.mountingTabs ? "flex" : "none";
+  for (const btn of mountingTabsSizeBtns) {
+    btn.classList.toggle("selected", btn.dataset.size === doc.mountingTabScrewSize);
+  }
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
-  gasketGrooveBtn.style.display = sloped ? "none" : "flex";
+  gasketGrooveBtn.disabled = sloped;
+  gasketGrooveBtn.style.opacity = sloped ? "0.35" : "1";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
-  wallFlutesBtn.style.display = sloped ? "none" : "flex";
   wallFlutesBtn.classList.toggle("selected", doc.wallFlutes);
   baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
-  baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
-  lidPryNotchBtn.style.display = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell") ? "flex" : "none";
+  baseChamferSizeRow.style.display = doc.baseChamfer ? "flex" : "none";
+  baseChamferSizeInput.value = String(doc.baseChamferSize);
+  const pryOk = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell");
+  lidPryNotchBtn.disabled = !pryOk;
+  lidPryNotchBtn.style.opacity = pryOk ? "1" : "0.35";
   lidPryNotchBtn.classList.toggle("selected", doc.lidPryNotch);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
@@ -204,9 +234,15 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle clamshell screws", { clamshellScrews: !state.doc.clamshellScrews });
     actions.recomputeProposals(true);
   });
-  onClickAll(wallThickBtns, (btn) => {
-    dispatchConfig("Change wall thickness", { wallThickness: Number(btn.dataset.wall) || 2 });
-    actions.recomputeProposals(true);
+  wallThickInput.addEventListener("change", () => {
+    const v = Number(wallThickInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
+      dispatchConfig("Change wall thickness", { wallThickness: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   onClickAll(lidThickBtns, (btn) => {
     dispatchConfig("Change lid thickness", { lidThickness: Number(btn.dataset.lidT) || 2.4 });
@@ -236,8 +272,17 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Set stacked layout", { multiLayout: "stack" });
     actions.recomputeProposals(true);
   });
+  ventToggleBtn.addEventListener("click", () => {
+    const next: VentilationMode = state.doc.ventilation === "none" ? lastVentZone : "none";
+    dispatchConfig("Toggle ventilation", { ventilation: next });
+    state.model.ventilation = next;
+    syncBoxInputs();
+    renderBoxElements();
+    actions.rebuild3D();
+  });
   onClickAll(ventPillBtns, (btn) => {
-    const next = (btn.dataset.vent as VentilationMode) ?? "none";
+    const next = (btn.dataset.vent as VentilationMode) ?? "both";
+    if (next !== "none") lastVentZone = next;
     dispatchConfig("Change ventilation", { ventilation: next });
     state.model.ventilation = next;
     syncBoxInputs();
@@ -248,6 +293,16 @@ export function initBoxConfigPanel(): void {
     if (slopedFaceBtn.disabled) return;
     dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
     actions.recomputeProposals(true);
+  });
+  slopedAngleInput.addEventListener("change", () => {
+    const v = Number(slopedAngleInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(5, Math.min(35, Math.round(v)));
+      dispatchConfig("Change slope angle", { slopeAngleDeg: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      syncBoxInputs();
+    }
   });
   reinforcedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
@@ -261,7 +316,18 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle base chamfer", { baseChamfer: !state.doc.baseChamfer });
     actions.recomputeProposals(true);
   });
+  baseChamferSizeInput.addEventListener("change", () => {
+    const v = Number(baseChamferSizeInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(0.2, Math.min(2, Math.round(v * 10) / 10));
+      dispatchConfig("Change base chamfer size", { baseChamferSize: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      syncBoxInputs();
+    }
+  });
   lidPryNotchBtn.addEventListener("click", () => {
+    if (lidPryNotchBtn.disabled) return;
     dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
     actions.recomputeProposals(true);
   });
@@ -269,6 +335,14 @@ export function initBoxConfigPanel(): void {
     const next = !state.doc.mountingTabs;
     dispatchConfig("Toggle mounting tabs", { mountingTabs: next });
     state.model.mountingTabs = next;
+    syncBoxInputs();
+    renderBoxElements();
+    actions.rebuild3D();
+  });
+  onClickAll(mountingTabsSizeBtns, (btn) => {
+    const sz = (btn.dataset.size as ScrewSize) ?? "M4";
+    dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz });
+    state.model.mountingTabScrewSize = sz;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
@@ -282,6 +356,7 @@ export function initBoxConfigPanel(): void {
     actions.rebuild3D();
   });
   gasketGrooveBtn.addEventListener("click", () => {
+    if (gasketGrooveBtn.disabled) return;
     actions.dispatchProject(setGasketGroove(!state.doc.gasketGroove));
     actions.recomputeProposals(true);
   });
@@ -292,9 +367,16 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Reset enclosure height", { customHeight: undefined });
     actions.recomputeProposals(true);
   });
+  cornerToggleBtn.addEventListener("click", () => {
+    if (cornerToggleBtn.disabled) return;
+    const next: CornerStyle = state.doc.cornerStyle === "square" ? lastCornerStyle : "square";
+    actions.dispatchProject(setCornerStyle(next));
+    actions.recomputeProposals(true);
+  });
   onClickAll(cornerStyleBtns, (btn) => {
     const next = btn.dataset.corner as CornerStyle;
     if (!next || next === state.doc.cornerStyle) return;
+    if (next !== "square") lastCornerStyle = next;
     actions.dispatchProject(setCornerStyle(next));
     actions.recomputeProposals(true);
   });
