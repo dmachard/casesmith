@@ -142,7 +142,25 @@ export function isLidAutoElementId(id: string): boolean {
 export function patchBoxConfig(label: string, patch: BoxConfigPatch): ProjectCommand {
   return {
     label,
-    reduce: (doc) => ({ ...doc, ...patch }),
+    reduce: (doc) => {
+      if (patch.dividers === true && !doc.dividers) {
+        const edits = doc.autoElementEdits;
+        const nextSuppressed = edits.suppressedIds.filter((id) => !id.startsWith("div_"));
+        const nextPos = Object.fromEntries(
+          Object.entries(edits.ribPositionOverrides).filter(([id]) => !id.startsWith("div_")),
+        );
+        return {
+          ...doc,
+          ...patch,
+          autoElementEdits: {
+            ...edits,
+            suppressedIds: nextSuppressed,
+            ribPositionOverrides: nextPos,
+          },
+        };
+      }
+      return { ...doc, ...patch };
+    },
   };
 }
 

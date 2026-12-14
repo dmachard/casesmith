@@ -78,6 +78,8 @@ export interface ProjectConfig {
   mountingTabScrewSize: ScrewSize;
   keyholeMounts: boolean;
   dinRailClip: boolean;
+  dinRailSize: 15 | 35;
+  dinClipWidth: number;
   gasketGroove: boolean;
   reinforced: boolean;
   wallFlutes: boolean;
@@ -94,6 +96,7 @@ export interface ProjectConfig {
   lidPatternMode: TextMode;
   feet: boolean;
   feetHeight: number;
+  feetCount: number;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -146,6 +149,8 @@ type OptionalSerializeKeys =
   | "customHeight"
   | "keyholeMounts"
   | "dinRailClip"
+  | "dinRailSize"
+  | "dinClipWidth"
   | "gasketGroove"
   | "reinforced"
   | "wallFlutes"
@@ -166,6 +171,7 @@ type OptionalSerializeKeys =
   | "lidPatternMode"
   | "feet"
   | "feetHeight"
+  | "feetCount"
   | "handles"
   | "handleWidth"
   | "handleHeight"
@@ -228,6 +234,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     mountingTabScrewSize: "M4",
     keyholeMounts: false,
     dinRailClip: false,
+    dinRailSize: 35,
+    dinClipWidth: 20,
     gasketGroove: false,
     reinforced: false,
     wallFlutes: false,
@@ -244,6 +252,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidPatternMode: "engrave",
     feet: false,
     feetHeight: 4,
+    feetCount: 4,
     handles: false,
     handleWidth: undefined,
     handleHeight: undefined,
@@ -381,6 +390,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidPattern: doc.lidPattern,
       feet: doc.feet,
       feetHeight: doc.feetHeight,
+      feetCount: doc.feetCount,
       handles: doc.handles,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,
@@ -403,6 +413,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       customHeight: doc.customHeight,
       keyholeMounts: doc.keyholeMounts,
       dinRailClip: doc.dinRailClip,
+      dinRailSize: doc.dinRailSize,
+      dinClipWidth: doc.dinClipWidth,
       mountingTabs: doc.mountingTabs,
       mountingTabScrewSize: doc.mountingTabScrewSize,
       gasketGroove: doc.gasketGroove,
@@ -472,6 +484,24 @@ export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
   });
 }
 
+const WALL_PATTERNS: readonly WallPattern[] = [
+  "flutes",
+  "rings",
+  "chevron",
+  "diamond",
+  "geo",
+  "dots",
+  "hex",
+  "waves",
+  "triangles",
+  "grid",
+  "weave",
+  "scales",
+  "voronoi",
+];
+function isWallPattern(val: unknown): val is WallPattern {
+  return typeof val === "string" && WALL_PATTERNS.includes(val as WallPattern);
+}
 const WALL_SIDES: readonly WallSide[] = ["front", "back", "left", "right"];
 const CUTOUT_SHAPES = ["rect", "round", "slot"] as const;
 const TEXT_ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
@@ -962,19 +992,15 @@ export function parseProject(rawText: string): ProjectFileData {
       : def.mountingTabScrewSize,
     keyholeMounts: Boolean(obj.keyholeMounts),
     dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
+    dinRailSize: obj.dinRailSize === 15 ? 15 : 35,
+    dinClipWidth:
+      isFiniteNum(obj.dinClipWidth) && obj.dinClipWidth >= 10 && obj.dinClipWidth <= 40
+        ? obj.dinClipWidth
+        : def.dinClipWidth,
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     wallFlutes: Boolean(obj.wallFlutes),
-    wallPattern:
-      obj.wallPattern === "flutes" ||
-      obj.wallPattern === "rings" ||
-      obj.wallPattern === "chevron" ||
-      obj.wallPattern === "diamond" ||
-      obj.wallPattern === "geo" ||
-      obj.wallPattern === "dots" ||
-      obj.wallPattern === "hex"
-        ? obj.wallPattern
-        : def.wallPattern,
+    wallPattern: isWallPattern(obj.wallPattern) ? obj.wallPattern : def.wallPattern,
     wallPatternMode:
       obj.wallPatternMode === "emboss" || obj.wallPatternMode === "cutout" ? obj.wallPatternMode : def.wallPatternMode,
     baseChamfer: Boolean(obj.baseChamfer),
@@ -990,21 +1016,16 @@ export function parseProject(rawText: string): ProjectFileData {
     lidFlutes: Boolean(obj.lidFlutes),
     lidBorder: Boolean(obj.lidBorder),
     lidBorderMode: obj.lidBorderMode === "engrave" ? "engrave" : "emboss",
-    lidPattern:
-      obj.lidPattern === "flutes" ||
-      obj.lidPattern === "rings" ||
-      obj.lidPattern === "chevron" ||
-      obj.lidPattern === "diamond" ||
-      obj.lidPattern === "geo" ||
-      obj.lidPattern === "dots" ||
-      obj.lidPattern === "hex"
-        ? obj.lidPattern
-        : def.lidPattern,
+    lidPattern: isWallPattern(obj.lidPattern) ? obj.lidPattern : def.lidPattern,
     lidPatternMode:
       obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,
     feet: Boolean(obj.feet),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
+    feetCount:
+      isFiniteNum(obj.feetCount) && obj.feetCount >= 2 && obj.feetCount <= 8
+        ? Math.round(obj.feetCount)
+        : def.feetCount,
     handles: Boolean(obj.handles),
     handleWidth:
       isFiniteNum(obj.handleWidth) && obj.handleWidth >= 10 && obj.handleWidth <= 80

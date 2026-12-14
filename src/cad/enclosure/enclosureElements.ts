@@ -209,8 +209,9 @@ function collectFloorObstacles(
     circles.push({ x: b.x, y: b.y, r: b.r + margin });
   }
   if (model.dinRailClip) {
-    circles.push({ x: model.width / 2, y: model.depth / 2 - 10, r: KEYHOLE.dinHoleRadiusMm + margin });
-    circles.push({ x: model.width / 2, y: model.depth / 2 + 10, r: KEYHOLE.dinHoleRadiusMm + margin });
+    const holeOff = model.dinRailSize === 15 ? 5 : 10;
+    circles.push({ x: model.width / 2, y: model.depth / 2 - holeOff, r: KEYHOLE.dinHoleRadiusMm + margin });
+    circles.push({ x: model.width / 2, y: model.depth / 2 + holeOff, r: KEYHOLE.dinHoleRadiusMm + margin });
   }
   for (const c of model.pcbCradles ?? []) {
     const pad = KEYHOLE.cradleFootHalfPadMm + margin;

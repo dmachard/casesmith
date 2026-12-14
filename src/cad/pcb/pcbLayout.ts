@@ -59,6 +59,7 @@ interface ResolvedConfigOpts {
   lidPattern: WallPattern;
   feet: boolean;
   feetHeight: number;
+  feetCount?: number;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -81,6 +82,8 @@ interface ResolvedConfigOpts {
   customHeight?: number;
   keyholeMounts: boolean;
   dinRailClip: boolean;
+  dinRailSize?: 15 | 35;
+  dinClipWidth?: number;
   mountingTabs?: boolean;
   mountingTabScrewSize: ScrewSize;
   gasketGroove: boolean;
@@ -130,6 +133,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidPattern: opts.lidFlutes ? opts.lidPattern : undefined,
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
+      feetCount: opts.feet ? opts.feetCount : undefined,
       handles: opts.handles || undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
@@ -199,6 +203,8 @@ function buildFreeBoxConfig(
     swivelMode: effLid === "swivel" ? opts.swivelMode : undefined,
     slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
     dinRailClip: form === "box" && opts.dinRailClip ? true : undefined,
+    dinRailSize: form === "box" && opts.dinRailClip ? opts.dinRailSize : undefined,
+    dinClipWidth: form === "box" && opts.dinRailClip ? opts.dinClipWidth : undefined,
     features: [],
   };
   return applyEnclosureModifiers(
@@ -371,6 +377,7 @@ export function buildEnclosureConfig(
     lidPattern?: WallPattern;
     feet?: boolean;
     feetHeight?: number;
+    feetCount?: number;
     handles?: boolean;
     handleWidth?: number;
     handleHeight?: number;
@@ -393,6 +400,8 @@ export function buildEnclosureConfig(
     customHeight?: number;
     keyholeMounts?: boolean;
     dinRailClip?: boolean;
+    dinRailSize?: 15 | 35;
+    dinClipWidth?: number;
     mountingTabs?: boolean;
     mountingTabScrewSize?: ScrewSize;
     gasketGroove?: boolean;
@@ -419,6 +428,7 @@ export function buildEnclosureConfig(
     lidPattern: thicknessOpts?.lidPattern ?? "flutes",
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,
+    feetCount: thicknessOpts?.feetCount ?? 4,
     handles: Boolean(thicknessOpts?.handles),
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,
@@ -441,6 +451,8 @@ export function buildEnclosureConfig(
     customHeight: thicknessOpts?.customHeight,
     keyholeMounts: Boolean(thicknessOpts?.keyholeMounts),
     dinRailClip: Boolean(thicknessOpts?.dinRailClip),
+    dinRailSize: thicknessOpts?.dinRailSize ?? 35,
+    dinClipWidth: thicknessOpts?.dinClipWidth ?? 20,
     mountingTabs: thicknessOpts?.mountingTabs,
     mountingTabScrewSize: thicknessOpts?.mountingTabScrewSize ?? "M4",
     gasketGroove,
@@ -470,8 +482,13 @@ export function buildEnclosureConfig(
       dinRailClip: false,
       verticalMount: false,
     });
-    const minDinD = 44;
-    let dinModel: EnclosureModel = { ...rectCfg.model, dinRailClip: true };
+    const minDinD = opts.dinRailSize === 15 ? 30 : 44;
+    let dinModel: EnclosureModel = {
+      ...rectCfg.model,
+      dinRailClip: true,
+      dinRailSize: opts.dinRailSize ?? 35,
+      dinClipWidth: opts.dinClipWidth ?? 20,
+    };
     let dinPlacements = rectCfg.placements;
     if (dinModel.depth < minDinD) {
       const extraD = minDinD - dinModel.depth;

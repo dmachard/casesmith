@@ -5,7 +5,20 @@ export type TextMode = "engrave" | "emboss" | "cutout";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
-export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo" | "dots" | "hex";
+export type WallPattern =
+  | "flutes"
+  | "rings"
+  | "chevron"
+  | "diamond"
+  | "geo"
+  | "dots"
+  | "hex"
+  | "waves"
+  | "triangles"
+  | "grid"
+  | "weave"
+  | "scales"
+  | "voronoi";
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
@@ -169,6 +182,8 @@ export interface EnclosureModel {
   /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
   keyholeMounts?: boolean;
   dinRailClip?: boolean;
+  dinRailSize?: 15 | 35;
+  dinClipWidth?: number;
   /** Top face slope angle in degrees (e.g. 20° for a sloped console) */
   slopeAngleDeg?: number;
   /** O-ring / TPU filament gasket groove on the top rim (outdoor enclosure) */
@@ -191,6 +206,7 @@ export interface EnclosureModel {
   lidBorderMode?: "emboss" | "engrave";
   feet?: boolean;
   feetHeight?: number;
+  feetCount?: number;
   handles?: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -365,6 +381,7 @@ export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.
 export function getFeetMetrics(model: EnclosureModel) {
   const { width, depth, wallThickness, floorThickness, cornerRadius = 0, profileShape = "rounded" } = model;
   const footH = clamp(model.feetHeight ?? 4, 2, 12);
+  const count = Math.round(clamp(model.feetCount ?? 4, 2, 8));
   const socketR = 3.2;
   const stemR = 3.05;
   const footR = 5.0;
@@ -374,23 +391,38 @@ export function getFeetMetrics(model: EnclosureModel) {
     if (profileShape === "cylinder") {
       const r = Math.min(width, depth) / 2 - wallThickness - 6;
       if (r >= 6) {
-        const d = r * Math.SQRT1_2;
-        positions = [
-          [r1(width / 2 - d), r1(depth / 2 - d)],
-          [r1(width / 2 + d), r1(depth / 2 - d)],
-          [r1(width / 2 - d), r1(depth / 2 + d)],
-          [r1(width / 2 + d), r1(depth / 2 + d)],
-        ];
+        for (let i = 0; i < count; i++) {
+          const ang = (2 * Math.PI * i) / count + Math.PI / 4;
+          positions.push([r1(width / 2 + Math.cos(ang) * r), r1(depth / 2 + Math.sin(ang) * r)]);
+        }
       }
     } else {
       const inset = Math.max(wallThickness + 5, cornerRadius + 4);
       if (width > 2 * inset + 6 && depth > 2 * inset + 6) {
-        positions = [
+        const corners: [number, number][] = [
           [r1(inset), r1(inset)],
           [r1(width - inset), r1(inset)],
           [r1(inset), r1(depth - inset)],
           [r1(width - inset), r1(depth - inset)],
         ];
+        const midX: [number, number][] = [
+          [r1(width / 2), r1(inset)],
+          [r1(width / 2), r1(depth - inset)],
+        ];
+        const midY: [number, number][] = [
+          [r1(inset), r1(depth / 2)],
+          [r1(width - inset), r1(depth / 2)],
+        ];
+        const longMids = width >= depth ? midX : midY;
+        const shortMids = width >= depth ? midY : midX;
+        const center: [number, number] = [r1(width / 2), r1(depth / 2)];
+        if (count === 2) positions = longMids;
+        else if (count === 3) positions = [corners[0], corners[1], [r1(width / 2), r1(depth - inset)]];
+        else if (count === 4) positions = corners;
+        else if (count === 5) positions = [...corners, center];
+        else if (count === 6) positions = [...corners, ...longMids];
+        else if (count === 7) positions = [...corners, ...longMids, center];
+        else positions = [...corners, ...longMids, ...shortMids];
       }
     }
   }

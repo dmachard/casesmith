@@ -68,6 +68,9 @@ import {
   mountingTabsSizeBtns,
   keyholeMountsBtn,
   dinClipBtn,
+  dinOptsRow,
+  dinSizeBtns,
+  dinWidthInput,
   gasketGrooveBtn,
   wallFlutesBtn,
   wallPatternRow,
@@ -86,6 +89,7 @@ import {
   dividersRoundedBtn,
   feetBtn,
   feetHeightRow,
+  feetCountInput,
   feetHeightInput,
   handlesBtn,
   handlesDimsRow,
@@ -240,6 +244,11 @@ export function syncBoxInputs() {
   dinClipBtn.disabled = !dinOk;
   dinClipBtn.style.opacity = dinOk ? "1" : "0.35";
   dinClipBtn.classList.toggle("selected", doc.dinRailClip);
+  dinOptsRow.style.display = dinOk && doc.dinRailClip ? "flex" : "none";
+  for (const btn of dinSizeBtns) {
+    btn.classList.toggle("selected", Number(btn.dataset.dinsize) === doc.dinRailSize);
+  }
+  dinWidthInput.value = String(doc.dinClipWidth);
   gasketGrooveBtn.disabled = sloped;
   gasketGrooveBtn.style.opacity = sloped ? "0.35" : "1";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
@@ -274,6 +283,7 @@ export function syncBoxInputs() {
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
+  feetCountInput.value = String(doc.feetCount);
   feetHeightInput.value = String(doc.feetHeight);
   const handlesOk = !sloped && doc.boxForm !== "round";
   handlesBtn.disabled = !handlesOk;
@@ -574,6 +584,16 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle snap-in feet", { feet: !state.doc.feet });
     actions.recomputeProposals(true);
   });
+  feetCountInput.addEventListener("change", () => {
+    const v = Number(feetCountInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(2, Math.min(8, v)));
+      dispatchConfig("Change feet count", { feetCount: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
   feetHeightInput.addEventListener("change", () => {
     const v = Number(feetHeightInput.value);
     if (Number.isFinite(v)) {
@@ -637,6 +657,21 @@ export function initBoxConfigPanel(): void {
     if (dinClipBtn.disabled) return;
     dispatchConfig("Toggle DIN rail clip", { dinRailClip: !state.doc.dinRailClip });
     actions.recomputeProposals(true);
+  });
+  onClickAll(dinSizeBtns, (btn) => {
+    const size = Number(btn.dataset.dinsize) === 15 ? 15 : 35;
+    dispatchConfig("Change DIN rail size", { dinRailSize: size });
+    actions.recomputeProposals(true);
+  });
+  dinWidthInput.addEventListener("change", () => {
+    const v = Number(dinWidthInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(10, Math.min(40, v)));
+      dispatchConfig("Change DIN clip width", { dinClipWidth: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;

@@ -416,34 +416,36 @@ export function makeTextCutters(
  * Builds the separate 35 mm DIN rail clip (EN 60715), laid flat on its side (z = 0..20 mm):
  * support-free, layers aligned with the C-profile (5x stronger clip flex), with 2 M3 pilot holes (20 mm pitch).
  */
-export function buildDinClip(): { solid: Manifold; volume: number } {
+export function buildDinClip(opts?: { railSize?: 15 | 35; clipWidth?: number }): { solid: Manifold; volume: number } {
   const { CrossSection, Manifold } = getApi();
-  const clipWidth = 20;
-  // 2D profile in the XY plane: X = rail axis (box Y, -26..+22 mm), Y = depth under box (0 = box mounting face, +11 = rail side)
-  // 35 mm DIN rail: 35.4 mm opening (-17.7 to +17.7), 1.2 mm thickness at y = 5..7.2 mm
+  const railSize = opts?.railSize === 15 ? 15 : 35;
+  const clipWidth = Math.max(10, Math.min(40, opts?.clipWidth ?? 20));
+  const half = railSize === 15 ? 7.7 : 17.7;
+  const holeX = railSize === 15 ? 5 : 10;
+  // 2D profile in the XY plane: X = rail axis, Y = depth under box (0 = box mounting face, +11 = rail side)
   const poly: Vec2[] = [
-    [-25, 0], // screwdriver release tab on spring side
-    [21.5, 0], // top base edge
-    [21.5, 10.5], // top fixed hook (outer)
-    [14.8, 10.5], // top fixed hook lip
-    [14.8, 8.2], // top rail underside seat
-    [17.7, 8.2], // top rail groove bottom
-    [17.7, 4.0], // rail back (4 mm base)
-    [-17.7, 4.0], // rail back on spring side
-    [-17.7, 8.0], // bottom rail groove bottom
-    [-15.2, 8.0], // bottom spring hook lip
-    [-15.2, 9.8], // 45° snap-in ramp
-    [-17.5, 11.2],
-    [-21.2, 11.2], // spring arm
-    [-21.2, 3.2], // tab junction
-    [-25, 3.2], // release tab tip
+    [-(half + 7.3), 0], // screwdriver release tab on spring side
+    [half + 3.8, 0], // top base edge
+    [half + 3.8, 10.5], // top fixed hook (outer)
+    [half - 2.9, 10.5], // top fixed hook lip
+    [half - 2.9, 8.2], // top rail underside seat
+    [half, 8.2], // top rail groove bottom
+    [half, 4.0], // rail back (4 mm base)
+    [-half, 4.0], // rail back on spring side
+    [-half, 8.0], // bottom rail groove bottom
+    [-(half - 2.5), 8.0], // bottom spring hook lip
+    [-(half - 2.5), 9.8], // 45° snap-in ramp
+    [-(half - 0.2), 11.2],
+    [-(half + 3.5), 11.2], // spring arm
+    [-(half + 3.5), 3.2], // tab junction
+    [-(half + 7.3), 3.2], // release tab tip
   ];
   const cs = CrossSection.ofPolygons([poly]);
   let clip = extrude2D(cs, clipWidth, 0);
   const cuts: Manifold[] = [];
   try {
-    // 2 M3 pilot holes (Ø2.8 mm) at x = ±10 mm, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
-    for (const hx of [-10, 10]) {
+    // 2 M3 pilot holes (Ø2.8 mm) at x = ±holeX, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
+    for (const hx of [-holeX, holeX]) {
       const raw = Manifold.cylinder(6, 1.4, 1.4, 24, true);
       cuts.push(rotateAndTranslate(raw, [90, 0, 0], [hx, 2.0, clipWidth / 2]));
     }

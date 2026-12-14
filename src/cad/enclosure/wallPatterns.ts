@@ -118,7 +118,189 @@ export function buildWallPattern2D(
           }
         }
       }
-    } else {
+    } else if (pattern === "waves") {
+      const pitch = 5.2;
+      const amp = 1.75;
+      const period = 16;
+      const halfT = 0.65;
+      const rows = Math.ceil(availH / pitch) + 2;
+      const step = 0.7;
+      const xStart = -availW / 2 - 1;
+      const xEnd = availW / 2 + 1;
+      const k = (2 * Math.PI) / period;
+      for (let r = -Math.floor(rows / 2); r <= Math.floor(rows / 2); r++) {
+        const y0 = r * pitch;
+        const topPts: [number, number][] = [];
+        const botPts: [number, number][] = [];
+        for (let x = xStart; x <= xEnd + 0.01; x += step) {
+          const y = y0 + Math.sin(x * k) * amp;
+          const dydx = Math.cos(x * k) * amp * k;
+          const invLen = 1 / Math.hypot(1, dydx);
+          const nx = -dydx * invLen * halfT;
+          const ny = invLen * halfT;
+          topPts.push([x + nx, y + ny]);
+          botPts.push([x - nx, y - ny]);
+        }
+        bars.push(CrossSection.ofPolygons([[...botPts, ...topPts.reverse()]]));
+      }
+    } else if (pattern === "triangles") {
+      const r = 2.6;
+      const rib = 1.4;
+      const dx = (Math.sqrt(3) * r + rib) * 0.54;
+      const dy = 1.5 * r + rib * 0.9;
+      const cols = Math.floor(availW / dx) + 2;
+      const rows = Math.floor(availH / dy) + 2;
+      for (let row = 0; row < rows; row++) {
+        const yBase = -((rows - 1) * dy) / 2 + row * dy;
+        for (let col = 0; col < cols; col++) {
+          const x = -((cols - 1) * dx) / 2 + col * dx;
+          const flip = (row + col) % 2 === 1;
+          const y = yBase + (flip ? r * 0.25 : -r * 0.25);
+          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          let tri: CrossSection | null = null;
+          let rot: CrossSection | null = null;
+          try {
+            tri = CrossSection.circle(r, 3);
+            rot = tri.rotate(flip ? -90 : 90);
+            bars.push(rot.translate([x, y]));
+          } finally {
+            safeDelete(rot, tri);
+          }
+        }
+      }
+    } else if (pattern === "grid") {
+      const pitch = 5.4;
+      const sq = 3.4;
+      const cols = Math.floor((availW - sq) / pitch) + 1;
+      const rows = Math.floor((availH - sq) / pitch) + 1;
+      for (let row = 0; row < rows; row++) {
+        const y = -((rows - 1) * pitch) / 2 + row * pitch;
+        for (let col = 0; col < cols; col++) {
+          const x = -((cols - 1) * pitch) / 2 + col * pitch;
+          let cell: CrossSection | null = null;
+          try {
+            cell = CrossSection.square([sq, sq], true);
+            bars.push(cell.translate([x, y]));
+          } finally {
+            safeDelete(cell);
+          }
+        }
+      }
+    } else if (pattern === "weave") {
+      const bw = 7.4;
+      const bh = 3.2;
+      const gap = 1.4;
+      const dx = bw + gap;
+      const dy = bh + gap;
+      const cols = Math.ceil(availW / dx) + 2;
+      const rows = Math.floor((availH - bh) / dy) + 1;
+      for (let row = 0; row < rows; row++) {
+        const y = -((rows - 1) * dy) / 2 + row * dy;
+        const xShift = row % 2 === 1 ? dx / 2 : 0;
+        for (let col = -Math.floor(cols / 2); col <= Math.floor(cols / 2); col++) {
+          const x = col * dx + xShift;
+          if (Math.abs(x) - bw / 2 > availW / 2) continue;
+          let cell: CrossSection | null = null;
+          try {
+            cell = CrossSection.square([bw, bh], true);
+            bars.push(cell.translate([x, y]));
+          } finally {
+            safeDelete(cell);
+          }
+        }
+      }
+    } else if (pattern === "scales") {
+      const r = 4.6;
+      const dx = 9.2;
+      const dy = 4.2;
+      const cols = Math.ceil(availW / dx) + 2;
+      const rows = Math.ceil(availH / dy) + 2;
+      const steps = 6;
+      for (let row = -Math.floor(rows / 2); row <= Math.floor(rows / 2); row++) {
+        const y0 = row * dy;
+        const xShift = Math.abs(row) % 2 === 1 ? dx / 2 : 0;
+        for (let col = -Math.floor(cols / 2); col <= Math.floor(cols / 2); col++) {
+          const cx = col * dx + xShift;
+          for (const rad of [r]) {
+            for (let s = 0; s < steps; s++) {
+              const a0 = ((20 + (140 * s) / steps) * Math.PI) / 180;
+              const a1 = ((20 + (140 * (s + 1)) / steps) * Math.PI) / 180;
+              pushBar(
+                cx + Math.cos(a0) * rad,
+                y0 + Math.sin(a0) * rad,
+                cx + Math.cos(a1) * rad,
+                y0 + Math.sin(a1) * rad,
+                1.05,
+              );
+            }
+          }
+        }
+      }
+    } else if (pattern === "voronoi") {
+      const pitch = 8.4;
+      const rib = 1.5;
+      const cols = Math.ceil(availW / pitch) + 2;
+      const rows = Math.ceil(availH / pitch) + 2;
+      const cMin = -Math.floor(cols / 2);
+      const cMax = Math.floor(cols / 2);
+      const rMin = -Math.floor(rows / 2);
+      const rMax = Math.floor(rows / 2);
+      const seedPt = (c: number, r: number): [number, number] => {
+        const h1 = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
+        const h2 = Math.sin(c * 93.989 + r * 67.345) * 24634.6345;
+        const jx = (h1 - Math.floor(h1) - 0.5) * pitch * 0.62;
+        const jy = (h2 - Math.floor(h2) - 0.5) * pitch * 0.62;
+        return [c * pitch + jx, r * pitch + jy];
+      };
+      const clipHalf = (poly: [number, number][], nx: number, ny: number, d: number): [number, number][] => {
+        const out: [number, number][] = [];
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const da = nx * a[0] + ny * a[1] - d;
+          const db = nx * b[0] + ny * b[1] - d;
+          if (da <= 0) out.push(a);
+          if (da <= 0 !== db <= 0) {
+            const t = da / (da - db);
+            out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+          }
+        }
+        return out;
+      };
+      for (let r = rMin; r <= rMax; r++) {
+        for (let c = cMin; c <= cMax; c++) {
+          const [sx, sy] = seedPt(c, r);
+          if (Math.abs(sx) > availW / 2 + pitch || Math.abs(sy) > availH / 2 + pitch) continue;
+          let poly: [number, number][] = [
+            [sx - pitch, sy - pitch],
+            [sx + pitch, sy - pitch],
+            [sx + pitch, sy + pitch],
+            [sx - pitch, sy + pitch],
+          ];
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const [nx, ny] = seedPt(c + dc, r + dr);
+              const vx = nx - sx;
+              const vy = ny - sy;
+              const dist = Math.hypot(vx, vy);
+              if (dist < 0.5) continue;
+              const ux = vx / dist;
+              const uy = vy / dist;
+              const mx = (sx + nx) / 2;
+              const my = (sy + ny) / 2;
+              const d = ux * mx + uy * my - rib / 2;
+              poly = clipHalf(poly, ux, uy, d);
+              if (poly.length < 3) break;
+            }
+            if (poly.length < 3) break;
+          }
+          if (poly.length >= 3) {
+            bars.push(CrossSection.ofPolygons([poly]));
+          }
+        }
+      }
+    } else if (pattern === "geo") {
       // Modern 3-way isometric nested-chevron pattern
       const dx = 16;
       const dy = 13.8;

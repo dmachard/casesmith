@@ -349,4 +349,15 @@ describe("Project commands", () => {
     store.dispatch(deletePcbButton("pcb-1", 0));
     expect(store.getSnapshot().pcbs[0].buttons).toEqual([]);
   });
+
+  it("clears suppressed divider IDs when re-enabling dividers", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    store.dispatch(patchBoxConfig("Enable dividers", { dividers: true }));
+    store.dispatch(suppressAutoElement("div_x_0"));
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).toContain("div_x_0");
+
+    store.dispatch(patchBoxConfig("Disable dividers", { dividers: false }));
+    store.dispatch(patchBoxConfig("Re-enable dividers", { dividers: true }));
+    expect(store.getSnapshot().autoElementEdits.suppressedIds).not.toContain("div_x_0");
+  });
 });

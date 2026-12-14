@@ -158,7 +158,10 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
         }
 
         if (msg.model.dinRailClip) {
-          const dinRes = buildDinClip();
+          const dinRes = buildDinClip({
+            railSize: msg.model.dinRailSize,
+            clipWidth: msg.model.dinClipWidth,
+          });
           dinSolid = dinRes.solid;
           totalVol += dinRes.volume;
           din = manifoldToMeshData(dinRes.solid);

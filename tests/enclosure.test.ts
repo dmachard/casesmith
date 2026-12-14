@@ -3,6 +3,7 @@ import Module, { type ManifoldToplevel } from "manifold-3d";
 import { layoutStrokeText, measureStrokeText } from "../src/cad/enclosure/strokeFont";
 import {
   buildButtonsExport,
+  buildDinClip,
   buildEnclosure,
   buildFeetExport,
   buildFeetPreview,
@@ -1972,6 +1973,11 @@ describe("3D Enclosure CSG Engine", () => {
     expect(pbb.min[2]).toBeCloseTo(-5, 2);
     expect(pbb.max[2]).toBeGreaterThan(0.5);
 
+    const feet6 = buildFeetExport({ ...base, feet: true, feetHeight: 5, feetCount: 6 });
+    expect(feet6).not.toBeNull();
+    expect(feet6!.volume).toBeCloseTo(feet!.volume * 1.5, 0);
+    feet6!.solid.delete();
+
     preview!.solid.delete();
     feet!.solid.delete();
     withFeet.solid.delete();
@@ -2134,6 +2140,35 @@ describe("3D Enclosure CSG Engine", () => {
     plainBox.solid.delete();
   });
 
+  it("supports waves, triangles, grid, weave, scales, and voronoi patterns on lid and walls", () => {
+    const base: EnclosureModel = {
+      width: 70,
+      depth: 50,
+      height: 22,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plainLid = buildLid(base);
+    const plainBox = buildEnclosure(base);
+    for (const pat of ["waves", "triangles", "grid", "weave", "scales", "voronoi"] as const) {
+      const lid = buildLid({ ...base, lidFlutes: true, lidPattern: pat, lidPatternMode: "engrave" });
+      const box = buildEnclosure({ ...base, wallFlutes: true, wallPattern: pat, wallPatternMode: "engrave" });
+      expect(lid.volume).toBeGreaterThan(plainLid.volume * 0.5);
+      expect(lid.volume).toBeLessThan(plainLid.volume - 10);
+      expect(box.volume).toBeGreaterThan(plainBox.volume * 0.5);
+      expect(box.volume).toBeLessThan(plainBox.volume - 10);
+      lid.solid.delete();
+      box.solid.delete();
+    }
+    plainLid.solid.delete();
+    plainBox.solid.delete();
+  });
+
   it("builds screw-pivot and snap-pivot swivel enclosures with detent and zero 3D collision closed and pivoted", () => {
     for (const swivelMode of ["screw", "snap"] as const) {
       const model: EnclosureModel = {
@@ -2275,5 +2310,42 @@ describe("3D Enclosure CSG Engine", () => {
       lid.solid.delete();
       box.solid.delete();
     }
+  });
+
+  it("supports configurable DIN rail size (15/35 mm) and clip width", () => {
+    const c15 = buildDinClip({ railSize: 15, clipWidth: 12 });
+    const c35 = buildDinClip({ railSize: 35, clipWidth: 30 });
+    const bb15 = c15.solid.boundingBox();
+    const bb35 = c35.solid.boundingBox();
+    expect(bb15.max[0] - bb15.min[0]).toBeLessThan(32);
+    expect(bb15.max[2] - bb15.min[2]).toBeCloseTo(12, 1);
+    expect(bb35.max[0] - bb35.min[0]).toBeGreaterThan(42);
+    expect(bb35.max[2] - bb35.min[2]).toBeCloseTo(30, 1);
+    c15.solid.delete();
+    c35.solid.delete();
+  });
+
+  it("clips grid dividers inside cylindrical and rounded box walls without outer protrusion", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 4,
+      elementPositionOverrides: { div_x_0_s0: 14 },
+      features: [],
+    };
+    const outerCyl = buildEnclosure({ ...model, hollow: false, dividers: false, lidClosure: "open" });
+    const withDivs = buildEnclosure(model);
+    const overhang = withDivs.solid.subtract(outerCyl.solid);
+    expect(overhang.volume()).toBeLessThan(0.01);
+    overhang.delete();
+    withDivs.solid.delete();
+    outerCyl.solid.delete();
   });
 });

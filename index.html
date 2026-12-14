@@ -315,9 +315,26 @@
                   <span class="switch"></span>
                 </button>
                 <button id="din-clip-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.din">DIN rail clip (35 mm)</span>
+                  <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
                   <span class="switch"></span>
                 </button>
+                <div
+                  id="din-opts-row"
+                  class="opt-row opt-sub"
+                  style="display: none; gap: 10px; justify-content: space-between"
+                >
+                  <div class="seg-bar" id="din-size-pills" style="flex: 1">
+                    <button class="seg-btn" data-dinsize="15" type="button">15 mm</button>
+                    <button class="seg-btn selected" data-dinsize="35" type="button">35 mm</button>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.opt.dinWidth">Width</span>
+                    <div class="input-unit">
+                      <input id="din-width-input" type="number" min="10" max="40" step="1" value="20" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                </div>
                 <button id="gasket-groove-btn" class="opt-row clickable" type="button">
                   <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
                   <span class="switch"></span>
@@ -347,6 +364,22 @@
                     <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
                     <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
                     <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                    <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
+                      Waves
+                    </button>
+                    <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
+                      Triangles
+                    </button>
+                    <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
+                    <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
+                      Weave
+                    </button>
+                    <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
+                      Scales
+                    </button>
+                    <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
+                      Voronoi
+                    </button>
                   </div>
                   <div id="wall-pattern-mode-pills" class="seg-bar">
                     <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
@@ -425,14 +458,32 @@
                   <span class="switch"></span>
                 </button>
                 <button id="feet-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.feet">Snap-in feet (4)</span>
+                  <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
                   <span class="switch"></span>
                 </button>
-                <div id="feet-height-row" class="opt-row" style="display: none">
-                  <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
-                  <div class="input-unit">
-                    <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
-                    <span>mm</span>
+                <div
+                  id="feet-height-row"
+                  class="opt-row"
+                  style="display: none; gap: 10px; justify-content: space-between"
+                >
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.opt.feetCount">Count</span>
+                    <input
+                      id="feet-count-input"
+                      type="number"
+                      min="2"
+                      max="8"
+                      step="1"
+                      value="4"
+                      style="width: 44px; text-align: center"
+                    />
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 6px">
+                    <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
+                    <div class="input-unit">
+                      <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
+                      <span>mm</span>
+                    </div>
                   </div>
                 </div>
                 <button id="handles-btn" class="opt-row clickable" type="button">
@@ -693,6 +744,22 @@
                     <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
                     <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
                     <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                    <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
+                      Waves
+                    </button>
+                    <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
+                      Triangles
+                    </button>
+                    <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
+                    <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
+                      Weave
+                    </button>
+                    <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
+                      Scales
+                    </button>
+                    <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
+                      Voronoi
+                    </button>
                   </div>
                   <div id="lid-pattern-mode-pills" class="seg-bar">
                     <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
