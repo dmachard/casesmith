@@ -70,6 +70,9 @@ export interface ProjectConfig {
   lidChamferSize: number;
   feet: boolean;
   feetHeight: number;
+  handles: boolean;
+  handleWidth?: number;
+  handleHeight?: number;
   lidPryNotch: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
@@ -124,6 +127,9 @@ type OptionalSerializeKeys =
   | "lidChamferSize"
   | "feet"
   | "feetHeight"
+  | "handles"
+  | "handleWidth"
+  | "handleHeight"
   | "lidPryNotch"
   | "dividers"
   | "dividerDir"
@@ -184,6 +190,9 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidChamferSize: 0.6,
     feet: false,
     feetHeight: 4,
+    handles: false,
+    handleWidth: undefined,
+    handleHeight: undefined,
     lidPryNotch: false,
     dividers: false,
     dividerDir: "vertical",
@@ -312,6 +321,9 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidChamferSize: doc.lidChamferSize,
       feet: doc.feet,
       feetHeight: doc.feetHeight,
+      handles: doc.handles,
+      handleWidth: doc.handleWidth,
+      handleHeight: doc.handleHeight,
       lidPryNotch: doc.lidPryNotch,
       dividers: doc.dividers,
       dividerDir: doc.dividerDir,
@@ -863,6 +875,15 @@ export function parseProject(rawText: string): ProjectFileData {
     feet: Boolean(obj.feet),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
+    handles: Boolean(obj.handles),
+    handleWidth:
+      isFiniteNum(obj.handleWidth) && obj.handleWidth >= 10 && obj.handleWidth <= 80
+        ? Math.round(obj.handleWidth * 10) / 10
+        : undefined,
+    handleHeight:
+      isFiniteNum(obj.handleHeight) && obj.handleHeight >= 5 && obj.handleHeight <= 25
+        ? Math.round(obj.handleHeight * 10) / 10
+        : undefined,
     lidPryNotch: Boolean(obj.lidPryNotch),
     dividers: Boolean(obj.dividers),
     dividerDir:

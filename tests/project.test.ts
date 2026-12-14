@@ -120,6 +120,9 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.lidChamferSize).toBe(0.6);
     expect(a.feet).toBe(false);
     expect(a.feetHeight).toBe(4);
+    expect(a.handles).toBe(false);
+    expect(a.handleWidth).toBeUndefined();
+    expect(a.handleHeight).toBeUndefined();
     expect(a.slopeAngleDeg).toBe(20);
     expect(a.mountingTabScrewSize).toBe("M4");
     expect(a.lidPryNotch).toBe(false);
@@ -164,6 +167,9 @@ describe("Casesmith Project Save / Load", () => {
       lidChamferSize: 1.0,
       feet: true,
       feetHeight: 6,
+      handles: true,
+      handleWidth: 32,
+      handleHeight: 11,
       slopeAngleDeg: 15,
       lidPryNotch: true,
       dividers: true,
@@ -233,6 +239,9 @@ describe("Casesmith Project Save / Load", () => {
       lidChamferSize: 1.0,
       feet: true,
       feetHeight: 6,
+      handles: true,
+      handleWidth: 32,
+      handleHeight: 11,
       slopeAngleDeg: 15,
       lidPryNotch: true,
       dividers: true,

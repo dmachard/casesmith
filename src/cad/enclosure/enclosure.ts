@@ -12,6 +12,7 @@ import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getGasketGrooveMetrics,
+  getHandleMetrics,
   getHingeMetrics,
   getInvertedLidBossHeight,
   getLidScrewPositions,
@@ -49,6 +50,7 @@ export {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getFeetMetrics,
+  getHandleMetrics,
   getLidScrewPositions,
   getOuterSlideMetrics,
   getScrewSpec,
@@ -332,6 +334,52 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
         addGuideBackstopAndSupport(ctx, g, end, z0, backH, minSpanA, maxSpanB, wallCutouts);
       }
     }
+  }
+}
+
+function addSideHandles(ctx: EnclosureBuildCtx): void {
+  const { model, shape, isSloped, effectiveHeight, adds, cuts } = ctx;
+  const { width, depth, wallThickness } = model;
+  if (!(model.hollow && model.handles && !isSloped && shape !== "cylinder")) return;
+  const { valid, handleW, handleH, handleZ } = getHandleMetrics(model, effectiveHeight);
+  if (!valid) return;
+
+  for (const wall of ["left", "right"] as const) {
+    // Raised outer bezel (+0.5 mm proud) + clean through-slot
+    adds.push(
+      makeWallCutoutSolid(
+        {
+          id: `handle_rim_${wall}`,
+          kind: "wall-cutout",
+          wall,
+          pos: depth / 2,
+          z: handleZ,
+          width: handleW + 3,
+          height: handleH + 3,
+          shape: "slot",
+        },
+        width,
+        depth,
+        wallThickness + 0.5,
+      ),
+    );
+    cuts.push(
+      makeWallCutoutSolid(
+        {
+          id: `handle_${wall}`,
+          kind: "wall-cutout",
+          wall,
+          pos: depth / 2,
+          z: handleZ,
+          width: handleW,
+          height: handleH,
+          shape: "slot",
+        },
+        width,
+        depth,
+        wallThickness + 4,
+      ),
+    );
   }
 }
 
@@ -1004,6 +1052,7 @@ export function buildEnclosure(
     addDinClipHoles(ctx);
     addKeyholes(ctx);
     addFeetPockets(ctx);
+    addSideHandles(ctx);
     addGasketGroove(ctx);
     addConsoleSlopeCut(ctx);
     addFeatureCutouts(ctx, Boolean(buildOpts?.skipText));

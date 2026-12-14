@@ -51,6 +51,9 @@ interface ResolvedConfigOpts {
   lidChamferSize: number;
   feet: boolean;
   feetHeight: number;
+  handles: boolean;
+  handleWidth?: number;
+  handleHeight?: number;
   lidPryNotch: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
@@ -111,6 +114,9 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidChamferSize: opts.lidChamfer ? opts.lidChamferSize : undefined,
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
+      handles: opts.handles || undefined,
+      handleWidth: opts.handles ? opts.handleWidth : undefined,
+      handleHeight: opts.handles ? opts.handleHeight : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
       slideOuter: p.model.lidClosure === "slide" && opts.slideOuter ? true : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
@@ -339,6 +345,9 @@ export function buildEnclosureConfig(
     lidChamferSize?: number;
     feet?: boolean;
     feetHeight?: number;
+    handles?: boolean;
+    handleWidth?: number;
+    handleHeight?: number;
     lidPryNotch?: boolean;
     dividers?: boolean;
     dividerDir?: DividerDirection;
@@ -376,6 +385,9 @@ export function buildEnclosureConfig(
     lidChamferSize: thicknessOpts?.lidChamferSize ?? 0.6,
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,
+    handles: Boolean(thicknessOpts?.handles),
+    handleWidth: thicknessOpts?.handleWidth,
+    handleHeight: thicknessOpts?.handleHeight,
     lidPryNotch: Boolean(thicknessOpts?.lidPryNotch),
     dividers: Boolean(thicknessOpts?.dividers),
     dividerDir: thicknessOpts?.dividerDir ?? "vertical",

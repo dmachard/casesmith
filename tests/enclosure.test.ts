@@ -1811,4 +1811,29 @@ describe("3D Enclosure CSG Engine", () => {
     lid.solid.delete();
     box.solid.delete();
   });
+
+  it("cuts left and right side handle slots with raised bezels when handles is enabled", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 40,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const withHandles = buildEnclosure({ ...base, handles: true });
+    expect(withHandles.volume).toBeLessThan(plain.volume - 150);
+
+    const smallHandles = buildEnclosure({ ...base, handles: true, handleWidth: 18, handleHeight: 8 });
+    const bigHandles = buildEnclosure({ ...base, handles: true, handleWidth: 44, handleHeight: 14 });
+    expect(bigHandles.volume).toBeLessThan(smallHandles.volume - 200);
+
+    smallHandles.solid.delete();
+    bigHandles.solid.delete();
+    plain.solid.delete();
+    withHandles.solid.delete();
+  });
 });

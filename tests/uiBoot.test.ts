@@ -120,6 +120,16 @@ describe("UI boot smoke test", () => {
     feetHeightInput.value = "6";
     feetHeightInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().feetHeight).toBe(6);
+    getById<HTMLButtonElement>("handles-btn").click();
+    expect(projectStore.getSnapshot().handles).toBe(true);
+    const handleW = getById<HTMLInputElement>("handle-w-input");
+    handleW.value = "32";
+    handleW.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().handleWidth).toBe(32);
+    const handleH = getById<HTMLInputElement>("handle-h-input");
+    handleH.value = "11";
+    handleH.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().handleHeight).toBe(11);
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
     expect(getById<HTMLButtonElement>("gasket-groove-btn").disabled).toBe(true);

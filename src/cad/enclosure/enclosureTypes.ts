@@ -169,6 +169,9 @@ export interface EnclosureModel {
   lidChamferSize?: number;
   feet?: boolean;
   feetHeight?: number;
+  handles?: boolean;
+  handleWidth?: number;
+  handleHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
   /** Interior compartment divider walls */
@@ -274,6 +277,27 @@ export function getOuterSlideMetrics(model: EnclosureModel) {
   const r = model.cornerRadius ?? 0;
   const railSpan = Math.max(8, (horiz ? model.width : model.depth) - 2 * Math.max(r, 2.5));
   return { railOut, railH, railTopLand, skirtWall, clear, capPad, skirtDrop, entry, horiz, railSpan };
+}
+
+/** Computes resolved side-handle slot dimensions & Z center (auto-adapting to enclosure size when unset). */
+export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height) {
+  const { depth, wallThickness, floorThickness } = model;
+  const topClear =
+    model.lidClosure === "slide" && !model.slideOuter
+      ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 3
+      : model.lidClosure === "slide" && model.slideOuter
+        ? 5.5
+        : 4.5;
+  const availH = effectiveHeight - floorThickness - topClear;
+  const maxW = Math.max(10, depth - 2 * wallThickness - 12);
+  const autoW = Math.min(30, Math.max(14, Math.round(depth * 0.35)));
+  const handleW = clamp(model.handleWidth && model.handleWidth > 0 ? model.handleWidth : autoW, 10, maxW);
+  const maxH = Math.max(5, availH - 4);
+  const autoH = Math.min(11, Math.max(6, Math.round(availH * 0.3)));
+  const handleH = clamp(model.handleHeight && model.handleHeight > 0 ? model.handleHeight : autoH, 5, maxH);
+  const handleZ = effectiveHeight - topClear - handleH / 2;
+  const valid = depth >= 36 && availH >= 12 && maxW >= 14;
+  return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ };
 }
 
 /** Returns shared 4-corner snap-in feet positions and pocket/stem dimensions (in mm). */

@@ -1,5 +1,5 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import type { DividerDirection } from "../../cad/enclosure/enclosure";
+import { getHandleMetrics, type DividerDirection } from "../../cad/enclosure/enclosure";
 import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
@@ -62,6 +62,10 @@ import {
   feetBtn,
   feetHeightRow,
   feetHeightInput,
+  handlesBtn,
+  handlesDimsRow,
+  handleWInput,
+  handleHInput,
   freeWidthRow,
   freeWidthLabel,
   freeDepthRow,
@@ -205,6 +209,14 @@ export function syncBoxInputs() {
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
   feetHeightInput.value = String(doc.feetHeight);
+  const handlesOk = !sloped && doc.boxForm !== "round";
+  handlesBtn.disabled = !handlesOk;
+  handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
+  handlesBtn.classList.toggle("selected", doc.handles);
+  handlesDimsRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  const hm = getHandleMetrics(state.model);
+  handleWInput.value = String(doc.handleWidth ?? hm.handleW);
+  handleHInput.value = String(doc.handleHeight ?? hm.handleH);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
@@ -436,6 +448,31 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v)) {
       const clamped = Math.round(Math.max(2, Math.min(12, v)) * 10) / 10;
       dispatchConfig("Change feet height", { feetHeight: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  handlesBtn.addEventListener("click", () => {
+    if (handlesBtn.disabled) return;
+    dispatchConfig("Toggle side handles", { handles: !state.doc.handles });
+    actions.recomputeProposals(true);
+  });
+  handleWInput.addEventListener("change", () => {
+    const v = Number(handleWInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(10, Math.min(80, v)) * 10) / 10;
+      dispatchConfig("Change handle width", { handleWidth: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  handleHInput.addEventListener("change", () => {
+    const v = Number(handleHInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(5, Math.min(25, v)) * 10) / 10;
+      dispatchConfig("Change handle height", { handleHeight: clamped });
       actions.recomputeProposals(true);
     } else {
       renderConfigSelectors();
