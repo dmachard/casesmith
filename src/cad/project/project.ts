@@ -743,6 +743,14 @@ function parseEnclosureFeature(
         if (!TEXT_ALIGNS.includes(raw.align as TextAlign)) break;
         feat.align = raw.align as TextAlign;
       }
+      if (raw.mode !== undefined) {
+        if (raw.mode !== "engrave" && raw.mode !== "emboss" && raw.mode !== "cutout") break;
+        feat.mode = raw.mode;
+      }
+      if (raw.font !== undefined) {
+        if (raw.font !== "sans" && raw.font !== "bold" && raw.font !== "stencil") break;
+        feat.font = raw.font;
+      }
       return feat;
     }
   }

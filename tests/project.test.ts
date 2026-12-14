@@ -678,4 +678,40 @@ describe("Casesmith Project Save / Load", () => {
       ),
     ).toThrow(/automatic element edits/i);
   });
+
+  it("preserves text mode (emboss/cutout) and font (bold/stencil) across project save and reload", () => {
+    const base = createDefaultProjectConfig();
+    const doc = {
+      ...base,
+      lidBorder: true,
+      lidBorderMode: "engrave" as const,
+      customHoles: [
+        {
+          id: "t1",
+          label: "TEXT",
+          sizeText: "10×4",
+          faceLabel: "Lid",
+          feature: {
+            id: "t1",
+            kind: "text" as const,
+            face: "lid" as const,
+            text: "MORGANE",
+            u: 50,
+            v: 30,
+            fontSize: 8,
+            depth: 0.6,
+            mode: "emboss" as const,
+            font: "stencil" as const,
+          },
+        },
+      ],
+    };
+    const loaded = projectDataToConfig(parseProject(serializeProjectConfig(doc)));
+    expect(loaded.lidBorderMode).toBe("engrave");
+    expect(loaded.customHoles[0].feature).toMatchObject({
+      kind: "text",
+      mode: "emboss",
+      font: "stencil",
+    });
+  });
 });

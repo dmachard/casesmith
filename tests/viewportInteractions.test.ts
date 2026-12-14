@@ -298,4 +298,53 @@ describe("viewport interactions", () => {
     const saved = state.doc.customHoles.at(-1)?.feature;
     expect(saved).toMatchObject({ kind: "wall-cutout", wall: "front", pos: 40, z: 14 });
   });
+
+  it("deletes the selected custom feature when pressing Delete in idle mode", () => {
+    cancelActiveTool({ restoreBackup: false });
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "hole_del",
+        label: "USB",
+        sizeText: "10×4",
+        faceLabel: "Front",
+        feature: {
+          id: "hole_del",
+          kind: "wall-cutout",
+          wall: "front",
+          shape: "rect",
+          pos: 40,
+          z: 14,
+          width: 10,
+          height: 4,
+        },
+      }),
+    );
+    state.selectedCustomId = "hole_del";
+    const windowListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, {
+      window: { addEventListener: (ev: string, fn: (e: unknown) => void) => windowListeners.set(ev, fn) },
+    });
+    const canvas = { style: {}, addEventListener: vi.fn() };
+    initViewportInteractions({ camera: {}, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: { hidePlacementGuides: vi.fn() } as never,
+      sceneManager: {
+        getBoxMesh: () => null,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    windowListeners.get("keydown")?.({ key: "Delete", preventDefault: vi.fn() });
+
+    expect(state.selectedCustomId).toBeNull();
+    expect(state.doc.customHoles.some((h) => h.id === "hole_del")).toBe(false);
+  });
 });

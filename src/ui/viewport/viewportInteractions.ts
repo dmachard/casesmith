@@ -12,10 +12,12 @@ import {
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/project";
 import {
+  deleteCustomFeature,
   isLidAutoElementId,
   moveAutoElement,
   movePcb,
   setAutoPortOverride,
+  suppressAutoElement,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
 import {
@@ -705,9 +707,30 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       cancelActiveTool();
       return;
     }
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+    if ((e.key === "Delete" || e.key === "Backspace") && state.tool.mode === "idle") {
+      if (state.selectedCustomId) {
+        e.preventDefault();
+        const id = state.selectedCustomId;
+        state.selectedCustomId = null;
+        actions.dispatchProject(deleteCustomFeature(id));
+        deps.recomputeProposals(true);
+        renderCustomHoles();
+        return;
+      }
+      if (state.selectedBoxElemId) {
+        e.preventDefault();
+        const id = state.selectedBoxElemId;
+        state.selectedBoxElemId = null;
+        actions.dispatchProject(suppressAutoElement(id, "Delete element"));
+        deps.recomputeProposals(true);
+        renderBoxElements();
+        return;
+      }
+    }
     if (state.tool.mode !== "placing" && state.tool.mode !== "movingPcb") return;
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (e.key === "r" || e.key === "R") {
       e.preventDefault();
       if (state.tool.mode === "movingPcb") rotateMovingPcb();
