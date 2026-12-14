@@ -326,8 +326,12 @@
                   <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
                   <span class="switch"></span>
                 </button>
-                <div id="wall-pattern-row" class="opt-row" style="display: none">
-                  <div id="wall-pattern-pills" class="seg-bar" style="flex: 1">
+                <div
+                  id="wall-pattern-row"
+                  class="opt-row"
+                  style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                >
+                  <div id="wall-pattern-pills" class="seg-bar" style="flex-wrap: wrap">
                     <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
                       Flutes
                     </button>
@@ -341,6 +345,19 @@
                       Diamond
                     </button>
                     <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+                    <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
+                    <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                  </div>
+                  <div id="wall-pattern-mode-pills" class="seg-bar">
+                    <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
+                      Engrave
+                    </button>
+                    <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
+                      Emboss
+                    </button>
+                    <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                      Cutout
+                    </button>
                   </div>
                 </div>
                 <button id="base-chamfer-btn" class="opt-row clickable" type="button">
@@ -505,12 +522,20 @@
                 <div id="slide-opts" style="display: none; flex-direction: column">
                   <div class="opt-row">
                     <span class="hint" data-i18n="lid.slideStyle">Slide rail</span>
-                    <div id="slide-style-pills" class="seg-bar" style="width: 165px">
-                      <button class="seg-btn selected" data-slide-outer="0" type="button" data-i18n="lid.slideInner">
+                    <div id="slide-style-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-slide-style="inner"
+                        type="button"
+                        data-i18n="lid.slideInner"
+                      >
                         Inner
                       </button>
-                      <button class="seg-btn" data-slide-outer="1" type="button" data-i18n="lid.slideOuter">
+                      <button class="seg-btn" data-slide-style="outer" type="button" data-i18n="lid.slideOuter">
                         Outer cap
+                      </button>
+                      <button class="seg-btn" data-slide-style="flush" type="button" data-i18n="lid.slideFlush">
+                        Flush
                       </button>
                     </div>
                   </div>
@@ -639,8 +664,12 @@
                   <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
                   <span class="switch"></span>
                 </button>
-                <div id="lid-pattern-row" class="opt-row" style="display: none">
-                  <div id="lid-pattern-pills" class="seg-bar" style="flex: 1">
+                <div
+                  id="lid-pattern-row"
+                  class="opt-row"
+                  style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                >
+                  <div id="lid-pattern-pills" class="seg-bar" style="flex-wrap: wrap">
                     <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
                       Flutes
                     </button>
@@ -654,6 +683,19 @@
                       Diamond
                     </button>
                     <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+                    <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
+                    <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                  </div>
+                  <div id="lid-pattern-mode-pills" class="seg-bar">
+                    <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
+                      Engrave
+                    </button>
+                    <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
+                      Emboss
+                    </button>
+                    <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                      Cutout
+                    </button>
                   </div>
                 </div>
                 <button id="lid-border-btn" class="opt-row clickable" type="button">

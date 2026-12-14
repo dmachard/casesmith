@@ -13,6 +13,7 @@ import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getFeetMetrics,
+  getFlushSlideMetrics,
   getGasketGrooveMetrics,
   getHandleMetrics,
   getHingeMetrics,
@@ -23,6 +24,7 @@ import {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSlideStyle,
   getSwivelMetrics,
   type EnclosureFeature,
   type EnclosureModel,
@@ -63,6 +65,7 @@ export {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSlideStyle,
   getSwivelMetrics,
   hasLid,
   SCREW_BOSS_RADIUS,
@@ -73,6 +76,7 @@ export {
   type EnclosureFeature,
   type EnclosureModel,
   type LidClosure,
+  type SlideStyle,
   type TextMode,
   type SwivelMode,
   type LidOptions,
@@ -521,7 +525,35 @@ function addSlideGroove(ctx: EnclosureBuildCtx): void {
   const { width, depth, wallThickness, floorThickness } = model;
   if (!(model.lidClosure === "slide" && innerW > 6 && innerD > 6 && innerH > 5)) return;
 
-  if (model.slideOuter) {
+  const slideStyle = getSlideStyle(model);
+  if (slideStyle === "flush") {
+    const { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, pocketLen } = getFlushSlideMetrics(model);
+    const pocketD = skirtThick + clear;
+    const grooveD = pocketD + ribOut + 0.08;
+    const grooveH = ribH + clear;
+    if (horiz) {
+      const len = pocketLen + 1;
+      const cx = entry === "right" ? width - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
+      for (const wallY of [0, depth]) {
+        const py = wallY === 0 ? (pocketD - 0.5) / 2 : depth - (pocketD - 0.5) / 2;
+        const gy = wallY === 0 ? (grooveD - 0.5) / 2 : depth - (grooveD - 0.5) / 2;
+        cuts.push(boxAt(cx, py, effectiveHeight - dropH - clear, len, pocketD + 0.5, dropH + clear + 0.6));
+        cuts.push(boxAt(cx, gy, effectiveHeight - dropH - clear, len, grooveD + 0.5, grooveH));
+      }
+    } else {
+      const len = pocketLen + 1;
+      const cy = entry === "back" ? depth - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
+      for (const wallX of [0, width]) {
+        const px = wallX === 0 ? (pocketD - 0.5) / 2 : width - (pocketD - 0.5) / 2;
+        const gx = wallX === 0 ? (grooveD - 0.5) / 2 : width - (grooveD - 0.5) / 2;
+        cuts.push(boxAt(px, cy, effectiveHeight - dropH - clear, pocketD + 0.5, len, dropH + clear + 0.6));
+        cuts.push(boxAt(gx, cy, effectiveHeight - dropH - clear, grooveD + 0.5, len, grooveH));
+      }
+    }
+    return;
+  }
+
+  if (slideStyle === "outer") {
     const { railOut, railH, railTopLand, horiz, railSpan } = getOuterSlideMetrics(model);
     const axis = horiz ? "x" : "y";
     const centerAxis = horiz ? width / 2 : depth / 2;
@@ -826,7 +858,7 @@ const WALL_FLUTES = {
 } as const;
 
 function addWallFlutes(ctx: EnclosureBuildCtx): void {
-  const { model, r, shape, slope, isSloped, effectiveHeight, cuts } = ctx;
+  const { model, r, shape, slope, isSloped, effectiveHeight, adds, cuts } = ctx;
   const { width, depth, wallThickness, floorThickness, features } = model;
   if (!(model.hollow && model.wallFlutes)) return;
 
@@ -842,7 +874,25 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   const wallTopAtY = (y: number): number => (isSloped ? slope.frontH + y * slopeTan : effectiveHeight);
   const slotW = WALL_FLUTES.slotWidthMm;
   const pitch = WALL_FLUTES.pitchMm;
-  const cutDepth = grooveDepth * 2;
+  const patternMode = model.wallPatternMode ?? "engrave";
+  const cutDepth = patternMode === "cutout" ? wallThickness + 2 : grooveDepth * 2;
+  const emitRectWallSolid = (
+    wallSide: WallSide,
+    isHoriz: boolean,
+    prof: ReturnType<typeof makeProfile2D>,
+    u: number,
+    zCenter: number,
+    wallCoord: number,
+  ) => {
+    const rot: [number, number, number] = [90, 0, isHoriz ? 0 : 90];
+    const pos: [number, number, number] = isHoriz ? [u, wallCoord, zCenter] : [wallCoord, u, zCenter];
+    if (patternMode === "emboss") {
+      const z0 = wallSide === "front" || wallSide === "right" ? -0.2 : -grooveDepth;
+      adds.push(rotateAndTranslate(extrude2D(prof, grooveDepth + 0.2, z0), rot, pos));
+    } else {
+      cuts.push(rotateAndTranslate(extrude2D(prof, cutDepth, -cutDepth / 2), rot, pos));
+    }
+  };
   const wallCutouts = features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
@@ -1006,11 +1056,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       }
       const pat2d = buildWallPattern2D(avail, slotH, pattern, exclusions);
       if (!pat2d) continue;
-      const raw = extrude2D(pat2d, cutDepth, -cutDepth / 2);
-      const pos: [number, number, number] = isHoriz
-        ? [wallCenterU, wallCoord, wallCenterZ]
-        : [wallCoord, wallCenterU, wallCenterZ];
-      cuts.push(rotateAndTranslate(raw, [90, 0, isHoriz ? 0 : 90], pos));
+      emitRectWallSolid(wallSide, isHoriz, pat2d, wallCenterU, wallCenterZ, wallCoord);
     }
     return;
   }
@@ -1047,14 +1093,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       const zMax = wallTopAtY(isHoriz ? wallCoord : pos) - topClear;
       const slotH = zMax - zMin;
       if (slotH < WALL_FLUTES.minSlotHeightMm) continue;
-      const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
-      cuts.push(
-        rotateAndTranslate(
-          raw,
-          isHoriz ? [90, 0, 0] : [90, 0, 90],
-          isHoriz ? [pos, wallCoord, (zMin + zMax) / 2] : [wallCoord, pos, (zMin + zMax) / 2],
-        ),
-      );
+      emitRectWallSolid(wallSide, isHoriz, makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), pos, (zMin + zMax) / 2, wallCoord);
     }
   }
 }

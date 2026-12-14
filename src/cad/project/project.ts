@@ -2,7 +2,9 @@ import type {
   DividerDirection,
   EnclosureFeature,
   ScrewSize,
+  SlideStyle,
   SwivelMode,
+  TextMode,
   VentilationMode,
   WallPattern,
   WallSide,
@@ -53,6 +55,7 @@ export interface ProjectConfig {
   screwsInverted: boolean;
   slideLockScrew: boolean;
   slideOuter: boolean;
+  slideStyle: SlideStyle;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
@@ -79,6 +82,7 @@ export interface ProjectConfig {
   reinforced: boolean;
   wallFlutes: boolean;
   wallPattern: WallPattern;
+  wallPatternMode: TextMode;
   baseChamfer: boolean;
   baseChamferSize: number;
   lidChamfer: boolean;
@@ -86,6 +90,7 @@ export interface ProjectConfig {
   lidFlutes: boolean;
   lidBorder: boolean;
   lidPattern: WallPattern;
+  lidPatternMode: TextMode;
   feet: boolean;
   feetHeight: number;
   handles: boolean;
@@ -125,6 +130,7 @@ type OptionalSerializeKeys =
   | "screwsInverted"
   | "slideLockScrew"
   | "slideOuter"
+  | "slideStyle"
   | "slideThumbNotch"
   | "clamshellScrews"
   | "swivelMode"
@@ -142,6 +148,7 @@ type OptionalSerializeKeys =
   | "reinforced"
   | "wallFlutes"
   | "wallPattern"
+  | "wallPatternMode"
   | "baseChamfer"
   | "baseChamferSize"
   | "lidChamfer"
@@ -153,6 +160,7 @@ type OptionalSerializeKeys =
   | "lidVentCount"
   | "lidVentLength"
   | "lidPattern"
+  | "lidPatternMode"
   | "feet"
   | "feetHeight"
   | "handles"
@@ -194,6 +202,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     screwsInverted: false,
     slideLockScrew: false,
     slideOuter: false,
+    slideStyle: "inner",
     slideThumbNotch: false,
     clamshellScrews: false,
     swivelMode: "screw",
@@ -219,6 +228,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     reinforced: false,
     wallFlutes: false,
     wallPattern: "flutes",
+    wallPatternMode: "engrave",
     baseChamfer: false,
     baseChamferSize: 0.6,
     lidChamfer: false,
@@ -226,6 +236,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidFlutes: false,
     lidBorder: false,
     lidPattern: "flutes",
+    lidPatternMode: "engrave",
     feet: false,
     feetHeight: 4,
     handles: false,
@@ -373,6 +384,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       dividerThickness: doc.dividerThickness,
       slideLockScrew: doc.slideLockScrew,
       slideOuter: doc.slideOuter,
+      slideStyle: doc.slideStyle,
       slideThumbNotch: doc.slideThumbNotch,
       clamshellScrews: doc.clamshellScrews,
       swivelMode: doc.swivelMode,
@@ -397,6 +409,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
     model: {
       ...prop.model,
       ventilation: doc.ventilation,
+      wallPatternMode: doc.wallPatternMode,
+      lidPatternMode: doc.lidPatternMode,
       wallVentCount: doc.wallVentCount,
       wallVentHeight: doc.wallVentHeight,
       lidVentCount: doc.lidVentCount,
@@ -874,7 +888,13 @@ export function parseProject(rawText: string): ProjectFileData {
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     screwsInverted: Boolean(obj.screwsInverted),
     slideLockScrew: Boolean(obj.slideLockScrew),
-    slideOuter: Boolean(obj.slideOuter),
+    slideOuter: obj.slideStyle === "outer" || Boolean(obj.slideOuter),
+    slideStyle:
+      obj.slideStyle === "inner" || obj.slideStyle === "outer" || obj.slideStyle === "flush"
+        ? obj.slideStyle
+        : obj.slideOuter
+          ? "outer"
+          : "inner",
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     clamshellScrews: Boolean(obj.clamshellScrews),
     swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
@@ -934,9 +954,13 @@ export function parseProject(rawText: string): ProjectFileData {
       obj.wallPattern === "rings" ||
       obj.wallPattern === "chevron" ||
       obj.wallPattern === "diamond" ||
-      obj.wallPattern === "geo"
+      obj.wallPattern === "geo" ||
+      obj.wallPattern === "dots" ||
+      obj.wallPattern === "hex"
         ? obj.wallPattern
         : def.wallPattern,
+    wallPatternMode:
+      obj.wallPatternMode === "emboss" || obj.wallPatternMode === "cutout" ? obj.wallPatternMode : def.wallPatternMode,
     baseChamfer: Boolean(obj.baseChamfer),
     baseChamferSize:
       isFiniteNum(obj.baseChamferSize) && obj.baseChamferSize >= 0.2 && obj.baseChamferSize <= 2
@@ -954,9 +978,13 @@ export function parseProject(rawText: string): ProjectFileData {
       obj.lidPattern === "rings" ||
       obj.lidPattern === "chevron" ||
       obj.lidPattern === "diamond" ||
-      obj.lidPattern === "geo"
+      obj.lidPattern === "geo" ||
+      obj.lidPattern === "dots" ||
+      obj.lidPattern === "hex"
         ? obj.lidPattern
         : def.lidPattern,
+    lidPatternMode:
+      obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,
     feet: Boolean(obj.feet),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,

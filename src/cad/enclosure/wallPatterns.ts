@@ -71,6 +71,53 @@ export function buildWallPattern2D(
         pushBar(off - availH / 2, -availH / 2, off + availH / 2, availH / 2);
         pushBar(off + availH / 2, -availH / 2, off - availH / 2, availH / 2);
       }
+    } else if (pattern === "dots") {
+      // Staggered hexagonal dimple grid
+      const dx = 5.4;
+      const dy = 4.7;
+      const r = 1.65;
+      const cols = Math.floor((availW - 2 * r) / dx) + 1;
+      const rows = Math.floor((availH - 2 * r) / dy) + 1;
+      for (let row = 0; row < rows; row++) {
+        const y = -((rows - 1) * dy) / 2 + row * dy;
+        const xShift = row % 2 === 1 ? dx / 2 : 0;
+        for (let col = 0; col < cols; col++) {
+          const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
+          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          let c: CrossSection | null = null;
+          try {
+            c = CrossSection.circle(r, 16);
+            bars.push(c.translate([x, y]));
+          } finally {
+            safeDelete(c);
+          }
+        }
+      }
+    } else if (pattern === "hex") {
+      // Staggered honeycomb hexagonal grid with uniform 1.6 mm ribs
+      const r = 3.2;
+      const rib = 1.6;
+      const dx = Math.sqrt(3) * r + rib;
+      const dy = 1.5 * r + (Math.sqrt(3) / 2) * rib;
+      const cols = Math.floor((availW - 2 * r) / dx) + 1;
+      const rows = Math.floor((availH - 2 * r) / dy) + 1;
+      for (let row = 0; row < rows; row++) {
+        const y = -((rows - 1) * dy) / 2 + row * dy;
+        const xShift = row % 2 === 1 ? dx / 2 : 0;
+        for (let col = 0; col < cols; col++) {
+          const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
+          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          let hex: CrossSection | null = null;
+          let rot: CrossSection | null = null;
+          try {
+            hex = CrossSection.circle(r, 6);
+            rot = hex.rotate(30);
+            bars.push(rot.translate([x, y]));
+          } finally {
+            safeDelete(rot, hex);
+          }
+        }
+      }
     } else {
       // Modern 3-way isometric nested-chevron pattern
       const dx = 16;

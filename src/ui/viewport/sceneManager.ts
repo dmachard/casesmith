@@ -5,6 +5,7 @@ import {
   getLidScrewPositions,
   getSlideEntryWall,
   getSlideGrooveMetrics,
+  getSlideStyle,
   getSwivelMetrics,
   hasLid,
 } from "../../cad/enclosure/enclosure";
@@ -223,7 +224,9 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     } else if (state.model.lidClosure === "slide") {
       const entry = getSlideEntryWall(state.model);
       const slideOut = state.lidExploded ? 24 : 0;
-      if (state.model.slideOuter) {
+      const slideStyle = getSlideStyle(state.model);
+      const isTopSlide = slideStyle !== "inner";
+      if (isTopSlide) {
         lidGroupObj.rotation.x = Math.PI;
         lidGroupObj.position.y = state.model.depth;
         lidGroupObj.position.z = state.model.height + lidT;
@@ -236,7 +239,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       else lidGroupObj.position.y -= slideOut;
       lidVisualOffset = {
         x: lidGroupObj.position.x,
-        y: state.model.slideOuter ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
+        y: isTopSlide ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
       };
     } else if (state.model.lidClosure === "swivel") {
       const { inset, px, py } = getSwivelMetrics(state.model);

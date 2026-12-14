@@ -4,6 +4,7 @@ import { LID_VENT_DEFAULTS, makeLidVentCutters } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getFlushSlideMetrics,
   getGasketGrooveMetrics,
   getHingeMetrics,
   getInvertedLidBossHeight,
@@ -13,6 +14,7 @@ import {
   getScrewSpec,
   getSlideEntryWall,
   getSlideLockScrewPos,
+  getSlideStyle,
   getSwivelMetrics,
   type EnclosureModel,
   type LidOptions,
@@ -22,6 +24,7 @@ import {
 import { buildWallPattern2D } from "./wallPatterns";
 import { getTextExclusionSize } from "./strokeFont";
 import {
+  boxAt,
   cylAt,
   diffAll,
   extrude2D,
@@ -69,7 +72,13 @@ const LID = {
   minSlopeAngleDeg: 0.1,
 } as const;
 
-function addLidPatternIfEnabled(model: EnclosureModel, cuts: Manifold[], thickness: number): void {
+function addLidPatternIfEnabled(
+  model: EnclosureModel,
+  adds: Manifold[],
+  cuts: Manifold[],
+  thickness: number,
+  mirrorY = true,
+): void {
   if (!model.lidFlutes) return;
   const grooveDepth = Math.min(0.6, thickness * 0.25);
   if (grooveDepth < 0.15) return;
@@ -103,7 +112,14 @@ function addLidPatternIfEnabled(model: EnclosureModel, cuts: Manifold[], thickne
   }
   const pat2d = buildWallPattern2D(availW, availD, model.lidPattern ?? "flutes", exclusions);
   if (!pat2d) return;
-  cuts.push(extrude2D(pat2d, grooveDepth * 2, -grooveDepth, [cx, cy]));
+  const mode = model.lidPatternMode ?? "engrave";
+  if (mode === "emboss") {
+    adds.push(extrude2D(pat2d, grooveDepth + 0.2, mirrorY ? -grooveDepth : thickness - 0.2, [cx, cy]));
+  } else if (mode === "cutout") {
+    cuts.push(extrude2D(pat2d, thickness + 2, -1, [cx, cy]));
+  } else {
+    cuts.push(extrude2D(pat2d, grooveDepth * 2, -grooveDepth, [cx, cy]));
+  }
 }
 
 function addLidBorderIfEnabled(
@@ -244,6 +260,63 @@ function addLidVentIfEnabled(
   }
 }
 
+function buildFlushSlideLid(
+  model: EnclosureModel,
+  opts: LidOptions,
+  skipText: boolean,
+): { solid: Manifold; volume: number } {
+  const { width, depth } = model;
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const { skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen } = getFlushSlideMetrics(model);
+
+  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  try {
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      depth / 2,
+      width - LID_VENT_DEFAULTS.widthMarginMm,
+      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      opts.thickness,
+      true,
+    );
+    if (horiz) {
+      const cx = entry === "right" ? width - entryInset - skirtLen / 2 : entryInset + skirtLen / 2;
+      for (const wallY of [0, depth]) {
+        const sy = wallY === 0 ? skirtThick / 2 : depth - skirtThick / 2;
+        const ry = wallY === 0 ? skirtThick + ribOut / 2 - 0.1 : depth - skirtThick - ribOut / 2 + 0.1;
+        adds.push(boxAt(cx, sy, opts.thickness - 0.2, skirtLen, skirtThick, dropH + 0.2));
+        adds.push(boxAt(cx, ry, opts.thickness + dropH - ribH, skirtLen, ribOut + 0.2, ribH));
+      }
+    } else {
+      // mirrorY=true flips lid Y relative to box Y
+      const cy = entry === "back" ? entryInset + skirtLen / 2 : depth - entryInset - skirtLen / 2;
+      for (const wallX of [0, width]) {
+        const sx = wallX === 0 ? skirtThick / 2 : width - skirtThick / 2;
+        const rx = wallX === 0 ? skirtThick + ribOut / 2 - 0.1 : width - skirtThick - ribOut / 2 + 0.1;
+        adds.push(boxAt(sx, cy, opts.thickness - 0.2, skirtThick, skirtLen, dropH + 0.2));
+        adds.push(boxAt(rx, cy, opts.thickness + dropH - ribH, ribOut + 0.2, skirtLen, ribH));
+      }
+    }
+    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+
+    lid = unionAll(lid, adds);
+    lid = diffAll(lid, cuts);
+    return { solid: lid, volume: lid.volume() };
+  } catch (err) {
+    safeDelete(lid, ...adds, ...cuts);
+    throw err;
+  }
+}
+
 function buildOuterSlideLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -319,7 +392,7 @@ function buildOuterSlideLid(
       ),
     );
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    addLidPatternIfEnabled(model, cuts, opts.thickness);
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -335,7 +408,9 @@ function buildSlideLid(
   opts: LidOptions,
   skipText: boolean,
 ): { solid: Manifold; volume: number } {
-  if (model.slideOuter) return buildOuterSlideLid(model, opts, skipText);
+  const style = getSlideStyle(model);
+  if (style === "outer") return buildOuterSlideLid(model, opts, skipText);
+  if (style === "flush") return buildFlushSlideLid(model, opts, skipText);
   const { width, depth, wallThickness } = model;
   const entry = getSlideEntryWall(model);
   const grooveInset = Math.min(LID.maxSlideGrooveInsetMm, wallThickness * 0.5);
@@ -404,7 +479,7 @@ function buildSlideLid(
       }
     }
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
-    addLidPatternIfEnabled(model, cuts, opts.thickness);
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
     addLidBorderIfEnabled(model, adds, plateW, plateD, cx, cy, opts.thickness, false);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -523,7 +598,7 @@ function buildClamshellLid(
     cuts.push(
       ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.clamshellCutOvertravelMm, true, skipText, adds),
     );
-    addLidPatternIfEnabled(model, cuts, opts.thickness);
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     shell = unionAll(shell, adds);
     shell = diffAll(shell, cuts);
@@ -595,7 +670,7 @@ function buildSwivelLid(
     );
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-    addLidPatternIfEnabled(model, cuts, opts.thickness);
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
 
     lid = unionAll(lid, adds);
@@ -650,7 +725,7 @@ function buildHingeLid(
     adds.push(extrude2D(makeProfile2D(latchW, 0.8, 0.2), 1.8, opts.thickness, [width / 2, depth - 0.2]));
 
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    addLidPatternIfEnabled(model, cuts, opts.thickness);
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
@@ -789,10 +864,10 @@ function buildStandardLid(
       cuts.push(
         ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds),
       );
-      addLidPatternIfEnabled(model, cuts, opts.thickness);
+      addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-      addLidPatternIfEnabled(model, cuts, opts.thickness);
+      addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     } else {
       addInnerLip(adds, {
@@ -818,7 +893,7 @@ function buildStandardLid(
         ),
       );
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-      addLidPatternIfEnabled(model, cuts, opts.thickness);
+      addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     }
 

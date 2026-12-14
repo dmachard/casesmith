@@ -677,6 +677,45 @@ describe("3D Enclosure CSG Engine", () => {
     bordered.solid.delete();
   });
 
+  it("builds a flush-skirt sliding enclosure and lid with zero 3D collision closed and slid open", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 5,
+      hollow: true,
+      lidClosure: "slide",
+      slideStyle: "flush",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const box = buildEnclosure(model);
+    const lid = buildLid(model);
+    const lidBb = lid.solid.boundingBox();
+    expect(lidBb.max[0] - lidBb.min[0]).toBeCloseTo(model.width, 1);
+    expect(lidBb.max[1] - lidBb.min[1]).toBeCloseTo(model.depth, 1);
+
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const closed = flipped.translate([0, model.depth, model.height + 2.4]);
+    const colClosed = box.solid.intersect(closed);
+    expect(colClosed.volume()).toBeLessThan(0.01);
+
+    // Entry wall is 'right' (width > depth); slide +24 mm along +X
+    const slidOpen = closed.translate([24, 0, 0]);
+    const colOpen = box.solid.intersect(slidOpen);
+    expect(colOpen.volume()).toBeLessThan(0.01);
+
+    colOpen.delete();
+    slidOpen.delete();
+    colClosed.delete();
+    closed.delete();
+    flipped.delete();
+    lid.solid.delete();
+    box.solid.delete();
+  });
+
   it("supports multiline text, alignment (left/center/right), and font size", () => {
     const single = measureStrokeText("LORA", 6);
     const multi = measureStrokeText("LORA\nV2", 6);
@@ -1989,7 +2028,7 @@ describe("3D Enclosure CSG Engine", () => {
       features: [],
     };
     const plain = buildEnclosure(base);
-    for (const wallPattern of ["rings", "chevron", "diamond", "geo"] as const) {
+    for (const wallPattern of ["rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
       const res = buildEnclosure({ ...base, wallFlutes: true, wallPattern });
       expect(res.volume).toBeLessThan(plain.volume - 50);
       res.solid.delete();
@@ -1997,7 +2036,7 @@ describe("3D Enclosure CSG Engine", () => {
     const cylBase: EnclosureModel = { ...base, width: 70, depth: 70, profileShape: "cylinder" };
     const plainCyl = buildEnclosure(cylBase);
     const flutesCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: "flutes" });
-    for (const pat of ["rings", "chevron", "diamond", "geo"] as const) {
+    for (const pat of ["rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
       const patCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: pat });
       expect(patCyl.volume).toBeLessThan(plainCyl.volume - 50);
       expect(Math.abs(patCyl.volume - flutesCyl.volume)).toBeGreaterThan(5);
@@ -2022,12 +2061,27 @@ describe("3D Enclosure CSG Engine", () => {
       features: [],
     };
     const plain = buildLid(base);
-    for (const lidPattern of ["flutes", "rings", "chevron", "diamond", "geo"] as const) {
+    for (const lidPattern of ["flutes", "rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
       const res = buildLid({ ...base, lidFlutes: true, lidPattern });
       expect(res.volume).toBeLessThan(plain.volume - 30);
       res.solid.delete();
     }
+    const embossLid = buildLid({ ...base, lidFlutes: true, lidPattern: "hex", lidPatternMode: "emboss" });
+    const cutoutLid = buildLid({ ...base, lidFlutes: true, lidPattern: "hex", lidPatternMode: "cutout" });
+    expect(embossLid.volume).toBeGreaterThan(plain.volume + 20);
+    expect(cutoutLid.volume).toBeLessThan(plain.volume - 100);
+    embossLid.solid.delete();
+    cutoutLid.solid.delete();
     plain.solid.delete();
+
+    const plainBox = buildEnclosure(base);
+    const embossBox = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex", wallPatternMode: "emboss" });
+    const cutoutBox = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex", wallPatternMode: "cutout" });
+    expect(embossBox.volume).toBeGreaterThan(plainBox.volume + 20);
+    expect(cutoutBox.volume).toBeLessThan(plainBox.volume - 100);
+    embossBox.solid.delete();
+    cutoutBox.solid.delete();
+    plainBox.solid.delete();
   });
 
   it("builds screw-pivot and snap-pivot swivel enclosures with detent and zero 3D collision closed and pivoted", () => {

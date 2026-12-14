@@ -5,6 +5,7 @@ import {
   type DividerDirection,
   type EnclosureModel,
   type ScrewSize,
+  type SlideStyle,
   type SwivelMode,
   type WallPattern,
 } from "../enclosure/enclosure";
@@ -67,6 +68,7 @@ interface ResolvedConfigOpts {
   dividerThickness: number;
   slideLockScrew: boolean;
   slideOuter: boolean;
+  slideStyle: SlideStyle;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
@@ -130,7 +132,8 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
-      slideOuter: p.model.lidClosure === "slide" && opts.slideOuter ? true : undefined,
+      slideOuter: p.model.lidClosure === "slide" && opts.slideStyle === "outer" ? true : undefined,
+      slideStyle: p.model.lidClosure === "slide" ? opts.slideStyle : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
       dividers: opts.dividers || undefined,
@@ -373,6 +376,7 @@ export function buildEnclosureConfig(
     dividerThickness?: number;
     slideLockScrew?: boolean;
     slideOuter?: boolean;
+    slideStyle?: SlideStyle;
     slideThumbNotch?: boolean;
     clamshellScrews?: boolean;
     swivelMode?: SwivelMode;
@@ -419,6 +423,7 @@ export function buildEnclosureConfig(
     dividerThickness: thicknessOpts?.dividerThickness ?? 1.5,
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
     slideOuter: Boolean(thicknessOpts?.slideOuter),
+    slideStyle: thicknessOpts?.slideStyle ?? (thicknessOpts?.slideOuter ? "outer" : "inner"),
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     swivelMode: thicknessOpts?.swivelMode ?? "screw",

@@ -1,5 +1,11 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import { getHandleMetrics, type DividerDirection, type WallPattern } from "../../cad/enclosure/enclosure";
+import {
+  getHandleMetrics,
+  type DividerDirection,
+  type SlideStyle,
+  type TextMode,
+  type WallPattern,
+} from "../../cad/enclosure/enclosure";
 import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
@@ -27,6 +33,7 @@ import {
   lidBorderBtn,
   lidPatternRow,
   lidPatternBtns,
+  lidPatternModeBtns,
   cornerToggleBtn,
   cornerOptsRow,
   cornerStyleBtns,
@@ -63,6 +70,7 @@ import {
   wallFlutesBtn,
   wallPatternRow,
   wallPatternBtns,
+  wallPatternModeBtns,
   baseChamferBtn,
   baseChamferSizeRow,
   baseChamferSizeInput,
@@ -152,6 +160,9 @@ export function renderConfigSelectors() {
   for (const btn of lidPatternBtns) {
     btn.classList.toggle("selected", btn.dataset.pattern === doc.lidPattern);
   }
+  for (const btn of lidPatternModeBtns) {
+    btn.classList.toggle("selected", btn.dataset.mode === doc.lidPatternMode);
+  }
   const isRound = doc.boxForm === "round";
   if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
   const cornerActive = !isRound && doc.cornerStyle !== "square";
@@ -167,13 +178,14 @@ export function renderConfigSelectors() {
   cornerSizeInput.value = String(doc.cornerSize ?? defCorner);
   lidThickSection.style.display = doc.lidStyle === "open" ? "none" : "flex";
   slideOptsEl.style.display = doc.lidStyle === "slide" ? "block" : "none";
+  const curSlideStyle: SlideStyle = doc.slideStyle ?? (doc.slideOuter ? "outer" : "inner");
   for (const btn of slideStyleBtns) {
-    btn.classList.toggle("selected", (btn.dataset.slideOuter === "1") === doc.slideOuter);
+    btn.classList.toggle("selected", btn.dataset.slideStyle === curSlideStyle);
   }
-  slideLockBtn.style.display = doc.slideOuter ? "none" : "flex";
+  slideLockBtn.style.display = curSlideStyle === "inner" ? "flex" : "none";
   slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
   slideThumbBtn.classList.toggle("selected", doc.slideThumbNotch);
-  slideScrewSizeRow.style.display = !doc.slideOuter && doc.slideLockScrew ? "flex" : "none";
+  slideScrewSizeRow.style.display = curSlideStyle === "inner" && doc.slideLockScrew ? "flex" : "none";
   clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
   swivelOptsEl.style.display = doc.lidStyle === "swivel" && allowed.includes("swivel") ? "block" : "none";
@@ -230,6 +242,9 @@ export function syncBoxInputs() {
     btn.disabled = false;
     btn.style.opacity = "1";
     btn.classList.toggle("selected", btn.dataset.pattern === doc.wallPattern);
+  }
+  for (const btn of wallPatternModeBtns) {
+    btn.classList.toggle("selected", btn.dataset.mode === doc.wallPatternMode);
   }
   baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
   baseChamferSizeRow.style.display = doc.baseChamfer ? "flex" : "none";
@@ -313,7 +328,8 @@ export function initBoxConfigPanel(): void {
     actions.recomputeProposals(true);
   });
   onClickAll(slideStyleBtns, (btn) => {
-    dispatchConfig("Change slide rail style", { slideOuter: btn.dataset.slideOuter === "1" });
+    const slideStyle = (btn.dataset.slideStyle as SlideStyle) ?? "inner";
+    dispatchConfig("Change slide rail style", { slideStyle, slideOuter: slideStyle === "outer" });
     actions.recomputeProposals(true);
   });
   slideLockBtn.addEventListener("click", () => {
@@ -388,6 +404,11 @@ export function initBoxConfigPanel(): void {
   onClickAll(lidPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change lid pattern", { lidPattern: next });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidPatternModeBtns, (btn) => {
+    const next = (btn.dataset.mode as TextMode) ?? "engrave";
+    dispatchConfig("Change lid pattern mode", { lidPatternMode: next });
     actions.recomputeProposals(true);
   });
   mountFlatBtn.addEventListener("click", () => {
@@ -475,6 +496,11 @@ export function initBoxConfigPanel(): void {
   onClickAll(wallPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change wall pattern", { wallPattern: next });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(wallPatternModeBtns, (btn) => {
+    const next = (btn.dataset.mode as TextMode) ?? "engrave";
+    dispatchConfig("Change wall pattern mode", { wallPatternMode: next });
     actions.recomputeProposals(true);
   });
   baseChamferBtn.addEventListener("click", () => {

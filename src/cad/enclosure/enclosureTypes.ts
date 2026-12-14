@@ -5,7 +5,7 @@ export type TextMode = "engrave" | "emboss" | "cutout";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
-export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo";
+export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo" | "dots" | "hex";
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
@@ -80,6 +80,7 @@ export interface VerticalPcbGuide {
 
 export type ScrewSize = "M2" | "M3" | "M4";
 export type SwivelMode = "screw" | "snap";
+export type SlideStyle = "inner" | "outer" | "flush";
 
 export interface ScrewSpec {
   bossRadius: number;
@@ -146,6 +147,8 @@ export interface EnclosureModel {
   slideLockScrew?: boolean;
   /** Outer wrap-around sliding cap instead of internal groove */
   slideOuter?: boolean;
+  /** Sliding lid rail style ("inner" | "outer" | "flush"); defaults to "outer" if slideOuter is set, else "inner" */
+  slideStyle?: SlideStyle;
   /** Shallow thumb grip notch on the top face of the sliding lid near the entry edge */
   slideThumbNotch?: boolean;
   /** Corner screws fastening the top and bottom clamshell half-shells together */
@@ -174,6 +177,7 @@ export interface EnclosureModel {
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
   wallPattern?: WallPattern;
+  wallPatternMode?: TextMode;
   /** 45-degree chamfer size (mm) on the bottom outer perimeter (defaults to 0.6 mm) */
   baseChamfer?: boolean;
   baseChamferSize?: number;
@@ -181,6 +185,7 @@ export interface EnclosureModel {
   lidChamferSize?: number;
   lidFlutes?: boolean;
   lidPattern?: WallPattern;
+  lidPatternMode?: TextMode;
   /** 0.6 mm raised perimeter border frame on top of the lid (same height as embossed text) */
   lidBorder?: boolean;
   feet?: boolean;
@@ -280,6 +285,10 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   return { lidThickness, grooveH, topRail, grooveZ };
 }
 
+export function getSlideStyle(model: EnclosureModel): SlideStyle {
+  return model.slideStyle ?? (model.slideOuter ? "outer" : "inner");
+}
+
 export function getOuterSlideMetrics(model: EnclosureModel) {
   const railOut = 1.4;
   const railH = 2.2;
@@ -293,6 +302,22 @@ export function getOuterSlideMetrics(model: EnclosureModel) {
   const r = model.cornerRadius ?? 0;
   const railSpan = Math.max(8, (horiz ? model.width : model.depth) - 2 * Math.max(r, 2.5));
   return { railOut, railH, railTopLand, skirtWall, clear, capPad, skirtDrop, entry, horiz, railSpan };
+}
+
+export function getFlushSlideMetrics(model: EnclosureModel) {
+  const clear = getLidClearance(model);
+  const skirtThick = Math.min(1.4, Math.max(0.9, model.wallThickness * 0.55));
+  const dropH = 2.6;
+  const ribOut = 0.55;
+  const ribH = 0.85;
+  const entry = getSlideEntryWall(model);
+  const horiz = entry === "left" || entry === "right";
+  const r = model.cornerRadius ?? 0;
+  const entryInset = Math.max(r, 2.5);
+  const spanTotal = horiz ? model.width : model.depth;
+  const skirtLen = Math.max(8, spanTotal * 0.65 - entryInset);
+  const pocketLen = entryInset + skirtLen + clear;
+  return { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen, pocketLen };
 }
 
 /** Computes resolved side-handle slot dimensions & Z center (auto-adapting to enclosure size when unset). */
