@@ -3,6 +3,7 @@ import * as THREE from "three";
 import {
   disposePcb3dModel,
   disposeSceneObject,
+  getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
 } from "../src/ui/viewport/sceneHelpers";
@@ -92,5 +93,33 @@ describe("3D PCB model disposal", () => {
     disposeSceneObject(replacementGroup);
     expect(disposeReplacementTexture).toHaveBeenCalledTimes(1);
     loadTexture.mockRestore();
+  });
+
+  it("keeps the swivel lid socket pinned on the box pivot pin at any angle", () => {
+    const inset = 6.2;
+    const width = 80;
+    const depth = 60;
+    const px = inset;
+    const py = depth - inset;
+    const z = 32;
+
+    for (const theta of [0, -Math.PI / 4, -Math.PI / 2]) {
+      const { position, rotation } = getSwivelLidTransform(inset, px, py, z, theta);
+      const group = new THREE.Group();
+      group.rotation.set(rotation[0], rotation[1], rotation[2]);
+      group.position.set(position[0], position[1], position[2]);
+      group.updateMatrixWorld(true);
+
+      const worldSocket = group.localToWorld(new THREE.Vector3(inset, inset, 0));
+      expect(worldSocket.x).toBeCloseTo(px, 5);
+      expect(worldSocket.y).toBeCloseTo(py, 5);
+      expect(worldSocket.z).toBeCloseTo(z, 5);
+
+      if (theta === 0) {
+        const worldOpposite = group.localToWorld(new THREE.Vector3(width, depth, 0));
+        expect(worldOpposite.x).toBeCloseTo(width, 5);
+        expect(worldOpposite.y).toBeCloseTo(0, 5);
+      }
+    }
   });
 });

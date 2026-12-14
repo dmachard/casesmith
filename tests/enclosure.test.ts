@@ -1889,4 +1889,62 @@ describe("3D Enclosure CSG Engine", () => {
     }
     plain.solid.delete();
   });
+
+  it("builds screw-pivot and snap-pivot swivel enclosures with detent and zero 3D collision closed and pivoted", () => {
+    for (const swivelMode of ["screw", "snap"] as const) {
+      const model: EnclosureModel = {
+        width: 80,
+        depth: 60,
+        height: 24,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 4,
+        hollow: true,
+        lidClosure: "swivel",
+        swivelMode,
+        lidThickness: 2.4,
+        features: [],
+      };
+      const box = buildEnclosure(model);
+      const lid = buildLid(model);
+
+      if (swivelMode === "snap") {
+        expect(box.solid.boundingBox().max[2]).toBeGreaterThan(model.height + 1.0);
+        // Annular flex relief around pin inside boss so split arms can bend
+        const reliefProbe = manifoldApi.Manifold.cylinder(0.6, 0.15, 0.15, 8, false).translate([
+          4.9 + 2.35,
+          model.depth - 4.9,
+          model.height - 0.8,
+        ]);
+        const reliefHit = box.solid.intersect(reliefProbe);
+        expect(reliefHit.volume()).toBeLessThan(0.01);
+        reliefHit.delete();
+        reliefProbe.delete();
+      } else {
+        // Detent nub rises slightly above rim; no tall pin in screw mode
+        expect(box.solid.boundingBox().max[2]).toBeGreaterThan(model.height + 0.3);
+        expect(box.solid.boundingBox().max[2]).toBeLessThan(model.height + 0.9);
+      }
+
+      const flipped = lid.solid.rotate([180, 0, 0]);
+      const closed = flipped.translate([0, model.depth, model.height + 2.4]);
+      const colClosed = box.solid.intersect(closed);
+      expect(colClosed.volume()).toBeLessThan(0.01);
+
+      // Pivot -45° outward around the back-left corner pin and verify zero collision
+      const px = 4.9;
+      const py = model.depth - 4.9;
+      const open45 = closed.translate([-px, -py, 0]).rotate([0, 0, -45]).translate([px, py, 0]);
+      const colOpen = box.solid.intersect(open45);
+      expect(colOpen.volume()).toBeLessThan(0.01);
+
+      colOpen.delete();
+      open45.delete();
+      colClosed.delete();
+      closed.delete();
+      flipped.delete();
+      lid.solid.delete();
+      box.solid.delete();
+    }
+  });
 });

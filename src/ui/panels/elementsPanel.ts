@@ -46,7 +46,7 @@ import {
 function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
-  if (el.id === "vent_lid") return true;
+  if (el.id === "vent_lid" || el.id === "vent_front" || el.id === "vent_back") return true;
   return false;
 }
 

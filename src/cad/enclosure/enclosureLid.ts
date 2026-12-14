@@ -13,6 +13,7 @@ import {
   getScrewSpec,
   getSlideEntryWall,
   getSlideLockScrewPos,
+  getSwivelMetrics,
   type EnclosureModel,
   type LidOptions,
   type ProfileShape,
@@ -503,6 +504,67 @@ function buildClamshellLid(
   }
 }
 
+function buildSwivelLid(
+  model: EnclosureModel,
+  opts: LidOptions,
+  skipText: boolean,
+): { solid: Manifold; volume: number } {
+  const { width, depth } = model;
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const { inset, socketR } = getSwivelMetrics({ ...model, lidThickness: opts.thickness });
+
+  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  try {
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      depth / 2,
+      width - LID_VENT_DEFAULTS.widthMarginMm,
+      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      opts.thickness,
+      true,
+    );
+    const { mode, snapHeadR, detentX, detentY, detentR, detentH } = getSwivelMetrics({
+      ...model,
+      lidThickness: opts.thickness,
+    });
+    const clearance = getLidClearance(model);
+    if (mode === "snap") {
+      // Narrow neck at bottom (lz near opts.thickness) + wider top recess for split mushroom head
+      cuts.push(cylAt(inset, inset, -0.5, socketR, opts.thickness + 1, 24));
+      const recessH = Math.max(0.6, opts.thickness - 0.7);
+      cuts.push(cylAt(inset, inset, -0.5, snapHeadR + clearance, recessH + 0.5, 24));
+    } else {
+      // M3 clearance pivot hole + top counterbore (lz=0 is top after Rx(180))
+      const spec = getScrewSpec("M3");
+      cuts.push(cylAt(inset, inset, -0.5, spec.throughRadius, opts.thickness + 1, 24));
+      const cbDepth = Math.min(opts.thickness - 0.8, 1.4);
+      if (cbDepth > 0.3) {
+        cuts.push(cylAt(inset, inset, -0.5, spec.counterboreRadius, cbDepth + 0.5, 24));
+      }
+    }
+    // Detent pocket on bottom face matching box front-right rim nub
+    cuts.push(
+      cylAt(detentX, depth - detentY, opts.thickness - (detentH + 0.2), detentR + clearance, detentH + 0.7, 16),
+    );
+    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText));
+    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+    addLidPatternIfEnabled(model, cuts, opts.thickness);
+
+    lid = unionAll(lid, adds);
+    lid = diffAll(lid, cuts);
+    return { solid: lid, volume: lid.volume() };
+  } catch (err) {
+    safeDelete(lid, ...adds, ...cuts);
+    throw err;
+  }
+}
+
 function buildHingeLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -734,6 +796,7 @@ export function buildLid(
   if (model.lidClosure === "slide") return buildSlideLid(model, resolvedOpts, skipText);
   if (model.lidClosure === "clamshell") return buildClamshellLid(model, resolvedOpts, skipText);
   if (model.lidClosure === "hinge") return buildHingeLid(model, resolvedOpts, skipText);
+  if (model.lidClosure === "swivel") return buildSwivelLid(model, resolvedOpts, skipText);
   const slope = getConsoleSlopeMetrics(model);
   if (slope.angleDeg > LID.minSlopeAngleDeg) return buildSlopedLid(model, resolvedOpts, slope, skipText);
   return buildStandardLid(model, resolvedOpts, skipText);

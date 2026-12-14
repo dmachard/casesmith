@@ -129,6 +129,22 @@ export function getWallVentLayout(
   return { slotW, slotH, pitch, count, startX, centerZ };
 }
 
+/** Returns the leftmost slot X for a front/back wall vent grille, honoring `elementPositionOverrides`. */
+export function getWallVentStartX(
+  model: EnclosureModel,
+  wallSide: WallSide,
+  layout: NonNullable<ReturnType<typeof getWallVentLayout>>,
+): number {
+  const ov = model.elementPositionOverrides?.[`vent_${wallSide}`];
+  if (ov === undefined) return layout.startX;
+  const spanHalf = ((layout.count - 1) * layout.pitch + layout.slotW) / 2;
+  const minCx = model.wallThickness + 4 + spanHalf;
+  const maxCx = model.width - model.wallThickness - 4 - spanHalf;
+  if (minCx > maxCx) return layout.startX;
+  const cx = r1(clamp(ov, minCx, maxCx));
+  return cx - ((layout.count - 1) * layout.pitch) / 2;
+}
+
 /** Collects active lid/slide-lock screw boss circles that floor elements must not overlap. */
 function collectScrewBosses(
   model: EnclosureModel,
@@ -705,12 +721,13 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
     const layout = getWallVentLayout(model, effectiveHeight);
     if (layout) {
-      const { slotW, slotH, pitch, count, startX, centerZ } = layout;
+      const { slotW, slotH, pitch, count, centerZ } = layout;
       for (const [id, wallSide, faceLabel, cy] of [
         ["vent_front", "front", "Front", wallThickness / 2],
         ["vent_back", "back", "Back", depth - wallThickness / 2],
       ] as [string, WallSide, string, number][]) {
         if (excluded.has(id)) continue;
+        const startX = getWallVentStartX(model, wallSide, layout);
         const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
         if (xs.length > 0) {
           const spanW = xs[xs.length - 1] - xs[0] + slotW;

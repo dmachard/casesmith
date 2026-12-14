@@ -5,6 +5,7 @@ import {
   type DividerDirection,
   type EnclosureModel,
   type ScrewSize,
+  type SwivelMode,
   type WallPattern,
 } from "../enclosure/enclosure";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
@@ -67,6 +68,7 @@ interface ResolvedConfigOpts {
   slideOuter: boolean;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
+  swivelMode: SwivelMode;
   screwsInverted: boolean;
   cornerStyle: CornerStyle;
   cornerSize?: number;
@@ -128,6 +130,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidPryNotch: opts.lidPryNotch || undefined,
       slideOuter: p.model.lidClosure === "slide" && opts.slideOuter ? true : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
+      swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
       dividerCount: opts.dividers ? opts.dividerCount : undefined,
@@ -160,7 +163,7 @@ function buildFreeBoxConfig(
     ? lid === "open"
       ? "open"
       : "snap"
-    : isRound && (lid === "slide" || lid === "clamshell" || lid === "hinge")
+    : isRound && (lid === "slide" || lid === "clamshell" || lid === "hinge" || lid === "swivel")
       ? "snap"
       : lid;
   const screwSize = screwOpts?.size ?? "M3";
@@ -184,6 +187,7 @@ function buildFreeBoxConfig(
     screwCount: effLid === "screws" || (effLid === "clamshell" && opts.clamshellScrews) ? screwCount : undefined,
     slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
     clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
+    swivelMode: effLid === "swivel" ? opts.swivelMode : undefined,
     slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
     dinRailClip: form === "box" && opts.dinRailClip ? true : undefined,
     features: [],
@@ -368,6 +372,7 @@ export function buildEnclosureConfig(
     slideOuter?: boolean;
     slideThumbNotch?: boolean;
     clamshellScrews?: boolean;
+    swivelMode?: SwivelMode;
     screwsInverted?: boolean;
     cornerStyle?: CornerStyle;
     cornerSize?: number;
@@ -412,6 +417,7 @@ export function buildEnclosureConfig(
     slideOuter: Boolean(thicknessOpts?.slideOuter),
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
+    swivelMode: thicknessOpts?.swivelMode ?? "screw",
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",
     cornerSize: thicknessOpts?.cornerSize,
@@ -493,8 +499,8 @@ export function buildEnclosureConfig(
 
   if (lid === "slide")
     return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
-  if (lid === "hinge") {
-    return applyEnclosureModifiers({ ...base, model: { ...base.model, lidClosure: "hinge" } }, opts);
+  if (lid === "hinge" || lid === "swivel") {
+    return applyEnclosureModifiers({ ...base, model: { ...base.model, lidClosure: lid } }, opts);
   }
   if (lid === "clamshell") {
     if (opts.clamshellScrews) {

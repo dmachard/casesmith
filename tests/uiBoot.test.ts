@@ -48,9 +48,9 @@ describe("UI boot smoke test", () => {
 
     expect(dom.sidebarTabBtns).toHaveLength(3);
     expect(dom.formPillBtns).toHaveLength(2);
-    expect(dom.lidPillBtns).toHaveLength(6);
+    expect(dom.lidPillBtns).toHaveLength(7);
     expect(dom.wallThickInput.value).toBe("2");
-    expect(dom.ventPillBtns).toHaveLength(3);
+    expect(dom.lidVentBtn).toBeDefined();
 
     const smaPresetBtn = dom.customPresetGrid.children[3] as HTMLButtonElement;
     const presetNameSpan = smaPresetBtn.querySelector<HTMLElement>(".pr-name")!;
@@ -166,12 +166,14 @@ describe("UI boot smoke test", () => {
     dom.wallThickInput.value = "3";
     dom.wallThickInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().wallThickness).toBe(3);
-    expect(getById("vent-zone-row").style.display).toBe("none");
     getById<HTMLButtonElement>("vent-toggle-btn").click();
-    expect(projectStore.getSnapshot().ventilation).toBe("both");
-    expect(getById("vent-zone-row").style.display).toBe("flex");
-    dom.ventPillBtns.find((btn) => btn.dataset.vent === "sides")!.click();
     expect(projectStore.getSnapshot().ventilation).toBe("sides");
+    getById<HTMLButtonElement>("lid-vent-btn").click();
+    expect(projectStore.getSnapshot().ventilation).toBe("both");
+    getById<HTMLButtonElement>("vent-toggle-btn").click();
+    expect(projectStore.getSnapshot().ventilation).toBe("lid");
+    getById<HTMLButtonElement>("lid-vent-btn").click();
+    expect(projectStore.getSnapshot().ventilation).toBe("none");
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "box")!.click();
     const cornerToggle = getById<HTMLButtonElement>("corner-toggle-btn");

@@ -119,4 +119,17 @@ describe("enclosureElements & enclosureLid regression net", () => {
     }
     expect(report).toMatchSnapshot();
   });
+
+  it("shifts front/back wall vent grilles along X when overridden", () => {
+    const model = baseModel({
+      width: 100,
+      ventilation: "sides",
+      elementPositionOverrides: { vent_front: 70 },
+    });
+    const vents = computeVentElements(model);
+    const front = vents.find((v) => v.id === "vent_front");
+    const back = vents.find((v) => v.id === "vent_back");
+    expect(front?.box.cx).toBeCloseTo(70, 1);
+    expect(back?.box.cx).toBeCloseTo(50, 1);
+  });
 });

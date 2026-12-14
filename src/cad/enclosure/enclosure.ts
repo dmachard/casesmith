@@ -5,6 +5,7 @@ import {
   computeReinforcementElements,
   computeWallVentSlotXs,
   getWallVentLayout,
+  getWallVentStartX,
   KEYHOLE_CUTOUT,
 } from "./enclosureElements";
 import {
@@ -21,6 +22,7 @@ import {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSwivelMetrics,
   type EnclosureFeature,
   type EnclosureModel,
   type ProfileShape,
@@ -59,6 +61,7 @@ export {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSwivelMetrics,
   hasLid,
   SCREW_BOSS_RADIUS,
   SCREW_MIN_PCB_MARGIN,
@@ -68,6 +71,7 @@ export {
   type EnclosureFeature,
   type EnclosureModel,
   type LidClosure,
+  type SwivelMode,
   type LidOptions,
   type PcbCornerCradle,
   type ProfileShape,
@@ -471,6 +475,44 @@ function addHingeParts(ctx: EnclosureBuildCtx): void {
   );
 }
 
+function addSwivelParts(ctx: EnclosureBuildCtx): void {
+  const { model, isSloped, effectiveHeight, adds, cuts } = ctx;
+  if (!(model.hollow && model.lidClosure === "swivel" && !isSloped && model.width >= 20 && model.depth >= 20)) return;
+  const { mode, px, py, bossR, pinR, pinH, snapHeadR, detentX, detentY, detentR, detentH } = getSwivelMetrics(model);
+  const bossH = effectiveHeight - model.floorThickness;
+  if (mode === "snap" && bossH > 1.5) {
+    const slotDepth = Math.min(4.0, Math.max(1.2, bossH - 1.5));
+    const reliefR = pinR + 0.6;
+    const headH = 0.65;
+    let boss = cylAt(px, py, model.floorThickness, bossR, bossH, 24);
+    const pocket = cylAt(px, py, effectiveHeight - slotDepth, reliefR, slotDepth + 0.5, 24);
+    const stem = cylAt(px, py, effectiveHeight - slotDepth - 0.5, pinR, slotDepth + 0.5 + pinH - headH + 0.05, 24);
+    const rawHead = getApi().Manifold.cylinder(headH, snapHeadR, pinR * 0.85, 24, false);
+    const head = rawHead.translate([px, py, effectiveHeight + pinH - headH]);
+    rawHead.delete();
+    const slot = boxAt(px, py, effectiveHeight - slotDepth, 0.9, reliefR * 2 + 0.4, slotDepth + pinH + 0.6);
+    boss = diffAll(boss, [pocket]);
+    boss = unionAll(boss, [stem, head]);
+    boss = diffAll(boss, [slot]);
+    adds.push(boss);
+  } else {
+    if (bossH > 1) {
+      adds.push(cylAt(px, py, model.floorThickness, bossR, bossH, 24));
+    }
+    if (mode === "snap") {
+      adds.push(cylAt(px, py, effectiveHeight - 0.2, pinR, pinH + 0.2, 24));
+      adds.push(cylAt(px, py, effectiveHeight + pinH - 0.55, snapHeadR, 0.55, 24));
+      cuts.push(boxAt(px, py, effectiveHeight + 0.1, 0.9, snapHeadR * 2 + 0.6, pinH + 0.8));
+    } else {
+      const spec = getScrewSpec("M3");
+      const holeDepth = Math.max(1, Math.min(9, bossH - 1));
+      cuts.push(cylAt(px, py, effectiveHeight - holeDepth, spec.pilotRadius, holeDepth + 0.5, 20));
+    }
+  }
+  // Small closure detent nub on opposite front-right wall rim
+  adds.push(cylAt(detentX, detentY, effectiveHeight - 0.1, detentR, detentH + 0.1, 16));
+}
+
 function addSlideGroove(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, innerW, innerD, innerH, adds, cuts } = ctx;
   const { width, depth, wallThickness, floorThickness } = model;
@@ -806,10 +848,11 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   const excluded = new Set(model.excludedElementIds ?? []);
   const ventBlockedXs = (wallSide: WallSide): number[] => {
     if (!ventLayout || (wallSide !== "front" && wallSide !== "back") || excluded.has(`vent_${wallSide}`)) return [];
+    const startX = getWallVentStartX(model, wallSide, ventLayout);
     return computeWallVentSlotXs(
       features,
       wallSide,
-      ventLayout.startX,
+      startX,
       ventLayout.count,
       ventLayout.pitch,
       ventLayout.slotW,
@@ -1051,7 +1094,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   }
   const layout = getWallVentLayout(model, effectiveHeight);
   if (!layout) return;
-  const { slotW, slotH, pitch, count, startX, centerZ } = layout;
+  const { slotW, slotH, pitch, count, centerZ } = layout;
   const cutDepth = wallThickness + 2;
   const excludedVents = new Set(model.excludedElementIds ?? []);
   for (const [wallSide, ty] of [
@@ -1059,6 +1102,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
     ["back", depth - wallThickness / 2],
   ] as [WallSide, number][]) {
     if (excludedVents.has(`vent_${wallSide}`)) continue;
+    const startX = getWallVentStartX(model, wallSide, layout);
     const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
     for (const sx of xs) {
       const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
@@ -1131,6 +1175,7 @@ export function buildEnclosure(
       addVerticalGuides(ctx);
       addSlideGroove(ctx);
       addHingeParts(ctx);
+      addSwivelParts(ctx);
       addShelfLedges(ctx);
       addPcbCradles(ctx);
       addScrewBosses(ctx);

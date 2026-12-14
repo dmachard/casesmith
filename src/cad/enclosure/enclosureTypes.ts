@@ -1,7 +1,7 @@
 import { measureStrokeText, type TextAlign } from "./strokeFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
-export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "open" | "tower";
+export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
 export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo";
@@ -76,6 +76,7 @@ export interface VerticalPcbGuide {
 }
 
 export type ScrewSize = "M2" | "M3" | "M4";
+export type SwivelMode = "screw" | "snap";
 
 export interface ScrewSpec {
   bossRadius: number;
@@ -146,6 +147,8 @@ export interface EnclosureModel {
   slideThumbNotch?: boolean;
   /** Corner screws fastening the top and bottom clamshell half-shells together */
   clamshellScrews?: boolean;
+  /** Pivot retention mode for swivel lids: M3 screw axis (default) or split snap-fit pin */
+  swivelMode?: SwivelMode;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];
@@ -338,6 +341,42 @@ export function getFeetMetrics(model: EnclosureModel) {
     }
   }
   return { positions, socketR, stemR, footR, pocketDepth, footH };
+}
+
+/** Returns shared corner-pivot swivel metrics (in mm) for a swivel enclosure & lid. */
+export function getSwivelMetrics(model: EnclosureModel) {
+  const { width, wallThickness, depth, cornerRadius = 0 } = model;
+  const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
+  const mode: SwivelMode = model.swivelMode ?? "screw";
+  const inset = r1(Math.max(wallThickness + 2.5, cornerRadius * 0.6 + 2.5));
+  const px = inset;
+  const py = r1(depth - inset);
+  const bossR = 4.2;
+  const pinR = 2.0;
+  const pinH = Math.max(0.8, lidT - 0.7);
+  const snapHeadR = pinR + 0.35;
+  const socketR = pinR + getLidClearance(model);
+  const socketDepth = Math.max(0.6, Math.min(lidT - 0.6, pinH + 0.3));
+  const detentX = r1(width - inset);
+  const detentY = r1(wallThickness / 2);
+  const detentR = 1.2;
+  const detentH = 0.6;
+  return {
+    mode,
+    inset,
+    px,
+    py,
+    bossR,
+    pinR,
+    pinH,
+    snapHeadR,
+    socketR,
+    socketDepth,
+    detentX,
+    detentY,
+    detentR,
+    detentH,
+  };
 }
 
 /** Returns shared hinge barrel, snap-in peg, and front latch metrics (in mm) for a hinged enclosure & lid. */

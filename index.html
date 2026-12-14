@@ -278,13 +278,6 @@
                     <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
                   </button>
-                  <div id="vent-zone-row" class="opt-row" style="display: none">
-                    <div id="vent-pills" class="seg-bar" style="width: 100%">
-                      <button class="seg-btn" data-vent="lid" data-i18n="box.vent.lid">Top</button>
-                      <button class="seg-btn" data-vent="sides" data-i18n="box.vent.sides">Sides</button>
-                      <button class="seg-btn selected" data-vent="both" data-i18n="box.vent.both">Both</button>
-                    </div>
-                  </div>
                   <button id="sloped-face-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
                     <span class="switch"></span>
@@ -500,6 +493,10 @@
                   <div class="pcb-name" data-i18n="lid.hinge">Hinged</div>
                   <div class="pcb-meta" data-i18n="lid.hingeMeta">Snap-in rear hinge + front clip</div>
                 </button>
+                <button class="pcb-row" data-lid="swivel" type="button" style="text-align: left">
+                  <div class="pcb-name" data-i18n="lid.swivel">Swivel</div>
+                  <div class="pcb-meta" data-i18n="lid.swivelMeta">Corner pivot, rotates open flat</div>
+                </button>
               </div>
             </div>
 
@@ -543,6 +540,25 @@
                   </button>
                 </div>
 
+                <div id="swivel-opts" style="display: none; flex-direction: column">
+                  <div class="opt-row">
+                    <span class="hint" data-i18n="lid.swivelMode">Pivot</span>
+                    <div id="swivel-mode-pills" class="seg-bar" style="width: 165px">
+                      <button
+                        class="seg-btn selected"
+                        data-swivel-mode="screw"
+                        type="button"
+                        data-i18n="lid.swivelScrew"
+                      >
+                        M3 Screw
+                      </button>
+                      <button class="seg-btn" data-swivel-mode="snap" type="button" data-i18n="lid.swivelSnap">
+                        Snap-fit
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <div id="screw-opts" style="display: none; flex-direction: column">
                   <div class="opt-row">
                     <span class="hint" data-i18n="lid.diameter">Diameter</span>
@@ -581,6 +597,11 @@
                     <span>mm</span>
                   </div>
                 </div>
+
+                <button id="lid-vent-btn" class="opt-row clickable" type="button">
+                  <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                  <span class="switch"></span>
+                </button>
 
                 <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
                   <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>
@@ -766,7 +787,7 @@
                     line-height: 1.3;
                   "
                 >
-LORA</textarea>
+TEXT</textarea>
                 <div id="custom-text-align" class="seg-bar">
                   <button
                     class="seg-btn"

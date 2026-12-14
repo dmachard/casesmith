@@ -2,6 +2,7 @@ import type {
   DividerDirection,
   EnclosureFeature,
   ScrewSize,
+  SwivelMode,
   VentilationMode,
   WallPattern,
   WallSide,
@@ -54,6 +55,7 @@ export interface ProjectConfig {
   slideOuter: boolean;
   slideThumbNotch: boolean;
   clamshellScrews: boolean;
+  swivelMode: SwivelMode;
   wallThickness: number;
   lidThickness: number;
   /** Lid fit clearance per side in mm (printer tolerance) */
@@ -120,6 +122,7 @@ type OptionalSerializeKeys =
   | "slideOuter"
   | "slideThumbNotch"
   | "clamshellScrews"
+  | "swivelMode"
   | "wallThickness"
   | "lidThickness"
   | "lidClearance"
@@ -183,6 +186,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideOuter: false,
     slideThumbNotch: false,
     clamshellScrews: false,
+    swivelMode: "screw",
     wallThickness: 2,
     lidThickness: 2.4,
     lidClearance: DEFAULT_LID_CLEARANCE,
@@ -298,8 +302,8 @@ export function getAllowedLids(
   if (form === "round") return ["snap", "screws", "open"];
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "open"];
-  return ["snap", "slide", "screws", "clamshell", "hinge", "open"];
+  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "swivel", "open"];
+  return ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
 }
 
 /** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, or active lid buttons. */
@@ -355,6 +359,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       slideOuter: doc.slideOuter,
       slideThumbNotch: doc.slideThumbNotch,
       clamshellScrews: doc.clamshellScrews,
+      swivelMode: doc.swivelMode,
       screwsInverted: doc.screwsInverted,
       cornerStyle: doc.cornerStyle,
       cornerSize: doc.cornerSize,
@@ -827,7 +832,7 @@ export function parseProject(rawText: string): ProjectFileData {
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
   const validForms: BoxForm[] = ["box", "round"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
-  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "open"];
+  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
   const validScrewCounts = [2, 4, 6] as const;
 
@@ -852,6 +857,7 @@ export function parseProject(rawText: string): ProjectFileData {
     slideOuter: Boolean(obj.slideOuter),
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     clamshellScrews: Boolean(obj.clamshellScrews),
+    swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
     wallThickness:
       isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
         ? obj.wallThickness

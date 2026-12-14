@@ -5,6 +5,7 @@ import {
   getLidScrewPositions,
   getSlideEntryWall,
   getSlideGrooveMetrics,
+  getSwivelMetrics,
   hasLid,
 } from "../../cad/enclosure/enclosure";
 import { clonePcbSpec } from "../../cad/project/project";
@@ -29,6 +30,7 @@ import {
 import {
   disposeSceneObject,
   downloadBlob,
+  getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
   meshDataToThreeGroup,
@@ -236,14 +238,18 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         x: lidGroupObj.position.x,
         y: state.model.slideOuter ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
       };
+    } else if (state.model.lidClosure === "swivel") {
+      const { inset, px, py } = getSwivelMetrics(state.model);
+      const theta = state.lidExploded ? -Math.PI / 4 : 0;
+      const { position, rotation } = getSwivelLidTransform(inset, px, py, state.model.height + lidT, theta);
+      lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
+      lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "clamshell") {
-      lidGroupObj.rotation.x = Math.PI;
-      lidGroupObj.position.y = state.model.depth;
-      lidGroupObj.position.z = state.model.height + (state.lidExploded ? 15 : 0);
+      lidGroupObj.rotation.set(Math.PI, 0, 0);
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + (state.lidExploded ? 15 : 0));
     } else {
-      lidGroupObj.rotation.x = Math.PI;
-      lidGroupObj.position.y = state.model.depth;
-      lidGroupObj.position.z = state.model.height + lidT + (state.lidExploded ? 15 : 0);
+      lidGroupObj.rotation.set(Math.PI, 0, 0);
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + (state.lidExploded ? 15 : 0));
     }
     if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
       lidMeshObj.material.transparent = state.lidExploded;

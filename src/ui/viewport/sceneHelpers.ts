@@ -404,3 +404,22 @@ export async function parseAndBuildPcb3d(
   }
   return buildPcb3dFromText(objText, mtlText, boardName, jsonOrigin);
 }
+
+/**
+ * Compute world position and XYZ Euler rotation for a swivel lid so that its
+ * local pivot socket `(inset, inset, 0)` stays centered on `(px, py, z)`.
+ */
+export function getSwivelLidTransform(
+  inset: number,
+  px: number,
+  py: number,
+  z: number,
+  theta: number,
+): { position: [number, number, number]; rotation: [number, number, number] } {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  return {
+    rotation: [Math.PI, 0, theta],
+    position: [px - (inset * c - inset * s), py + (inset * s + inset * c), z],
+  };
+}

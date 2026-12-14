@@ -40,9 +40,10 @@ import {
   clamshellOptsEl,
   clamshellScrewsBtn,
   ventToggleBtn,
-  ventZoneRow,
-  ventPillBtns,
+  lidVentBtn,
   slopedFaceBtn,
+  swivelModeBtns,
+  swivelOptsEl,
   slopedAngleRow,
   slopedAngleInput,
   reinforcedBtn,
@@ -167,20 +168,26 @@ export function renderConfigSelectors() {
   slideScrewSizeRow.style.display = !doc.slideOuter && doc.slideLockScrew ? "flex" : "none";
   clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
+  swivelOptsEl.style.display = doc.lidStyle === "swivel" && allowed.includes("swivel") ? "block" : "none";
+  for (const btn of swivelModeBtns) {
+    btn.classList.toggle("selected", btn.dataset.swivelMode === doc.swivelMode);
+  }
 }
 
-let lastVentZone: Exclude<VentilationMode, "none"> = "both";
+function combineVentilation(sidesOn: boolean, lidOn: boolean): VentilationMode {
+  if (sidesOn && lidOn) return "both";
+  if (sidesOn) return "sides";
+  if (lidOn) return "lid";
+  return "none";
+}
 
 /** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
 export function syncBoxInputs() {
   const { doc } = state;
-  const ventActive = doc.ventilation !== "none";
-  if (ventActive) lastVentZone = doc.ventilation;
-  ventToggleBtn.classList.toggle("selected", ventActive);
-  ventZoneRow.style.display = ventActive ? "flex" : "none";
-  for (const btn of ventPillBtns) {
-    btn.classList.toggle("selected", btn.dataset.vent === doc.ventilation);
-  }
+  const sidesVentOn = doc.ventilation === "sides" || doc.ventilation === "both";
+  const lidVentOn = doc.ventilation === "lid" || doc.ventilation === "both";
+  ventToggleBtn.classList.toggle("selected", sidesVentOn);
+  lidVentBtn.classList.toggle("selected", lidVentOn);
   const sloped = isSlopedBox(doc);
   const hasButtons = hasActiveLidButtons(doc);
   slopedFaceBtn.style.display = doc.boxForm === "box" ? "flex" : "none";
@@ -307,6 +314,11 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle clamshell screws", { clamshellScrews: !state.doc.clamshellScrews });
     actions.recomputeProposals(true);
   });
+  onClickAll(swivelModeBtns, (btn) => {
+    const swivelMode = btn.dataset.swivelMode === "snap" ? "snap" : "screw";
+    dispatchConfig("Change swivel pivot mode", { swivelMode });
+    actions.recomputeProposals(true);
+  });
   wallThickInput.addEventListener("change", () => {
     const v = Number(wallThickInput.value);
     if (Number.isFinite(v)) {
@@ -380,22 +392,24 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Set stacked layout", { multiLayout: "stack" });
     actions.recomputeProposals(true);
   });
-  ventToggleBtn.addEventListener("click", () => {
-    const next: VentilationMode = state.doc.ventilation === "none" ? lastVentZone : "none";
-    dispatchConfig("Toggle ventilation", { ventilation: next });
-    state.model.ventilation = next;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
-  });
-  onClickAll(ventPillBtns, (btn) => {
-    const next = (btn.dataset.vent as VentilationMode) ?? "both";
-    if (next !== "none") lastVentZone = next;
+  const setVent = (next: VentilationMode) => {
     dispatchConfig("Change ventilation", { ventilation: next });
     state.model.ventilation = next;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();
+  };
+  ventToggleBtn.addEventListener("click", () => {
+    const cur = state.doc.ventilation;
+    const sidesOn = cur === "sides" || cur === "both";
+    const lidOn = cur === "lid" || cur === "both";
+    setVent(combineVentilation(!sidesOn, lidOn));
+  });
+  lidVentBtn.addEventListener("click", () => {
+    const cur = state.doc.ventilation;
+    const sidesOn = cur === "sides" || cur === "both";
+    const lidOn = cur === "lid" || cur === "both";
+    setVent(combineVentilation(sidesOn, !lidOn));
   });
   slopedFaceBtn.addEventListener("click", () => {
     if (slopedFaceBtn.disabled) return;
