@@ -10,6 +10,7 @@ import {
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getFeetMetrics,
   getGasketGrooveMetrics,
   getHingeMetrics,
   getInvertedLidBossHeight,
@@ -45,6 +46,7 @@ export {
   featureFromSurfaceHit,
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getFeetMetrics,
   getLidScrewPositions,
   getScrewSpec,
   getSlideEntryWall,
@@ -328,6 +330,60 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
       }
     }
   }
+}
+
+function addFeetPockets(ctx: EnclosureBuildCtx): void {
+  const { model, cuts } = ctx;
+  if (!(model.hollow && model.feet)) return;
+  const { positions, socketR, pocketDepth } = getFeetMetrics(model);
+  for (const [fx, fy] of positions) {
+    cuts.push(cylAt(fx, fy, -0.2, socketR, pocketDepth + 0.2, 24));
+  }
+}
+
+function buildFeetSet(model: EnclosureModel, inPlace: boolean): { solid: Manifold; volume: number } | null {
+  if (!(model.hollow && model.feet)) return null;
+  const { positions, stemR, footR, pocketDepth, footH } = getFeetMetrics(model);
+  if (positions.length === 0) return null;
+  const { Manifold } = getApi();
+  const spacing = footR * 2 + 4;
+  const stemH = Math.max(0.5, pocketDepth - 0.15);
+  const zBase = inPlace ? -footH : 0;
+  const parts: Manifold[] = [];
+  try {
+    for (let i = 0; i < positions.length; i++) {
+      const gx = inPlace ? positions[i][0] : (i % 2) * spacing;
+      const gy = inPlace ? positions[i][1] : Math.floor(i / 2) * spacing;
+      const pad = cylAt(gx, gy, zBase, footR, footH, 28);
+      let rawStem: Manifold | null = null;
+      let stem: Manifold | null = null;
+      try {
+        rawStem = Manifold.cylinder(stemH, stemR, stemR - 0.25, 24, false);
+        stem = rawStem.translate([gx, gy, zBase + footH]);
+        parts.push(unionAll(pad, [stem]));
+        stem = null;
+      } finally {
+        safeDelete(rawStem, stem);
+      }
+    }
+    const [first, ...rest] = parts;
+    parts.length = 0;
+    const solid = unionAll(first, rest);
+    return { solid, volume: solid.volume() };
+  } catch (err) {
+    safeDelete(...parts);
+    throw err;
+  }
+}
+
+/** Builds a printable 2×2 grid of 4 snap-in feet laid flat on Z = 0 (support-free). */
+export function buildFeetExport(model: EnclosureModel): { solid: Manifold; volume: number } | null {
+  return buildFeetSet(model, false);
+}
+
+/** Builds the 4 snap-in feet positioned underneath the enclosure corners for 3D viewport preview. */
+export function buildFeetPreview(model: EnclosureModel): { solid: Manifold; volume: number } | null {
+  return buildFeetSet(model, true);
 }
 
 function addHingeParts(ctx: EnclosureBuildCtx): void {
@@ -908,6 +964,7 @@ export function buildEnclosure(
     addMountingTabs(ctx);
     addDinClipHoles(ctx);
     addKeyholes(ctx);
+    addFeetPockets(ctx);
     addGasketGroove(ctx);
     addConsoleSlopeCut(ctx);
     addFeatureCutouts(ctx, Boolean(buildOpts?.skipText));

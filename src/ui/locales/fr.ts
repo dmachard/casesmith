@@ -100,6 +100,8 @@ export const fr: Record<I18nKey, string> = {
   "box.opt.divBoth": "Les 2",
   "box.opt.divCompartments": "Compartiments",
   "box.opt.divThickness": "Épaisseur",
+  "box.opt.feet": "Pieds clipsables (4)",
+  "box.opt.feetHeight": "Hauteur",
   "box.elementsTitle": "Éléments du boîtier",
   "box.resetAutoTitle": "Restaurer les prises auto supprimées ou déplacées",
   "box.elementOptions": "Options de l'élément",
@@ -209,6 +211,8 @@ export const fr: Record<I18nKey, string> = {
   "export.dinTitle": "Clip DIN 35 mm orienté à plat sur le flanc (0 support)",
   "export.buttons": "STL Boutons-poussoirs",
   "export.buttonsTitle": "Capuchons à plat tête en bas sur Z = 0 (impression sans support)",
+  "export.feet": "STL Pieds",
+  "export.feetTitle": "4 pieds clipsables à plat sur Z = 0 (impression sans support)",
 
   // Viewport & View Bar
   "view.lid": "Couvercle",
@@ -287,6 +291,7 @@ export const fr: Record<I18nKey, string> = {
   "export.lidFile": "couvercle-{w}x{d}.stl",
   "export.dinFile": "clip-rail-din-35mm.stl",
   "export.buttonsFile": "push-buttons-{w}x{d}.stl",
+  "export.feetFile": "pieds-{w}x{d}.stl",
 
   // Extra Dynamic Labels
   "circuits.namePlaceholder": "Nom du PCB",

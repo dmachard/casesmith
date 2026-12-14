@@ -4,6 +4,8 @@ import { layoutStrokeText, measureStrokeText } from "../src/cad/enclosure/stroke
 import {
   buildButtonsExport,
   buildEnclosure,
+  buildFeetExport,
+  buildFeetPreview,
   buildLid,
   buildLidButtonsPreview,
   computeDividerElements,
@@ -1709,5 +1711,41 @@ describe("3D Enclosure CSG Engine", () => {
     expect(chamfered.volume).toBeGreaterThan(plain.volume - 300);
     plain.solid.delete();
     chamfered.solid.delete();
+  });
+
+  it("cuts 4 floor sockets and builds a printable 4-foot snap-in export STL when feet is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2.2,
+      cornerRadius: 4,
+      hollow: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const withFeet = buildEnclosure({ ...base, feet: true, feetHeight: 5 });
+    expect(withFeet.volume).toBeLessThan(plain.volume - 80);
+
+    expect(buildFeetExport(base)).toBeNull();
+    const feet = buildFeetExport({ ...base, feet: true, feetHeight: 5 });
+    expect(feet).not.toBeNull();
+    expect(feet!.volume).toBeGreaterThan(800);
+    const bb = feet!.solid.boundingBox();
+    expect(bb.min[2]).toBeCloseTo(0, 2);
+    expect(bb.max[2]).toBeGreaterThan(5.5);
+
+    expect(buildFeetPreview(base)).toBeNull();
+    const preview = buildFeetPreview({ ...base, feet: true, feetHeight: 5 });
+    expect(preview).not.toBeNull();
+    const pbb = preview!.solid.boundingBox();
+    expect(pbb.min[2]).toBeCloseTo(-5, 2);
+    expect(pbb.max[2]).toBeGreaterThan(0.5);
+
+    preview!.solid.delete();
+    feet!.solid.delete();
+    withFeet.solid.delete();
+    plain.solid.delete();
   });
 });

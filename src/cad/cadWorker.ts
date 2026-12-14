@@ -10,6 +10,8 @@ import {
   buildButtonsExport,
   buildDinClip,
   buildEnclosure,
+  buildFeetExport,
+  buildFeetPreview,
   buildLid,
   buildLidButtonsPreview,
   hasLid,
@@ -30,7 +32,7 @@ export type CadWorkerRequest =
   | { type: "init" }
   | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
   | { type: "clear" }
-  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "din" | "buttons" };
+  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "din" | "buttons" | "feet" };
 
 export type CadWorkerResponse =
   | { type: "ready" }
@@ -41,10 +43,11 @@ export type CadWorkerResponse =
       lid: MeshTransfer | null;
       din: MeshTransfer | null;
       buttons: MeshTransfer | null;
+      feet: MeshTransfer | null;
       totalVol: number;
       elapsedMs: number;
     }
-  | { type: "stl"; reqId: number; part: "box" | "lid" | "din" | "buttons"; buffer: ArrayBuffer | null }
+  | { type: "stl"; reqId: number; part: "box" | "lid" | "din" | "buttons" | "feet"; buffer: ArrayBuffer | null }
   | { type: "error"; reqId?: number; code?: CadErrorCode; message: string };
 
 let initPromise: Promise<void> | null = null;
@@ -53,6 +56,7 @@ let currentBoxSolid: Manifold | null = null;
 let currentLidSolid: Manifold | null = null;
 let currentDinSolid: Manifold | null = null;
 let currentButtonsSolid: Manifold | null = null;
+let currentFeetSolid: Manifold | null = null;
 
 /** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
 function ensureManifold(): Promise<void> {
@@ -72,11 +76,12 @@ function ensureManifold(): Promise<void> {
 
 /** Releases all cached WASM solids to prevent linear-memory leaks across rebuilds. */
 function clearSolids() {
-  const solids = [currentBoxSolid, currentLidSolid, currentDinSolid, currentButtonsSolid];
+  const solids = [currentBoxSolid, currentLidSolid, currentDinSolid, currentButtonsSolid, currentFeetSolid];
   currentBoxSolid = null;
   currentLidSolid = null;
   currentDinSolid = null;
   currentButtonsSolid = null;
+  currentFeetSolid = null;
   safeDelete(...solids);
 }
 
@@ -117,6 +122,8 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
       let dinSolid: Manifold | null = null;
       let buttonsSolid: Manifold | null = null;
       let buttonsPreviewSolid: Manifold | null = null;
+      let feetSolid: Manifold | null = null;
+      let feetPreviewSolid: Manifold | null = null;
       try {
         const boxRes = buildEnclosure(msg.model);
         boxSolid = boxRes.solid;
@@ -124,6 +131,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
         let lid: MeshTransfer | null = null;
         let din: MeshTransfer | null = null;
         let buttons: MeshTransfer | null = null;
+        let feet: MeshTransfer | null = null;
         let totalVol = boxRes.volume;
 
         if (hasLid(msg.model)) {
@@ -156,27 +164,43 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
           din = manifoldToMeshData(dinRes.solid);
         }
 
+        const feetRes = buildFeetExport(msg.model);
+        if (feetRes) {
+          feetSolid = feetRes.solid;
+          totalVol += feetRes.volume;
+          const previewRes = buildFeetPreview(msg.model);
+          if (previewRes) {
+            feetPreviewSolid = previewRes.solid;
+            feet = manifoldToMeshData(feetPreviewSolid);
+            safeDelete(feetPreviewSolid);
+            feetPreviewSolid = null;
+          }
+        }
+
         const elapsedMs = performance.now() - t0;
         const transfer: Transferable[] = [];
         pushMeshBuffers(box, transfer);
         pushMeshBuffers(lid, transfer);
         pushMeshBuffers(din, transfer);
         pushMeshBuffers(buttons, transfer);
+        pushMeshBuffers(feet, transfer);
 
         workerSelf.postMessage(
-          { type: "built", reqId: msg.reqId, box, lid, din, buttons, totalVol, elapsedMs },
+          { type: "built", reqId: msg.reqId, box, lid, din, buttons, feet, totalVol, elapsedMs },
           transfer,
         );
         currentBoxSolid = boxSolid;
         currentLidSolid = lidSolid;
         currentDinSolid = dinSolid;
         currentButtonsSolid = buttonsSolid;
+        currentFeetSolid = feetSolid;
         boxSolid = null;
         lidSolid = null;
         dinSolid = null;
         buttonsSolid = null;
+        feetSolid = null;
       } finally {
-        safeDelete(boxSolid, lidSolid, dinSolid, buttonsSolid, buttonsPreviewSolid);
+        safeDelete(boxSolid, lidSolid, dinSolid, buttonsSolid, buttonsPreviewSolid, feetSolid, feetPreviewSolid);
       }
       return;
     }
@@ -189,7 +213,9 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
             ? currentLidSolid
             : msg.part === "buttons"
               ? currentButtonsSolid
-              : currentDinSolid;
+              : msg.part === "feet"
+                ? currentFeetSolid
+                : currentDinSolid;
       if (!solid) {
         workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer: null });
         return;

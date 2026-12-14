@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
+  getFeetMetrics,
   getLidScrewPositions,
   getSlideEntryWall,
   getSlideGrooveMetrics,
@@ -14,6 +15,7 @@ import {
   exportBoxBtn,
   exportButtonsBtn,
   exportDinBtn,
+  exportFeetBtn,
   exportLidBtn,
   exportSection,
   metricsEl,
@@ -65,14 +67,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let lidMeshObj: THREE.Mesh | null = null;
   let lidGroupObj: THREE.Group | null = null;
   let dinGroupObj: THREE.Group | null = null;
+  let feetGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let lidVisualOffset = { x: 0, y: 0 };
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, din, buttons, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, din, buttons, totalVol, elapsedMs);
+    onBuilt: ({ box, lid, din, buttons, feet, totalVol, elapsedMs }) => {
+      applyBuiltScene(box, lid, din, buttons, feet, totalVol, elapsedMs);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -195,6 +198,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   }
 
   function syncLidDisplay() {
+    if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
+    if (feetGroupObj) {
+      feetGroupObj.position.z = state.lidExploded ? -6 : 0;
+      viewport.setGroundZ(-getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0));
+    } else {
+      viewport.setGroundZ(0);
+    }
     if (!lidGroupObj) return;
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     lidGroupObj.visible = state.showLid;
@@ -243,6 +253,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     totalVol: number,
     elapsedMs: number,
   ) {
@@ -257,6 +268,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidMeshObj = null;
     lidGroupObj = null;
     dinGroupObj = null;
+    feetGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     lidVisualOffset = { x: 0, y: 0 };
@@ -304,6 +316,16 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       root.add(dinPivot);
     }
 
+    if (feetMeshData) {
+      const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
+      if (state.lidExploded) feetGroup.position.z = -6;
+      feetGroupObj = feetGroup;
+      root.add(feetGroup);
+      viewport.setGroundZ(-getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0));
+    } else {
+      viewport.setGroundZ(0);
+    }
+
     scene.add(root);
     sceneGroup = root;
     refreshPcbPreviewGroup();
@@ -317,6 +339,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     exportLidBtn.disabled = !lidAvailable;
     exportDinBtn.style.display = dinMeshData ? "block" : "none";
     exportButtonsBtn.style.display = buttonsMeshData ? "block" : "none";
+    exportFeetBtn.style.display = feetMeshData ? "block" : "none";
     viewport.invalidate();
   }
 
@@ -340,10 +363,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidMeshObj = null;
       lidGroupObj = null;
       dinGroupObj = null;
+      feetGroupObj = null;
       lidGuidesGroupObj = null;
       pcbGroupObj = null;
       pcbVisualGroups.clear();
       lidVisualOffset = { x: 0, y: 0 };
+      viewport.setGroundZ(0);
       cadWorker.clear();
       metricsEl.textContent = t("status.noCircuit");
       status3d.textContent = t("status.importStart");
@@ -351,6 +376,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       exportLidBtn.disabled = true;
       exportDinBtn.style.display = "none";
       exportButtonsBtn.style.display = "none";
+      exportFeetBtn.style.display = "none";
       viewport.invalidate();
       return;
     }
@@ -416,6 +442,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     downloadBlob(
       new Blob([buf], { type: "application/octet-stream" }),
       t("export.buttonsFile", { w: state.model.width, d: state.model.depth }),
+    );
+  });
+  exportFeetBtn.addEventListener("click", async () => {
+    if (!hasActiveEnclosure() || !state.doc.feet) return;
+    const buf = await cadWorker.exportStl("feet");
+    if (!buf) return;
+    downloadBlob(
+      new Blob([buf], { type: "application/octet-stream" }),
+      t("export.feetFile", { w: state.model.width, d: state.model.depth }),
     );
   });
 

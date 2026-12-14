@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   buildButtonsExport: vi.fn(),
   buildDinClip: vi.fn(),
   buildEnclosure: vi.fn(),
+  buildFeetExport: vi.fn(() => null),
+  buildFeetPreview: vi.fn(() => null),
   buildLid: vi.fn(),
   buildLidButtonsPreview: vi.fn(),
   hasLid: vi.fn(),

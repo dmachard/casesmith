@@ -58,6 +58,9 @@ import {
   dividerDirBtns,
   dividerCountInput,
   dividerThickInput,
+  feetBtn,
+  feetHeightRow,
+  feetHeightInput,
   freeWidthRow,
   freeWidthLabel,
   freeDepthRow,
@@ -194,6 +197,9 @@ export function syncBoxInputs() {
   }
   dividerCountInput.value = String(doc.dividerCount);
   dividerThickInput.value = String(doc.dividerThickness);
+  feetBtn.classList.toggle("selected", doc.feet);
+  feetHeightRow.style.display = doc.feet ? "flex" : "none";
+  feetHeightInput.value = String(doc.feetHeight);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
@@ -407,6 +413,20 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v)) {
       const clamped = Math.round(Math.max(0.8, Math.min(4, v)) * 10) / 10;
       dispatchConfig("Change divider thickness", { dividerThickness: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  feetBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle snap-in feet", { feet: !state.doc.feet });
+    actions.recomputeProposals(true);
+  });
+  feetHeightInput.addEventListener("change", () => {
+    const v = Number(feetHeightInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(2, Math.min(12, v)) * 10) / 10;
+      dispatchConfig("Change feet height", { feetHeight: clamped });
       actions.recomputeProposals(true);
     } else {
       renderConfigSelectors();

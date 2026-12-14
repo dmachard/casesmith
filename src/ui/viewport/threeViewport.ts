@@ -10,6 +10,7 @@ export interface ThreeViewport {
   resize: () => void;
   invalidate: () => void;
   setDarkTheme: (isDark: boolean) => void;
+  setGroundZ: (z: number) => void;
 }
 
 /**
@@ -74,7 +75,8 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   fillLight.position.set(-120, 120, 80);
   scene.add(fillLight);
 
-  // Offset shadow plane and grid slightly below z=0 to avoid z-fighting with the enclosure floor
+  // Offset shadow plane and grid slightly below groundZ to avoid z-fighting
+  let groundZ = 0;
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({ opacity: 0.28 }));
   shadowFloor.position.z = -0.05;
   shadowFloor.receiveShadow = true;
@@ -85,6 +87,13 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   grid.position.z = -0.06;
   scene.add(grid);
 
+  const setGroundZ = (z: number) => {
+    groundZ = z;
+    shadowFloor.position.z = z - 0.05;
+    grid.position.z = z - 0.06;
+    invalidate();
+  };
+
   const setDarkTheme = (isDark: boolean) => {
     document.body.classList.toggle("dark", isDark);
     scene.remove(grid);
@@ -93,7 +102,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     for (const m of gm) m.dispose();
     grid = new THREE.GridHelper(240, 24, isDark ? 0x3b4556 : 0xcbd5e1, isDark ? 0x242b36 : 0xe2e8f0);
     grid.rotation.x = Math.PI / 2;
-    grid.position.z = -0.06;
+    grid.position.z = groundZ - 0.06;
     scene.add(grid);
     invalidate();
   };
@@ -149,5 +158,5 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
 
   invalidate();
 
-  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme };
+  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme, setGroundZ };
 }

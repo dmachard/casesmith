@@ -98,6 +98,8 @@ export const en = {
   "box.opt.divBoth": "Both",
   "box.opt.divCompartments": "Compartments",
   "box.opt.divThickness": "Thickness",
+  "box.opt.feet": "Snap-in feet (4)",
+  "box.opt.feetHeight": "Height",
   "box.elementsTitle": "Enclosure Elements",
   "box.resetAutoTitle": "Restore deleted or moved auto elements",
   "box.elementOptions": "Element Options",
@@ -207,6 +209,8 @@ export const en = {
   "export.dinTitle": "35 mm DIN clip laid flat on its side (support-free)",
   "export.buttons": "Push-Buttons STL",
   "export.buttonsTitle": "Push-button caps laid flat face down on Z = 0 (support-free)",
+  "export.feet": "Feet STL",
+  "export.feetTitle": "4 snap-in feet laid flat on Z = 0 (support-free)",
 
   // Viewport & View Bar
   "view.lid": "Lid",
@@ -285,6 +289,7 @@ export const en = {
   "export.lidFile": "lid-{w}x{d}.stl",
   "export.dinFile": "din-rail-clip-35mm.stl",
   "export.buttonsFile": "push-buttons-{w}x{d}.stl",
+  "export.feetFile": "feet-{w}x{d}.stl",
 
   // Extra Dynamic Labels
   "circuits.namePlaceholder": "PCB name",

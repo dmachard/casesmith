@@ -165,6 +165,8 @@ export interface EnclosureModel {
   baseChamferSize?: number;
   lidChamfer?: boolean;
   lidChamferSize?: number;
+  feet?: boolean;
+  feetHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
   /** Interior compartment divider walls */
@@ -255,6 +257,42 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   const topRail = 1.2;
   const grooveZ = model.height - topRail - grooveH;
   return { lidThickness, grooveH, topRail, grooveZ };
+}
+
+/** Returns shared 4-corner snap-in feet positions and pocket/stem dimensions (in mm). */
+export function getFeetMetrics(model: EnclosureModel) {
+  const { width, depth, wallThickness, floorThickness, cornerRadius = 0, profileShape = "rounded" } = model;
+  const footH = clamp(model.feetHeight ?? 4, 2, 12);
+  const socketR = 3.2;
+  const stemR = 3.05;
+  const footR = 5.0;
+  const pocketDepth = Math.min(1.4, floorThickness * 0.6);
+  let positions: [number, number][] = [];
+  if (width >= 30 && depth >= 30 && pocketDepth >= 0.6) {
+    if (profileShape === "cylinder") {
+      const r = Math.min(width, depth) / 2 - wallThickness - 6;
+      if (r >= 6) {
+        const d = r * Math.SQRT1_2;
+        positions = [
+          [r1(width / 2 - d), r1(depth / 2 - d)],
+          [r1(width / 2 + d), r1(depth / 2 - d)],
+          [r1(width / 2 - d), r1(depth / 2 + d)],
+          [r1(width / 2 + d), r1(depth / 2 + d)],
+        ];
+      }
+    } else {
+      const inset = Math.max(wallThickness + 5, cornerRadius + 4);
+      if (width > 2 * inset + 6 && depth > 2 * inset + 6) {
+        positions = [
+          [r1(inset), r1(inset)],
+          [r1(width - inset), r1(inset)],
+          [r1(inset), r1(depth - inset)],
+          [r1(width - inset), r1(depth - inset)],
+        ];
+      }
+    }
+  }
+  return { positions, socketR, stemR, footR, pocketDepth, footH };
 }
 
 /** Returns shared hinge barrel, snap-in peg, and front latch metrics (in mm) for a hinged enclosure & lid. */
