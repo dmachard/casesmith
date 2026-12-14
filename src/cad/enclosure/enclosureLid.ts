@@ -780,7 +780,8 @@ function buildHingeLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW } = getHingeMetrics(model);
+  const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW, pivotZ, earR } =
+    getHingeMetrics(model);
 
   let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
@@ -797,21 +798,19 @@ function buildHingeLid(
       true,
     );
     const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
-    const earR = Math.min(2.2, yOffset - 0.5);
     const bridgeLen = 2 + yOffset;
     for (const sign of [-1, 1] as const) {
       const armX = width / 2 + sign * armHalfSpan;
-      // Flat bridge from lid back edge to pivot axis (z <= opts.thickness, sits above box rim)
+      // Flat bridge from lid back edge to pivot axis (z in [0, opts.thickness], flush top & bottom)
       adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
-      // Rounded ear centered on the pivot so it clears the box back wall through 180 deg rotation
-      adds.push(xCylAt(armX - armThick / 2, -yOffset, opts.thickness, earR, earR, armThick, 24));
-      // Short tapered snap-in peg along X at z = opts.thickness
+      // Rounded ear centered at lid mid-plane so both top (z=0) and bottom (z=opts.thickness) sit flat
+      adds.push(xCylAt(armX - armThick / 2, -yOffset, pivotZ, earR, earR, armThick, 24));
+      // Short tapered snap-in peg along X centered at pivotZ (inside [0, opts.thickness])
       const pegStartX = armX - sign * (armThick / 2 - 0.2);
-      adds.push(xCylAt(pegStartX, -yOffset, opts.thickness, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
+      adds.push(xCylAt(pegStartX, -yOffset, pivotZ, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
     }
-    // Front thumb tab (z <= opts.thickness, above front wall) + snap lip into front pocket
+    // Flush front thumb tab (z in [0, opts.thickness], no downward protrusion so lid prints flat face-up)
     adds.push(extrude2D(makeProfile2D(latchW, 3.8, 1.0), opts.thickness, 0, [width / 2, depth + 0.9]));
-    adds.push(extrude2D(makeProfile2D(latchW, 0.8, 0.2), 1.8, opts.thickness, [width / 2, depth - 0.2]));
 
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));

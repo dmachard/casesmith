@@ -441,18 +441,21 @@ export function getSwivelMetrics(model: EnclosureModel) {
 
 /** Returns shared hinge barrel, snap-in peg, and front latch metrics (in mm) for a hinged enclosure & lid. */
 export function getHingeMetrics(model: EnclosureModel) {
-  const barrelR = 2.6;
-  const pinR = 1.25;
-  const pegBaseR = 1.1;
-  const pegTipR = 0.6;
+  const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
+  const pivotZ = lidT / 2;
+  const earR = pivotZ;
+  const barrelR = 2.4;
+  const pegBaseR = Math.round(Math.min(1.0, Math.max(0.5, lidT * 0.42)) * 100) / 100;
+  const pegTipR = Math.round(pegBaseR * 0.55 * 100) / 100;
+  const pinR = Math.round((pegBaseR + 0.18) * 100) / 100;
   const pegLen = 1.4;
   const armThick = 1.6;
   const armGap = getLidClearance(model) + 0.15;
-  const yOffset = barrelR + 0.2;
+  const yOffset = barrelR + 0.4;
   const maxSpan = Math.max(12, model.width - 2 * Math.max(model.cornerRadius ?? 0, model.wallThickness) - 10);
   const barrelSpan = Math.min(maxSpan, Math.max(20, model.width * 0.55));
   const latchW = Math.min(14, Math.max(8, model.width * 0.22));
-  return { barrelR, pinR, pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW };
+  return { barrelR, pinR, pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW, pivotZ, earR };
 }
 
 /** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */

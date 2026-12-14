@@ -159,7 +159,8 @@ describe("enclosureElements & enclosureLid regression net", () => {
   it("detects 3D-printability incompatibilities via getPrintWarnings", () => {
     expect(getPrintWarnings(baseModel({ lidClosure: "snap" }))).toEqual([]);
     expect(getPrintWarnings(baseModel({ lidClosure: "screws", lidBorder: true }))).toEqual([]);
-    expect(getPrintWarnings(baseModel({ lidClosure: "hinge", lidBorder: true }))).toContain("lidEmbossOverhang");
+    expect(getPrintWarnings(baseModel({ lidClosure: "hinge", lidBorder: true }))).toEqual([]);
+    expect(getPrintWarnings(baseModel({ lidClosure: "snap", lidBorder: true }))).toContain("lidEmbossOverhang");
     expect(
       getPrintWarnings(
         baseModel({

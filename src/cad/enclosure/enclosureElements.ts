@@ -1018,11 +1018,7 @@ export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
   if (hasLid(model)) {
     const c = model.lidClosure;
     const hasBottomParts =
-      c === "snap" ||
-      c === "clamshell" ||
-      c === "hinge" ||
-      c === "thread" ||
-      (c === "slide" && getSlideStyle(model) !== "inner");
+      c === "snap" || c === "clamshell" || c === "thread" || (c === "slide" && getSlideStyle(model) !== "inner");
     const hasTopEmboss =
       Boolean(model.lidBorder) ||
       (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||

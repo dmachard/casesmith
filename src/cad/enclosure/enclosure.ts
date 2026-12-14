@@ -460,17 +460,19 @@ function addHingeParts(ctx: EnclosureBuildCtx): void {
   const { model, isSloped, effectiveHeight, adds, cuts } = ctx;
   if (!(model.hollow && model.lidClosure === "hinge" && !isSloped && model.width >= 24)) return;
   const { width, depth, wallThickness } = model;
-  const { barrelR, pinR, yOffset, barrelSpan, latchW } = getHingeMetrics(model);
+  const { barrelR, pinR, yOffset, barrelSpan, latchW, pivotZ } = getHingeMetrics(model);
   const cy = depth + yOffset;
-  const barrel = xCylAt(width / 2 - barrelSpan / 2, cy, effectiveHeight, barrelR, barrelR, barrelSpan, 24);
+  const barrelZ = effectiveHeight + pivotZ;
+  const barrel = xCylAt(width / 2 - barrelSpan / 2, cy, barrelZ, barrelR, barrelR, barrelSpan, 24);
   const bridgeD = yOffset + wallThickness * 0.5;
+  const bridgeH = Math.max(1.0, barrelR - pivotZ);
   const bridge = boxAt(
     width / 2,
     depth - wallThickness * 0.5 + bridgeD / 2,
-    effectiveHeight - barrelR,
+    effectiveHeight - bridgeH,
     barrelSpan,
     bridgeD,
-    barrelR,
+    bridgeH,
   );
   adds.push(barrel, bridge);
 
@@ -479,11 +481,11 @@ function addHingeParts(ctx: EnclosureBuildCtx): void {
   const xRight = width / 2 + barrelSpan / 2 + 0.5 - socketDepth;
   // Conical lead-in chamfers on both barrel ends for easy snap-in assembly
   cuts.push(
-    xCylAt(xLeft, cy, effectiveHeight, pinR, pinR, socketDepth, 20),
-    xCylAt(xRight, cy, effectiveHeight, pinR, pinR, socketDepth, 20),
-    xCylAt(width / 2 - barrelSpan / 2 - 0.1, cy, effectiveHeight, pinR + 0.6, pinR, 1.2, 20),
-    xCylAt(width / 2 + barrelSpan / 2 - 1.1, cy, effectiveHeight, pinR, pinR + 0.6, 1.2, 20),
-    boxAt(width / 2, 0.25, effectiveHeight - 2.4, latchW + 0.6, 1.5, 2.9),
+    xCylAt(xLeft, cy, barrelZ, pinR, pinR, socketDepth, 20),
+    xCylAt(xRight, cy, barrelZ, pinR, pinR, socketDepth, 20),
+    xCylAt(width / 2 - barrelSpan / 2 - 0.1, cy, barrelZ, pinR + 0.6, pinR, 1.2, 20),
+    xCylAt(width / 2 + barrelSpan / 2 - 1.1, cy, barrelZ, pinR, pinR + 0.6, 1.2, 20),
+    boxAt(width / 2, 0.35, effectiveHeight - 1.4, latchW + 1.6, 1.0, 1.4),
   );
 }
 

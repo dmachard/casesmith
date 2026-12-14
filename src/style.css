@@ -522,6 +522,9 @@ select:focus {
   background: var(--pill-active);
   border-color: transparent;
 }
+.opt-row.opt-sub {
+  padding-left: 22px;
+}
 .opt-row .o-title {
   font-size: 12px;
   font-weight: 500;

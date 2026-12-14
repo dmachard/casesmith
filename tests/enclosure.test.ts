@@ -1869,18 +1869,18 @@ describe("3D Enclosure CSG Engine", () => {
     expect(lid.volume).toBeGreaterThan(1000);
     expect(box.solid.boundingBox().max[1]).toBeGreaterThan(model.depth + 2);
     expect(lid.solid.boundingBox().min[1]).toBeLessThan(-2);
+    expect(lid.solid.boundingBox().min[2]).toBeGreaterThanOrEqual(-0.01);
+    expect(lid.solid.boundingBox().max[2]).toBeLessThanOrEqual(2.41);
 
     const flipped = lid.solid.rotate([180, 0, 0]);
     const closed = flipped.translate([0, model.depth, model.height + 2.4]);
     const collision = box.solid.intersect(closed);
     expect(collision.volume()).toBeLessThan(0.01);
 
-    // Rotate 90° open around the hinge pivot (y = depth + 2.8, z = height) and verify zero collision
+    // Rotate 90° open around the hinge pivot (y = depth + 2.8, z = height + lidThickness/2) and verify zero collision
     const pivotY = model.depth + 2.8;
-    const open90 = closed
-      .translate([0, -pivotY, -model.height])
-      .rotate([90, 0, 0])
-      .translate([0, pivotY, model.height]);
+    const pivotZ = model.height + 1.2;
+    const open90 = closed.translate([0, -pivotY, -pivotZ]).rotate([90, 0, 0]).translate([0, pivotY, pivotZ]);
     const openCollision = box.solid.intersect(open90);
     expect(openCollision.volume()).toBeLessThan(0.01);
 
