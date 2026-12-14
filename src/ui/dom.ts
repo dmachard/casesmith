@@ -85,6 +85,7 @@ export const lidElemInspectorSection = byId("lid-elem-inspector-section");
 export const lidElemInspectorEl = byId("lid-elem-inspector");
 export const resetLidElementsBtn = byId<HTMLButtonElement>("reset-lid-elements");
 export const exportSection = byId("export-section");
+export const printWarningEl = byId("print-warning");
 export const exportBoxBtn = byId<HTMLButtonElement>("export-box");
 export const exportLidBtn = byId<HTMLButtonElement>("export-lid");
 export const exportDinBtn = byId<HTMLButtonElement>("export-din");

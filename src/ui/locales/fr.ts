@@ -387,4 +387,7 @@ export const fr: Record<I18nKey, string> = {
   "err.projectCustomHole": "Découpe personnalisée invalide dans le fichier projet.",
   "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",
   "err.projectAutoElementEdits": "Modifications des éléments automatiques invalides dans le fichier projet.",
+  "warn.lidEmbossOverhang": "Couvercle non plat avec relief sur le dessus : supports requis à l'impression.",
+  "warn.cutoutIslands": "Texte percé sans police pochoir : les îlots (O, A, B…) se détacheront.",
+  "warn.thinWallPattern": "Motif sur paroi fine (< 1,6 mm) : risque de fragilité.",
 };

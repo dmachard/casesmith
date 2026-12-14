@@ -107,6 +107,8 @@ export {
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
+  getPrintWarnings,
+  type PrintWarningKey,
 } from "./enclosureElements";
 export { buildLid } from "./enclosureLid";
 

@@ -6,6 +6,7 @@ import {
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
+  getPrintWarnings,
   setManifold,
   type EnclosureModel,
 } from "../src/cad/enclosure/enclosure";
@@ -153,5 +154,71 @@ describe("enclosureElements & enclosureLid regression net", () => {
     expect(front?.box.h).toBeCloseTo(16, 1);
     expect(lid?.sizeText).toBe("3 slots");
     expect(lid?.box.d).toBeCloseTo(20, 1);
+  });
+
+  it("detects 3D-printability incompatibilities via getPrintWarnings", () => {
+    expect(getPrintWarnings(baseModel({ lidClosure: "snap" }))).toEqual([]);
+    expect(getPrintWarnings(baseModel({ lidClosure: "screws", lidBorder: true }))).toEqual([]);
+    expect(getPrintWarnings(baseModel({ lidClosure: "hinge", lidBorder: true }))).toContain("lidEmbossOverhang");
+    expect(
+      getPrintWarnings(
+        baseModel({
+          lidClosure: "snap",
+          features: [
+            {
+              id: "t1",
+              kind: "text",
+              face: "lid",
+              text: "LORA",
+              u: 40,
+              v: 30,
+              fontSize: 6,
+              depth: 0.6,
+              mode: "emboss",
+            },
+          ],
+        }),
+      ),
+    ).toContain("lidEmbossOverhang");
+    expect(
+      getPrintWarnings(
+        baseModel({
+          features: [
+            {
+              id: "t2",
+              kind: "text",
+              face: "lid",
+              text: "LORA",
+              u: 40,
+              v: 30,
+              fontSize: 6,
+              depth: 0.6,
+              mode: "cutout",
+              font: "sans",
+            },
+          ],
+        }),
+      ),
+    ).toContain("cutoutIslands");
+    expect(
+      getPrintWarnings(
+        baseModel({
+          features: [
+            {
+              id: "t3",
+              kind: "text",
+              face: "lid",
+              text: "LORA",
+              u: 40,
+              v: 30,
+              fontSize: 6,
+              depth: 0.6,
+              mode: "cutout",
+              font: "stencil",
+            },
+          ],
+        }),
+      ),
+    ).toEqual([]);
   });
 });

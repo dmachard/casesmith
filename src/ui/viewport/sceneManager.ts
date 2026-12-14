@@ -3,6 +3,7 @@ import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getLidScrewPositions,
+  getPrintWarnings,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideStyle,
@@ -21,6 +22,7 @@ import {
   exportLidBtn,
   exportSection,
   metricsEl,
+  printWarningEl,
   quickLidBtn,
   quickPcbBtn,
   sidebarEl,
@@ -352,6 +354,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+    const warnings = getPrintWarnings(state.model);
+    if (warnings.length > 0) {
+      printWarningEl.textContent = warnings.map((k) => `⚠ ${t(`warn.${k}`)}`).join("\n");
+      printWarningEl.style.display = "block";
+    } else {
+      printWarningEl.style.display = "none";
+    }
     exportBoxBtn.disabled = false;
     exportLidBtn.disabled = !lidAvailable;
     exportDinBtn.style.display = dinMeshData ? "block" : "none";

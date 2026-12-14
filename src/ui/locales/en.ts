@@ -385,6 +385,9 @@ export const en = {
   "err.projectCustomHole": "Invalid custom cutout or engraving in project file.",
   "err.project3dSource": "Invalid 3D model data in project file.",
   "err.projectAutoElementEdits": "Invalid automatic element edits in project file.",
+  "warn.lidEmbossOverhang": "Non-flat lid with top emboss/border: supports required for printing.",
+  "warn.cutoutIslands": "Through-cut text without stencil font: inner islands (O, A, B…) will fall out.",
+  "warn.thinWallPattern": "Pattern on thin wall (< 1.6 mm): may be fragile.",
 } as const;
 
 export type I18nKey = keyof typeof en;

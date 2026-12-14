@@ -1025,6 +1025,13 @@ select:focus {
     font-size: 10.5px;
     gap: 4px;
   }
+  .print-warning {
+    top: 42px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    font-size: 10.5px;
+  }
   .export-dock {
     bottom: 8px;
     right: 8px;
@@ -1105,4 +1112,23 @@ select:focus {
 .input-unit span {
   font-size: 11px;
   color: var(--muted);
+}
+
+.print-warning {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 6;
+  max-width: 340px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-line;
+  color: #92400e;
+  background: rgba(254, 243, 199, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 10px;
+  padding: 6px 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
 }

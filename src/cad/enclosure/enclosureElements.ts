@@ -7,6 +7,7 @@ import {
   getScrewSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSlideStyle,
   hasLid,
   r1,
   resolveLidScrews,
@@ -1007,4 +1008,37 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
     if (best) placed.push(best);
   }
   return placed;
+}
+
+export type PrintWarningKey = "lidEmbossOverhang" | "cutoutIslands" | "thinWallPattern";
+
+/** Returns 3D-printability warning keys for combinations that require supports or risk fragile/detached parts. */
+export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
+  const out: PrintWarningKey[] = [];
+  if (hasLid(model)) {
+    const c = model.lidClosure;
+    const hasBottomParts =
+      c === "snap" ||
+      c === "clamshell" ||
+      c === "hinge" ||
+      c === "thread" ||
+      (c === "slide" && getSlideStyle(model) !== "inner");
+    const hasTopEmboss =
+      Boolean(model.lidBorder) ||
+      (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||
+      model.features.some((f) => f.kind === "text" && f.face === "lid" && f.mode === "emboss");
+    if (hasBottomParts && hasTopEmboss) out.push("lidEmbossOverhang");
+  }
+  const hasIslandCutout = model.features.some(
+    (f) =>
+      f.kind === "text" &&
+      f.mode === "cutout" &&
+      (f.font ?? "sans") !== "stencil" &&
+      /[ABDOPQR04689]/i.test(f.text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
+  );
+  if (hasIslandCutout) out.push("cutoutIslands");
+  if (model.hollow && model.wallFlutes && model.wallPatternMode !== "emboss" && model.wallThickness < 1.6) {
+    out.push("thinWallPattern");
+  }
+  return out;
 }
