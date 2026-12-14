@@ -136,7 +136,7 @@ function buildFreeBoxConfig(
     ? lid === "open"
       ? "open"
       : "snap"
-    : isRound && (lid === "slide" || lid === "clamshell")
+    : isRound && (lid === "slide" || lid === "clamshell" || lid === "hinge")
       ? "snap"
       : lid;
   const screwSize = screwOpts?.size ?? "M3";
@@ -444,6 +444,9 @@ export function buildEnclosureConfig(
 
   if (lid === "slide")
     return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
+  if (lid === "hinge") {
+    return applyEnclosureModifiers({ ...base, model: { ...base.model, lidClosure: "hinge" } }, opts);
+  }
   if (lid === "clamshell") {
     if (opts.clamshellScrews) {
       const screwed = buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT);

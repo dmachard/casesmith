@@ -255,8 +255,8 @@ export function getAllowedLids(
   if (form === "round") return ["snap", "screws", "open"];
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  if (hasLidButtons) return ["snap", "screws", "clamshell", "open"];
-  return ["snap", "slide", "screws", "clamshell", "open"];
+  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "open"];
+  return ["snap", "slide", "screws", "clamshell", "hinge", "open"];
 }
 
 /** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, or active lid buttons. */
@@ -772,7 +772,7 @@ export function parseProject(rawText: string): ProjectFileData {
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
   const validForms: BoxForm[] = ["box", "round", "din"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
-  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "open"];
+  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
   const validScrewCounts = [2, 4, 6] as const;
 

@@ -48,7 +48,7 @@ describe("UI boot smoke test", () => {
 
     expect(dom.sidebarTabBtns).toHaveLength(3);
     expect(dom.formPillBtns).toHaveLength(3);
-    expect(dom.lidPillBtns).toHaveLength(5);
+    expect(dom.lidPillBtns).toHaveLength(6);
     expect(dom.wallThickInput.value).toBe("2");
     expect(dom.ventPillBtns).toHaveLength(3);
 

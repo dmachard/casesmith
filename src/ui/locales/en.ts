@@ -114,6 +114,8 @@ export const en = {
   "lid.screwsMeta": "Mounted on threaded posts",
   "lid.clamshell": "2-Part Shell",
   "lid.clamshellMeta": "Top and bottom half-shells",
+  "lid.hinge": "Hinged",
+  "lid.hingeMeta": "Snap-in rear hinge + front clip",
   "lid.clamshellScrews": "Screw half-shells",
   "lid.optionsTitle": "Lid Options",
   "lid.slideLock": "End locking screw",

@@ -180,6 +180,27 @@ export function cylAt(cx: number, cy: number, z0: number, r: number, h: number, 
   }
 }
 
+/** Creates a horizontal cylinder/frustum along +X (or -X when `len < 0`) centered at `(cy, cz)` from `x0`. */
+export function xCylAt(
+  x0: number,
+  cy: number,
+  cz: number,
+  rLow: number,
+  rHigh: number,
+  len: number,
+  segs = 24,
+): Manifold {
+  const { Manifold } = getApi();
+  const raw = Manifold.cylinder(Math.abs(len), rLow, rHigh, segs, false);
+  let rot: Manifold | undefined;
+  try {
+    rot = raw.rotate([0, len >= 0 ? 90 : -90, 0]);
+    return rot.translate([x0, cy, cz]);
+  } finally {
+    safeDelete(rot, raw);
+  }
+}
+
 /** Boolean-unions `parts` onto `base`, freeing `base` and all consumed `parts` (emptying `parts`). */
 export function unionAll(base: Manifold, parts: Manifold[]): Manifold {
   if (parts.length === 0) return base;

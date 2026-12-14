@@ -1646,4 +1646,47 @@ describe("3D Enclosure CSG Engine", () => {
     plain.solid.delete();
     withNotch.solid.delete();
   });
+
+  it("builds a snap-in hinged enclosure and lid with zero 3D collision when closed", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "hinge",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const box = buildEnclosure(model);
+    const lid = buildLid(model);
+    expect(box.volume).toBeGreaterThan(1000);
+    expect(lid.volume).toBeGreaterThan(1000);
+    expect(box.solid.boundingBox().max[1]).toBeGreaterThan(model.depth + 2);
+    expect(lid.solid.boundingBox().min[1]).toBeLessThan(-2);
+
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const closed = flipped.translate([0, model.depth, model.height + 2.4]);
+    const collision = box.solid.intersect(closed);
+    expect(collision.volume()).toBeLessThan(0.01);
+
+    // Rotate 90° open around the hinge pivot (y = depth + 2.8, z = height) and verify zero collision
+    const pivotY = model.depth + 2.8;
+    const open90 = closed
+      .translate([0, -pivotY, -model.height])
+      .rotate([90, 0, 0])
+      .translate([0, pivotY, model.height]);
+    const openCollision = box.solid.intersect(open90);
+    expect(openCollision.volume()).toBeLessThan(0.01);
+
+    openCollision.delete();
+    open90.delete();
+    collision.delete();
+    closed.delete();
+    flipped.delete();
+    lid.solid.delete();
+    box.solid.delete();
+  });
 });

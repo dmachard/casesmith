@@ -116,6 +116,8 @@ export const fr: Record<I18nKey, string> = {
   "lid.screwsMeta": "Fixation sur colonnes filetées",
   "lid.clamshell": "2 coques",
   "lid.clamshellMeta": "Demi-coques haute et basse",
+  "lid.hinge": "Charnière",
+  "lid.hingeMeta": "Charnière clipsable + clip avant",
   "lid.clamshellScrews": "Visser les demi-coques",
   "lid.optionsTitle": "Options du couvercle",
   "lid.slideLock": "Vis de blocage au bout",

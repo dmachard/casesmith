@@ -1,7 +1,7 @@
 import { measureStrokeText, type TextAlign } from "./strokeFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
-export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "open" | "tower";
+export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
 export type VentilationMode = "none" | "lid" | "sides" | "both";
@@ -253,6 +253,22 @@ export function getSlideGrooveMetrics(model: EnclosureModel): {
   const topRail = 1.2;
   const grooveZ = model.height - topRail - grooveH;
   return { lidThickness, grooveH, topRail, grooveZ };
+}
+
+/** Returns shared hinge barrel, snap-in peg, and front latch metrics (in mm) for a hinged enclosure & lid. */
+export function getHingeMetrics(model: EnclosureModel) {
+  const barrelR = 2.6;
+  const pinR = 1.25;
+  const pegBaseR = 1.1;
+  const pegTipR = 0.6;
+  const pegLen = 1.4;
+  const armThick = 1.6;
+  const armGap = getLidClearance(model) + 0.15;
+  const yOffset = barrelR + 0.2;
+  const maxSpan = Math.max(12, model.width - 2 * Math.max(model.cornerRadius ?? 0, model.wallThickness) - 10);
+  const barrelSpan = Math.min(maxSpan, Math.max(20, model.width * 0.55));
+  const latchW = Math.min(14, Math.max(8, model.width * 0.22));
+  return { barrelR, pinR, pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW };
 }
 
 /** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */

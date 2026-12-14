@@ -11,6 +11,7 @@ import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getGasketGrooveMetrics,
+  getHingeMetrics,
   getInvertedLidBossHeight,
   getLidScrewPositions,
   getScrewSpec,
@@ -36,6 +37,7 @@ import {
   rotateAndTranslate,
   safeDelete,
   unionAll,
+  xCylAt,
 } from "./manifoldPrimitives";
 
 export {
@@ -325,6 +327,37 @@ function addVerticalGuides(ctx: EnclosureBuildCtx): void {
       }
     }
   }
+}
+
+function addHingeParts(ctx: EnclosureBuildCtx): void {
+  const { model, isSloped, effectiveHeight, adds, cuts } = ctx;
+  if (!(model.hollow && model.lidClosure === "hinge" && !isSloped && model.width >= 24)) return;
+  const { width, depth, wallThickness } = model;
+  const { barrelR, pinR, yOffset, barrelSpan, latchW } = getHingeMetrics(model);
+  const cy = depth + yOffset;
+  const barrel = xCylAt(width / 2 - barrelSpan / 2, cy, effectiveHeight, barrelR, barrelR, barrelSpan, 24);
+  const bridgeD = yOffset + wallThickness * 0.5;
+  const bridge = boxAt(
+    width / 2,
+    depth - wallThickness * 0.5 + bridgeD / 2,
+    effectiveHeight - barrelR,
+    barrelSpan,
+    bridgeD,
+    barrelR,
+  );
+  adds.push(barrel, bridge);
+
+  const socketDepth = 4.5;
+  const xLeft = width / 2 - barrelSpan / 2 - 0.5;
+  const xRight = width / 2 + barrelSpan / 2 + 0.5 - socketDepth;
+  // Conical lead-in chamfers on both barrel ends for easy snap-in assembly
+  cuts.push(
+    xCylAt(xLeft, cy, effectiveHeight, pinR, pinR, socketDepth, 20),
+    xCylAt(xRight, cy, effectiveHeight, pinR, pinR, socketDepth, 20),
+    xCylAt(width / 2 - barrelSpan / 2 - 0.1, cy, effectiveHeight, pinR + 0.6, pinR, 1.2, 20),
+    xCylAt(width / 2 + barrelSpan / 2 - 1.1, cy, effectiveHeight, pinR, pinR + 0.6, 1.2, 20),
+    boxAt(width / 2, 0.25, effectiveHeight - 2.4, latchW + 0.6, 1.5, 2.9),
+  );
 }
 
 function addSlideGroove(ctx: EnclosureBuildCtx): void {
@@ -879,6 +912,7 @@ export function buildEnclosure(
 
       addVerticalGuides(ctx);
       addSlideGroove(ctx);
+      addHingeParts(ctx);
       addShelfLedges(ctx);
       addPcbCradles(ctx);
       addScrewBosses(ctx);

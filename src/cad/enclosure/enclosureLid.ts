@@ -5,6 +5,7 @@ import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getGasketGrooveMetrics,
+  getHingeMetrics,
   getInvertedLidBossHeight,
   getLidClearance,
   getLidScrewPositions,
@@ -27,6 +28,7 @@ import {
   makeWallCutoutSolid,
   safeDelete,
   unionAll,
+  xCylAt,
 } from "./manifoldPrimitives";
 
 const LID = {
@@ -355,6 +357,60 @@ function buildClamshellLid(
   }
 }
 
+function buildHingeLid(
+  model: EnclosureModel,
+  opts: LidOptions,
+  skipText: boolean,
+): { solid: Manifold; volume: number } {
+  const { width, depth } = model;
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW } = getHingeMetrics(model);
+
+  let lid = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), opts.thickness, 0, [width / 2, depth / 2]);
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  try {
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      depth / 2,
+      width - LID_VENT_DEFAULTS.widthMarginMm,
+      Math.min(LID_VENT_DEFAULTS.maxSlotLenMm, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      opts.thickness,
+      true,
+    );
+    const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
+    const earR = Math.min(2.2, yOffset - 0.5);
+    const bridgeLen = 2 + yOffset;
+    for (const sign of [-1, 1] as const) {
+      const armX = width / 2 + sign * armHalfSpan;
+      // Flat bridge from lid back edge to pivot axis (z <= opts.thickness, sits above box rim)
+      adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
+      // Rounded ear centered on the pivot so it clears the box back wall through 180 deg rotation
+      adds.push(xCylAt(armX - armThick / 2, -yOffset, opts.thickness, earR, earR, armThick, 24));
+      // Short tapered snap-in peg along X at z = opts.thickness
+      const pegStartX = armX - sign * (armThick / 2 - 0.2);
+      adds.push(xCylAt(pegStartX, -yOffset, opts.thickness, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
+    }
+    // Front thumb tab (z <= opts.thickness, above front wall) + snap lip into front pocket
+    adds.push(extrude2D(makeProfile2D(latchW, 3.8, 1.0), opts.thickness, 0, [width / 2, depth + 0.9]));
+    adds.push(extrude2D(makeProfile2D(latchW, 0.8, 0.2), 1.8, opts.thickness, [width / 2, depth - 0.2]));
+
+    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText));
+    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+
+    lid = unionAll(lid, adds);
+    lid = diffAll(lid, cuts);
+    return { solid: lid, volume: lid.volume() };
+  } catch (err) {
+    safeDelete(lid, ...adds, ...cuts);
+    throw err;
+  }
+}
+
 function buildSlopedLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -527,6 +583,7 @@ export function buildLid(
 
   if (model.lidClosure === "slide") return buildSlideLid(model, resolvedOpts, skipText);
   if (model.lidClosure === "clamshell") return buildClamshellLid(model, resolvedOpts, skipText);
+  if (model.lidClosure === "hinge") return buildHingeLid(model, resolvedOpts, skipText);
   const slope = getConsoleSlopeMetrics(model);
   if (slope.angleDeg > LID.minSlopeAngleDeg) return buildSlopedLid(model, resolvedOpts, slope, skipText);
   return buildStandardLid(model, resolvedOpts, skipText);
