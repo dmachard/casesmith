@@ -312,19 +312,35 @@ function handlePcbDragEnd(viewport: ThreeViewport, deps: ViewportInteractionsDep
   }
 }
 
+function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean): THREE.Vector3 {
+  if (onLid && (state.model?.slopeAngleDeg ?? 0) <= 0.1) {
+    return new THREE.Vector3(0, 0, 1);
+  }
+  if (!onLid && state.model?.profileShape === "cylinder" && Math.abs(normal.z) < 0.7) {
+    return new THREE.Vector3(normal.x, normal.y, 0).normalize();
+  }
+  if (!onLid && Math.abs(normal.z) < 0.7) {
+    return Math.abs(normal.x) >= Math.abs(normal.y)
+      ? new THREE.Vector3(Math.sign(normal.x) || 1, 0, 0)
+      : new THREE.Vector3(0, Math.sign(normal.y) || 1, 0);
+  }
+  return normal;
+}
+
 function handlePlacementMove(e: PointerEvent, raycastEnclosure: EnclosureRaycaster, placement: PlacementTool): void {
   const res = raycastEnclosure(e);
   if (!res) {
     placement.hidePlacementGuides();
     return;
   }
+  const n = snapPlacementNormal(res.normal, res.onLid);
   placement.ghostGroup.visible = true;
-  placement.ghostGroup.position.copy(res.point).addScaledVector(res.normal, 0.25);
+  placement.ghostGroup.position.copy(res.point).addScaledVector(n, 0.25);
   // Align ghost top with +Z on the 4 vertical walls (and +Y on the lid) to match the 3D engraving exactly
-  if (Math.abs(res.normal.z) > 0.9) placement.ghostGroup.up.set(0, 1, 0);
+  if (Math.abs(n.z) > 0.9) placement.ghostGroup.up.set(0, 1, 0);
   else placement.ghostGroup.up.set(0, 0, 1);
-  placement.ghostGroup.lookAt(res.point.clone().add(res.normal));
-  placement.updatePlacementDimensions(res.point, res.normal, res.onLid);
+  placement.ghostGroup.lookAt(res.point.clone().add(n));
+  placement.updatePlacementDimensions(res.point, n, res.onLid);
 }
 
 function handlePlacementCommit(
