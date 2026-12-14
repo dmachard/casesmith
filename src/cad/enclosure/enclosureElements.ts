@@ -189,7 +189,7 @@ function collectFloorObstacles(
       rects.push({ x0: cx - pad, x1: cx + pad, y0: cy - pad, y1: cy + pad });
     }
   }
-  for (const el of computeReinforcementElements(model)) {
+  for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
     const { cx, cy, w, d } = el.box;
     rects.push({
       x0: cx - w / 2 - margin,
@@ -474,6 +474,76 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     placeWallRibs("back", width);
     placeWallRibs("left", depth);
     placeWallRibs("right", depth);
+  }
+  return out;
+}
+
+/**
+ * Computes interior compartment divider walls (`div_x_*`, `div_y_*`),
+ * excluding user-deleted IDs and respecting manual 3D position overrides.
+ */
+export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] {
+  if (!model.hollow || !model.dividers || (model.slopeAngleDeg ?? 0) > 0.1) return [];
+  const { width, depth, height, wallThickness, floorThickness } = model;
+  const shape = model.profileShape ?? "rounded";
+  const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
+  const innerW = width - 2 * wallThickness;
+  const innerD = depth - 2 * wallThickness;
+  if (innerW < 10 || innerD < 10) return [];
+
+  const topClear =
+    model.lidClosure === "slide"
+      ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
+      : model.lidClosure === "snap"
+        ? 2.4
+        : model.lidClosure === "clamshell"
+          ? 2.2
+          : 1.0;
+  const divH = effectiveHeight - topClear - floorThickness;
+  if (divH < 3) return [];
+
+  const divT = r1(clamp(model.dividerThickness ?? 1.5, 0.8, 4));
+  const compartments = Math.round(clamp(model.dividerCount ?? 3, 2, 10));
+  const wallCount = compartments - 1;
+  const dir = model.dividerDir ?? "vertical";
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const posOverrides = model.elementPositionOverrides ?? {};
+  const out: BoxAutoElement[] = [];
+
+  const pushSpan = (axis: "x" | "y", idx: number) => {
+    const id = `div_${axis}_${idx}`;
+    if (excluded.has(id)) return;
+    const isX = axis === "x";
+    const span = isX ? width : depth;
+    const crossSpan = isX ? innerD : innerW;
+    const innerSpan = isX ? innerW : innerD;
+    const rawPos = posOverrides[id] ?? wallThickness + innerSpan * ((idx + 1) / compartments);
+    const pos = r1(clamp(rawPos, wallThickness + 3, span - wallThickness - 3));
+
+    let len = crossSpan + 0.6;
+    if (shape === "cylinder") {
+      const R = Math.min(width, depth) / 2 - wallThickness + 0.3;
+      const offset = Math.abs(pos - span / 2);
+      if (offset >= R - 2) return;
+      len = 2 * Math.sqrt(R * R - offset * offset);
+    }
+    out.push({
+      id,
+      kind: "rib",
+      label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
+      faceLabel: "Floor",
+      sizeText: `${divT}×${Math.round(divH)} mm`,
+      box: isX
+        ? { cx: pos, cy: depth / 2, z0: floorThickness, w: divT, d: len, h: divH }
+        : { cx: width / 2, cy: pos, z0: floorThickness, w: len, d: divT, h: divH },
+    });
+  };
+
+  if (dir === "vertical" || dir === "both") {
+    for (let i = 0; i < wallCount; i++) pushSpan("x", i);
+  }
+  if (dir === "horizontal" || dir === "both") {
+    for (let i = 0; i < wallCount; i++) pushSpan("y", i);
   }
   return out;
 }

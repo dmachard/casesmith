@@ -1,4 +1,5 @@
 import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
+import type { DividerDirection } from "../../cad/enclosure/enclosure";
 import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
@@ -47,6 +48,12 @@ import {
   baseChamferSizeRow,
   baseChamferSizeInput,
   lidPryNotchBtn,
+  dividersBtn,
+  dividersOptsRow,
+  dividersDimsRow,
+  dividerDirBtns,
+  dividerCountInput,
+  dividerThickInput,
   freeWidthRow,
   freeWidthLabel,
   freeDepthRow,
@@ -173,6 +180,16 @@ export function syncBoxInputs() {
   lidPryNotchBtn.disabled = !pryOk;
   lidPryNotchBtn.style.opacity = pryOk ? "1" : "0.35";
   lidPryNotchBtn.classList.toggle("selected", doc.lidPryNotch);
+  dividersBtn.disabled = sloped;
+  dividersBtn.style.opacity = sloped ? "0.35" : "1";
+  dividersBtn.classList.toggle("selected", doc.dividers);
+  dividersOptsRow.style.display = !sloped && doc.dividers ? "flex" : "none";
+  dividersDimsRow.style.display = !sloped && doc.dividers ? "flex" : "none";
+  for (const btn of dividerDirBtns) {
+    btn.classList.toggle("selected", btn.dataset.divdir === doc.dividerDir);
+  }
+  dividerCountInput.value = String(doc.dividerCount);
+  dividerThickInput.value = String(doc.dividerThickness);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
@@ -330,6 +347,36 @@ export function initBoxConfigPanel(): void {
     if (lidPryNotchBtn.disabled) return;
     dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
     actions.recomputeProposals(true);
+  });
+  dividersBtn.addEventListener("click", () => {
+    if (dividersBtn.disabled) return;
+    dispatchConfig("Toggle dividers", { dividers: !state.doc.dividers });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(dividerDirBtns, (btn) => {
+    const next = (btn.dataset.divdir as DividerDirection) ?? "vertical";
+    dispatchConfig("Change divider direction", { dividerDir: next });
+    actions.recomputeProposals(true);
+  });
+  dividerCountInput.addEventListener("change", () => {
+    const v = Number(dividerCountInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(2, Math.min(10, Math.round(v)));
+      dispatchConfig("Change divider count", { dividerCount: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  dividerThickInput.addEventListener("change", () => {
+    const v = Number(dividerThickInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(0.8, Math.min(4, v)) * 10) / 10;
+      dispatchConfig("Change divider thickness", { dividerThickness: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   mountingTabsBtn.addEventListener("click", () => {
     const next = !state.doc.mountingTabs;

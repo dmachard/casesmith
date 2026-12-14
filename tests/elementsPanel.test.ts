@@ -30,6 +30,7 @@ vi.mock("../src/ui/viewport/sceneHelpers", () => ({
   },
 }));
 vi.mock("../src/cad/enclosure/enclosure", () => ({
+  computeDividerElements: () => [],
   computeLidElements: () => [],
   computeReinforcementElements: () => [],
   computeVentElements: () => [],

@@ -167,6 +167,10 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
     const cKey = el.id.slice("gusset_".length) as "fl" | "fr" | "bl" | "br";
     label = t("elem.gusset");
     faceLabel = t(`elem.corner.${cKey}`);
+  } else if (el.id.startsWith("div_x_") || el.id.startsWith("div_y_")) {
+    const idx = Number(el.id.slice("div_x_".length)) + 1;
+    label = `${el.id.startsWith("div_x_") ? t("elem.divVertical") : t("elem.divHorizontal")} #${idx}`;
+    faceLabel = t("elem.wall.floor");
   } else if (el.id.startsWith("rib_")) {
     const wall = el.id.split("_")[1] as "front" | "back" | "left" | "right";
     label = `${t("elem.ribWall")}${numSuffix}`;

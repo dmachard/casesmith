@@ -122,6 +122,22 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().cornerStyle).toBe("rounded");
     expect(getById("corner-opts-row").style.display).toBe("flex");
 
+    const dividersBtn = getById<HTMLButtonElement>("dividers-btn");
+    dividersBtn.click();
+    expect(projectStore.getSnapshot().dividers).toBe(true);
+    expect(getById("dividers-opts-row").style.display).toBe("flex");
+    expect(getById("dividers-dims-row").style.display).toBe("flex");
+    dom.dividerDirBtns.find((btn) => btn.dataset.divdir === "both")!.click();
+    expect(projectStore.getSnapshot().dividerDir).toBe("both");
+    dom.dividerCountInput.value = "5";
+    dom.dividerCountInput.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().dividerCount).toBe(5);
+    dom.dividerThickInput.value = "2.2";
+    dom.dividerThickInput.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().dividerThickness).toBe(2.2);
+    dividersBtn.click();
+    expect(projectStore.getSnapshot().dividers).toBe(false);
+
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);

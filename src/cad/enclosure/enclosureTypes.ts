@@ -3,6 +3,7 @@ import { measureStrokeText, type TextAlign } from "./strokeFont";
 export type WallSide = "front" | "back" | "left" | "right";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
+export type DividerDirection = "vertical" | "horizontal" | "both";
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
@@ -162,6 +163,11 @@ export interface EnclosureModel {
   baseChamferSize?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
+  /** Interior compartment divider walls */
+  dividers?: boolean;
+  dividerDir?: DividerDirection;
+  dividerCount?: number;
+  dividerThickness?: number;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */
   pcbZones?: { x: number; y: number; width: number; depth: number }[];
   /** IDs of auto-generated elements (ribs, gussets, vent grilles) individually deleted by the user */

@@ -1,5 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import {
+  computeDividerElements,
   computeKeyholePositions,
   computeReinforcementElements,
   computeWallVentSlotXs,
@@ -51,6 +52,7 @@ export {
   SCREW_MIN_PCB_MARGIN,
   textFeatureFromSurfaceHit,
   type BoxAutoElement,
+  type DividerDirection,
   type EnclosureFeature,
   type EnclosureModel,
   type LidClosure,
@@ -73,6 +75,7 @@ export {
   type LidButtonMetrics,
 } from "./enclosureButtons";
 export {
+  computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
@@ -880,8 +883,8 @@ export function buildEnclosure(
       addPcbCradles(ctx);
       addScrewBosses(ctx);
 
-      // Anti-torsion reinforcements (floor grid + corner gussets + wall ribs, individually toggleable)
-      for (const el of computeReinforcementElements(model)) {
+      // Anti-torsion reinforcements & compartment dividers (individually toggleable)
+      for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
         const { cx, cy, z0, w, d, h } = el.box;
         adds.push(boxAt(cx, cy, z0, w, d, h));
       }

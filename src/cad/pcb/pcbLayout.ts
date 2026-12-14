@@ -2,6 +2,7 @@ import {
   getScrewSpec,
   getSlideEntryWall,
   getSlideLockScrewPos,
+  type DividerDirection,
   type EnclosureModel,
   type ScrewSize,
 } from "../enclosure/enclosure";
@@ -47,6 +48,10 @@ interface ResolvedConfigOpts {
   baseChamfer: boolean;
   baseChamferSize: number;
   lidPryNotch: boolean;
+  dividers: boolean;
+  dividerDir: DividerDirection;
+  dividerCount: number;
+  dividerThickness: number;
   slideLockScrew: boolean;
   clamshellScrews: boolean;
   screwsInverted: boolean;
@@ -97,6 +102,10 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       baseChamfer: opts.baseChamfer || undefined,
       baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
+      dividers: opts.dividers || undefined,
+      dividerDir: opts.dividers ? opts.dividerDir : undefined,
+      dividerCount: opts.dividers ? opts.dividerCount : undefined,
+      dividerThickness: opts.dividers ? opts.dividerThickness : undefined,
       mountingTabScrewSize: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabScrewSize : undefined,
       slopeAngleDeg: p.model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
@@ -315,6 +324,10 @@ export function buildEnclosureConfig(
     baseChamfer?: boolean;
     baseChamferSize?: number;
     lidPryNotch?: boolean;
+    dividers?: boolean;
+    dividerDir?: DividerDirection;
+    dividerCount?: number;
+    dividerThickness?: number;
     slideLockScrew?: boolean;
     clamshellScrews?: boolean;
     screwsInverted?: boolean;
@@ -342,6 +355,10 @@ export function buildEnclosureConfig(
     baseChamfer: Boolean(thicknessOpts?.baseChamfer),
     baseChamferSize: thicknessOpts?.baseChamferSize ?? 0.6,
     lidPryNotch: Boolean(thicknessOpts?.lidPryNotch),
+    dividers: Boolean(thicknessOpts?.dividers),
+    dividerDir: thicknessOpts?.dividerDir ?? "vertical",
+    dividerCount: thicknessOpts?.dividerCount ?? 3,
+    dividerThickness: thicknessOpts?.dividerThickness ?? 1.5,
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),

@@ -1,4 +1,4 @@
-import type { EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
+import type { DividerDirection, EnclosureFeature, ScrewSize, VentilationMode, WallSide } from "../enclosure/enclosure";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -65,6 +65,10 @@ export interface ProjectConfig {
   baseChamfer: boolean;
   baseChamferSize: number;
   lidPryNotch: boolean;
+  dividers: boolean;
+  dividerDir: DividerDirection;
+  dividerCount: number;
+  dividerThickness: number;
   verticalMount: boolean;
   slopedFace: boolean;
   slopeAngleDeg: number;
@@ -109,6 +113,10 @@ type OptionalSerializeKeys =
   | "baseChamfer"
   | "baseChamferSize"
   | "lidPryNotch"
+  | "dividers"
+  | "dividerDir"
+  | "dividerCount"
+  | "dividerThickness"
   | "verticalMount"
   | "slopedFace"
   | "slopeAngleDeg"
@@ -159,6 +167,10 @@ export function createDefaultProjectConfig(): ProjectConfig {
     baseChamfer: false,
     baseChamferSize: 0.6,
     lidPryNotch: false,
+    dividers: false,
+    dividerDir: "vertical",
+    dividerCount: 3,
+    dividerThickness: 1.5,
     verticalMount: false,
     slopedFace: false,
     slopeAngleDeg: 20,
@@ -279,6 +291,10 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       baseChamfer: doc.baseChamfer,
       baseChamferSize: doc.baseChamferSize,
       lidPryNotch: doc.lidPryNotch,
+      dividers: doc.dividers,
+      dividerDir: doc.dividerDir,
+      dividerCount: doc.dividerCount,
+      dividerThickness: doc.dividerThickness,
       slideLockScrew: doc.slideLockScrew,
       clamshellScrews: doc.clamshellScrews,
       screwsInverted: doc.screwsInverted,
@@ -814,6 +830,19 @@ export function parseProject(rawText: string): ProjectFileData {
         ? obj.baseChamferSize
         : def.baseChamferSize,
     lidPryNotch: Boolean(obj.lidPryNotch),
+    dividers: Boolean(obj.dividers),
+    dividerDir:
+      obj.dividerDir === "vertical" || obj.dividerDir === "horizontal" || obj.dividerDir === "both"
+        ? obj.dividerDir
+        : def.dividerDir,
+    dividerCount:
+      isFiniteNum(obj.dividerCount) && obj.dividerCount >= 2 && obj.dividerCount <= 10
+        ? Math.round(obj.dividerCount)
+        : def.dividerCount,
+    dividerThickness:
+      isFiniteNum(obj.dividerThickness) && obj.dividerThickness >= 0.8 && obj.dividerThickness <= 4
+        ? Math.round(obj.dividerThickness * 10) / 10
+        : def.dividerThickness,
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
     slopeAngleDeg:

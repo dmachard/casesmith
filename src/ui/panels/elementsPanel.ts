@@ -2,6 +2,7 @@ import {
   type BoxAutoElement,
   getSlideEntryWall,
   type EnclosureFeature,
+  computeDividerElements,
   computeVentElements,
   computeReinforcementElements,
   computeLidElements,
@@ -63,7 +64,13 @@ export function getRibMoveAxis(id: string): "x" | "y" | "xy" {
     const entry = getSlideEntryWall(state.model);
     return entry === "left" || entry === "right" ? "y" : "x";
   }
-  if (id.startsWith("rib_floor_x_") || id.startsWith("rib_left_") || id.startsWith("rib_right_")) return "y";
+  if (
+    id.startsWith("rib_floor_x_") ||
+    id.startsWith("rib_left_") ||
+    id.startsWith("rib_right_") ||
+    id.startsWith("div_y_")
+  )
+    return "y";
   return "x";
 }
 
@@ -230,6 +237,10 @@ export function renderBoxElements() {
   for (const r of computeReinforcementElements(state.model)) {
     const loc = localizeAutoElement(r);
     items.push({ id: r.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: r });
+  }
+  for (const d of computeDividerElements(state.model)) {
+    const loc = localizeAutoElement(d);
+    items.push({ id: d.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: d });
   }
   if (state.model.mountingTabs) {
     items.push({

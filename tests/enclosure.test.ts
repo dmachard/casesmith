@@ -6,6 +6,7 @@ import {
   buildEnclosure,
   buildLid,
   buildLidButtonsPreview,
+  computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
@@ -1576,5 +1577,52 @@ describe("3D Enclosure CSG Engine", () => {
     flutedCenter.delete();
     plain.solid.delete();
     fluted.solid.delete();
+  });
+
+  it("adds configurable vertical, horizontal, or grid dividers with zero lid collision", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const vert3 = buildEnclosure({ ...base, dividers: true, dividerDir: "vertical", dividerCount: 3 });
+    const both3 = buildEnclosure({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    const thickVert3 = buildEnclosure({
+      ...base,
+      dividers: true,
+      dividerDir: "vertical",
+      dividerCount: 3,
+      dividerThickness: 3,
+    });
+
+    expect(computeDividerElements({ ...base, dividers: true, dividerDir: "vertical", dividerCount: 5 })).toHaveLength(
+      4,
+    );
+    expect(vert3.volume).toBeGreaterThan(plain.volume + 500);
+    expect(both3.volume).toBeGreaterThan(vert3.volume + 500);
+    expect(thickVert3.volume).toBeGreaterThan(vert3.volume + 500);
+
+    // Zero collision with closed snap lid
+    const lid = buildLid({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const assembled = flipped.translate([0, base.depth, base.height + 2.4]);
+    const collision = both3.solid.intersect(assembled);
+    expect(collision.volume()).toBeLessThan(0.01);
+
+    collision.delete();
+    assembled.delete();
+    flipped.delete();
+    lid.solid.delete();
+    plain.solid.delete();
+    vert3.solid.delete();
+    both3.solid.delete();
+    thickVert3.solid.delete();
   });
 });

@@ -515,6 +515,51 @@
                     <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
                     <span class="switch"></span>
                   </button>
+                  <button id="dividers-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="dividers-opts-row" class="opt-row" style="display: none">
+                    <div id="divider-dir-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-divdir="vertical"
+                        type="button"
+                        data-i18n="box.opt.divVertical"
+                      >
+                        Vertical
+                      </button>
+                      <button class="seg-btn" data-divdir="horizontal" type="button" data-i18n="box.opt.divHorizontal">
+                        Horizontal
+                      </button>
+                      <button class="seg-btn" data-divdir="both" type="button" data-i18n="box.opt.divBoth">Both</button>
+                    </div>
+                  </div>
+                  <div
+                    id="dividers-dims-row"
+                    class="opt-row"
+                    style="display: none; gap: 10px; justify-content: space-between"
+                  >
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.divCompartments">Compartments</span>
+                      <input
+                        id="divider-count-input"
+                        type="number"
+                        min="2"
+                        max="10"
+                        step="1"
+                        value="3"
+                        style="width: 44px; text-align: center"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.divThickness">Thickness</span>
+                      <div class="input-unit">
+                        <input id="divider-thick-input" type="number" min="0.8" max="4" step="0.1" value="1.5" />
+                        <span>mm</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

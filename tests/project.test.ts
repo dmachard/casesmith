@@ -119,6 +119,10 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.slopeAngleDeg).toBe(20);
     expect(a.mountingTabScrewSize).toBe("M4");
     expect(a.lidPryNotch).toBe(false);
+    expect(a.dividers).toBe(false);
+    expect(a.dividerDir).toBe("vertical");
+    expect(a.dividerCount).toBe(3);
+    expect(a.dividerThickness).toBe(1.5);
     a.pcbs.push({ id: "p1", name: "Test", width: 30, depth: 20, height: 10, holeInset: 0 });
     expect(b.pcbs).toHaveLength(0);
   });
@@ -154,6 +158,10 @@ describe("Casesmith Project Save / Load", () => {
       baseChamferSize: 1.2,
       slopeAngleDeg: 15,
       lidPryNotch: true,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 5,
+      dividerThickness: 2.2,
       boxColor: 0x223344,
       lidColor: 0x556677,
       customHoles: [
@@ -215,6 +223,10 @@ describe("Casesmith Project Save / Load", () => {
       baseChamferSize: 1.2,
       slopeAngleDeg: 15,
       lidPryNotch: true,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 5,
+      dividerThickness: 2.2,
     };
 
     const proposal = buildProposalFromConfig(cfg);
