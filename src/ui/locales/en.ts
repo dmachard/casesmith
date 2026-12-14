@@ -89,6 +89,7 @@ export const en = {
   "box.opt.mountingTabs": "Wall mounting tabs (M4)",
   "box.opt.keyholes": "Keyhole mounts (floor)",
   "box.opt.gasket": "TPU gasket groove",
+  "box.opt.wallFlutes": "Fluted grip walls",
   "box.elementsTitle": "Enclosure Elements",
   "box.resetAutoTitle": "Restore deleted or moved auto elements",
   "box.elementOptions": "Element Options",

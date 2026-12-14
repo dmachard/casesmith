@@ -152,6 +152,13 @@ describe("UI boot smoke test", () => {
     );
     expect(projectStore.getSnapshot().reinforced).toBe(true);
 
+    const wallFlutesBtn = getById<HTMLButtonElement>("wall-flutes-btn");
+    expect(() => wallFlutesBtn.click()).not.toThrow();
+    expect(projectStore.getSnapshot().wallFlutes).toBe(true);
+    expect(state.model.wallFlutes).toBe(true);
+    wallFlutesBtn.click();
+    expect(projectStore.getSnapshot().wallFlutes).toBe(false);
+
     const resetAutoPortsBtn = getById<HTMLButtonElement>("reset-auto-ports");
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
 

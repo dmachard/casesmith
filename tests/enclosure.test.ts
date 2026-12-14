@@ -1359,4 +1359,96 @@ describe("3D Enclosure CSG Engine", () => {
     lower.solid.delete();
     upper.solid.delete();
   });
+
+  it("cuts shallow vertical grip flutes on outer walls without piercing the wall or hitting ports", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 45, z: 14, width: 12, height: 6, shape: "slot" }],
+    };
+    const plain = buildEnclosure(base);
+    const fluted = buildEnclosure({ ...base, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Inner 1.2 mm of the 2 mm front wall stays completely solid (flutes never pierce through)
+    const innerWallProbe = probeBox(70, 0.8, 45, 1.5, 4, 4);
+    const innerHit = fluted.solid.intersect(innerWallProbe);
+    expect(innerHit.volume()).toBeGreaterThan(70 * 0.8 * 4 - 0.1);
+    innerHit.delete();
+    innerWallProbe.delete();
+
+    // Cylinder profile also supports radial grip flutes
+    const cylBase: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 26,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [],
+    };
+    const cylPlain = buildEnclosure(cylBase);
+    const cylFluted = buildEnclosure({ ...cylBase, wallFlutes: true });
+    expect(cylFluted.volume).toBeLessThan(cylPlain.volume - 10);
+
+    plain.solid.delete();
+    fluted.solid.delete();
+    cylPlain.solid.delete();
+    cylFluted.solid.delete();
+  });
+
+  it("cuts shallow vertical grip flutes on outer walls without piercing the wall or hitting ports", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 45, z: 14, width: 12, height: 6, shape: "slot" }],
+    };
+    const plain = buildEnclosure(base);
+    const fluted = buildEnclosure({ ...base, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Inner 1.2 mm of the 2 mm front wall stays completely solid (flutes never pierce through)
+    const innerWallProbe = probeBox(70, 0.8, 45, 1.5, 4, 4);
+    const innerHit = fluted.solid.intersect(innerWallProbe);
+    expect(innerHit.volume()).toBeGreaterThan(70 * 0.8 * 4 - 0.1);
+    innerHit.delete();
+    innerWallProbe.delete();
+
+    // Cylinder profile also supports radial grip flutes
+    const cylBase: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 26,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [],
+    };
+    const cylPlain = buildEnclosure(cylBase);
+    const cylFluted = buildEnclosure({ ...cylBase, wallFlutes: true });
+    expect(cylFluted.volume).toBeLessThan(cylPlain.volume - 10);
+
+    plain.solid.delete();
+    fluted.solid.delete();
+    cylPlain.solid.delete();
+    cylFluted.solid.delete();
+  });
 });

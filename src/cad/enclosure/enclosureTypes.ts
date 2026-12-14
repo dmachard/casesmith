@@ -153,6 +153,8 @@ export interface EnclosureModel {
   /** O-ring / TPU filament gasket groove on the top rim (outdoor enclosure) */
   gasketGroove?: boolean;
   reinforced?: boolean;
+  /** Decorative vertical grip flutes recessed into outer walls */
+  wallFlutes?: boolean;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */
   pcbZones?: { x: number; y: number; width: number; depth: number }[];
   /** IDs of auto-generated elements (ribs, gussets, vent grilles) individually deleted by the user */

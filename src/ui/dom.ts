@@ -85,6 +85,7 @@ export const reinforcedBtn = byId<HTMLButtonElement>("reinforced-btn");
 export const mountingTabsBtn = byId<HTMLButtonElement>("mounting-tabs-btn");
 export const keyholeMountsBtn = byId<HTMLButtonElement>("keyhole-mounts-btn");
 export const gasketGrooveBtn = byId<HTMLButtonElement>("gasket-groove-btn");
+export const wallFlutesBtn = byId<HTMLButtonElement>("wall-flutes-btn");
 export const freeWidthRow = byId("free-width-row");
 export const freeWidthLabel = byId("free-width-label");
 export const boxWidthInput = byId<HTMLInputElement>("box-width-input");

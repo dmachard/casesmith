@@ -574,6 +574,130 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
   }
 }
 
+const WALL_FLUTES = {
+  /** Flute slot width, center-to-center pitch, and pill corner radius (mm). */
+  slotWidthMm: 1.4,
+  pitchMm: 3.2,
+  cornerRadiusMm: 0.7,
+  /** Maximum groove depth (mm) and max fraction of wallThickness so walls stay watertight. */
+  maxDepthMm: 0.6,
+  depthWallRatio: 0.28,
+  /** Vertical margins from floor and top rim (mm), plus minimum usable flute height. */
+  bottomMarginMm: 1.5,
+  topMarginMm: 3.0,
+  slideTopExtraMm: 2.5,
+  minSlotHeightMm: 4,
+  /** Margin kept clear of corners, wall ports, side vents, and mounting tabs (mm). */
+  cornerPadMm: 2.0,
+  portMarginMm: 1.5,
+  ventMarginMm: 2.0,
+  mountingTabClearanceMm: 9,
+} as const;
+
+function addWallFlutes(ctx: EnclosureBuildCtx): void {
+  const { model, r, shape, isSloped, effectiveHeight, cuts } = ctx;
+  const { width, depth, wallThickness, floorThickness, features } = model;
+  if (!(model.hollow && model.wallFlutes && !isSloped)) return;
+
+  const grooveDepth = Math.min(WALL_FLUTES.maxDepthMm, wallThickness * WALL_FLUTES.depthWallRatio);
+  const zMin = floorThickness + WALL_FLUTES.bottomMarginMm;
+  const topClear =
+    model.lidClosure === "slide"
+      ? getSlideGrooveMetrics(model).grooveH + WALL_FLUTES.slideTopExtraMm
+      : WALL_FLUTES.topMarginMm;
+  const zMax = effectiveHeight - topClear;
+  const slotH = zMax - zMin;
+  if (slotH < WALL_FLUTES.minSlotHeightMm || grooveDepth < 0.15) return;
+
+  const slotW = WALL_FLUTES.slotWidthMm;
+  const pitch = WALL_FLUTES.pitchMm;
+  const centerZ = (zMin + zMax) / 2;
+  const cutDepth = grooveDepth * 2;
+  const wallCutouts = features.filter(
+    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
+  );
+
+  if (shape === "cylinder") {
+    const radius = Math.min(width, depth) / 2;
+    const count = Math.floor((2 * Math.PI * radius) / pitch);
+    if (count < 4) return;
+    for (let i = 0; i < count; i++) {
+      const angle = (i * 2 * Math.PI) / count;
+      const px = width / 2 + Math.cos(angle) * radius;
+      const py = depth / 2 + Math.sin(angle) * radius;
+      if (model.mountingTabs && Math.abs(py - depth / 2) < WALL_FLUTES.mountingTabClearanceMm) continue;
+      const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
+      cuts.push(rotateAndTranslate(raw, [90, 0, (angle * 180) / Math.PI + 90], [px, py, centerZ]));
+    }
+    return;
+  }
+
+  const hasSideVents =
+    model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both");
+  const ventLayout = hasSideVents ? getWallVentLayout(model, effectiveHeight) : null;
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const ventBlockedXs = (wallSide: WallSide): number[] => {
+    if (!ventLayout || (wallSide !== "front" && wallSide !== "back") || excluded.has(`vent_${wallSide}`)) return [];
+    return computeWallVentSlotXs(
+      features,
+      wallSide,
+      ventLayout.startX,
+      ventLayout.count,
+      ventLayout.pitch,
+      ventLayout.slotW,
+      ventLayout.centerZ,
+      ventLayout.slotH,
+    );
+  };
+
+  const walls: { wallSide: WallSide; isHoriz: boolean; span: number; wallCoord: number }[] = [
+    { wallSide: "front", isHoriz: true, span: width, wallCoord: 0 },
+    { wallSide: "back", isHoriz: true, span: width, wallCoord: depth },
+    { wallSide: "left", isHoriz: false, span: depth, wallCoord: 0 },
+    { wallSide: "right", isHoriz: false, span: depth, wallCoord: width },
+  ];
+
+  for (const { wallSide, isHoriz, span, wallCoord } of walls) {
+    const avail = span - 2 * (r + WALL_FLUTES.cornerPadMm);
+    if (avail < slotW) continue;
+    const count = Math.floor((avail + pitch - slotW) / pitch);
+    if (count <= 0) continue;
+    const startPos = span / 2 - ((count - 1) * pitch) / 2;
+    const ventXs = ventBlockedXs(wallSide);
+    for (let i = 0; i < count; i++) {
+      const pos = startPos + i * pitch;
+      if (
+        wallCutouts.some(
+          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + slotW / 2 + WALL_FLUTES.portMarginMm,
+        )
+      ) {
+        continue;
+      }
+      if (
+        model.mountingTabs &&
+        (wallSide === "left" || wallSide === "right") &&
+        Math.abs(pos - depth / 2) < WALL_FLUTES.mountingTabClearanceMm
+      ) {
+        continue;
+      }
+      if (
+        ventLayout &&
+        ventXs.some((vx) => Math.abs(pos - vx) < ventLayout.slotW / 2 + slotW / 2 + WALL_FLUTES.ventMarginMm)
+      ) {
+        continue;
+      }
+      const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
+      cuts.push(
+        rotateAndTranslate(
+          raw,
+          isHoriz ? [90, 0, 0] : [90, 0, 90],
+          isHoriz ? [pos, wallCoord, centerZ] : [wallCoord, pos, centerZ],
+        ),
+      );
+    }
+  }
+}
+
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, cuts } = ctx;
   const { depth, wallThickness, features } = model;
@@ -675,6 +799,7 @@ export function buildEnclosure(
     addConsoleSlopeCut(ctx);
     addFeatureCutouts(ctx, Boolean(buildOpts?.skipText));
     addSideVentilation(ctx);
+    addWallFlutes(ctx);
 
     solid = unionAll(solid, adds);
     solid = diffAll(solid, cuts);

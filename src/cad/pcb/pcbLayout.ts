@@ -43,6 +43,7 @@ interface ResolvedConfigOpts {
   wallT: number;
   lidT: number;
   reinforced: boolean;
+  wallFlutes: boolean;
   slideLockScrew: boolean;
   clamshellScrews: boolean;
   screwsInverted: boolean;
@@ -86,6 +87,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidThickness: opts.lidT,
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
       reinforced: opts.reinforced || undefined,
+      wallFlutes: opts.wallFlutes || undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
       gasketGroove: opts.gasketGroove || undefined,
       pcbZones:
@@ -298,6 +300,7 @@ export function buildEnclosureConfig(
     wall?: number;
     lid?: number;
     reinforced?: boolean;
+    wallFlutes?: boolean;
     slideLockScrew?: boolean;
     clamshellScrews?: boolean;
     screwsInverted?: boolean;
@@ -318,6 +321,7 @@ export function buildEnclosureConfig(
     wallT: Math.max(gasketGroove ? 3 : 1.2, thicknessOpts?.wall ?? 2),
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
     reinforced: Boolean(thicknessOpts?.reinforced),
+    wallFlutes: Boolean(thicknessOpts?.wallFlutes),
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),

@@ -35,6 +35,7 @@ import {
   mountingTabsBtn,
   keyholeMountsBtn,
   gasketGrooveBtn,
+  wallFlutesBtn,
   freeWidthRow,
   freeWidthLabel,
   freeDepthRow,
@@ -134,6 +135,8 @@ export function syncBoxInputs() {
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
   gasketGrooveBtn.style.display = sloped ? "none" : "flex";
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
+  wallFlutesBtn.style.display = sloped ? "none" : "flex";
+  wallFlutesBtn.classList.toggle("selected", doc.wallFlutes);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
@@ -242,6 +245,10 @@ export function initBoxConfigPanel(): void {
   });
   reinforcedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
+    actions.recomputeProposals(true);
+  });
+  wallFlutesBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle fluted grip walls", { wallFlutes: !state.doc.wallFlutes });
     actions.recomputeProposals(true);
   });
   mountingTabsBtn.addEventListener("click", () => {

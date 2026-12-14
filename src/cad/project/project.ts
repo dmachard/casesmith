@@ -60,6 +60,7 @@ export interface ProjectConfig {
   keyholeMounts: boolean;
   gasketGroove: boolean;
   reinforced: boolean;
+  wallFlutes: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
   boxColor: number;
@@ -99,6 +100,7 @@ type OptionalSerializeKeys =
   | "keyholeMounts"
   | "gasketGroove"
   | "reinforced"
+  | "wallFlutes"
   | "verticalMount"
   | "slopedFace"
   | "autoElementEdits";
@@ -142,6 +144,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     keyholeMounts: false,
     gasketGroove: false,
     reinforced: false,
+    wallFlutes: false,
     verticalMount: false,
     slopedFace: false,
     boxColor: 0x4a6fa5,
@@ -257,6 +260,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       wall: doc.wallThickness,
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
+      wallFlutes: doc.wallFlutes,
       slideLockScrew: doc.slideLockScrew,
       clamshellScrews: doc.clamshellScrews,
       screwsInverted: doc.screwsInverted,
@@ -779,6 +783,7 @@ export function parseProject(rawText: string): ProjectFileData {
     keyholeMounts: Boolean(obj.keyholeMounts),
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
+    wallFlutes: Boolean(obj.wallFlutes),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,

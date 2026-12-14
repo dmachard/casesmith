@@ -91,6 +91,7 @@ export const fr: Record<I18nKey, string> = {
   "box.opt.mountingTabs": "Pattes murales (M4)",
   "box.opt.keyholes": "Trous de serrure (fond)",
   "box.opt.gasket": "Gorge joint TPU",
+  "box.opt.wallFlutes": "Bords striés",
   "box.elementsTitle": "Éléments du boîtier",
   "box.resetAutoTitle": "Restaurer les prises auto supprimées ou déplacées",
   "box.elementOptions": "Options de l'élément",
