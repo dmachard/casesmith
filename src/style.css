@@ -966,6 +966,80 @@ select:focus {
   }
 }
 
+@media (max-width: 768px) {
+  body {
+    height: 100dvh;
+    touch-action: manipulation;
+  }
+  header {
+    height: 46px;
+    padding: 0 10px;
+  }
+  .brand {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .github-link {
+    display: none;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .hdr-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  .workspace {
+    flex-direction: column-reverse;
+  }
+  #pane-3d {
+    flex: none;
+    height: 44dvh;
+    min-height: 210px;
+  }
+  aside {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+  .pane-title {
+    top: 8px;
+    left: 10px;
+    font-size: 11px;
+  }
+  .view-bar {
+    top: 8px;
+    right: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .view-pill {
+    padding: 4px 7px;
+    font-size: 10.5px;
+    gap: 4px;
+  }
+  .export-dock {
+    bottom: 8px;
+    right: 8px;
+    left: 8px;
+    max-width: none;
+    justify-content: center;
+    padding: 5px 6px;
+    gap: 5px;
+  }
+  .export-dock button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .metrics {
+    font-size: 10.5px;
+    width: 100%;
+    text-align: center;
+  }
+}
+
 .import-preview {
   display: flex;
   flex-direction: column;
