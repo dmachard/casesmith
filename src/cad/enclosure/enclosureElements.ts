@@ -543,41 +543,79 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   const posOverrides = model.elementPositionOverrides ?? {};
   const out: BoxAutoElement[] = [];
 
-  const pushSpan = (axis: "x" | "y", idx: number) => {
-    const id = `div_${axis}_${idx}`;
-    if (excluded.has(id)) return;
+  const getLinePos = (axis: "x" | "y", idx: number): number => {
     const isX = axis === "x";
     const span = isX ? width : depth;
-    const crossSpan = isX ? innerD : innerW;
     const innerSpan = isX ? innerW : innerD;
-    const rawPos = posOverrides[id] ?? wallThickness + innerSpan * ((idx + 1) / compartments);
-    const pos = r1(clamp(rawPos, wallThickness + 3, span - wallThickness - 3));
-
-    let len = crossSpan + 0.6;
-    if (shape === "cylinder") {
-      const R = Math.min(width, depth) / 2 - wallThickness + 0.3;
-      const offset = Math.abs(pos - span / 2);
-      if (offset >= R - 2) return;
-      len = 2 * Math.sqrt(R * R - offset * offset);
-    }
-    out.push({
-      id,
-      kind: "rib",
-      label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
-      faceLabel: "Floor",
-      sizeText: `${divT}×${Math.round(divH)} mm`,
-      box: isX
-        ? { cx: pos, cy: depth / 2, z0: floorThickness, w: divT, d: len, h: divH }
-        : { cx: width / 2, cy: pos, z0: floorThickness, w: len, d: divT, h: divH },
-    });
+    const baseId = `div_${axis}_${idx}`;
+    const rawPos = posOverrides[baseId] ?? wallThickness + innerSpan * ((idx + 1) / compartments);
+    return r1(clamp(rawPos, wallThickness + 3, span - wallThickness - 3));
   };
 
-  if (dir === "vertical" || dir === "both") {
-    for (let i = 0; i < wallCount; i++) pushSpan("x", i);
-  }
-  if (dir === "horizontal" || dir === "both") {
-    for (let i = 0; i < wallCount; i++) pushSpan("y", i);
-  }
+  const xLines =
+    dir === "vertical" || dir === "both" ? Array.from({ length: wallCount }, (_, i) => getLinePos("x", i)) : [];
+  const yLines =
+    dir === "horizontal" || dir === "both" ? Array.from({ length: wallCount }, (_, i) => getLinePos("y", i)) : [];
+
+  const pushSpan = (axis: "x" | "y", idx: number, linePos: number, crossBreaks: number[]) => {
+    const baseId = `div_${axis}_${idx}`;
+    if (excluded.has(baseId)) return;
+    const isX = axis === "x";
+    const span = isX ? width : depth;
+    const crossSpan = isX ? depth : width;
+    let cMin = wallThickness - 0.3;
+    let cMax = crossSpan - wallThickness + 0.3;
+    if (shape === "cylinder") {
+      const R = Math.min(width, depth) / 2 - wallThickness + 0.3;
+      const offset = Math.abs(linePos - span / 2);
+      if (offset >= R - 2) return;
+      const halfChord = Math.sqrt(R * R - offset * offset);
+      cMin = crossSpan / 2 - halfChord;
+      cMax = crossSpan / 2 + halfChord;
+    }
+
+    if (crossBreaks.length === 0) {
+      const pos = r1(clamp(posOverrides[baseId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
+      const len = cMax - cMin;
+      out.push({
+        id: baseId,
+        kind: "rib",
+        label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
+        faceLabel: "Floor",
+        sizeText: `${divT}×${Math.round(divH)} mm`,
+        box: isX
+          ? { cx: pos, cy: (cMin + cMax) / 2, z0: floorThickness, w: divT, d: len, h: divH }
+          : { cx: (cMin + cMax) / 2, cy: pos, z0: floorThickness, w: len, d: divT, h: divH },
+      });
+      return;
+    }
+
+    const sorted = [...crossBreaks].filter((b) => b > cMin + 1 && b < cMax - 1).sort((a, b) => a - b);
+    const pts = [cMin, ...sorted, cMax];
+    for (let s = 0; s < pts.length - 1; s++) {
+      const segId = `${baseId}_s${s}`;
+      if (excluded.has(segId)) continue;
+      const pos = r1(clamp(posOverrides[segId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
+      const a = pts[s] - (s > 0 ? divT / 2 : 0);
+      const b = pts[s + 1] + (s < pts.length - 2 ? divT / 2 : 0);
+      const segLen = b - a;
+      if (segLen < 1) continue;
+      const mid = (a + b) / 2;
+      out.push({
+        id: segId,
+        kind: "rib",
+        label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1} (${s + 1})`,
+        faceLabel: "Floor",
+        sizeText: `${divT}×${Math.round(divH)} mm`,
+        box: isX
+          ? { cx: pos, cy: mid, z0: floorThickness, w: divT, d: segLen, h: divH }
+          : { cx: mid, cy: pos, z0: floorThickness, w: segLen, d: divT, h: divH },
+      });
+    }
+  };
+
+  for (let i = 0; i < xLines.length; i++) pushSpan("x", i, xLines[i], dir === "both" ? yLines : []);
+  for (let i = 0; i < yLines.length; i++) pushSpan("y", i, yLines[i], dir === "both" ? xLines : []);
   return out;
 }
 

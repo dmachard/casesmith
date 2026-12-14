@@ -19,6 +19,7 @@ import {
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
+  getSwivelMetrics,
   hasLid,
   manifoldToBinaryStl,
   setManifold,
@@ -1782,13 +1783,31 @@ describe("3D Enclosure CSG Engine", () => {
       dividerCount: 3,
       dividerThickness: 3,
     });
+    const roundedBoth3 = buildEnclosure({
+      ...base,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      dividerRounded: true,
+    });
 
     expect(computeDividerElements({ ...base, dividers: true, dividerDir: "vertical", dividerCount: 5 })).toHaveLength(
       4,
     );
+    const gridSegs = computeDividerElements({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    expect(gridSegs).toHaveLength(12);
+    const oneRemoved = computeDividerElements({
+      ...base,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      excludedElementIds: ["div_y_0_s0"],
+    });
+    expect(oneRemoved).toHaveLength(11);
     expect(vert3.volume).toBeGreaterThan(plain.volume + 500);
     expect(both3.volume).toBeGreaterThan(vert3.volume + 500);
     expect(thickVert3.volume).toBeGreaterThan(vert3.volume + 500);
+    expect(roundedBoth3.volume).toBeGreaterThan(both3.volume + 20);
 
     // Zero collision with closed snap lid
     const lid = buildLid({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
@@ -1805,6 +1824,7 @@ describe("3D Enclosure CSG Engine", () => {
     vert3.solid.delete();
     both3.solid.delete();
     thickVert3.solid.delete();
+    roundedBoth3.solid.delete();
   });
 
   it("carves a thumb grip notch on the top of a sliding lid when slideThumbNotch is enabled", () => {
@@ -1820,12 +1840,14 @@ describe("3D Enclosure CSG Engine", () => {
       lidThickness: 2.4,
       features: [],
     };
-    const plain = buildLid(base);
-    const withNotch = buildLid({ ...base, slideThumbNotch: true });
-    expect(withNotch.volume).toBeLessThan(plain.volume - 40);
-    expect(withNotch.volume).toBeGreaterThan(plain.volume - 200);
-    plain.solid.delete();
-    withNotch.solid.delete();
+    for (const slideStyle of ["inner", "outer", "flush"] as const) {
+      const plain = buildLid({ ...base, slideStyle });
+      const withNotch = buildLid({ ...base, slideStyle, slideThumbNotch: true });
+      expect(withNotch.volume).toBeLessThan(plain.volume - 40);
+      expect(withNotch.volume).toBeGreaterThan(plain.volume - 200);
+      plain.solid.delete();
+      withNotch.solid.delete();
+    }
   });
 
   it("builds a snap-in hinged enclosure and lid with zero 3D collision when closed", () => {
@@ -2134,6 +2156,91 @@ describe("3D Enclosure CSG Engine", () => {
 
       colOpen.delete();
       open45.delete();
+      colClosed.delete();
+      closed.delete();
+      flipped.delete();
+      lid.solid.delete();
+      box.solid.delete();
+    }
+  });
+
+  it("builds a threaded round jar enclosure and lid with zero 3D collision when closed", () => {
+    const model: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 36,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "thread",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const box = buildEnclosure(model);
+    const lid = buildLid(model);
+    expect(box.volume).toBeGreaterThan(1000);
+    expect(lid.volume).toBeGreaterThan(1000);
+
+    // Verify male helical thread actually protrudes on the neck (R=30, neckR=27.8, threadDepth=0.7)
+    const threadProbe = manifoldApi.Manifold.cylinder(0.8, 0.25, 0.25, 8, false).translate([
+      30 + 27.8 + 0.3,
+      30,
+      36 - 7.5 + 1.1 + 2.4 - 0.4,
+    ]);
+    const threadHit = box.solid.intersect(threadProbe);
+    expect(threadHit.volume()).toBeGreaterThan(0.05);
+    threadHit.delete();
+    threadProbe.delete();
+
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const closed = flipped.translate([0, model.depth, model.height + 2.4]);
+    const colClosed = box.solid.intersect(closed);
+    expect(colClosed.volume()).toBeLessThan(0.01);
+
+    colClosed.delete();
+    closed.delete();
+    flipped.delete();
+    lid.solid.delete();
+    box.solid.delete();
+  });
+
+  it("supports clamshell and swivel lids on round (cylinder) enclosures with zero 3D collision", () => {
+    for (const lidClosure of ["clamshell", "swivel"] as const) {
+      const model: EnclosureModel = {
+        width: 70,
+        depth: 70,
+        height: 30,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 0,
+        profileShape: "cylinder",
+        hollow: true,
+        lidClosure,
+        lidThickness: 2.4,
+        features: [],
+      };
+      const box = buildEnclosure(model);
+      const lid = buildLid(model);
+      expect(box.volume).toBeGreaterThan(1000);
+      expect(lid.volume).toBeGreaterThan(1000);
+
+      const flipped = lid.solid.rotate([180, 0, 0]);
+      const closedZ = lidClosure === "clamshell" ? model.height : model.height + 2.4;
+      const closed = flipped.translate([0, model.depth, closedZ]);
+      const colClosed = box.solid.intersect(closed);
+      expect(colClosed.volume()).toBeLessThan(0.01);
+
+      if (lidClosure === "swivel") {
+        const { px, py } = getSwivelMetrics(model);
+        const open45 = closed.translate([-px, -py, 0]).rotate([0, 0, -45]).translate([px, py, 0]);
+        const colOpen = box.solid.intersect(open45);
+        expect(colOpen.volume()).toBeLessThan(0.01);
+        colOpen.delete();
+        open45.delete();
+      }
+
       colClosed.delete();
       closed.delete();
       flipped.delete();

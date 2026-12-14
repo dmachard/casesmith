@@ -81,6 +81,7 @@ import {
   dividerDirBtns,
   dividerCountInput,
   dividerThickInput,
+  dividersRoundedBtn,
   feetBtn,
   feetHeightRow,
   feetHeightInput,
@@ -263,6 +264,8 @@ export function syncBoxInputs() {
   }
   dividerCountInput.value = String(doc.dividerCount);
   dividerThickInput.value = String(doc.dividerThickness);
+  dividersRoundedBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
+  dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
   feetHeightInput.value = String(doc.feetHeight);
@@ -551,6 +554,10 @@ export function initBoxConfigPanel(): void {
     } else {
       renderConfigSelectors();
     }
+  });
+  dividersRoundedBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
+    actions.recomputeProposals(true);
   });
   feetBtn.addEventListener("click", () => {
     dispatchConfig("Toggle snap-in feet", { feet: !state.doc.feet });

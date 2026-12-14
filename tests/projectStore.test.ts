@@ -134,11 +134,11 @@ describe("ProjectStore", () => {
   });
 
   it("enforces lid style compatibility across getAllowedLids, projectDataToConfig, and ProjectStore.dispatch", () => {
-    expect(getAllowedLids("round")).toEqual(["snap", "screws", "open"]);
+    expect(getAllowedLids("round")).toEqual(["snap", "screws", "clamshell", "swivel", "thread", "open"]);
     expect(getAllowedLids("box", false, true)).toEqual(["snap", "open"]);
     expect(getAllowedLids("box", true, false)).toEqual(["snap", "slide", "screws", "open"]);
 
-    const store = new ProjectStore({ ...createDefaultProjectConfig(), boxForm: "box", lidStyle: "clamshell" });
+    const store = new ProjectStore({ ...createDefaultProjectConfig(), boxForm: "box", lidStyle: "slide" });
     store.dispatch({
       label: "Switch to round form",
       reduce: (doc) => ({ ...doc, boxForm: "round" }),
@@ -149,7 +149,7 @@ describe("ProjectStore", () => {
       freeBox: true,
       pcbs: [],
       boxForm: "round",
-      lidStyle: "clamshell",
+      lidStyle: "slide",
       multiLayout: "col",
       ventilation: "none",
       mountingTabs: false,

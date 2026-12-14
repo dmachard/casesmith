@@ -453,6 +453,10 @@ select:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+.seg-bar.grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: row;
+}
 .seg-btn {
   background: transparent;
   border: none;

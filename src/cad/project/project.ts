@@ -101,6 +101,7 @@ export interface ProjectConfig {
   dividerDir: DividerDirection;
   dividerCount: number;
   dividerThickness: number;
+  dividerRounded: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
   slopeAngleDeg: number;
@@ -171,6 +172,7 @@ type OptionalSerializeKeys =
   | "dividerDir"
   | "dividerCount"
   | "dividerThickness"
+  | "dividerRounded"
   | "verticalMount"
   | "slopedFace"
   | "slopeAngleDeg"
@@ -247,6 +249,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     dividerDir: "vertical",
     dividerCount: 3,
     dividerThickness: 1.5,
+    dividerRounded: false,
     verticalMount: false,
     slopedFace: false,
     slopeAngleDeg: 20,
@@ -325,7 +328,7 @@ export function getAllowedLids(
   slopedFace = false,
   hasLidButtons = false,
 ): LidStyle[] {
-  if (form === "round") return ["snap", "screws", "open"];
+  if (form === "round") return ["snap", "screws", "clamshell", "swivel", "thread", "open"];
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
   if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "swivel", "open"];
@@ -412,6 +415,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       wallPatternMode: doc.wallPatternMode,
       lidPatternMode: doc.lidPatternMode,
       wallVentCount: doc.wallVentCount,
+      dividerRounded: doc.dividerRounded,
       wallVentHeight: doc.wallVentHeight,
       lidVentCount: doc.lidVentCount,
       lidVentLength: doc.lidVentLength,
@@ -866,7 +870,7 @@ export function parseProject(rawText: string): ProjectFileData {
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
   const validForms: BoxForm[] = ["box", "round"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
-  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
+  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "thread", "open"];
   const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
   const validScrewCounts = [2, 4, 6] as const;
 
@@ -1011,6 +1015,7 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.dividerThickness) && obj.dividerThickness >= 0.8 && obj.dividerThickness <= 4
         ? Math.round(obj.dividerThickness * 10) / 10
         : def.dividerThickness,
+    dividerRounded: Boolean(obj.dividerRounded),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
     slopeAngleDeg:

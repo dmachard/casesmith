@@ -1025,9 +1025,9 @@ exports[`enclosureElements & enclosureLid regression net > keeps auto-elements a
 exports[`enclosureElements & enclosureLid regression net > keeps lid CSG geometry identical across lid modes 1`] = `
 {
   "clamshellWithWallCutout": {
-    "area": 32115.056,
-    "tris": 2112,
-    "volume": 31985.629,
+    "area": 32114.953,
+    "tris": 2218,
+    "volume": 31980.809,
   },
   "screwsM3": {
     "area": 14831.628,

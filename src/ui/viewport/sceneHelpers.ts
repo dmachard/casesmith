@@ -410,16 +410,17 @@ export async function parseAndBuildPcb3d(
  * local pivot socket `(inset, inset, 0)` stays centered on `(px, py, z)`.
  */
 export function getSwivelLidTransform(
-  inset: number,
+  socketX: number,
   px: number,
   py: number,
   z: number,
   theta: number,
+  socketY = socketX,
 ): { position: [number, number, number]; rotation: [number, number, number] } {
   const c = Math.cos(theta);
   const s = Math.sin(theta);
   return {
     rotation: [Math.PI, 0, theta],
-    position: [px - (inset * c - inset * s), py + (inset * s + inset * c), z],
+    position: [px - (socketX * c - socketY * s), py + (socketX * s + socketY * c), z],
   };
 }

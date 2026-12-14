@@ -124,6 +124,7 @@ export const dividersDimsRow = byId("dividers-dims-row");
 export const dividerDirBtns = queryAll<HTMLButtonElement>("#divider-dir-pills .seg-btn");
 export const dividerCountInput = byId<HTMLInputElement>("divider-count-input");
 export const dividerThickInput = byId<HTMLInputElement>("divider-thick-input");
+export const dividersRoundedBtn = byId<HTMLButtonElement>("dividers-rounded-btn");
 export const feetBtn = byId<HTMLButtonElement>("feet-btn");
 export const feetHeightRow = byId("feet-height-row");
 export const feetHeightInput = byId<HTMLInputElement>("feet-height-input");

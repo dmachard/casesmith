@@ -242,9 +242,9 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         y: isTopSlide ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
       };
     } else if (state.model.lidClosure === "swivel") {
-      const { inset, px, py } = getSwivelMetrics(state.model);
+      const { socketX, socketY, px, py } = getSwivelMetrics(state.model);
       const theta = state.lidExploded ? -Math.PI / 4 : 0;
-      const { position, rotation } = getSwivelLidTransform(inset, px, py, state.model.height + lidT, theta);
+      const { position, rotation } = getSwivelLidTransform(socketX, px, py, state.model.height + lidT, theta, socketY);
       lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "clamshell") {

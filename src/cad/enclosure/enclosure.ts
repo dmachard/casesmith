@@ -26,6 +26,7 @@ import {
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
+  getThreadMetrics,
   type EnclosureFeature,
   type EnclosureModel,
   type ProfileShape,
@@ -44,6 +45,7 @@ import {
   extrudeProfileRing,
   extrudeWallRail,
   getApi,
+  makeHelicalThread,
   makeProfile2D,
   makeTextCutters,
   makeWallCutoutSolid,
@@ -67,6 +69,7 @@ export {
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
+  getThreadMetrics,
   hasLid,
   SCREW_BOSS_RADIUS,
   SCREW_MIN_PCB_MARGIN,
@@ -518,6 +521,45 @@ function addSwivelParts(ctx: EnclosureBuildCtx): void {
   }
   // Small closure detent nub on opposite front-right wall rim
   adds.push(cylAt(detentX, detentY, effectiveHeight - 0.1, detentR, detentH + 0.1, 16));
+}
+
+function addThreadNeck(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, adds } = ctx;
+  const { width, depth } = model;
+  if (!(model.hollow && model.lidClosure === "thread" && model.profileShape === "cylinder" && effectiveHeight >= 16)) {
+    return;
+  }
+  const { threadDepth, pitch, turns, neckH, neckR, neckInnerR, halfRoot, halfCrest } = getThreadMetrics(model);
+  if (neckInnerR < 4 || neckR <= neckInnerR + 0.8) return;
+  const cx = width / 2;
+  const cy = depth / 2;
+  adds.push(
+    extrudeProfileRing(
+      cx,
+      cy,
+      neckR * 2,
+      neckR * 2,
+      neckInnerR * 2,
+      neckInnerR * 2,
+      neckR,
+      neckInnerR,
+      effectiveHeight - neckH - 0.5,
+      neckH + 0.5,
+      "cylinder",
+      0,
+    ),
+    makeHelicalThread(
+      cx,
+      cy,
+      effectiveHeight - neckH + 1.1,
+      neckR - 0.15,
+      threadDepth + 0.15,
+      pitch,
+      turns,
+      halfRoot,
+      halfCrest,
+    ),
+  );
 }
 
 function addSlideGroove(ctx: EnclosureBuildCtx): void {
@@ -1093,7 +1135,14 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       const zMax = wallTopAtY(isHoriz ? wallCoord : pos) - topClear;
       const slotH = zMax - zMin;
       if (slotH < WALL_FLUTES.minSlotHeightMm) continue;
-      emitRectWallSolid(wallSide, isHoriz, makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), pos, (zMin + zMax) / 2, wallCoord);
+      emitRectWallSolid(
+        wallSide,
+        isHoriz,
+        makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm),
+        pos,
+        (zMin + zMax) / 2,
+        wallCoord,
+      );
     }
   }
 }
@@ -1185,10 +1234,13 @@ export function buildEnclosure(
         ? Math.ceil(slope.backH + 2)
         : height;
 
+  const isThread = hollow && model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16;
+  const threadNeckH = isThread ? getThreadMetrics(model).neckH : 0;
+
   let solid: Manifold | null = buildOuterBody(
     width,
     depth,
-    effectiveHeight,
+    effectiveHeight - threadNeckH,
     wallThickness,
     r,
     shape,
@@ -1228,14 +1280,59 @@ export function buildEnclosure(
       addSlideGroove(ctx);
       addHingeParts(ctx);
       addSwivelParts(ctx);
+      addThreadNeck(ctx);
       addShelfLedges(ctx);
       addPcbCradles(ctx);
       addScrewBosses(ctx);
 
       // Anti-torsion reinforcements & compartment dividers (individually toggleable)
-      for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
+      for (const el of computeReinforcementElements(model)) {
         const { cx, cy, z0, w, d, h } = el.box;
         adds.push(boxAt(cx, cy, z0, w, d, h));
+      }
+      const dividerEls = computeDividerElements(model);
+      if (model.dividerRounded && dividerEls.length > 0 && ctx.innerW > 6 && ctx.innerD > 6) {
+        const { CrossSection } = getApi();
+        const innerR = Math.max(0, r - wallThickness);
+        const divH = dividerEls[0].box.h;
+        const divZ0 = dividerEls[0].box.z0;
+        const count = Math.max(2, model.dividerCount ?? 3);
+        const minCell = Math.min(ctx.innerW / count, ctx.innerD / count);
+        const rFillet = Math.min(2.5, Math.max(0.6, minCell * 0.25));
+        let rawCav: ReturnType<typeof makeProfile2D> | null = null;
+        let cavProf: ReturnType<typeof makeProfile2D> | null = null;
+        let divUnion: ReturnType<typeof CrossSection.union> | null = null;
+        let pockets: ReturnType<typeof CrossSection.union> | null = null;
+        let shrunk: ReturnType<typeof CrossSection.union> | null = null;
+        let roundedPockets: ReturnType<typeof CrossSection.union> | null = null;
+        let filletedDivs: ReturnType<typeof CrossSection.union> | null = null;
+        const divRects: ReturnType<typeof CrossSection.square>[] = [];
+        try {
+          rawCav = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
+          cavProf = rawCav.translate([width / 2, depth / 2]);
+          for (const el of dividerEls) {
+            let sq: ReturnType<typeof CrossSection.square> | null = null;
+            try {
+              sq = CrossSection.square([el.box.w, el.box.d], true);
+              divRects.push(sq.translate([el.box.cx, el.box.cy]));
+            } finally {
+              safeDelete(sq);
+            }
+          }
+          divUnion = CrossSection.union(divRects);
+          pockets = cavProf.subtract(divUnion);
+          shrunk = pockets.offset(-rFillet, "Round", 2, 16);
+          roundedPockets = shrunk.offset(rFillet, "Round", 2, 16);
+          filletedDivs = cavProf.subtract(roundedPockets);
+          adds.push(extrude2D(filletedDivs, divH, divZ0));
+        } finally {
+          safeDelete(filletedDivs, roundedPockets, shrunk, pockets, divUnion, cavProf, rawCav, ...divRects);
+        }
+      } else {
+        for (const el of dividerEls) {
+          const { cx, cy, z0, w, d, h } = el.box;
+          adds.push(boxAt(cx, cy, z0, w, d, h));
+        }
       }
     }
 

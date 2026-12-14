@@ -16,6 +16,7 @@ import {
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
+  getThreadMetrics,
   type EnclosureModel,
   type LidOptions,
   type ProfileShape,
@@ -32,6 +33,7 @@ import {
   extrudeProfileRing,
   extrudeWallRail,
   getApi,
+  makeHelicalThread,
   makeProfile2D,
   makeTextCutters,
   makeWallCutoutSolid,
@@ -260,6 +262,105 @@ function addLidVentIfEnabled(
   }
 }
 
+function buildThreadLid(
+  model: EnclosureModel,
+  opts: LidOptions,
+  skipText: boolean,
+): { solid: Manifold; volume: number } {
+  const { width, depth } = model;
+  const { R, clear, threadDepth, pitch, turns, neckH, neckR, halfRoot, halfCrest } = getThreadMetrics(model);
+  let lid = makeLidPlate(model, R * 2, R * 2, opts.thickness, 0, "cylinder", 0, width / 2, depth / 2);
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  try {
+    addLidVentIfEnabled(
+      model,
+      cuts,
+      width / 2,
+      depth / 2,
+      R * 2 - LID_VENT_DEFAULTS.widthMarginMm,
+      Math.max(0, R * 2 - LID_VENT_DEFAULTS.depthMarginMm),
+      opts.thickness,
+      true,
+    );
+    const skirtInnerR = neckR + clear;
+    if (R > skirtInnerR + 0.6) {
+      adds.push(
+        extrudeProfileRing(
+          width / 2,
+          depth / 2,
+          R * 2,
+          R * 2,
+          skirtInnerR * 2,
+          skirtInnerR * 2,
+          R,
+          skirtInnerR,
+          opts.thickness - 0.2,
+          neckH,
+          "cylinder",
+          0,
+        ),
+      );
+      const zStartLid = opts.thickness + neckH - 1.1 - turns * pitch;
+      cuts.push(
+        makeHelicalThread(
+          width / 2,
+          depth / 2,
+          zStartLid,
+          skirtInnerR - 0.15,
+          threadDepth + clear * 1.5 + 0.15,
+          pitch,
+          turns,
+          halfRoot + clear * 0.7,
+          halfCrest + clear * 0.7,
+        ),
+      );
+    }
+    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
+    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
+    addLidBorderIfEnabled(model, adds, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
+    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+
+    lid = unionAll(lid, adds);
+    lid = diffAll(lid, cuts);
+    return { solid: lid, volume: lid.volume() };
+  } catch (err) {
+    safeDelete(lid, ...adds, ...cuts);
+    throw err;
+  }
+}
+
+function addSlideThumbNotchIfEnabled(
+  model: EnclosureModel,
+  cuts: Manifold[],
+  plateW: number,
+  plateD: number,
+  thickness: number,
+  mirrorY: boolean,
+): void {
+  if (!model.slideThumbNotch) return;
+  const { width, depth } = model;
+  const entry = getSlideEntryWall(model);
+  const horiz = entry === "left" || entry === "right";
+  const crossSpan = horiz ? plateD : plateW;
+  const alongSpan = horiz ? plateW : plateD;
+  const entryDist = model.slideLockScrew && getSlideStyle(model) === "inner" ? 13 : 6;
+  if (crossSpan < 22 || alongSpan < entryDist + 8) return;
+  const notchDepth = Math.min(0.9, thickness * 0.4);
+  const gripSpan = Math.min(16, crossSpan - 12);
+  const gripThick = 5.5;
+  const nx = entry === "right" ? width - entryDist : entry === "left" ? entryDist : width / 2;
+  const worldY = entry === "back" ? depth - entryDist : entry === "front" ? entryDist : depth / 2;
+  const ny = mirrorY ? depth - worldY : worldY;
+  const z0 = mirrorY ? -0.5 : thickness - notchDepth;
+  cuts.push(
+    extrude2D(makeProfile2D(horiz ? gripThick : gripSpan, horiz ? gripSpan : gripThick, 2.5), notchDepth + 0.5, z0, [
+      nx,
+      ny,
+    ]),
+  );
+}
+
 function buildFlushSlideLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -303,6 +404,7 @@ function buildFlushSlideLid(
         adds.push(boxAt(rx, cy, opts.thickness + dropH - ribH, ribOut + 0.2, skirtLen, ribH));
       }
     }
+    addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
@@ -391,6 +493,7 @@ function buildOuterSlideLid(
         opts.thickness,
       ),
     );
+    addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
@@ -457,27 +560,7 @@ function buildSlideLid(
         cylAt(sx, sy, opts.thickness - cbDepth, spec.counterboreRadius, cbDepth + LID.slideLockCounterborePadMm),
       );
     }
-    if (model.slideThumbNotch) {
-      const horiz = entry === "left" || entry === "right";
-      const crossSpan = horiz ? plateD : plateW;
-      const alongSpan = horiz ? plateW : plateD;
-      const entryDist = model.slideLockScrew ? 13 : 6;
-      if (crossSpan >= 22 && alongSpan >= entryDist + 8) {
-        const notchDepth = Math.min(0.9, opts.thickness * 0.4);
-        const gripSpan = Math.min(16, crossSpan - 12);
-        const gripThick = 5.5;
-        const nx = entry === "right" ? width - entryDist : entry === "left" ? entryDist : width / 2;
-        const ny = entry === "back" ? depth - entryDist : entry === "front" ? entryDist : depth / 2;
-        cuts.push(
-          extrude2D(
-            makeProfile2D(horiz ? gripThick : gripSpan, horiz ? gripSpan : gripThick, 2.5),
-            notchDepth + 0.5,
-            opts.thickness - notchDepth,
-            [nx, ny],
-          ),
-        );
-      }
-    }
+    addSlideThumbNotchIfEnabled(model, cuts, plateW, plateD, opts.thickness, false);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
     addLidBorderIfEnabled(model, adds, plateW, plateD, cx, cy, opts.thickness, false);
@@ -497,9 +580,11 @@ function buildClamshellLid(
 ): { solid: Manifold; volume: number } {
   const { width, depth, height, wallThickness } = model;
   const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
   const splitZ = getClamshellSplitZ(model);
   const topH = Math.max(opts.thickness + LID.clamshellMinTopPadMm, height - splitZ);
-  let shell = makeLidPlate(model, width, depth, topH, r, "rounded", 0, width / 2, depth / 2);
+  let shell = makeLidPlate(model, width, depth, topH, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   const buttonAdds: Manifold[] = [];
@@ -514,7 +599,7 @@ function buildClamshellLid(
     if (hasCavity) {
       // Subtract the cavity before adding the mating lip bridge and screw bosses so it does not carve them away
       const cavity = extrude2D(
-        makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness)),
+        makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness), shape, angleDeg),
         topH - opts.thickness + 1,
         opts.thickness,
         [width / 2, depth / 2],
@@ -555,7 +640,9 @@ function buildClamshellLid(
             bridgeOuterR,
             bridgeInnerR,
             topH - bridgeH,
-            bridgeH + 0.05,
+            bridgeH,
+            shape,
+            angleDeg,
           ),
         );
       }
@@ -570,6 +657,8 @@ function buildClamshellLid(
         lipHeight: LID.clamshellLipHeightMm + 0.05,
         lipWall: LID.clamshellLipWallMm,
         minSpan: LID.clamshellLipMinSpanMm,
+        shape,
+        angleDeg,
       });
     }
     if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
@@ -629,7 +718,7 @@ function buildSwivelLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const { inset, socketR } = getSwivelMetrics({ ...model, lidThickness: opts.thickness });
+  const { socketX, socketY, socketR } = getSwivelMetrics({ ...model, lidThickness: opts.thickness });
 
   let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
@@ -652,16 +741,16 @@ function buildSwivelLid(
     const clearance = getLidClearance(model);
     if (mode === "snap") {
       // Narrow neck at bottom (lz near opts.thickness) + wider top recess for split mushroom head
-      cuts.push(cylAt(inset, inset, -0.5, socketR, opts.thickness + 1, 24));
+      cuts.push(cylAt(socketX, socketY, -0.5, socketR, opts.thickness + 1, 24));
       const recessH = Math.max(0.6, opts.thickness - 0.7);
-      cuts.push(cylAt(inset, inset, -0.5, snapHeadR + clearance, recessH + 0.5, 24));
+      cuts.push(cylAt(socketX, socketY, -0.5, snapHeadR + clearance, recessH + 0.5, 24));
     } else {
       // M3 clearance pivot hole + top counterbore (lz=0 is top after Rx(180))
       const spec = getScrewSpec("M3");
-      cuts.push(cylAt(inset, inset, -0.5, spec.throughRadius, opts.thickness + 1, 24));
+      cuts.push(cylAt(socketX, socketY, -0.5, spec.throughRadius, opts.thickness + 1, 24));
       const cbDepth = Math.min(opts.thickness - 0.8, 1.4);
       if (cbDepth > 0.3) {
-        cuts.push(cylAt(inset, inset, -0.5, spec.counterboreRadius, cbDepth + 0.5, 24));
+        cuts.push(cylAt(socketX, socketY, -0.5, spec.counterboreRadius, cbDepth + 0.5, 24));
       }
     }
     // Detent pocket on bottom face matching box front-right rim nub
@@ -724,6 +813,7 @@ function buildHingeLid(
     adds.push(extrude2D(makeProfile2D(latchW, 3.8, 1.0), opts.thickness, 0, [width / 2, depth + 0.9]));
     adds.push(extrude2D(makeProfile2D(latchW, 0.8, 0.2), 1.8, opts.thickness, [width / 2, depth - 0.2]));
 
+    addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
@@ -923,6 +1013,7 @@ export function buildLid(
   if (model.lidClosure === "clamshell") return buildClamshellLid(model, resolvedOpts, skipText);
   if (model.lidClosure === "hinge") return buildHingeLid(model, resolvedOpts, skipText);
   if (model.lidClosure === "swivel") return buildSwivelLid(model, resolvedOpts, skipText);
+  if (model.lidClosure === "thread") return buildThreadLid(model, resolvedOpts, skipText);
   const slope = getConsoleSlopeMetrics(model);
   if (slope.angleDeg > LID.minSlopeAngleDeg) return buildSlopedLid(model, resolvedOpts, slope, skipText);
   return buildStandardLid(model, resolvedOpts, skipText);

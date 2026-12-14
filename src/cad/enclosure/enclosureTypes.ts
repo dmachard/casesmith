@@ -2,7 +2,7 @@ import { measureStrokeText, type TextAlign, type TextFont } from "./strokeFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
 export type TextMode = "engrave" | "emboss" | "cutout";
-export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "open" | "tower";
+export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
 export type WallPattern = "flutes" | "rings" | "chevron" | "diamond" | "geo" | "dots" | "hex";
@@ -200,6 +200,7 @@ export interface EnclosureModel {
   dividerDir?: DividerDirection;
   dividerCount?: number;
   dividerThickness?: number;
+  dividerRounded?: boolean;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */
   pcbZones?: { x: number; y: number; width: number; depth: number }[];
   /** IDs of auto-generated elements (ribs, gussets, vent grilles) individually deleted by the user */
@@ -320,6 +321,24 @@ export function getFlushSlideMetrics(model: EnclosureModel) {
   return { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen, pocketLen };
 }
 
+/** Returns shared helical screw-thread neck and lid skirt dimensions (in mm) for round jar lids. */
+export function getThreadMetrics(model: EnclosureModel) {
+  const { width, depth, wallThickness } = model;
+  const R = Math.min(width, depth) / 2;
+  const clear = getLidClearance(model);
+  const skirtThick = 1.2;
+  const threadDepth = 0.7;
+  const pitch = 2.4;
+  const turns = 2.0;
+  const neckH = 7.5;
+  const neckR = R - skirtThick - threadDepth - clear * 1.5;
+  const neckWall = Math.max(1.2, wallThickness * 0.75);
+  const neckInnerR = Math.max(4, neckR - neckWall);
+  const halfRoot = 0.85;
+  const halfCrest = 0.28;
+  return { R, clear, skirtThick, threadDepth, pitch, turns, neckH, neckR, neckInnerR, halfRoot, halfCrest };
+}
+
 /** Computes resolved side-handle slot dimensions & Z center (auto-adapting to enclosure size when unset). */
 export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height) {
   const { depth, wallThickness, floorThickness } = model;
@@ -379,20 +398,25 @@ export function getFeetMetrics(model: EnclosureModel) {
 
 /** Returns shared corner-pivot swivel metrics (in mm) for a swivel enclosure & lid. */
 export function getSwivelMetrics(model: EnclosureModel) {
-  const { width, wallThickness, depth, cornerRadius = 0 } = model;
+  const { width, wallThickness, depth, cornerRadius = 0, profileShape } = model;
   const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
   const mode: SwivelMode = model.swivelMode ?? "screw";
+  const isCyl = profileShape === "cylinder";
   const inset = r1(Math.max(wallThickness + 2.5, cornerRadius * 0.6 + 2.5));
-  const px = inset;
-  const py = r1(depth - inset);
+  const R = Math.min(width, depth) / 2;
+  const cylPivotR = Math.max(4, R - (wallThickness + 3.0));
+  const px = isCyl ? r1(width / 2 - cylPivotR * Math.SQRT1_2) : inset;
+  const py = isCyl ? r1(depth / 2 + cylPivotR * Math.SQRT1_2) : r1(depth - inset);
+  const socketX = px;
+  const socketY = r1(depth - py);
   const bossR = 4.2;
   const pinR = 2.0;
   const pinH = Math.max(0.8, lidT - 0.7);
   const snapHeadR = pinR + 0.35;
   const socketR = pinR + getLidClearance(model);
   const socketDepth = Math.max(0.6, Math.min(lidT - 0.6, pinH + 0.3));
-  const detentX = r1(width - inset);
-  const detentY = r1(wallThickness / 2);
+  const detentX = isCyl ? r1(width / 2 + (R - wallThickness / 2) * Math.SQRT1_2) : r1(width - inset);
+  const detentY = isCyl ? r1(depth / 2 - (R - wallThickness / 2) * Math.SQRT1_2) : r1(wallThickness / 2);
   const detentR = 1.2;
   const detentH = 0.6;
   return {
@@ -400,6 +424,8 @@ export function getSwivelMetrics(model: EnclosureModel) {
     inset,
     px,
     py,
+    socketX,
+    socketY,
     bossR,
     pinR,
     pinH,

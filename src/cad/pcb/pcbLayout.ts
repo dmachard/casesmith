@@ -168,9 +168,11 @@ function buildFreeBoxConfig(
     ? lid === "open"
       ? "open"
       : "snap"
-    : isRound && (lid === "slide" || lid === "clamshell" || lid === "hinge" || lid === "swivel")
+    : isRound && (lid === "slide" || lid === "hinge")
       ? "snap"
-      : lid;
+      : !isRound && lid === "thread"
+        ? "snap"
+        : lid;
   const screwSize = screwOpts?.size ?? "M3";
   const screwCount = screwOpts?.count ?? 4;
   const freeModel: EnclosureModel = {
@@ -508,7 +510,7 @@ export function buildEnclosureConfig(
 
   if (lid === "slide")
     return applyEnclosureModifiers(applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size), opts);
-  if (lid === "hinge" || lid === "swivel") {
+  if (lid === "hinge" || lid === "swivel" || lid === "thread") {
     return applyEnclosureModifiers({ ...base, model: { ...base.model, lidClosure: lid } }, opts);
   }
   if (lid === "clamshell") {

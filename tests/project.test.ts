@@ -554,6 +554,10 @@ describe("Casesmith Project Save / Load", () => {
     ]);
     expect(getAllowedLids("box", false, false, true)).not.toContain("slide");
     expect(getAllowedLids("box", false, false, true)).toContain("open");
+    expect(getAllowedLids("round", false, false, false)).toContain("thread");
+    expect(getAllowedLids("round", false, false, false)).toContain("clamshell");
+    expect(getAllowedLids("round", false, false, false)).toContain("swivel");
+    expect(getAllowedLids("box", false, false, false)).not.toContain("thread");
 
     // normalizeProjectLid switches "slide" -> "snap" and disables slopedFace
     const normalizedSlide = normalizeProjectLid({ ...base, lidStyle: "slide", slopedFace: true });

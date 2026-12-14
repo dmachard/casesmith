@@ -331,7 +331,7 @@
                   class="opt-row"
                   style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
                 >
-                  <div id="wall-pattern-pills" class="seg-bar" style="flex-wrap: wrap">
+                  <div id="wall-pattern-pills" class="seg-bar grid-4">
                     <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
                       Flutes
                     </button>
@@ -420,6 +420,10 @@
                     </div>
                   </div>
                 </div>
+                <button id="dividers-rounded-btn" class="opt-row clickable" type="button" style="display: none">
+                  <span class="o-title" data-i18n="box.opt.divRounded">Rounded corners</span>
+                  <span class="switch"></span>
+                </button>
                 <button id="feet-btn" class="opt-row clickable" type="button">
                   <span class="o-title" data-i18n="box.opt.feet">Snap-in feet (4)</span>
                   <span class="switch"></span>
@@ -512,6 +516,10 @@
                 <button class="pcb-row" data-lid="swivel" type="button" style="text-align: left">
                   <div class="pcb-name" data-i18n="lid.swivel">Swivel</div>
                   <div class="pcb-meta" data-i18n="lid.swivelMeta">Corner pivot, rotates open flat</div>
+                </button>
+                <button class="pcb-row" data-lid="thread" type="button" style="text-align: left">
+                  <div class="pcb-name" data-i18n="lid.thread">Threaded</div>
+                  <div class="pcb-meta" data-i18n="lid.threadMeta">Screw-on jar lid (round)</div>
                 </button>
               </div>
             </div>
@@ -669,7 +677,7 @@
                   class="opt-row"
                   style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
                 >
-                  <div id="lid-pattern-pills" class="seg-bar" style="flex-wrap: wrap">
+                  <div id="lid-pattern-pills" class="seg-bar grid-4">
                     <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
                       Flutes
                     </button>
