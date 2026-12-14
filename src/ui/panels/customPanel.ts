@@ -6,6 +6,8 @@ import {
   customPresetRow,
   customDiamRow,
   customRectRow,
+  customEditorSection,
+  customEditorTitle,
   customTextRow,
   customPcbBtn,
   pcbImportPanel,
@@ -171,6 +173,7 @@ export function renderCustomHoles() {
 }
 
 function closeAllCustomEditors() {
+  customEditorSection.style.display = "none";
   customPresetRow.style.display = "none";
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
@@ -181,6 +184,22 @@ function closeAllCustomEditors() {
   customRectBtn.classList.remove("selected");
   customTextBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
+}
+
+function openCustomEditor(
+  btn: HTMLButtonElement,
+  panel: HTMLElement,
+  titleKey:
+    "custom.editorPresets" | "custom.editorHole" | "custom.editorRect" | "custom.editorText" | "custom.editorPcb",
+  opening: boolean,
+) {
+  closeAllCustomEditors();
+  if (!opening) return;
+  customEditorTitle.dataset.i18n = titleKey;
+  customEditorTitle.textContent = t(titleKey);
+  customEditorSection.style.display = "flex";
+  panel.style.display = "flex";
+  btn.classList.add("selected");
 }
 
 function syncActiveTextPlacement() {
@@ -230,16 +249,12 @@ export function initCustomPanel(): void {
   }
   customPresetBtn.addEventListener("click", () => {
     const opening = customPresetRow.style.display !== "flex";
-    closeAllCustomEditors();
-    customPresetRow.style.display = opening ? "flex" : "none";
-    customPresetBtn.classList.toggle("selected", opening);
+    openCustomEditor(customPresetBtn, customPresetRow, "custom.editorPresets", opening);
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "hole") actions.setPlacingHole(null);
   });
   customHoleBtn.addEventListener("click", () => {
     const opening = customDiamRow.style.display !== "flex";
-    closeAllCustomEditors();
-    customDiamRow.style.display = opening ? "flex" : "none";
-    customHoleBtn.classList.toggle("selected", opening);
+    openCustomEditor(customHoleBtn, customDiamRow, "custom.editorHole", opening);
     if (
       !opening &&
       state.tool.mode === "placing" &&
@@ -254,9 +269,7 @@ export function initCustomPanel(): void {
   });
   customRectBtn.addEventListener("click", () => {
     const opening = customRectRow.style.display !== "flex";
-    closeAllCustomEditors();
-    customRectRow.style.display = opening ? "flex" : "none";
-    customRectBtn.classList.toggle("selected", opening);
+    openCustomEditor(customRectBtn, customRectRow, "custom.editorRect", opening);
     if (
       !opening &&
       state.tool.mode === "placing" &&
@@ -272,16 +285,12 @@ export function initCustomPanel(): void {
   });
   customTextBtn.addEventListener("click", () => {
     const opening = customTextRow.style.display !== "flex";
-    closeAllCustomEditors();
-    customTextRow.style.display = opening ? "flex" : "none";
-    customTextBtn.classList.toggle("selected", opening);
+    openCustomEditor(customTextBtn, customTextRow, "custom.editorText", opening);
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "text") actions.setPlacingHole(null);
   });
   customPcbBtn.addEventListener("click", () => {
     const opening = pcbImportPanel.style.display !== "flex";
-    closeAllCustomEditors();
-    pcbImportPanel.style.display = opening ? "flex" : "none";
-    customPcbBtn.classList.toggle("selected", opening);
+    openCustomEditor(customPcbBtn, pcbImportPanel, "custom.editorPcb", opening);
   });
   for (const btn of customTextAlignBtns) {
     btn.addEventListener("click", () => {

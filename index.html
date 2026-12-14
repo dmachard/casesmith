@@ -444,8 +444,8 @@
 
             <div id="lid-thick-section" class="section">
               <h2 data-i18n="lid.optionsTitle">Lid Options</h2>
-              <div class="pcb-inspector" style="gap: 10px">
-                <div id="slide-opts" class="opt-stack" style="display: none; background: var(--panel)">
+              <div class="opt-stack">
+                <div id="slide-opts" style="display: none; flex-direction: column">
                   <button id="slide-lock-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
                     <span class="switch"></span>
@@ -460,19 +460,15 @@
                   </div>
                 </div>
 
-                <div id="clamshell-opts" class="opt-stack" style="display: none; background: var(--panel)">
+                <div id="clamshell-opts" style="display: none; flex-direction: column">
                   <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
                     <span class="switch"></span>
                   </button>
                 </div>
 
-                <div
-                  id="screw-opts"
-                  class="opt-stack"
-                  style="display: none; padding: 8px 10px; gap: 8px; flex-direction: column; background: var(--panel)"
-                >
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                <div id="screw-opts" style="display: none; flex-direction: column">
+                  <div class="opt-row">
                     <span class="hint" data-i18n="lid.diameter">Diameter</span>
                     <div id="screw-size-pills" class="seg-bar" style="width: 140px">
                       <button class="seg-btn" data-size="M2" type="button">M2</button>
@@ -480,7 +476,7 @@
                       <button class="seg-btn" data-size="M4" type="button">M4</button>
                     </div>
                   </div>
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                  <div class="opt-row">
                     <span class="hint" data-i18n="lid.screwCount">Screw count</span>
                     <div id="screw-count-pills" class="seg-bar" style="width: 140px">
                       <button class="seg-btn" data-count="2" type="button">2</button>
@@ -488,29 +484,25 @@
                       <button class="seg-btn" data-count="6" type="button">6</button>
                     </div>
                   </div>
-                  <button id="screws-inverted-btn" class="opt-row clickable" type="button" style="padding: 4px 0">
+                  <button id="screws-inverted-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="lid.screwsInverted">Invert screws (from bottom)</span>
                     <span class="switch"></span>
                   </button>
                 </div>
 
-                <div style="display: flex; flex-direction: column; gap: 5px">
-                  <span class="hint" data-i18n="lid.thickness">Lid thickness</span>
-                  <div id="lid-thick-pills" class="seg-bar">
-                    <button class="seg-btn" data-lid-t="2" type="button">2 mm</button>
-                    <button class="seg-btn selected" data-lid-t="2.4" type="button">2.4 mm</button>
-                    <button class="seg-btn" data-lid-t="3" type="button">3 mm</button>
-                    <button class="seg-btn" data-lid-t="4" type="button">4 mm</button>
+                <div class="opt-row">
+                  <span class="o-title" data-i18n="lid.thickness">Lid thickness</span>
+                  <div class="input-unit">
+                    <input id="lid-thick-input" type="number" min="1.2" max="6" step="0.1" value="2.4" />
+                    <span>mm</span>
                   </div>
                 </div>
 
-                <div style="display: flex; flex-direction: column; gap: 5px">
-                  <span class="hint" data-i18n="lid.clearance">Lid fit clearance</span>
-                  <div id="lid-clearance-pills" class="seg-bar">
-                    <button class="seg-btn" data-lid-clear="0.1" type="button">0.1 mm</button>
-                    <button class="seg-btn selected" data-lid-clear="0.2" type="button">0.2 mm</button>
-                    <button class="seg-btn" data-lid-clear="0.3" type="button">0.3 mm</button>
-                    <button class="seg-btn" data-lid-clear="0.4" type="button">0.4 mm</button>
+                <div class="opt-row">
+                  <span class="o-title" data-i18n="lid.clearance">Lid fit clearance</span>
+                  <div class="input-unit">
+                    <input id="lid-clearance-input" type="number" min="0.05" max="1" step="0.05" value="0.2" />
+                    <span>mm</span>
                   </div>
                 </div>
               </div>
@@ -580,6 +572,18 @@
                   <span data-i18n="custom.pcb">+ Import PCB / Photo</span>
                 </button>
               </div>
+              <div
+                id="place-hint"
+                class="hint"
+                style="display: none; color: var(--accent); font-weight: 500"
+                data-i18n="custom.placeHint"
+              >
+                Click on 3D model • R to rotate • Esc to cancel
+              </div>
+            </div>
+
+            <div id="custom-editor-section" class="section" style="display: none">
+              <h2 id="custom-editor-title" data-i18n="custom.editorHole">Hole Options</h2>
               <div id="custom-preset-row" class="inline-editor" style="flex-direction: column; align-items: stretch">
                 <div id="custom-preset-grid" class="preset-grid"></div>
               </div>
@@ -708,14 +712,6 @@ LORA</textarea>
                     Place
                   </button>
                 </div>
-              </div>
-              <div
-                id="place-hint"
-                class="hint"
-                style="display: none; color: var(--accent); font-weight: 500"
-                data-i18n="custom.placeHint"
-              >
-                Click on 3D model • R to rotate • Esc to cancel
               </div>
 
               <div id="pcb-import-panel" style="display: none; flex-direction: column; gap: 10px; margin-top: 2px">

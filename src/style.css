@@ -319,16 +319,14 @@ aside {
   font-size: 12px;
   font-weight: 500;
   text-align: center;
-  background: var(--panel);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   transition:
     background 0.14s,
     border-color 0.14s,
-    color 0.14s,
-    box-shadow 0.14s;
+    color 0.14s;
 }
 .action-btn svg {
   width: 14px;
@@ -345,11 +343,10 @@ aside {
   background: rgba(37, 99, 235, 0.06);
 }
 .action-btn.selected {
-  background: var(--accent);
+  background: rgba(37, 99, 235, 0.06);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
 }
 .action-btn.selected svg {
   opacity: 1;

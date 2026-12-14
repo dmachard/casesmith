@@ -286,6 +286,8 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     setImportTab(null);
     const pcbImportPanel = document.getElementById("pcb-import-panel");
     if (pcbImportPanel) pcbImportPanel.style.display = "none";
+    const customEditorSection = document.getElementById("custom-editor-section");
+    if (customEditorSection) customEditorSection.style.display = "none";
     document.getElementById("custom-pcb-btn")?.classList.remove("selected");
   };
 

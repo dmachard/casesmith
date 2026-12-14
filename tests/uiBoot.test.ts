@@ -78,12 +78,25 @@ describe("UI boot smoke test", () => {
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "custom")!.click();
     expect(getById("tab-pane-custom").classList.contains("active")).toBe(true);
+    expect(getById("custom-editor-section").style.display).toBe("none");
     expect(getById("pcb-import-panel").style.display).toBe("none");
     expect(getById("pcb-list-section").style.display).toBe("none");
     getById<HTMLButtonElement>("custom-pcb-btn").click();
+    expect(getById("custom-editor-section").style.display).toBe("flex");
     expect(getById("pcb-import-panel").style.display).toBe("flex");
     getById<HTMLButtonElement>("custom-pcb-btn").click();
+    expect(getById("custom-editor-section").style.display).toBe("none");
     expect(getById("pcb-import-panel").style.display).toBe("none");
+    dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "lid")!.click();
+    const lidThickInput = getById<HTMLInputElement>("lid-thick-input");
+    const lidClearanceInput = getById<HTMLInputElement>("lid-clearance-input");
+    lidThickInput.value = "3.2";
+    lidThickInput.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().lidThickness).toBe(3.2);
+    lidClearanceInput.value = "0.15";
+    lidClearanceInput.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
+
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "box")!.click();
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(dom.formPillBtns.map((btn) => btn.dataset.form)).toEqual(["box", "round", "din"]);

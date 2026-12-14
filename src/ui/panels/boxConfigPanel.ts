@@ -18,8 +18,8 @@ import {
   screwCountBtns,
   screwsInvertedBtn,
   wallThickInput,
-  lidThickBtns,
-  lidClearanceBtns,
+  lidThickInput,
+  lidClearanceInput,
   cornerToggleBtn,
   cornerOptsRow,
   cornerStyleBtns,
@@ -115,12 +115,8 @@ export function renderConfigSelectors() {
   }
   screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
   wallThickInput.value = String(doc.wallThickness);
-  for (const btn of lidThickBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.lidT) === doc.lidThickness);
-  }
-  for (const btn of lidClearanceBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.lidClear) === doc.lidClearance);
-  }
+  lidThickInput.value = String(doc.lidThickness);
+  lidClearanceInput.value = String(doc.lidClearance);
   const isRound = doc.boxForm === "round";
   if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
   const cornerActive = !isRound && doc.cornerStyle !== "square";
@@ -261,13 +257,25 @@ export function initBoxConfigPanel(): void {
       renderConfigSelectors();
     }
   });
-  onClickAll(lidThickBtns, (btn) => {
-    dispatchConfig("Change lid thickness", { lidThickness: Number(btn.dataset.lidT) || 2.4 });
-    actions.recomputeProposals(true);
+  lidThickInput.addEventListener("change", () => {
+    const v = Number(lidThickInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
+      dispatchConfig("Change lid thickness", { lidThickness: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
-  onClickAll(lidClearanceBtns, (btn) => {
-    dispatchConfig("Change lid fit clearance", { lidClearance: Number(btn.dataset.lidClear) || 0.2 });
-    actions.recomputeProposals(true);
+  lidClearanceInput.addEventListener("change", () => {
+    const v = Number(lidClearanceInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(0.05, Math.min(1, Math.round(v * 100) / 100));
+      dispatchConfig("Change lid fit clearance", { lidClearance: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   mountFlatBtn.addEventListener("click", () => {
     dispatchConfig("Set flat PCB mounting", { verticalMount: false });
