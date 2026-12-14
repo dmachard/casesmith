@@ -120,8 +120,10 @@ function handleRibDragMove(
     const maxX = Math.max(minX, state.model.width - wall - 4);
     const minZ = state.model.floorThickness + h / 2 + 2;
     const maxZ = Math.max(minZ, state.model.height - h / 2 - 2);
-    const clampedX = Math.round(Math.max(minX, Math.min(maxX, hit.x)) * 10) / 10;
-    const clampedZ = Math.round(Math.max(minZ, Math.min(maxZ, hit.z)) * 10) / 10;
+    const rawClampedX = Math.round(Math.max(minX, Math.min(maxX, hit.x)) * 10) / 10;
+    const rawClampedZ = Math.round(Math.max(minZ, Math.min(maxZ, hit.z)) * 10) / 10;
+    const clampedX = snapToCenter(rawClampedX, state.model.width / 2, e.altKey);
+    const clampedZ = snapToCenter(rawClampedZ, (state.model.floorThickness + state.model.height) / 2, e.altKey);
     updateMovingRibPos(clampedX, cy, clampedZ);
     placement.refreshCustomHighlight();
     const dx1 = Math.max(0, clampedX - wall);
@@ -156,8 +158,10 @@ function handleRibDragMove(
   const maxX = Math.max(minX, state.model.width - wall - 4);
   const minY = wall + 4;
   const maxY = Math.max(minY, state.model.depth - wall - 4);
-  const clampedX = Math.round(Math.max(minX, Math.min(maxX, rawX)) * 10) / 10;
-  const clampedY = Math.round(Math.max(minY, Math.min(maxY, rawY)) * 10) / 10;
+  const rawClampedX = Math.round(Math.max(minX, Math.min(maxX, rawX)) * 10) / 10;
+  const rawClampedY = Math.round(Math.max(minY, Math.min(maxY, rawY)) * 10) / 10;
+  const clampedX = snapToCenter(rawClampedX, state.model.width / 2, e.altKey);
+  const clampedY = snapToCenter(rawClampedY, state.model.depth / 2, e.altKey);
 
   if (movingRib.axis === "xy") {
     updateMovingRibPos(clampedX, clampedY);
@@ -327,20 +331,52 @@ function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean): THREE.Vecto
   return normal;
 }
 
-function handlePlacementMove(e: PointerEvent, raycastEnclosure: EnclosureRaycaster, placement: PlacementTool): void {
+function snapToCenter(val: number, center: number, bypass = false): number {
+  return !bypass && Math.abs(val - center) <= 2.0 ? Math.round(center * 10) / 10 : val;
+}
+
+function snapPlacementPoint(
+  point: THREE.Vector3,
+  n: THREE.Vector3,
+  onLid: boolean,
+  lidOffset: { x: number; y: number },
+  bypass: boolean,
+): THREE.Vector3 {
+  if (bypass || !state.model) return point;
+  const out = point.clone();
+  const { width, depth, height } = state.model;
+  if (onLid || Math.abs(n.z) > 0.7) {
+    out.x = snapToCenter(out.x, width / 2 + (onLid ? lidOffset.x : 0));
+    out.y = snapToCenter(out.y, depth / 2 + (onLid ? lidOffset.y : 0));
+  } else if (Math.abs(n.x) >= Math.abs(n.y)) {
+    out.y = snapToCenter(out.y, depth / 2);
+    out.z = snapToCenter(out.z, height / 2);
+  } else {
+    out.x = snapToCenter(out.x, width / 2);
+    out.z = snapToCenter(out.z, height / 2);
+  }
+  return out;
+}
+
+function handlePlacementMove(
+  e: PointerEvent,
+  raycastEnclosure: EnclosureRaycaster,
+  deps: ViewportInteractionsDeps,
+): void {
   const res = raycastEnclosure(e);
   if (!res) {
-    placement.hidePlacementGuides();
+    deps.placement.hidePlacementGuides();
     return;
   }
   const n = snapPlacementNormal(res.normal, res.onLid);
-  placement.ghostGroup.visible = true;
-  placement.ghostGroup.position.copy(res.point).addScaledVector(n, 0.25);
+  const pt = snapPlacementPoint(res.point, n, res.onLid, deps.sceneManager.getLidVisualOffset(), e.altKey);
+  deps.placement.ghostGroup.visible = true;
+  deps.placement.ghostGroup.position.copy(pt).addScaledVector(n, 0.25);
   // Align ghost top with +Z on the 4 vertical walls (and +Y on the lid) to match the 3D engraving exactly
-  if (Math.abs(n.z) > 0.9) placement.ghostGroup.up.set(0, 1, 0);
-  else placement.ghostGroup.up.set(0, 0, 1);
-  placement.ghostGroup.lookAt(res.point.clone().add(n));
-  placement.updatePlacementDimensions(res.point, n, res.onLid);
+  if (Math.abs(n.z) > 0.9) deps.placement.ghostGroup.up.set(0, 1, 0);
+  else deps.placement.ghostGroup.up.set(0, 0, 1);
+  deps.placement.ghostGroup.lookAt(pt.clone().add(n));
+  deps.placement.updatePlacementDimensions(pt, n, res.onLid);
 }
 
 function handlePlacementCommit(
@@ -356,10 +392,12 @@ function handlePlacementCommit(
   const isEditingCustom = editing?.kind === "custom";
   const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
+  const n = snapPlacementNormal(res.normal, res.onLid);
+  const pt = snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey);
   const hitData = {
-    x: res.onLid ? res.point.x - lidOffset.x : res.point.x,
-    y: res.onLid ? res.point.y - lidOffset.y : res.point.y,
-    z: res.point.z,
+    x: res.onLid ? pt.x - lidOffset.x : pt.x,
+    y: res.onLid ? pt.y - lidOffset.y : pt.y,
+    z: pt.z,
     nx: res.normal.x,
     ny: res.normal.y,
     nz: res.normal.z,
@@ -647,7 +685,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.tool.mode === "movingRib") return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, deps);
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
-    if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, placement);
+    if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, deps);
   });
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
