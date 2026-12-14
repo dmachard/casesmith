@@ -15,6 +15,7 @@ import {
   screwOptsEl,
   screwSizeBtns,
   screwCountBtns,
+  screwsInvertedBtn,
   wallThickBtns,
   lidThickBtns,
   lidClearanceBtns,
@@ -91,6 +92,7 @@ export function renderConfigSelectors() {
   for (const btn of screwCountBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.count) === doc.screwCount);
   }
+  screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
   for (const btn of wallThickBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.wall) === doc.wallThickness);
   }
@@ -179,6 +181,10 @@ export function initBoxConfigPanel(): void {
   });
   onClickAll(screwCountBtns, (btn) => {
     dispatchConfig("Change screw count", { screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4 });
+    actions.recomputeProposals(true);
+  });
+  screwsInvertedBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle inverted screws", { screwsInverted: !state.doc.screwsInverted });
     actions.recomputeProposals(true);
   });
   slideLockBtn.addEventListener("click", () => {

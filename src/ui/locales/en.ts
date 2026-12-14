@@ -110,6 +110,7 @@ export const en = {
   "lid.slideLock": "End locking screw",
   "lid.diameter": "Diameter",
   "lid.screwCount": "Screw count",
+  "lid.screwsInverted": "Invert screws (from bottom)",
   "lid.thickness": "Lid thickness",
   "lid.clearance": "Lid fit clearance",
   "lid.elementsTitle": "Lid Elements",

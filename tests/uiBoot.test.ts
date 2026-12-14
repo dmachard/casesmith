@@ -93,6 +93,14 @@ describe("UI boot smoke test", () => {
     expect(slopedFaceBtn.style.display).toBe("none");
     dom.lidPillBtns.find((btn) => btn.dataset.lid === "open")!.click();
     expect(projectStore.getSnapshot().lidStyle).toBe("open");
+    dom.lidPillBtns.find((btn) => btn.dataset.lid === "screws")!.click();
+    expect(getById("screw-opts").style.display).toBe("flex");
+    getById<HTMLButtonElement>("screws-inverted-btn").click();
+    expect(projectStore.getSnapshot().screwsInverted).toBe(true);
+    expect(state.model.screwsInverted).toBe(true);
+    getById<HTMLButtonElement>("screws-inverted-btn").click();
+    expect(projectStore.getSnapshot().screwsInverted).toBe(false);
+    dom.lidPillBtns.find((btn) => btn.dataset.lid === "open")!.click();
     dom.wallThickBtns.find((btn) => btn.dataset.wall === "3")!.click();
     expect(projectStore.getSnapshot().wallThickness).toBe(3);
     dom.ventPillBtns.find((btn) => btn.dataset.vent === "sides")!.click();

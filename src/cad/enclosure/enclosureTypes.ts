@@ -133,6 +133,8 @@ export interface EnclosureModel {
   stabilizerFoot?: boolean;
   screwSize?: ScrewSize;
   screwCount?: 2 | 4 | 6;
+  /** Invert screw direction (enter from enclosure floor into threaded lid bosses) */
+  screwsInverted?: boolean;
   screwPositions?: [number, number][];
   /** Locking screw at the end of the slide rail to secure the sliding lid */
   slideLockScrew?: boolean;
@@ -264,6 +266,16 @@ export function getClamshellSplitZ(model: EnclosureModel): number {
   const minZ = model.floorThickness + 6;
   const maxZ = Math.max(minZ, model.height - 6);
   return Math.min(maxZ, Math.max(minZ, model.floorThickness + 8));
+}
+
+/**
+ * Returns the downward threaded boss height (mm) on a standard inverted-screw lid.
+ * The enclosure boss stops this distance below the rim so both bosses mate flush with zero overlap.
+ */
+export function getInvertedLidBossHeight(model: EnclosureModel): number {
+  if (!(model.screwsInverted && model.lidClosure === "screws")) return 0;
+  const innerH = model.height - model.floorThickness;
+  return innerH >= 5 ? Math.min(6, innerH - 3) : 0;
 }
 
 /** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */

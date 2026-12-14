@@ -112,6 +112,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.slideLock": "Vis de blocage au bout",
   "lid.diameter": "Diamètre",
   "lid.screwCount": "Nombre de vis",
+  "lid.screwsInverted": "Inverser les vis (par le fond)",
   "lid.thickness": "Épaisseur couvercle",
   "lid.clearance": "Jeu d'ajustement couvercle",
   "lid.elementsTitle": "Éléments du couvercle",

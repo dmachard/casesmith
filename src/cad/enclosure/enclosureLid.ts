@@ -5,6 +5,7 @@ import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getGasketGrooveMetrics,
+  getInvertedLidBossHeight,
   getLidClearance,
   getLidScrewPositions,
   getScrewSpec,
@@ -293,8 +294,13 @@ function buildClamshellLid(
       for (const [sx, sy] of getLidScrewPositions(model)) {
         const ly = depth - sy;
         adds.push(cylAt(sx, ly, opts.thickness - 0.1, spec.bossRadius, bossH));
-        cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
-        cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+        if (model.screwsInverted) {
+          const pilotDepth = Math.min(12, topH - 0.6);
+          if (pilotDepth > 0.4) cuts.push(cylAt(sx, ly, topH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+        } else {
+          cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
+          cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+        }
       }
     }
     for (const f of model.features) {
@@ -434,10 +440,20 @@ function buildStandardLid(
 
     if (model.lidClosure === "screws") {
       const spec = getScrewSpec(model.screwSize);
+      const lidBossH = getInvertedLidBossHeight(model);
+      const lidBossR = Math.max(spec.pilotRadius + 0.8, spec.bossRadius - 0.5);
       for (const [sx, sy] of getLidScrewPositions(model)) {
         const ly = depth - sy;
-        cuts.push(cylAt(sx, ly, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
-        cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+        if (model.screwsInverted) {
+          if (lidBossH > 0) adds.push(cylAt(sx, ly, opts.thickness - 0.1, lidBossR, lidBossH + 0.1));
+          const pilotDepth = Math.min(10, opts.thickness + lidBossH - 0.6);
+          if (pilotDepth > 0.4) {
+            cuts.push(cylAt(sx, ly, opts.thickness + lidBossH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+          }
+        } else {
+          cuts.push(cylAt(sx, ly, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
+          cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+        }
       }
       cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText));
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);

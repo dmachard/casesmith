@@ -107,6 +107,7 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.lidClearance).toBe(0.2);
     expect(a.screwSize).toBe("M3");
     expect(a.screwCount).toBe(4);
+    expect(a.screwsInverted).toBe(false);
     expect(a.customWidth).toBe(80);
     expect(a.customDepth).toBe(60);
     expect(a.ventilation).toBe("none");
@@ -125,6 +126,7 @@ describe("Casesmith Project Save / Load", () => {
       lidStyle: "slide",
       screwSize: "M4",
       screwCount: 6,
+      screwsInverted: true,
       slideLockScrew: true,
       wallThickness: 3.2,
       lidThickness: 3,

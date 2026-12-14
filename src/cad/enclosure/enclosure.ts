@@ -10,6 +10,7 @@ import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getGasketGrooveMetrics,
+  getInvertedLidBossHeight,
   getLidScrewPositions,
   getScrewSpec,
   getSlideEntryWall,
@@ -435,6 +436,17 @@ function addScrewBosses(ctx: EnclosureBuildCtx): void {
   const hasScrews = model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews);
   if (!(hasScrews && innerW > 12 && innerD > 12 && innerH > 3)) return;
   const spec = getScrewSpec(model.screwSize);
+  if (model.screwsInverted) {
+    const lidBossH = getInvertedLidBossHeight(model);
+    const boxBossH = Math.max(0, innerH - lidBossH);
+    const cbDepth = Math.min(1.2, model.floorThickness * 0.6);
+    for (const [sx, sy] of getLidScrewPositions(model)) {
+      if (boxBossH > 0) adds.push(cylAt(sx, sy, model.floorThickness, spec.bossRadius, boxBossH));
+      cuts.push(cylAt(sx, sy, -1, spec.throughRadius, effectiveHeight - lidBossH + 2));
+      cuts.push(cylAt(sx, sy, -0.2, spec.counterboreRadius, cbDepth + 0.2));
+    }
+    return;
+  }
   const holeDepth = Math.min(12, innerH);
   for (const [sx, sy] of getLidScrewPositions(model)) {
     adds.push(cylAt(sx, sy, model.floorThickness, spec.bossRadius, innerH));

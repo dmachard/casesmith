@@ -1258,4 +1258,105 @@ describe("3D Enclosure CSG Engine", () => {
       expect(Math.hypot(sx - cornerBtn.x, sy - cornerBtn.y)).toBeGreaterThanOrEqual(m.sleeveOutW / 2 + 3.0);
     }
   });
+
+  it("inverts screw direction (bottom-up through-holes & counterbores in enclosure, smooth lid with downward threaded bosses)", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwsInverted: true,
+      features: [],
+    };
+    const box = buildEnclosure(base);
+    const lid = buildLid(base);
+    const [sx, sy] = getLidScrewPositions(base)[0];
+    const ly = base.depth - sy;
+
+    // 1. Enclosure floor has a through-hole + bottom counterbore (radius 2.8 mm -> 0.5 mm cube at sx+2.2 is cut)
+    const floorHoleProbe = probeBox(1, 1, sx, sy, 0, base.floorThickness);
+    const floorHoleHit = box.solid.intersect(floorHoleProbe);
+    expect(floorHoleHit.volume()).toBeLessThan(0.01);
+    floorHoleHit.delete();
+    floorHoleProbe.delete();
+
+    const counterboreProbe = probeBox(0.5, 0.5, sx + 2.2, sy, 0.1, 0.6);
+    const counterboreHit = box.solid.intersect(counterboreProbe);
+    expect(counterboreHit.volume()).toBeLessThan(0.01);
+    counterboreHit.delete();
+    counterboreProbe.delete();
+
+    // 2. Lid top face (z=0..0.5) is completely smooth and solid (no through-hole)
+    const lidTopProbe = probeBox(1, 1, sx, ly, 0, 0.5);
+    const lidTopHit = lid.solid.intersect(lidTopProbe);
+    expect(lidTopHit.volume()).toBeGreaterThan(0.45);
+    lidTopHit.delete();
+    lidTopProbe.delete();
+
+    // 3. Lid has downward boss with blind pilot hole (at z=4..6, center is open, ring at +2.1 mm is solid)
+    const lidPilotProbe = probeBox(0.8, 0.8, sx, ly, 4, 2);
+    const lidPilotHit = lid.solid.intersect(lidPilotProbe);
+    expect(lidPilotHit.volume()).toBeLessThan(0.01);
+    lidPilotHit.delete();
+    lidPilotProbe.delete();
+
+    const lidBossProbe = probeBox(0.5, 0.5, sx + 2.2, ly, 4, 2);
+    const lidBossHit = lid.solid.intersect(lidBossProbe);
+    expect(lidBossHit.volume()).toBeGreaterThan(0.45);
+    lidBossHit.delete();
+    lidBossProbe.delete();
+
+    // 4. Assembled lid (flipped 180° around X, translated to z = height + 2.4) has 0.00 mm³ collision with box
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const assembled = flipped.translate([0, base.depth, base.height + 2.4]);
+    const collision = box.solid.intersect(assembled);
+    expect(collision.volume()).toBeLessThan(0.01);
+
+    collision.delete();
+    assembled.delete();
+    flipped.delete();
+    box.solid.delete();
+    lid.solid.delete();
+  });
+
+  it("inverts clamshell screws (bottom counterbore in lower shell, blind pilot hole in upper shell)", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "clamshell",
+      clamshellScrews: true,
+      screwSize: "M3",
+      screwsInverted: true,
+      features: [],
+    };
+    const lower = buildEnclosure(model);
+    const upper = buildLid(model);
+    const [sx, sy] = getLidScrewPositions(model)[0];
+    const ly = model.depth - sy;
+
+    const floorHole = probeBox(1, 1, sx, sy, 0, model.floorThickness);
+    const floorHit = lower.solid.intersect(floorHole);
+    expect(floorHit.volume()).toBeLessThan(0.01);
+    floorHit.delete();
+    floorHole.delete();
+
+    const upperTop = probeBox(1, 1, sx, ly, 0, 0.5);
+    const upperTopHit = upper.solid.intersect(upperTop);
+    expect(upperTopHit.volume()).toBeGreaterThan(0.45);
+    upperTopHit.delete();
+    upperTop.delete();
+
+    lower.solid.delete();
+    upper.solid.delete();
+  });
 });

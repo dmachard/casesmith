@@ -42,6 +42,7 @@ export interface ProjectConfig {
   lidStyle: LidStyle;
   screwSize: ScrewSize;
   screwCount: 2 | 4 | 6;
+  screwsInverted: boolean;
   slideLockScrew: boolean;
   clamshellScrews: boolean;
   wallThickness: number;
@@ -84,6 +85,7 @@ type OptionalSerializeKeys =
   | "freeBox"
   | "screwSize"
   | "screwCount"
+  | "screwsInverted"
   | "slideLockScrew"
   | "clamshellScrews"
   | "wallThickness"
@@ -123,6 +125,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidStyle: "snap",
     screwSize: "M3",
     screwCount: 4,
+    screwsInverted: false,
     slideLockScrew: false,
     clamshellScrews: false,
     wallThickness: 2,
@@ -256,6 +259,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       reinforced: doc.reinforced,
       slideLockScrew: doc.slideLockScrew,
       clamshellScrews: doc.clamshellScrews,
+      screwsInverted: doc.screwsInverted,
       cornerStyle: doc.cornerStyle,
       cornerSize: doc.cornerSize,
       customWidth: isFreeOnly ? doc.customWidth : undefined,
@@ -742,6 +746,7 @@ export function parseProject(rawText: string): ProjectFileData {
     lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : def.lidStyle,
     screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
+    screwsInverted: Boolean(obj.screwsInverted),
     slideLockScrew: Boolean(obj.slideLockScrew),
     clamshellScrews: Boolean(obj.clamshellScrews),
     wallThickness:

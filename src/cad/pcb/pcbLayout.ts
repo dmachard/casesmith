@@ -45,6 +45,7 @@ interface ResolvedConfigOpts {
   reinforced: boolean;
   slideLockScrew: boolean;
   clamshellScrews: boolean;
+  screwsInverted: boolean;
   cornerStyle: CornerStyle;
   cornerSize?: number;
   customWidth?: number;
@@ -74,6 +75,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
   }
   const height =
     opts.customHeight && opts.customHeight > 0 ? Math.max(12, Math.round(opts.customHeight * 10) / 10) : p.model.height;
+  const hasScrews = p.model.lidClosure === "screws" || (p.model.lidClosure === "clamshell" && p.model.clamshellScrews);
   return {
     ...p,
     model: {
@@ -82,6 +84,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       profileShape,
       cornerRadius,
       lidThickness: opts.lidT,
+      screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
       reinforced: opts.reinforced || undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
       gasketGroove: opts.gasketGroove || undefined,
@@ -297,6 +300,7 @@ export function buildEnclosureConfig(
     reinforced?: boolean;
     slideLockScrew?: boolean;
     clamshellScrews?: boolean;
+    screwsInverted?: boolean;
     cornerStyle?: CornerStyle;
     cornerSize?: number;
     customWidth?: number;
@@ -316,6 +320,7 @@ export function buildEnclosureConfig(
     reinforced: Boolean(thicknessOpts?.reinforced),
     slideLockScrew: Boolean(thicknessOpts?.slideLockScrew),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
+    screwsInverted: Boolean(thicknessOpts?.screwsInverted),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",
     cornerSize: thicknessOpts?.cornerSize,
     customWidth: thicknessOpts?.customWidth,
