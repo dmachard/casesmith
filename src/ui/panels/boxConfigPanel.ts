@@ -36,6 +36,8 @@ import {
   keyholeMountsBtn,
   gasketGrooveBtn,
   wallFlutesBtn,
+  baseChamferBtn,
+  lidPryNotchBtn,
   freeWidthRow,
   freeWidthLabel,
   freeDepthRow,
@@ -137,6 +139,10 @@ export function syncBoxInputs() {
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
   wallFlutesBtn.style.display = sloped ? "none" : "flex";
   wallFlutesBtn.classList.toggle("selected", doc.wallFlutes);
+  baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
+  baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
+  lidPryNotchBtn.style.display = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell") ? "flex" : "none";
+  lidPryNotchBtn.classList.toggle("selected", doc.lidPryNotch);
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   freeWidthRow.style.display = isFree ? "flex" : "none";
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
@@ -249,6 +255,14 @@ export function initBoxConfigPanel(): void {
   });
   wallFlutesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle fluted grip walls", { wallFlutes: !state.doc.wallFlutes });
+    actions.recomputeProposals(true);
+  });
+  baseChamferBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle base chamfer", { baseChamfer: !state.doc.baseChamfer });
+    actions.recomputeProposals(true);
+  });
+  lidPryNotchBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
     actions.recomputeProposals(true);
   });
   mountingTabsBtn.addEventListener("click", () => {

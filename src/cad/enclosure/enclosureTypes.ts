@@ -155,6 +155,10 @@ export interface EnclosureModel {
   reinforced?: boolean;
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
+  /** 0.6 mm 45-degree chamfer on the bottom outer perimeter (anti-elephant-foot) */
+  baseChamfer?: boolean;
+  /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
+  lidPryNotch?: boolean;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */
   pcbZones?: { x: number; y: number; width: number; depth: number }[];
   /** IDs of auto-generated elements (ribs, gussets, vent grilles) individually deleted by the user */

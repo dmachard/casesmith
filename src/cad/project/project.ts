@@ -61,6 +61,8 @@ export interface ProjectConfig {
   gasketGroove: boolean;
   reinforced: boolean;
   wallFlutes: boolean;
+  baseChamfer: boolean;
+  lidPryNotch: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
   boxColor: number;
@@ -101,6 +103,8 @@ type OptionalSerializeKeys =
   | "gasketGroove"
   | "reinforced"
   | "wallFlutes"
+  | "baseChamfer"
+  | "lidPryNotch"
   | "verticalMount"
   | "slopedFace"
   | "autoElementEdits";
@@ -145,6 +149,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     gasketGroove: false,
     reinforced: false,
     wallFlutes: false,
+    baseChamfer: false,
+    lidPryNotch: false,
     verticalMount: false,
     slopedFace: false,
     boxColor: 0x4a6fa5,
@@ -261,6 +267,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
       wallFlutes: doc.wallFlutes,
+      baseChamfer: doc.baseChamfer,
+      lidPryNotch: doc.lidPryNotch,
       slideLockScrew: doc.slideLockScrew,
       clamshellScrews: doc.clamshellScrews,
       screwsInverted: doc.screwsInverted,
@@ -784,6 +792,8 @@ export function parseProject(rawText: string): ProjectFileData {
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     wallFlutes: Boolean(obj.wallFlutes),
+    baseChamfer: Boolean(obj.baseChamfer),
+    lidPryNotch: Boolean(obj.lidPryNotch),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,

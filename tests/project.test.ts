@@ -114,6 +114,8 @@ describe("Casesmith Project Save / Load", () => {
     expect(a.mountingTabs).toBe(false);
     expect(a.verticalMount).toBe(false);
     expect(a.wallFlutes).toBe(false);
+    expect(a.baseChamfer).toBe(false);
+    expect(a.lidPryNotch).toBe(false);
     a.pcbs.push({ id: "p1", name: "Test", width: 30, depth: 20, height: 10, holeInset: 0 });
     expect(b.pcbs).toHaveLength(0);
   });
@@ -144,6 +146,8 @@ describe("Casesmith Project Save / Load", () => {
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
+      baseChamfer: true,
+      lidPryNotch: true,
       boxColor: 0x223344,
       lidColor: 0x556677,
       customHoles: [
@@ -200,6 +204,8 @@ describe("Casesmith Project Save / Load", () => {
       gasketGroove: true,
       reinforced: true,
       wallFlutes: true,
+      baseChamfer: true,
+      lidPryNotch: true,
     };
 
     const proposal = buildProposalFromConfig(cfg);

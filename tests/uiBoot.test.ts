@@ -159,6 +159,15 @@ describe("UI boot smoke test", () => {
     wallFlutesBtn.click();
     expect(projectStore.getSnapshot().wallFlutes).toBe(false);
 
+    for (const [id, key] of [["base-chamfer-btn", "baseChamfer"]] as const) {
+      const btn = getById<HTMLButtonElement>(id);
+      btn.click();
+      expect(projectStore.getSnapshot()[key]).toBe(true);
+      expect(state.model[key]).toBe(true);
+      btn.click();
+      expect(projectStore.getSnapshot()[key]).toBe(false);
+    }
+
     const resetAutoPortsBtn = getById<HTMLButtonElement>("reset-auto-ports");
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
 

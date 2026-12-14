@@ -698,6 +698,60 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   }
 }
 
+function buildOuterBody(
+  width: number,
+  depth: number,
+  effectiveHeight: number,
+  r: number,
+  shape: ProfileShape,
+  angleDeg: number,
+  baseChamfer: boolean | undefined,
+): Manifold {
+  const outerProf = makeProfile2D(width, depth, r, shape, angleDeg);
+  if (!(baseChamfer && effectiveHeight > 2 && width > 4 && depth > 4)) {
+    return extrude2D(outerProf, effectiveHeight, 0, [width / 2, depth / 2]);
+  }
+  const c = 0.6;
+  const eps = 0.05;
+  const { Manifold } = getApi();
+  let botSlice: Manifold | null = null;
+  let topSlice: Manifold | null = null;
+  let chamferBase: Manifold | null = null;
+  let upperBody: Manifold | null = null;
+  try {
+    botSlice = extrude2D(makeProfile2D(width - 2 * c, depth - 2 * c, Math.max(0, r - c), shape, angleDeg), eps, 0, [
+      width / 2,
+      depth / 2,
+    ]);
+    topSlice = extrude2D(outerProf, eps, c - eps, [width / 2, depth / 2]);
+    chamferBase = Manifold.hull([botSlice, topSlice]);
+    upperBody = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight - c + eps, c - eps, [
+      width / 2,
+      depth / 2,
+    ]);
+    return unionAll(chamferBase, [upperBody]);
+  } finally {
+    safeDelete(botSlice, topSlice, chamferBase, upperBody);
+  }
+}
+
+function addLidPryNotch(ctx: EnclosureBuildCtx): void {
+  const { model, isSloped, effectiveHeight, cuts } = ctx;
+  const { width, wallThickness } = model;
+  if (!(
+    model.hollow &&
+    model.lidPryNotch &&
+    !isSloped &&
+    (model.lidClosure === "snap" || model.lidClosure === "clamshell") &&
+    width >= 20
+  )) {
+    return;
+  }
+  const notchW = 10;
+  const notchH = 1.6;
+  cuts.push(boxAt(width / 2, wallThickness / 2, effectiveHeight - notchH, notchW, wallThickness + 2, notchH + 1));
+}
+
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, cuts } = ctx;
   const { depth, wallThickness, features } = model;
@@ -748,8 +802,7 @@ export function buildEnclosure(
         ? Math.ceil(slope.backH + 2)
         : height;
 
-  const outerProf = makeProfile2D(width, depth, r, shape, angleDeg);
-  let solid: Manifold | null = extrude2D(outerProf, effectiveHeight, 0, [width / 2, depth / 2]);
+  let solid: Manifold | null = buildOuterBody(width, depth, effectiveHeight, r, shape, angleDeg, model.baseChamfer);
 
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
@@ -800,6 +853,7 @@ export function buildEnclosure(
     addFeatureCutouts(ctx, Boolean(buildOpts?.skipText));
     addSideVentilation(ctx);
     addWallFlutes(ctx);
+    addLidPryNotch(ctx);
 
     solid = unionAll(solid, adds);
     solid = diffAll(solid, cuts);

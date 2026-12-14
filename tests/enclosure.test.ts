@@ -1451,4 +1451,46 @@ describe("3D Enclosure CSG Engine", () => {
     cylPlain.solid.delete();
     cylFluted.solid.delete();
   });
+
+  it("adds baseChamfer and lidPryNotch cleanly", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+
+    // 1. Base chamfer removes material at z=0.1 outer edge (x=0.1, y=30) while keeping z=1 solid
+    const chamfered = buildEnclosure({ ...base, baseChamfer: true });
+    expect(chamfered.volume).toBeLessThan(plain.volume - 10);
+    const edgeBottomProbe = probeBox(0.2, 1, 0.1, 30, 0, 0.2);
+    const edgeBottomHit = chamfered.solid.intersect(edgeBottomProbe);
+    expect(edgeBottomHit.volume()).toBeLessThan(0.01);
+    edgeBottomHit.delete();
+    edgeBottomProbe.delete();
+    const edgeUpperProbe = probeBox(0.5, 1, 0.25, 30, 1, 1);
+    const edgeUpperHit = chamfered.solid.intersect(edgeUpperProbe);
+    expect(edgeUpperHit.volume()).toBeGreaterThan(0.45);
+    edgeUpperHit.delete();
+    edgeUpperProbe.delete();
+
+    // 2. Lid pry notch cuts front top rim in snap mode
+    const notched = buildEnclosure({ ...base, lidPryNotch: true });
+    expect(notched.volume).toBeLessThan(plain.volume - 10);
+    const pryProbe = probeBox(4, 2, 45, 1, 27, 1);
+    const pryHit = notched.solid.intersect(pryProbe);
+    expect(pryHit.volume()).toBeLessThan(0.01);
+    pryHit.delete();
+    pryProbe.delete();
+
+    plain.solid.delete();
+    chamfered.solid.delete();
+    notched.solid.delete();
+  });
 });

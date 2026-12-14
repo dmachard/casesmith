@@ -90,6 +90,8 @@ export const en = {
   "box.opt.keyholes": "Keyhole mounts (floor)",
   "box.opt.gasket": "TPU gasket groove",
   "box.opt.wallFlutes": "Fluted grip walls",
+  "box.opt.baseChamfer": "Base chamfer (0.6 mm)",
+  "box.opt.lidPryNotch": "Lid pry notch",
   "box.elementsTitle": "Enclosure Elements",
   "box.resetAutoTitle": "Restore deleted or moved auto elements",
   "box.elementOptions": "Element Options",
