@@ -25,6 +25,8 @@ import {
   customTextAlignBtns,
   customTextBtn,
   customTextInput,
+  customTextModeBtns,
+  customTextFontBtns,
   customTextRow,
   customTextSize,
   dimBadge1,
@@ -169,7 +171,7 @@ function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
 
     // True-thickness preview (high-visibility white on dark background) for readability on any PLA color
     if (item.kind === "text") {
-      const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align);
+      const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
       const rad = (item.rotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
@@ -489,8 +491,12 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       customTextSize.value = String(f.fontSize);
       state.currentTextAlign = f.align ?? "center";
       for (const b of customTextAlignBtns) b.classList.toggle("selected", b.dataset.align === state.currentTextAlign);
+      state.currentTextMode = f.mode ?? "engrave";
+      for (const b of customTextModeBtns) b.classList.toggle("selected", b.dataset.mode === state.currentTextMode);
+      state.currentTextFont = f.font ?? "sans";
+      for (const b of customTextFontBtns) b.classList.toggle("selected", b.dataset.font === state.currentTextFont);
       customTextRow.style.display = "flex";
-      const dims = measureStrokeText(f.text, f.fontSize);
+      const dims = measureStrokeText(f.text, f.fontSize, state.currentTextFont);
       const rot = f.rotation ?? 0;
       const swapped = Math.abs(rot) % 180 === 90;
       placingItem = {
@@ -501,6 +507,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         height: Math.max(4, swapped ? dims.width : dims.height),
         rotation: rot,
         align: state.currentTextAlign,
+        mode: state.currentTextMode,
+        font: state.currentTextFont,
       };
     } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
       customRectW.value = String(f.width);

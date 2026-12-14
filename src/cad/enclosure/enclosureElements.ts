@@ -570,8 +570,8 @@ function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" }>): {
   vMin: number;
   vMax: number;
 } {
-  const { width, height } = measureStrokeText(f.text, f.fontSize);
-  const strokeW = Math.max(0.6, f.fontSize * 0.14);
+  const { width, height } = measureStrokeText(f.text, f.fontSize, f.font ?? "sans");
+  const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
   const w = width + strokeW;
   const h = height + strokeW;
   const rad = ((f.rotation ?? 0) * Math.PI) / 180;

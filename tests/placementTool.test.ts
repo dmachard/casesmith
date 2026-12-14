@@ -23,6 +23,8 @@ vi.mock("../src/ui/dom", () => {
     customRectRow: element(),
     customRectW: element(),
     customTextAlignBtns: [],
+    customTextModeBtns: [],
+    customTextFontBtns: [],
     customTextBtn: element(),
     customTextInput: element(),
     customTextRow: element(),

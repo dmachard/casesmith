@@ -24,14 +24,16 @@ import {
   customRectH,
   customTextBtn,
   customTextAlignBtns,
+  customTextModeBtns,
+  customTextFontBtns,
   placeCustomTextBtn,
 } from "../dom";
 import { state, updatePlacingItem } from "../state";
 import { attachRowHoverActions, CUTOUT_PRESETS } from "../viewport/sceneHelpers";
-import { type EnclosureFeature } from "../../cad/enclosure/enclosure";
+import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
 import { type SavedCustomItem } from "../../cad/project/project";
 import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
-import { measureStrokeText, type TextAlign } from "../../cad/enclosure/strokeFont";
+import { measureStrokeText, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
 import { actions } from "../actions";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import { localizeFeatureFace, t } from "../i18n";
@@ -146,6 +148,42 @@ export function renderCustomHoles() {
         },
       }),
     );
+
+    const modeBar = document.createElement("div");
+    modeBar.className = "seg-bar";
+    for (const [m, key] of [
+      ["engrave", "custom.modeEngrave"],
+      ["emboss", "custom.modeEmboss"],
+      ["cutout", "custom.modeCutout"],
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `seg-btn${(f.mode ?? "engrave") === m ? " selected" : ""}`;
+      btn.textContent = t(key);
+      btn.addEventListener("click", () => {
+        applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText);
+      });
+      modeBar.appendChild(btn);
+    }
+    customInspectorEl.appendChild(modeBar);
+
+    const fontBar = document.createElement("div");
+    fontBar.className = "seg-bar";
+    for (const [fn, key] of [
+      ["sans", "custom.fontSans"],
+      ["bold", "custom.fontBold"],
+      ["stencil", "custom.fontStencil"],
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `seg-btn${(f.font ?? "sans") === fn ? " selected" : ""}`;
+      btn.textContent = t(key);
+      btn.addEventListener("click", () => {
+        applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
+      });
+      fontBar.appendChild(btn);
+    }
+    customInspectorEl.appendChild(fontBar);
   } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
     customInspectorEl.appendChild(
       createRectDimRow({
@@ -207,7 +245,7 @@ function syncActiveTextPlacement() {
   const txt = customTextInput.value.trim();
   if (!txt) return;
   const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
-  const dims = measureStrokeText(txt, fontSize);
+  const dims = measureStrokeText(txt, fontSize, state.currentTextFont);
   const rot = state.tool.item.rotation;
   const swapped = Math.abs(rot) % 180 === 90;
   updatePlacingItem({
@@ -218,6 +256,8 @@ function syncActiveTextPlacement() {
     height: Math.max(4, swapped ? dims.width : dims.height),
     rotation: rot,
     align: state.currentTextAlign,
+    mode: state.currentTextMode,
+    font: state.currentTextFont,
   });
 }
 
@@ -299,13 +339,27 @@ export function initCustomPanel(): void {
       syncActiveTextPlacement();
     });
   }
+  for (const btn of customTextModeBtns) {
+    btn.addEventListener("click", () => {
+      state.currentTextMode = (btn.dataset.mode as TextMode) || "engrave";
+      for (const b of customTextModeBtns) b.classList.toggle("selected", b === btn);
+      syncActiveTextPlacement();
+    });
+  }
+  for (const btn of customTextFontBtns) {
+    btn.addEventListener("click", () => {
+      state.currentTextFont = (btn.dataset.font as TextFont) || "sans";
+      for (const b of customTextFontBtns) b.classList.toggle("selected", b === btn);
+      syncActiveTextPlacement();
+    });
+  }
   customTextInput.addEventListener("input", syncActiveTextPlacement);
   customTextSize.addEventListener("input", syncActiveTextPlacement);
   placeCustomTextBtn.addEventListener("click", () => {
     const txt = customTextInput.value.trim();
     if (!txt) return;
     const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
-    const dims = measureStrokeText(txt, fontSize);
+    const dims = measureStrokeText(txt, fontSize, state.currentTextFont);
     const rot = state.tool.mode === "placing" && state.tool.item.kind === "text" ? state.tool.item.rotation : 0;
     const swapped = Math.abs(rot) % 180 === 90;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -317,6 +371,8 @@ export function initCustomPanel(): void {
       height: Math.max(4, swapped ? dims.width : dims.height),
       rotation: rot,
       align: state.currentTextAlign,
+      mode: state.currentTextMode,
+      font: state.currentTextFont,
     });
   });
 }

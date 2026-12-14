@@ -295,6 +295,8 @@ function handlePlacementCommit(
       state.model,
       placingHole.rotation,
       placingHole.align,
+      placingHole.mode,
+      placingHole.font,
     );
     const rotSuffix = placingHole.rotation ? ` • ${placingHole.rotation}°` : "";
     const shortLabel = placingHole.text.replace(/\s+/g, " ").toUpperCase();

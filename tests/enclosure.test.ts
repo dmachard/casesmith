@@ -537,6 +537,125 @@ describe("3D Enclosure CSG Engine", () => {
     engravedBox.solid.delete();
   });
 
+  it("supports emboss (raised) and cutout (through-cut) modes on lid and wall text", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 50,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      features: [],
+    };
+    const lidBase = textFeatureFromSurfaceHit(
+      "t1",
+      "HI",
+      8,
+      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+    );
+    const wallBase = textFeatureFromSurfaceHit(
+      "t2",
+      "HI",
+      8,
+      { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
+      model,
+    );
+
+    const plainLid = buildLid(model);
+    const engravedLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "engrave" }] });
+    const embossedLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "emboss" }] });
+    const cutoutLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "cutout" }] });
+    expect(embossedLid.volume).toBeGreaterThan(plainLid.volume);
+    expect(embossedLid.solid.boundingBox().min[2]).toBeLessThan(plainLid.solid.boundingBox().min[2] - 0.3);
+    expect(cutoutLid.volume).toBeLessThan(engravedLid.volume);
+
+    const plainBox = buildEnclosure(model);
+    const engravedBox = buildEnclosure({ ...model, features: [{ ...wallBase.feature, mode: "engrave" }] });
+    const embossedBox = buildEnclosure({ ...model, features: [{ ...wallBase.feature, mode: "emboss" }] });
+    const cutoutBox = buildEnclosure({ ...model, features: [{ ...wallBase.feature, mode: "cutout" }] });
+    expect(embossedBox.volume).toBeGreaterThan(plainBox.volume);
+    expect(embossedBox.solid.boundingBox().min[1]).toBeLessThan(-0.3);
+    expect(cutoutBox.volume).toBeLessThan(engravedBox.volume);
+
+    for (const r of [plainLid, engravedLid, embossedLid, cutoutLid, plainBox, engravedBox, embossedBox, cutoutBox]) {
+      r.solid.delete();
+    }
+  });
+
+  it("supports sans, bold, and stencil 3D-printable fonts", () => {
+    const sans = layoutStrokeText("OA", 8, "center", "sans");
+    const bold = layoutStrokeText("OA", 8, "center", "bold");
+    const stencil = layoutStrokeText("O", 8, "center", "stencil");
+    expect(bold.strokeWidth).toBeGreaterThan(sans.strokeWidth);
+    expect(bold.width).toBeGreaterThan(sans.width);
+    // Stencil 'O' has two separate arcs (top & bottom bridge gap), unlike continuous sans 'O'
+    expect(stencil.segments.length).toBeGreaterThan(layoutStrokeText("O", 8, "center", "sans").segments.length);
+
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 50,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      features: [],
+    };
+    const lidBase = textFeatureFromSurfaceHit(
+      "tf",
+      "HI",
+      8,
+      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+    );
+    const sansLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "emboss", font: "sans" }] });
+    const boldLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "emboss", font: "bold" }] });
+    expect(boldLid.volume).toBeGreaterThan(sansLid.volume);
+    sansLid.solid.delete();
+    boldLid.solid.delete();
+  });
+
+  it("keeps lid pattern grooves clear of long or bold text edges", () => {
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      lidFlutes: true,
+      lidPattern: "diamond",
+      features: [],
+    };
+    const txt = textFeatureFromSurfaceHit(
+      "t_long",
+      "MORGANE",
+      8,
+      { x: 50, y: 30, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+      model,
+      0,
+      "center",
+      "engrave",
+      "bold",
+    );
+    const lid = buildLid({ ...model, features: [txt.feature] });
+    // Right edge of MORGANE (bold, 8mm) is ~50 + 26.9 = 76.9; probe right next to E at x=78, y=30
+    // In lid local coords (mirrorY=true), top face is z=0..0.6; groove would cut z=0..0.6
+    const probe = manifoldApi.Manifold.cylinder(0.5, 0.8, 0.8, 12, false).translate([78, 30, 0]);
+    const hit = lid.solid.intersect(probe);
+    expect(hit.volume()).toBeGreaterThan(0.95);
+    hit.delete();
+    probe.delete();
+    lid.solid.delete();
+  });
+
   it("supports multiline text, alignment (left/center/right), and font size", () => {
     const single = measureStrokeText("LORA", 6);
     const multi = measureStrokeText("LORA\nV2", 6);

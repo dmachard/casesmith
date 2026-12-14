@@ -30,6 +30,7 @@ import {
   type WallSide,
 } from "./enclosureTypes";
 import { buildWallPattern2D } from "./wallPatterns";
+import { getTextExclusionSize } from "./strokeFont";
 import { CadError } from "../errors";
 import {
   boxAt,
@@ -71,6 +72,7 @@ export {
   type EnclosureFeature,
   type EnclosureModel,
   type LidClosure,
+  type TextMode,
   type SwivelMode,
   type LidOptions,
   type PcbCornerCradle,
@@ -784,7 +786,7 @@ function addConsoleSlopeCut(ctx: EnclosureBuildCtx): void {
 }
 
 function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
-  const { model, shape, cuts } = ctx;
+  const { model, shape, adds, cuts } = ctx;
   const { width, depth, height, wallThickness, features } = model;
   for (const f of features) {
     if (f.kind === "hole" && f.diameter > 0) {
@@ -795,7 +797,9 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
       const effWall = shape === "rounded" ? wallThickness : Math.min(width, depth) * 0.35;
       cuts.push(makeWallCutoutSolid(f, width, depth, effWall));
     } else if (!skipText && f.kind === "text" && f.face !== "lid") {
-      cuts.push(...makeTextCutters(f, model));
+      const solids = makeTextCutters(f, model);
+      if (f.mode === "emboss") adds.push(...solids);
+      else cuts.push(...solids);
     }
   }
 }
@@ -980,6 +984,12 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
             w: p.width + WALL_FLUTES.portMarginMm * 2,
             h: p.height + WALL_FLUTES.portMarginMm * 2,
           });
+        }
+      }
+      for (const f of features) {
+        if (f.kind === "text" && f.face === wallSide) {
+          const { w, h } = getTextExclusionSize(f);
+          exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w, h });
         }
       }
       if (ventLayout && (wallSide === "front" || wallSide === "back") && !excluded.has(`vent_${wallSide}`)) {

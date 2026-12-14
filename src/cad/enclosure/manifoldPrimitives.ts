@@ -1,5 +1,5 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import type { EnclosureFeature, EnclosureModel, ProfileShape } from "./enclosureTypes";
+import type { EnclosureFeature, EnclosureModel, ProfileShape, TextMode } from "./enclosureTypes";
 import { CadError } from "../errors";
 import { layoutStrokeText } from "./strokeFont";
 
@@ -328,9 +328,17 @@ export function makeTextCutters(
   opts?: { lidThickness?: number; mirrorLidY?: boolean },
 ): Manifold[] {
   const { CrossSection } = getApi();
-  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center");
+  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center", f.font ?? "sans");
   if (segments.length === 0) return [];
-  const d = Math.max(0.3, Math.min(1.2, f.depth));
+  const mode: TextMode = f.mode ?? "engrave";
+  const t = opts?.lidThickness ?? 2.4;
+  const d =
+    mode === "cutout"
+      ? (f.face === "lid" ? t : model.wallThickness) + 1.0
+      : mode === "emboss"
+        ? Math.max(0.4, Math.min(2.0, f.depth))
+        : Math.max(0.3, Math.min(1.2, f.depth));
+  const extH = mode === "cutout" ? d + 1.0 : d + 0.2;
   const rad = ((f.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -370,23 +378,31 @@ export function makeTextCutters(
 
       if (f.face === "lid") {
         const mirrorY = opts?.mirrorLidY ?? true;
-        const t = opts?.lidThickness ?? 2.4;
         const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
         const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
-        const zStart = mirrorY ? -0.2 : t - d;
-        cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), d + 0.2, zStart));
+        const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+        cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart));
       } else if (f.face === "front") {
-        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
-        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, d, 0]));
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
+        const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
       } else if (f.face === "back") {
-        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
-        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, model.depth + 0.2, 0]));
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
+        const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
       } else if (f.face === "left") {
-        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), d + 0.2, 0);
-        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [-0.2, 0, 0]));
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
+        const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
       } else {
-        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), d + 0.2, 0);
-        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [model.width - d, 0, 0]));
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
+        const xOff =
+          mode === "emboss"
+            ? model.width - 0.2
+            : mode === "cutout"
+              ? model.width - model.wallThickness - 1.0
+              : model.width - d;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
       }
     }
     return cutters;

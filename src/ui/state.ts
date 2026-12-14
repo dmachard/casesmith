@@ -1,6 +1,6 @@
 import type * as THREE from "three";
-import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../cad/enclosure/enclosure";
-import type { TextAlign } from "../cad/enclosure/strokeFont";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel, TextMode } from "../cad/enclosure/enclosure";
+import type { TextAlign, TextFont } from "../cad/enclosure/strokeFont";
 import type { PcbPlacement } from "../cad/pcb/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/importers/easyedaObj";
 import {
@@ -15,7 +15,17 @@ import { ProjectStore } from "../cad/project/projectStore";
 
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
-  | { kind: "text"; text: string; fontSize: number; width: number; height: number; rotation: number; align: TextAlign };
+  | {
+      kind: "text";
+      text: string;
+      fontSize: number;
+      width: number;
+      height: number;
+      rotation: number;
+      align: TextAlign;
+      mode: TextMode;
+      font: TextFont;
+    };
 
 export type PlacingEditSource =
   | { kind: "custom"; backup: SavedCustomItem }
@@ -105,6 +115,8 @@ export const state = {
   selectedBoxElemId: null as string | null,
   tool: { mode: "idle" } as ToolState,
   currentTextAlign: "center" as TextAlign,
+  currentTextMode: "engrave" as TextMode,
+  currentTextFont: "sans" as TextFont,
   pointerDownXY: null as [number, number] | null,
 
   // --- Display ---

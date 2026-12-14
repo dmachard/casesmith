@@ -1,6 +1,7 @@
-import { measureStrokeText, type TextAlign } from "./strokeFont";
+import { measureStrokeText, type TextAlign, type TextFont } from "./strokeFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
+export type TextMode = "engrave" | "emboss" | "cutout";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
@@ -59,6 +60,8 @@ export type EnclosureFeature =
       depth: number;
       rotation?: number;
       align?: TextAlign;
+      mode?: TextMode;
+      font?: TextFont;
     };
 
 export interface VerticalPcbGuide {
@@ -629,8 +632,10 @@ export function textFeatureFromSurfaceHit(
   model: EnclosureModel,
   rotation = 0,
   align: TextAlign = "center",
+  mode: TextMode = "engrave",
+  font: TextFont = "sans",
 ): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
-  const measured = measureStrokeText(text, fontSize);
+  const measured = measureStrokeText(text, fontSize, font);
   const quarterTurn = Math.abs(rotation) % 180 === 90;
   const width = quarterTurn ? measured.height : measured.width;
   const height = quarterTurn ? measured.width : measured.height;
@@ -645,7 +650,7 @@ export function textFeatureFromSurfaceHit(
     const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
     const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
     return {
-      feature: { id, kind: "text", face: "lid", text, u, v, fontSize, depth: 0.6, rotation, align },
+      feature: { id, kind: "text", face: "lid", text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
       faceLabel: "Lid",
     };
   }
@@ -655,7 +660,7 @@ export function textFeatureFromSurfaceHit(
     const face: WallSide = hit.x < model.width / 2 ? "left" : "right";
     const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
     return {
-      feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
+      feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
       faceLabel: face === "left" ? "Left" : "Right",
     };
   }
@@ -663,7 +668,7 @@ export function textFeatureFromSurfaceHit(
   const face: WallSide = hit.y < model.depth / 2 ? "front" : "back";
   const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
   return {
-    feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align },
+    feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
     faceLabel: face === "front" ? "Front" : "Back",
   };
 }
