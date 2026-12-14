@@ -148,6 +148,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.clearance": "Jeu d'ajustement couvercle",
   "lid.chamfer": "Chanfrein dessus",
   "lid.pattern": "Motif dessus",
+  "lid.border": "Cadre en relief",
   "lid.elementsTitle": "Éléments du couvercle",
   "lid.resetTitle": "Restaurer les éléments couvercle supprimés ou déplacés",
 

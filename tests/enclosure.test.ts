@@ -656,6 +656,27 @@ describe("3D Enclosure CSG Engine", () => {
     lid.solid.delete();
   });
 
+  it("adds a 0.6 mm raised perimeter border on the lid when lidBorder is enabled", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plain = buildLid(model);
+    const bordered = buildLid({ ...model, lidBorder: true });
+    expect(bordered.volume).toBeGreaterThan(plain.volume);
+    expect(bordered.solid.boundingBox().min[2]).toBeCloseTo(plain.solid.boundingBox().min[2] - 0.6, 2);
+    plain.solid.delete();
+    bordered.solid.delete();
+  });
+
   it("supports multiline text, alignment (left/center/right), and font size", () => {
     const single = measureStrokeText("LORA", 6);
     const multi = measureStrokeText("LORA\nV2", 6);

@@ -53,6 +53,7 @@ interface ResolvedConfigOpts {
   lidChamfer: boolean;
   lidChamferSize: number;
   lidFlutes: boolean;
+  lidBorder: boolean;
   lidPattern: WallPattern;
   feet: boolean;
   feetHeight: number;
@@ -121,6 +122,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidChamfer: opts.lidChamfer || undefined,
       lidChamferSize: opts.lidChamfer ? opts.lidChamferSize : undefined,
       lidFlutes: opts.lidFlutes || undefined,
+      lidBorder: opts.lidBorder || undefined,
       lidPattern: opts.lidFlutes ? opts.lidPattern : undefined,
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
@@ -357,6 +359,7 @@ export function buildEnclosureConfig(
     lidChamfer?: boolean;
     lidChamferSize?: number;
     lidFlutes?: boolean;
+    lidBorder?: boolean;
     lidPattern?: WallPattern;
     feet?: boolean;
     feetHeight?: number;
@@ -402,6 +405,7 @@ export function buildEnclosureConfig(
     lidChamfer: Boolean(thicknessOpts?.lidChamfer),
     lidChamferSize: thicknessOpts?.lidChamferSize ?? 0.6,
     lidFlutes: Boolean(thicknessOpts?.lidFlutes),
+    lidBorder: Boolean(thicknessOpts?.lidBorder),
     lidPattern: thicknessOpts?.lidPattern ?? "flutes",
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,

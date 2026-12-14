@@ -177,6 +177,8 @@ export interface EnclosureModel {
   lidChamferSize?: number;
   lidFlutes?: boolean;
   lidPattern?: WallPattern;
+  /** 0.6 mm raised perimeter border frame on top of the lid (same height as embossed text) */
+  lidBorder?: boolean;
   feet?: boolean;
   feetHeight?: number;
   handles?: boolean;

@@ -68,6 +68,7 @@ export const lidVentBtn = byId<HTMLButtonElement>("lid-vent-btn");
 export const lidChamferSizeRow = byId("lid-chamfer-size-row");
 export const lidChamferSizeInput = byId<HTMLInputElement>("lid-chamfer-size-input");
 export const lidFlutesBtn = byId<HTMLButtonElement>("lid-flutes-btn");
+export const lidBorderBtn = byId<HTMLButtonElement>("lid-border-btn");
 export const lidPatternRow = byId("lid-pattern-row");
 export const lidPatternBtns = queryAll<HTMLButtonElement>("#lid-pattern-pills .seg-btn");
 export const lidThickSection = byId("lid-thick-section");

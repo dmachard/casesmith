@@ -24,6 +24,7 @@ import {
   lidChamferSizeRow,
   lidChamferSizeInput,
   lidFlutesBtn,
+  lidBorderBtn,
   lidPatternRow,
   lidPatternBtns,
   cornerToggleBtn,
@@ -140,6 +141,7 @@ export function renderConfigSelectors() {
   lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
   lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
+  lidBorderBtn.classList.toggle("selected", doc.lidBorder);
   lidPatternRow.style.display = doc.lidFlutes ? "flex" : "none";
   for (const btn of lidPatternBtns) {
     btn.classList.toggle("selected", btn.dataset.pattern === doc.lidPattern);
@@ -365,6 +367,10 @@ export function initBoxConfigPanel(): void {
   });
   lidFlutesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid pattern", { lidFlutes: !state.doc.lidFlutes });
+    actions.recomputeProposals(true);
+  });
+  lidBorderBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
     actions.recomputeProposals(true);
   });
   onClickAll(lidPatternBtns, (btn) => {
