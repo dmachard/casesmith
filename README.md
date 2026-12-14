@@ -4,8 +4,7 @@
 
 Casesmith is a parametric CAD web app powered by **Manifold 3D (WASM)** and **Three.js** to design, customize, and export support-free **binary STL** enclosures — whether you're building a **custom storage/organizer box** or a **precision case for a PCB**.
 
-<!-- Add a screenshot at docs/preview.png (e.g. from http://localhost:5173) -->
-<!-- ![Casesmith 3D Preview](docs/preview.png) -->
+![Casesmith 3D Preview](docs/preview.png)
 
 ## Why Casesmith?
 
