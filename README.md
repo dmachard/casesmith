@@ -1,54 +1,92 @@
 # Casesmith
 
-**Design your own 3D-printable enclosures — 100% in the browser.**
+**Design your own 3D-printable enclosures, directly in your browser.**
 
-Casesmith is a parametric CAD web app powered by **Manifold 3D (WASM)** and **Three.js** to design, customize, and export support-free **binary STL** enclosures — whether you're building a **custom storage/organizer box** or a **precision case for a PCB**.
+Casesmith is a lightweight parametric CAD tool for designing custom 3D-printable enclosures.
 
-![Casesmith 3D Preview](docs/preview.png)
+Start with a simple box or import a PCB and build an enclosure around it. Adjust dimensions, add cutouts, mounting points, lids, hinges, text or decorative patterns, then export everything as binary STL files.
+
+No installation, no account. Everything runs locally in your browser.
+
+![Casesmith Demo](docs/demo.gif)
 
 ## Why Casesmith?
 
-- **Start from a box or a PCB**: create a freeform rectangular/round enclosure in seconds, or import an **EasyEDA Standard**, **EAGLE**, **KiCad**, or **photo** PCB with automatic standoffs, edge ports, and tactile lid buttons.
-- **Support-free by design**: lids, hinges, sliding rails, snap-in feet, and decorative patterns are engineered to print cleanly flat on the bed.
-- **Interactive 3D editing**: click directly on the 3D model to place cutouts, engrave multiline text, drag internal ribs/screws, or measure edges.
-- **Zero installation**: runs entirely client-side in your browser.
+- **Start from scratch or a PCB**: create rectangular or round enclosures, or import an EasyEDA, EAGLE or KiCad board.
+- **Designed for 3D printing**: lids, hinges, sliding rails, snap-in feet and other features are designed to print without supports.
+- **Edit directly in 3D**: click on the model to add cutouts, move internal components, place text or measure edges.
+- **Parametric design**: adjust dimensions and options without having to redraw everything.
+- **Runs in your browser**: no installation, no account, no cloud processing.
+
+Built with [Manifold 3D](https://github.com/elalish/manifold) (WASM) and [Three.js](https://threejs.org/).
 
 ## Features
 
 ### Enclosure & Structure
 
-- **Forms**: `Rectangular`, `Round`, plus optional `Sloped console (5°–35°)`.
-- **Corners & Edges**: sharp, rounded, or chamfered corners (configurable size), `Base chamfer (0.2–2 mm)`.
-- **Interior & Mounting**: configurable **compartments/dividers** (vertical, horizontal, or grid, `0.8–4 mm` thick), anti-torsion ribs, wall mounting tabs (`M2/M3/M4`), floor keyhole slots, **35 mm DIN rail clip**, **snap-in feet (4)**, and **side handles** (auto-sized or custom).
-- **Surface Patterns**: `Flutes`, `Rings`, `Chevron`, `Diamond`, and `Geo` (3-way isometric) on walls (including round enclosures) and lid top.
-- **Passive Ventilation**: top, sides, or both — automatically avoiding ports, dividers, and engraved text.
+- **Shapes**: rectangular, round and optional sloped console (5°–35°).
+- **Corners & edges**: sharp, rounded or chamfered corners, configurable base chamfer.
+- **Compartments**: vertical, horizontal or grid dividers with configurable thickness.
+- **Mounting**: M2/M3/M4 wall tabs, keyhole slots, 35 mm DIN rail clip and snap-in feet.
+- **Additional features**: anti-torsion ribs, side handles and passive ventilation.
+- **Surface patterns**: Flutes, Rings, Chevron, Diamond and Geo patterns on walls and lids.
 
-### Lid Closures
+### Lids & Closures
 
-- **Snap-fit**: inner alignment lip with configurable fit clearance (`0.05–1 mm`).
-- **Sliding**: choose **Inner groove** (with optional end locking screw) or **Outer cap** (wrap-around 45° dovetail rails), plus optional thumb **Notch**.
-- **Screwed**: `M2 / M3 / M4` (`2 / 4 / 6` posts), with option to **invert screws** (bottom-up assembly).
-- **2-Part Shell (Clamshell)**: split upper/lower shells with optional corner screws.
-- **Hinged**: snap-in rear hinge with tapered pegs + front clip.
-- **Open (no lid)** & **Top chamfer** (`0.2–2 mm`).
+Several closure systems are available:
 
-### Add-ons & PCB Import
+- **Snap-fit**: alignment lip with configurable clearance.
+- **Sliding lid**: inner groove or outer cap with dovetail rails.
+- **Screwed lid**: M2, M3 or M4 screws, with 2, 4 or 6 mounting posts.
+- **Clamshell**: two-part enclosure with optional corner screws.
+- **Hinged lid**: snap-in rear hinge with front clip.
+- **Open enclosure**: no lid, with optional top chamfer.
 
-- **Custom Cutouts & Text**: round holes, rectangles, connector presets (`USB-C`, `SMA`, `OLED`, `RJ45`, switches, LEDs), and multiline vector text engraving on any face.
-- **PCB & Photo Import**: EasyEDA Standard `.json`, EAGLE `.brd`, KiCad `.kicad_pcb` (+ optional `.obj`/`.zip` 3D board mesh), or calibrated breakout photo with interactive port/button preview before import.
-- **Multi-PCB & Vertical Mount**: column, row, stacked, or vertical rail-mounted PCBs.
+### PCB Import & Customization
 
-### Export & Workflow
+- **PCB formats**: EasyEDA Standard (`.json`), EAGLE (`.brd`) and KiCad (`.kicad_pcb`).
+- **3D board models**: optional OBJ or ZIP import.
+- **Photo import**: use a calibrated PCB photo to help position connectors and buttons.
+- **Automatic mounting**: PCB standoffs and edge ports.
+- **Multiple PCBs**: arrange boards in columns, rows, stacked or vertical configurations.
+- **Custom cutouts**: holes, rectangles and presets for USB-C, SMA, OLED, RJ45, switches and LEDs.
+- **Text**: multiline vector engraving on any face.
 
-- **Separate Binary STL Exports (mm)**: enclosure, lid, 35 mm DIN clip, captive push-buttons, and snap-in feet.
-- **Project Save/Load**: `.casesmith.json` with full undo/redo (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl+Y`).
-- **Bilingual UI**: English & French, Light & Dark theme, `Exploded / Closed` 3D preview, and 3D edge-snap ruler.
+### Editing & Workflow
+
+- Click directly on the 3D model to position and move objects.
+- Live edge measurements and 3D snapping.
+- Embossed or engraved text.
+- Internal ribs, screws and other components.
+- Exploded and closed 3D views.
+- Full undo/redo support.
+
+### Export
+
+Export separate binary STL files (in mm) for:
+
+- Enclosure
+- Lid
+- 35 mm DIN rail clip
+- Captive push-buttons
+- Snap-in feet
+
+Projects can also be saved and loaded using the `.casesmith.json` format.
+
+### Interface
+
+- English and French.
+- Light and dark themes.
+- Full keyboard shortcuts for undo/redo.
 
 ## Quick Start
 
+Run Casesmith locally with Docker Compose:
+
 ```bash
 docker compose up app
-# Open http://localhost:5173
 ```
 
-See [docs/DOCKER.md](docs/DOCKER.md) for all Docker, test, lint, and formatting commands.
+Open [http://localhost:5173](http://localhost:5173).
+
+See [docs/DOCKER.md](docs/DOCKER.md) for Docker setup, tests, linting and formatting commands.
