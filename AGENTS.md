@@ -10,6 +10,14 @@ Follow Test-Driven Development for every new feature, behavior change, or bug fi
 
 Never write production logic for a new behavior or bug fix without a failing test first (pure refactors or comments/docs changes exempt, though existing tests must still pass before and after).
 
+### Required Proof by Change Type
+
+- **Geometric / CSG bug or feature**: assert volume, collision (`intersect().volume() < 0.01`), and `solid.status() === "NoError"`.
+- **UI change**: add/update a DOM test (`tests/uiBoot.test.ts` / panel tests) or Playwright test (`e2e/`).
+- **Parser / importer**: test both valid input and malformed/invalid input (`CadError`).
+- **Project command (`ProjectStore`)**: test both `undo` and `redo`.
+- **WASM / Manifold path**: wrap temporaries in `try/finally` with `safeDelete()` (and verify with `tests/wasm-soak.test.ts` on heavy CSG paths).
+
 ## Mandatory Verification After Every Code Change
 
 Before finishing any task that modifies code (`src/`, `tests/`, `index.html`, config files, docs), **always** run lint, formatting check, type-checking, and the full unit + integration test suite (matching `.github/workflows/ci.yml`):

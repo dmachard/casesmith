@@ -61,4 +61,54 @@ test.describe("Casesmith E2E", () => {
     expect((buf.byteLength - 84) % 50).toBe(0);
     expect(errors).toEqual([]);
   });
+
+  test("saves a project, reloads, reopens it, and verifies dimensions and undo/redo", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.addInitScript(() => {
+      delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+      delete (window as unknown as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+
+    const wallInput = page.locator("#wall-thick-input");
+    const undoBtn = page.locator("#undo-project");
+    const redoBtn = page.locator("#redo-project");
+
+    await wallInput.fill("3.2");
+    await wallInput.dispatchEvent("change");
+    await expect(undoBtn).toBeEnabled();
+
+    await page.locator("#save-project").click();
+    await expect(page.locator("#save-modal")).toHaveClass(/open/);
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#confirm-save").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.casesmith\.json$/);
+    const savedPath = await download.path();
+    expect(savedPath).not.toBeNull();
+
+    await page.reload();
+    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(wallInput).toHaveValue("2");
+    await expect(undoBtn).toBeDisabled();
+
+    await page.locator("#project-input").setInputFiles(savedPath!);
+    await expect(wallInput).toHaveValue("3.2", { timeout: 15_000 });
+    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(undoBtn).toBeDisabled();
+    await expect(redoBtn).toBeDisabled();
+
+    await wallInput.fill("2.5");
+    await wallInput.dispatchEvent("change");
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    await expect(wallInput).toHaveValue("3.2");
+    await expect(redoBtn).toBeEnabled();
+    expect(errors).toEqual([]);
+  });
 });

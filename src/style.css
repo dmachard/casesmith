@@ -774,8 +774,9 @@ select:focus {
 }
 .orbit-hint {
   position: absolute;
-  bottom: 48px;
-  left: 18px;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 5;
   pointer-events: none;
   user-select: none;
@@ -1106,6 +1107,12 @@ select:focus {
     width: 100%;
     text-align: center;
   }
+  .orbit-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 1200px) {
   .orbit-hint {
     display: none;
   }
