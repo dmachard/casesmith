@@ -14,7 +14,7 @@ Start with a simple box or import a PCB and build an enclosure around it. Adjust
 
 No installation, no account. Everything runs locally in your browser.
 
-![Casesmith Demo](docs/demo.gif)
+![Casesmith 3D Assembly Showcase](docs/showcase.gif)
 
 ## Why Casesmith?
 
@@ -27,6 +27,10 @@ No installation, no account. Everything runs locally in your browser.
 Built with [Manifold 3D](https://github.com/elalish/manifold) (WASM) and [Three.js](https://threejs.org/).
 
 ## Features
+
+### Interactive Workflow
+
+![Casesmith Interactive Workflow](docs/demo.gif)
 
 ### Enclosure & Structure
 
