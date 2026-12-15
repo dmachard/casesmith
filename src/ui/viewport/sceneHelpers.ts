@@ -446,3 +446,42 @@ export function getHingeLidTransform(
     position: [0, depth + yOffset - (-yOffset * c - pivotZ * s), height + lidT - pivotZ - (-yOffset * s + pivotZ * c)],
   };
 }
+
+function easeInOutQuad(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+/** Returns the normalized open factor `[0, 1]` for the assembly demo animation over a 4.8s cycle. */
+export function demoOpenFactorAt(elapsedMs: number): number {
+  const cycle = elapsedMs % 4800;
+  if (cycle < 1600) return easeInOutQuad(cycle / 1600);
+  if (cycle < 2400) return 1;
+  if (cycle < 4000) return easeInOutQuad(1 - (cycle - 2400) / 1600);
+  return 0;
+}
+
+/**
+ * Splits assembly open progress into lid and PCB factors so sliding/swinging lids
+ * clear the enclosure before internal PCBs lift upward.
+ */
+export function getAssemblyAnimationFactors(
+  openFactor: number,
+  lidClosure: string | undefined,
+  hasVisiblePcb: boolean,
+): { lidF: number; pcbF: number } {
+  const f = Math.max(0, Math.min(1, openFactor));
+  if (!hasVisiblePcb) return { lidF: f, pcbF: f };
+  if (lidClosure === "slide") {
+    return {
+      lidF: Math.min(1, f / 0.45),
+      pcbF: Math.max(0, (f - 0.45) / 0.55),
+    };
+  }
+  if (lidClosure === "swivel" || lidClosure === "hinge") {
+    return {
+      lidF: Math.min(1, f / 0.5),
+      pcbF: Math.max(0, (f - 0.35) / 0.65),
+    };
+  }
+  return { lidF: f, pcbF: f };
+}

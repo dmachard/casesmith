@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import {
+  demoOpenFactorAt,
   disposePcb3dModel,
   disposeSceneObject,
+  getAssemblyAnimationFactors,
   getHingeLidTransform,
   getSwivelLidTransform,
   makePcbGroup,
@@ -150,5 +152,38 @@ describe("3D PCB model disposal", () => {
         expect(frontEdge.z).toBeGreaterThan(height + lidT + 30);
       }
     }
+  });
+});
+
+describe("assembly animation staging and timing", () => {
+  it("slides the lid completely out before lifting PCBs in slide mode", () => {
+    const early = getAssemblyAnimationFactors(0.25, "slide", true);
+    expect(early.lidF).toBeGreaterThan(0.5);
+    expect(early.pcbF).toBe(0);
+
+    const cleared = getAssemblyAnimationFactors(0.45, "slide", true);
+    expect(cleared.lidF).toBe(1);
+    expect(cleared.pcbF).toBe(0);
+
+    const late = getAssemblyAnimationFactors(0.75, "slide", true);
+    expect(late.lidF).toBe(1);
+    expect(late.pcbF).toBeGreaterThan(0.5);
+
+    const full = getAssemblyAnimationFactors(1, "slide", true);
+    expect(full.lidF).toBe(1);
+    expect(full.pcbF).toBe(1);
+  });
+
+  it("keeps vertical-lift closures synchronized with PCB lift", () => {
+    expect(getAssemblyAnimationFactors(0.5, "snap", true)).toEqual({ lidF: 0.5, pcbF: 0.5 });
+    expect(getAssemblyAnimationFactors(0.5, "slide", false)).toEqual({ lidF: 0.5, pcbF: 0.5 });
+  });
+
+  it("uses a slower 4.8s open/hold/close cycle", () => {
+    expect(demoOpenFactorAt(0)).toBe(0);
+    expect(demoOpenFactorAt(1600)).toBeCloseTo(1, 5);
+    expect(demoOpenFactorAt(2000)).toBe(1);
+    expect(demoOpenFactorAt(4000)).toBeCloseTo(0, 5);
+    expect(demoOpenFactorAt(4500)).toBe(0);
   });
 });

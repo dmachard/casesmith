@@ -35,8 +35,10 @@ import {
   viewBarEl,
 } from "../dom";
 import {
+  demoOpenFactorAt,
   disposeSceneObject,
   downloadBlob,
+  getAssemblyAnimationFactors,
   getHingeLidTransform,
   getSwivelLidTransform,
   makePcbGroup,
@@ -226,9 +228,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
     const f = Math.max(0, Math.min(1, openFactor));
     const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
+    const { lidF, pcbF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb);
     const pcbLift = hasVisiblePcb ? state.model.height + 6 : 0;
     const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
-    if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * f;
+    if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * pcbF;
     if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
     if (lidLipGroupObj) {
       const lidT = state.model.lidThickness ?? state.doc.lidThickness;
@@ -253,11 +256,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const rad = (slope.angleDeg * Math.PI) / 180;
       lidGroupObj.rotation.x = Math.PI + rad;
       lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
-      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + lidLift * f;
+      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + lidLift * lidF;
     } else if (state.model.lidClosure === "slide") {
       const entry = getSlideEntryWall(state.model);
       const slideSpan = entry === "left" || entry === "right" ? state.model.width : state.model.depth;
-      const slideOut = (hasVisiblePcb ? Math.max(24, slideSpan * 0.8) : 24) * f;
+      const slideOut = (hasVisiblePcb ? Math.max(24, slideSpan + 8) : 24) * lidF;
       const slideStyle = getSlideStyle(state.model);
       const isTopSlide = slideStyle !== "inner";
       if (isTopSlide) {
@@ -277,13 +280,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       };
     } else if (state.model.lidClosure === "swivel") {
       const { socketX, socketY, px, py } = getSwivelMetrics(state.model);
-      const theta = (hasVisiblePcb ? -Math.PI * 0.65 : -Math.PI / 4) * f;
+      const theta = (hasVisiblePcb ? -Math.PI * 0.65 : -Math.PI / 4) * lidF;
       const { position, rotation } = getSwivelLidTransform(socketX, px, py, state.model.height + lidT, theta, socketY);
       lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "hinge") {
       const { yOffset, pivotZ } = getHingeMetrics(state.model);
-      const angle = (hasVisiblePcb ? Math.PI * 0.6 : Math.PI / 4) * f;
+      const angle = (hasVisiblePcb ? Math.PI * 0.6 : Math.PI / 4) * lidF;
       const { position, rotation } = getHingeLidTransform(
         state.model.depth,
         state.model.height,
@@ -296,46 +299,34 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "clamshell") {
       lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidLift * f);
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidLift * lidF);
     } else if (state.model.lidClosure === "thread") {
-      const spin = f * Math.PI * 2;
+      const spin = lidF * Math.PI * 2;
       const cx = state.model.width / 2;
       const cy = state.model.depth / 2;
       const posX = cx - (cx * Math.cos(spin) - cy * Math.sin(spin));
       const posY = cy + (cx * Math.sin(spin) + cy * Math.cos(spin));
       lidGroupObj.rotation.set(Math.PI, 0, spin);
-      lidGroupObj.position.set(posX, posY, state.model.height + lidT + lidLift * f);
+      lidGroupObj.position.set(posX, posY, state.model.height + lidT + lidLift * lidF);
     } else {
       lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + lidLift * f);
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + lidLift * lidF);
     }
     if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-      lidMeshObj.material.transparent = f > 0.01;
-      lidMeshObj.material.opacity = f > 0.01 ? 1 - 0.28 * f : 1;
+      lidMeshObj.material.transparent = lidF > 0.01;
+      lidMeshObj.material.opacity = lidF > 0.01 ? 1 - 0.28 * lidF : 1;
       lidMeshObj.material.needsUpdate = true;
     }
     const lidLipMesh = lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined;
     if (lidLipMesh?.material instanceof THREE.MeshStandardMaterial) {
-      lidLipMesh.material.transparent = f > 0.01;
-      lidLipMesh.material.opacity = f > 0.01 ? 1 - 0.28 * f : 1;
+      lidLipMesh.material.transparent = lidF > 0.01;
+      lidLipMesh.material.opacity = lidF > 0.01 ? 1 - 0.28 * lidF : 1;
       lidLipMesh.material.needsUpdate = true;
     }
-    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && f > 0.5;
+    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && lidF > 0.5;
     deps.refreshCustomHighlight();
     renderer.shadowMap.needsUpdate = true;
     viewport.invalidate();
-  }
-
-  function easeInOut(t: number): number {
-    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  }
-
-  function demoOpenFactorAt(elapsedMs: number): number {
-    const cycle = elapsedMs % 2800;
-    if (cycle < 900) return easeInOut(cycle / 900);
-    if (cycle < 1400) return 1;
-    if (cycle < 2300) return easeInOut(1 - (cycle - 1400) / 900);
-    return 0;
   }
 
   function toggleLidAnimation() {
@@ -346,7 +337,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     state.showLid = true;
     quickLidBtn.classList.add("active");
     viewport.controls.autoRotate = true;
-    viewport.controls.autoRotateSpeed = 1.8;
+    viewport.controls.autoRotateSpeed = 1.2;
     animateLidBtn.classList.add("active");
 
     const startMs = performance.now();
