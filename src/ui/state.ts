@@ -44,7 +44,7 @@ export interface PcbDragState {
 
 export interface MovingRibState {
   id: string;
-  axis: "x" | "y" | "xy" | "xz";
+  axis: "x" | "y" | "xy" | "xz" | "yz";
   el: BoxAutoElement;
   curX: number;
   curY: number;
@@ -250,7 +250,7 @@ export function endPcbDrag(): { pcbId: string; drag: PcbDragState } | null {
 }
 
 /** Enters (or exits when `el` is null) 3D rib/screw/vent repositioning mode. */
-export function enterMovingRibTool(el: BoxAutoElement | null, axis: "x" | "y" | "xy" | "xz" = "x"): boolean {
+export function enterMovingRibTool(el: BoxAutoElement | null, axis: MovingRibState["axis"] = "x"): boolean {
   if (!el) {
     if (state.tool.mode === "movingRib") cancelActiveTool();
     return false;

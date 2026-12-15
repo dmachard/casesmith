@@ -118,7 +118,7 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     const ribs = computeReinforcementElements(model);
     const vents = computeVentElements(model);
     expect(ribs.length).toBeGreaterThanOrEqual(6);
-    expect(vents.map((v) => v.id)).toEqual(["vent_front", "vent_back", "vent_lid"]);
+    expect(vents.map((v) => v.id)).toEqual(["vent_front", "vent_back", "vent_left", "vent_right", "vent_lid"]);
 
     const full = buildEnclosure(model);
     const withoutOneRib = buildEnclosure({ ...model, excludedElementIds: [ribs[0].id] });
@@ -132,6 +132,8 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(withoutFrontVent.volume).toBeGreaterThan(full.volume + 100);
     expect(computeVentElements({ ...model, excludedElementIds: ["vent_front"] }).map((v) => v.id)).toEqual([
       "vent_back",
+      "vent_left",
+      "vent_right",
       "vent_lid",
     ]);
 

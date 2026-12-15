@@ -3,6 +3,7 @@ import {
   computeDividerElements,
   computeReinforcementElements,
   computeWallVentSlotXs,
+  getWallEffectiveHeight,
   getWallVentCenterZ,
   getWallVentLayout,
   getWallVentStartX,
@@ -91,6 +92,7 @@ export {
   computeReinforcementElements,
   computeVentElements,
   getPrintWarnings,
+  getWallEffectiveHeight,
   type PrintWarningKey,
 } from "./enclosureElements";
 export { buildLid } from "./enclosureLid";
@@ -225,21 +227,34 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
 
   const hasSideVents =
     model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both");
-  const ventLayout = hasSideVents ? getWallVentLayout(model, effectiveHeight) : null;
+  const getSideLayout = (wallSide: WallSide) =>
+    hasSideVents ? getWallVentLayout(model, getWallEffectiveHeight(model, wallSide), wallSide) : null;
+  const frontVentLayout = getSideLayout("front");
+  const backVentLayout = getSideLayout("back");
+  const leftVentLayout = getSideLayout("left");
+  const rightVentLayout = getSideLayout("right");
+  const layoutByWall = {
+    front: frontVentLayout,
+    back: backVentLayout,
+    left: leftVentLayout,
+    right: rightVentLayout,
+  } as const;
   const excluded = new Set(model.excludedElementIds ?? []);
   const ventBlockedXs = (wallSide: WallSide): number[] => {
-    if (!ventLayout || (wallSide !== "front" && wallSide !== "back") || excluded.has(`vent_${wallSide}`)) return [];
-    const startX = getWallVentStartX(model, wallSide, ventLayout);
-    const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, ventLayout);
+    const wallH = getWallEffectiveHeight(model, wallSide);
+    const sideLayout = layoutByWall[wallSide];
+    if (!sideLayout || excluded.has(`vent_${wallSide}`)) return [];
+    const startX = getWallVentStartX(model, wallSide, sideLayout);
+    const centerZ = getWallVentCenterZ(model, wallSide, wallH, sideLayout);
     return computeWallVentSlotXs(
       features,
       wallSide,
       startX,
-      ventLayout.count,
-      ventLayout.pitch,
-      ventLayout.slotW,
+      sideLayout.count,
+      sideLayout.pitch,
+      sideLayout.slotW,
       centerZ,
-      ventLayout.slotH,
+      sideLayout.slotH,
     );
   };
 
@@ -253,7 +268,9 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       for (let i = 0; i < ringCount; i++) {
         const rz = zMin + (zMax - zMin - (ringCount - 1) * ringPitch) / 2 + i * ringPitch - bandH / 2;
         const hitsPort = wallCutouts.some((p) => Math.abs(rz + bandH / 2 - p.z) < p.height / 2 + bandH + 1);
-        const hitsVent = ventLayout && Math.abs(rz + bandH / 2 - ventLayout.centerZ) < ventLayout.slotH / 2 + bandH + 1;
+        const hitsVent = [frontVentLayout, backVentLayout].some(
+          (vl) => vl && Math.abs(rz + bandH / 2 - vl.centerZ) < vl.slotH / 2 + bandH + 1,
+        );
         if (hitsPort || hitsVent) continue;
         const outD = (radius + 1) * 2;
         const inD = (radius - grooveDepth) * 2;
@@ -322,9 +339,10 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       });
       if (hitsPort) continue;
       const sideVents = py < depth / 2 ? frontVents : backVents;
+      const sideLayout = py < depth / 2 ? frontVentLayout : backVentLayout;
       if (
-        ventLayout &&
-        sideVents.some((vx) => Math.abs(px - vx) < ventLayout.slotW / 2 + slotW / 2 + WALL_FLUTES.ventMarginMm)
+        sideLayout &&
+        sideVents.some((vx) => Math.abs(px - vx) < sideLayout.slotW / 2 + slotW / 2 + WALL_FLUTES.ventMarginMm)
       ) {
         continue;
       }
@@ -370,13 +388,15 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
           exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w, h });
         }
       }
-      if (ventLayout && (wallSide === "front" || wallSide === "back") && !excluded.has(`vent_${wallSide}`)) {
+      const sideLayout = layoutByWall[wallSide];
+      if (sideLayout && !excluded.has(`vent_${wallSide}`)) {
+        const sideCenterZ = getWallVentCenterZ(model, wallSide, getWallEffectiveHeight(model, wallSide), sideLayout);
         for (const vx of ventBlockedXs(wallSide)) {
           exclusions.push({
             cx: vx - wallCenterU,
-            cy: ventLayout.centerZ - wallCenterZ,
-            w: ventLayout.slotW + WALL_FLUTES.ventMarginMm * 2,
-            h: ventLayout.slotH + WALL_FLUTES.ventMarginMm * 2,
+            cy: sideCenterZ - wallCenterZ,
+            w: sideLayout.slotW + WALL_FLUTES.ventMarginMm * 2,
+            h: sideLayout.slotH + WALL_FLUTES.ventMarginMm * 2,
           });
         }
       }
@@ -410,9 +430,10 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       ) {
         continue;
       }
+      const sideLayout = layoutByWall[wallSide];
       if (
-        ventLayout &&
-        ventXs.some((vx) => Math.abs(pos - vx) < ventLayout.slotW / 2 + slotW / 2 + WALL_FLUTES.ventMarginMm)
+        sideLayout &&
+        ventXs.some((vx) => Math.abs(pos - vx) < sideLayout.slotW / 2 + slotW / 2 + WALL_FLUTES.ventMarginMm)
       ) {
         continue;
       }
@@ -467,8 +488,8 @@ function addLidPryNotch(ctx: EnclosureBuildCtx): void {
 }
 
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
-  const { model, effectiveHeight, cuts } = ctx;
-  const { depth, wallThickness, features } = model;
+  const { model, cuts } = ctx;
+  const { width, depth, wallThickness, features } = model;
   if (!(
     model.hollow &&
     model.lidClosure !== "clamshell" &&
@@ -476,22 +497,32 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   )) {
     return;
   }
-  const layout = getWallVentLayout(model, effectiveHeight);
-  if (!layout) return;
-  const { slotW, slotH, pitch, count } = layout;
   const cutDepth = wallThickness + 2;
   const excludedVents = new Set(model.excludedElementIds ?? []);
-  for (const [wallSide, ty] of [
+  for (const [wallSide, wallCoord] of [
     ["front", wallThickness / 2],
     ["back", depth - wallThickness / 2],
+    ["left", wallThickness / 2],
+    ["right", width - wallThickness / 2],
   ] as [WallSide, number][]) {
     if (excludedVents.has(`vent_${wallSide}`)) continue;
-    const startX = getWallVentStartX(model, wallSide, layout);
-    const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, layout);
-    const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
-    for (const sx of xs) {
+    const wallH = getWallEffectiveHeight(model, wallSide);
+    const layout = getWallVentLayout(model, wallH, wallSide);
+    if (!layout) continue;
+    const { slotW, slotH, pitch, count } = layout;
+    const startPos = getWallVentStartX(model, wallSide, layout);
+    const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
+    const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+    const isLR = wallSide === "left" || wallSide === "right";
+    for (const sPos of xs) {
       const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
-      cuts.push(rotateAndTranslate(raw, [90, 0, 0], [sx, ty, centerZ]));
+      cuts.push(
+        rotateAndTranslate(
+          raw,
+          isLR ? [90, 0, 90] : [90, 0, 0],
+          isLR ? [wallCoord, sPos, centerZ] : [sPos, wallCoord, centerZ],
+        ),
+      );
     }
   }
 }

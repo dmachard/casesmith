@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getWallEffectiveHeight, type WallSide } from "../../cad/enclosure/enclosure";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
 import { actions } from "../actions";
@@ -10,6 +11,7 @@ import type { ThreeViewport } from "./threeViewport";
 import {
   snapToCenter,
   type HorizontalRaycaster,
+  type SideWallRaycaster,
   type ViewportInteractionsDeps,
   type WallRaycaster,
 } from "./viewportInteractions";
@@ -18,6 +20,7 @@ export function handleRibDragMove(
   e: PointerEvent,
   raycastHorizontalPlane: HorizontalRaycaster,
   raycastWallPlane: WallRaycaster,
+  raycastSideWallPlane: SideWallRaycaster,
   deps: ViewportInteractionsDeps,
 ): void {
   if (state.tool.mode !== "movingRib") return;
@@ -27,36 +30,56 @@ export function handleRibDragMove(
   const movingRibLabel = localizeAutoElement(movingRib.el).label;
   const wall = state.model.wallThickness;
 
-  if (movingRib.axis === "xz") {
-    const hit = raycastWallPlane(e, cy);
-    if (!hit) return;
-    const minX = wall + 4;
-    const maxX = Math.max(minX, state.model.width - wall - 4);
+  if (movingRib.axis === "xz" || movingRib.axis === "yz") {
+    const isXz = movingRib.axis === "xz";
+    const wallSide = movingRib.id.slice("vent_".length) as WallSide;
+    const wallH = getWallEffectiveHeight(state.model, wallSide);
+    const wallSpan = isXz ? state.model.width : state.model.depth;
+    let rawH: number;
+    let rawZ: number;
+    if (isXz) {
+      const hit = raycastWallPlane(e, cy);
+      if (!hit) return;
+      rawH = hit.x;
+      rawZ = hit.z;
+    } else {
+      const hit = raycastSideWallPlane(e, cx);
+      if (!hit) return;
+      rawH = hit.y;
+      rawZ = hit.z;
+    }
+    const minH = wall + 4;
+    const maxH = Math.max(minH, wallSpan - wall - 4);
     const minZ = state.model.floorThickness + h / 2 + 2;
-    const maxZ = Math.max(minZ, state.model.height - h / 2 - 2);
-    const rawClampedX = Math.round(Math.max(minX, Math.min(maxX, hit.x)) * 10) / 10;
-    const rawClampedZ = Math.round(Math.max(minZ, Math.min(maxZ, hit.z)) * 10) / 10;
-    const clampedX = snapToCenter(rawClampedX, state.model.width / 2, e.altKey);
-    const clampedZ = snapToCenter(rawClampedZ, (state.model.floorThickness + state.model.height) / 2, e.altKey);
-    updateMovingRibPos(clampedX, cy, clampedZ);
+    const maxZ = Math.max(minZ, wallH - h / 2 - 2);
+    const rawClampedH = Math.round(Math.max(minH, Math.min(maxH, rawH)) * 10) / 10;
+    const rawClampedZ = Math.round(Math.max(minZ, Math.min(maxZ, rawZ)) * 10) / 10;
+    const clampedH = snapToCenter(rawClampedH, wallSpan / 2, e.altKey);
+    const clampedZ = snapToCenter(rawClampedZ, (state.model.floorThickness + wallH) / 2, e.altKey);
+    updateMovingRibPos(isXz ? clampedH : cx, isXz ? cy : clampedH, clampedZ);
     placement.refreshCustomHighlight();
-    const dx1 = Math.max(0, clampedX - wall);
-    const dx2 = Math.max(0, state.model.width - wall - clampedX);
+    const d1 = Math.max(0, clampedH - wall);
+    const d2 = Math.max(0, wallSpan - wall - clampedH);
     const dz1 = Math.max(0, clampedZ - state.model.floorThickness);
-    const dz2 = Math.max(0, state.model.height - clampedZ);
-    const cX = Math.abs(dx1 - dx2) < 0.2;
+    const dz2 = Math.max(0, wallH - clampedZ);
+    const cH = Math.abs(d1 - d2) < 0.2;
     const cZ = Math.abs(dz1 - dz2) < 0.2;
-    const pA = new THREE.Vector3(clampedX, cy, clampedZ);
-    const pL = new THREE.Vector3(wall, cy, clampedZ);
-    const pR = new THREE.Vector3(state.model.width - wall, cy, clampedZ);
-    const pB = new THREE.Vector3(clampedX, cy, state.model.floorThickness);
-    const pT = new THREE.Vector3(clampedX, cy, state.model.height);
-    placement.setDimGuideLines([pA, pL, pA, pR, pA, pB, pA, pT]);
-    placement.positionBadge(dimBadge1, pA.clone().lerp(pL, 0.5), `${dx1.toFixed(1)} mm`, cX);
-    placement.positionBadge(dimBadge2, pA.clone().lerp(pR, 0.5), `${dx2.toFixed(1)} mm`, cX);
+    const pA = isXz ? new THREE.Vector3(clampedH, cy, clampedZ) : new THREE.Vector3(cx, clampedH, clampedZ);
+    const p1 = isXz ? new THREE.Vector3(wall, cy, clampedZ) : new THREE.Vector3(cx, wall, clampedZ);
+    const p2 = isXz
+      ? new THREE.Vector3(wallSpan - wall, cy, clampedZ)
+      : new THREE.Vector3(cx, wallSpan - wall, clampedZ);
+    const pB = isXz
+      ? new THREE.Vector3(clampedH, cy, state.model.floorThickness)
+      : new THREE.Vector3(cx, clampedH, state.model.floorThickness);
+    const pT = isXz ? new THREE.Vector3(clampedH, cy, wallH) : new THREE.Vector3(cx, clampedH, wallH);
+    placement.setDimGuideLines([pA, p1, pA, p2, pA, pB, pA, pT]);
+    placement.positionBadge(dimBadge1, pA.clone().lerp(p1, 0.5), `${d1.toFixed(1)} mm`, cH);
+    placement.positionBadge(dimBadge2, pA.clone().lerp(p2, 0.5), `${d2.toFixed(1)} mm`, cH);
     placement.positionBadge(dimBadge3, pA.clone().lerp(pB, 0.5), `${dz1.toFixed(1)} mm`, cZ);
     placement.positionBadge(dimBadge4, pA.clone().lerp(pT, 0.5), `${dz2.toFixed(1)} mm`, cZ);
-    placeBarLabelEl.textContent = `${movingRibLabel} : X=${clampedX.toFixed(1)}, Z=${clampedZ.toFixed(1)} mm`;
+    const axisLabel = isXz ? "X" : "Y";
+    placeBarLabelEl.textContent = `${movingRibLabel} : ${axisLabel}=${clampedH.toFixed(1)}, Z=${clampedZ.toFixed(1)} mm`;
     return;
   }
 
@@ -136,7 +159,9 @@ export function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
       ? { [`${id}_x`]: movingRib.curX, [`${id}_y`]: movingRib.curY }
       : movingRib.axis === "xz"
         ? { [id]: movingRib.curX, [`${id}_z`]: movingRib.curZ }
-        : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
+        : movingRib.axis === "yz"
+          ? { [id]: movingRib.curY, [`${id}_z`]: movingRib.curZ }
+          : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
   actions.dispatchProject(moveAutoElement(positions));
   cancelActiveTool();
   state.selectedBoxElemId = id;

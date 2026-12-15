@@ -46,14 +46,22 @@ import {
 export function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
-  if (el.id === "vent_lid" || el.id === "vent_front" || el.id === "vent_back") return true;
+  if (
+    el.id === "vent_lid" ||
+    el.id === "vent_front" ||
+    el.id === "vent_back" ||
+    el.id === "vent_left" ||
+    el.id === "vent_right"
+  )
+    return true;
   return false;
 }
 
-/** Returns the allowed drag axis(es) for an auto element ("x", "y", "xy", or "xz"). */
-export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" {
+/** Returns the allowed drag axis(es) for an auto element ("x", "y", "xy", "xz", or "yz"). */
+export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" | "yz" {
   if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
   if (id === "vent_front" || id === "vent_back") return "xz";
+  if (id === "vent_left" || id === "vent_right") return "yz";
   if (id === "lid_slide_lock") {
     const entry = getSlideEntryWall(state.model);
     return entry === "left" || entry === "right" ? "y" : "x";
@@ -426,13 +434,15 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
       xyRow.style.flexWrap = "wrap";
       xyRow.append(makeCoordInput("x", `${el.id}_x`, el.box.cx), makeCoordInput("y", `${el.id}_y`, el.box.cy));
       container.appendChild(xyRow);
-    } else if (axis === "xz") {
-      const xzRow = document.createElement("div");
-      xzRow.style.display = "flex";
-      xzRow.style.gap = "8px";
-      xzRow.style.flexWrap = "wrap";
-      xzRow.append(makeCoordInput("x", el.id, el.box.cx), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
-      container.appendChild(xzRow);
+    } else if (axis === "xz" || axis === "yz") {
+      const wallRow = document.createElement("div");
+      wallRow.style.display = "flex";
+      wallRow.style.gap = "8px";
+      wallRow.style.flexWrap = "wrap";
+      const hAxis = axis === "xz" ? "x" : "y";
+      const hVal = axis === "xz" ? el.box.cx : el.box.cy;
+      wallRow.append(makeCoordInput(hAxis, el.id, hVal), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
+      container.appendChild(wallRow);
     } else {
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }

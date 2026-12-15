@@ -86,6 +86,7 @@ function findNearestFeatureHit<T>(
 }
 
 export type WallRaycaster = (e: MouseEvent, yPlane: number) => { x: number; z: number } | null;
+export type SideWallRaycaster = (e: MouseEvent, xPlane: number) => { y: number; z: number } | null;
 
 import {
   handlePcbDragEnd,
@@ -433,6 +434,14 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     return raycaster.ray.intersectPlane(plane, out) ? { x: out.x, z: out.z } : null;
   };
 
+  const raycastSideWallPlane: SideWallRaycaster = (e, xPlane) => {
+    setPointerNdc(e, renderer.domElement, pointerNdc);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const plane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -xPlane);
+    const out = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(plane, out) ? { y: out.y, z: out.z } : null;
+  };
+
   const raycastEnclosure: EnclosureRaycaster = (e) => {
     const targets: THREE.Object3D[] = [];
     const boxMesh = deps.sceneManager.getBoxMesh();
@@ -516,7 +525,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   renderer.domElement.addEventListener("pointermove", (e) => {
-    if (state.tool.mode === "movingRib") return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, deps);
+    if (state.tool.mode === "movingRib") {
+      return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+    }
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
     if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, deps);

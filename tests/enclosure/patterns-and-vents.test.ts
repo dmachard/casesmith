@@ -391,4 +391,94 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     plainLid.solid.delete();
     plainBox.solid.delete();
   });
+
+  it("cuts both front and back vents at matching sloped wall heights and aligns selection boxes", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 24,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      slopeAngleDeg: 20,
+      ventilation: "sides",
+      wallVentCount: 9,
+      features: [],
+    };
+    const vents = computeVentElements(model);
+    const frontVent = vents.find((v) => v.id === "vent_front");
+    const backVent = vents.find((v) => v.id === "vent_back");
+    expect(frontVent).toBeDefined();
+    expect(backVent).toBeDefined();
+    expect(backVent!.box.z0).toBeGreaterThan(frontVent!.box.z0 + 10);
+
+    const box = buildEnclosure(model);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      for (const v of [frontVent!, backVent!]) {
+        // Center slot X (9 odd slots -> center is at v.box.cx) must be cut all the way through the wall
+        const slotProbe = probeBox(1.2, model.wallThickness + 1, v.box.cx, v.box.cy, v.box.z0 + 1, v.box.h - 2);
+        try {
+          const hit = box.solid.intersect(slotProbe);
+          try {
+            expect(hit.volume()).toBeLessThan(0.01);
+          } finally {
+            hit.delete();
+          }
+        } finally {
+          slotProbe.delete();
+        }
+      }
+    } finally {
+      box.solid.delete();
+    }
+  });
+
+  it("cuts ventilation slots on all 4 side walls (front, back, left, right) when ventilation is sides", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      ventilation: "sides",
+      wallVentCount: 7,
+      features: [],
+    };
+    const vents = computeVentElements(model);
+    expect(vents.map((v) => v.id)).toEqual(["vent_front", "vent_back", "vent_left", "vent_right"]);
+
+    const box = buildEnclosure(model);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      for (const v of vents) {
+        const isLR = v.id === "vent_left" || v.id === "vent_right";
+        const probe = probeBox(
+          isLR ? model.wallThickness + 1 : 1.2,
+          isLR ? 1.2 : model.wallThickness + 1,
+          v.box.cx,
+          v.box.cy,
+          v.box.z0 + 1,
+          v.box.h - 2,
+        );
+        try {
+          const hit = box.solid.intersect(probe);
+          try {
+            expect(hit.volume()).toBeLessThan(0.01);
+          } finally {
+            hit.delete();
+          }
+        } finally {
+          probe.delete();
+        }
+      }
+    } finally {
+      box.solid.delete();
+    }
+  });
 });

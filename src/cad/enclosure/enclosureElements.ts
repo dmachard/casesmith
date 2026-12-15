@@ -3,6 +3,7 @@ import { getLidButtonMetrics } from "./enclosureButtons";
 import {
   clamp,
   getClamshellSplitZ,
+  getConsoleSlopeMetrics,
   getScrewSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
@@ -71,14 +72,26 @@ export const KEYHOLE_CUTOUT = {
   slotCornerRadiusMm: 2.0,
 } as const;
 
+/** Returns the effective wall height (mm) for a given wall, accounting for clamshell split and console slope. */
+export function getWallEffectiveHeight(model: EnclosureModel, wallSide: WallSide): number {
+  if (model.hollow && model.lidClosure === "clamshell") return getClamshellSplitZ(model);
+  const slope = getConsoleSlopeMetrics(model);
+  if (slope.angleDeg > 0.1 && (wallSide === "front" || wallSide === "back")) {
+    return wallSide === "back" ? slope.backH : slope.frontH;
+  }
+  return model.height;
+}
+
 /** Computes shared side-wall ventilation slot grid parameters, or `null` if the wall is too small. */
 export function getWallVentLayout(
   model: EnclosureModel,
   effectiveHeight: number,
+  wallSide: WallSide = "front",
 ): { slotW: number; slotH: number; pitch: number; count: number; startX: number; centerZ: number } | null {
   const slotW = VENT.wallSlotWidthMm;
   const pitch = VENT.wallSlotPitchMm;
-  const availW = model.width - VENT.wallWidthMarginMm;
+  const wallSpan = wallSide === "left" || wallSide === "right" ? model.depth : model.width;
+  const availW = wallSpan - VENT.wallWidthMarginMm;
   const topMargin =
     model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + VENT.wallSlideTopExtraMm
@@ -88,12 +101,12 @@ export function getWallVentLayout(
   if (availW < slotW || slotH < VENT.wallMinSlotHeightMm) return null;
   const maxSlots = Math.max(1, Math.min(30, Math.round(model.wallVentCount ?? VENT.wallMaxSlots)));
   const count = Math.min(maxSlots, Math.floor((availW + pitch - slotW) / pitch));
-  const startX = model.width / 2 - ((count - 1) * pitch) / 2;
+  const startX = wallSpan / 2 - ((count - 1) * pitch) / 2;
   const centerZ = effectiveHeight - topMargin - slotH / 2;
   return { slotW, slotH, pitch, count, startX, centerZ };
 }
 
-/** Returns the leftmost slot X for a front/back wall vent grille, honoring `elementPositionOverrides`. */
+/** Returns the leftmost slot position along the wall for a side-wall vent grille, honoring `elementPositionOverrides`. */
 export function getWallVentStartX(
   model: EnclosureModel,
   wallSide: WallSide,
@@ -101,9 +114,10 @@ export function getWallVentStartX(
 ): number {
   const ov = model.elementPositionOverrides?.[`vent_${wallSide}`];
   if (ov === undefined) return layout.startX;
+  const wallSpan = wallSide === "left" || wallSide === "right" ? model.depth : model.width;
   const spanHalf = ((layout.count - 1) * layout.pitch + layout.slotW) / 2;
   const minCx = model.wallThickness + 4 + spanHalf;
-  const maxCx = model.width - model.wallThickness - 4 - spanHalf;
+  const maxCx = wallSpan - model.wallThickness - 4 - spanHalf;
   if (minCx > maxCx) return layout.startX;
   const cx = r1(clamp(ov, minCx, maxCx));
   return cx - ((layout.count - 1) * layout.pitch) / 2;
@@ -280,33 +294,42 @@ export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.ventilation || model.ventilation === "none") return [];
   const excluded = new Set(model.excludedElementIds ?? []);
   const { width, depth, height, wallThickness, features } = model;
-  const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
   const out: BoxAutoElement[] = [];
 
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
-    const layout = getWallVentLayout(model, effectiveHeight);
-    if (layout) {
+    for (const [id, wallSide, faceLabel, wallCoord] of [
+      ["vent_front", "front", "Front", wallThickness / 2],
+      ["vent_back", "back", "Back", depth - wallThickness / 2],
+      ["vent_left", "left", "Left", wallThickness / 2],
+      ["vent_right", "right", "Right", width - wallThickness / 2],
+    ] as [string, WallSide, string, number][]) {
+      if (excluded.has(id)) continue;
+      const wallH = getWallEffectiveHeight(model, wallSide);
+      const layout = getWallVentLayout(model, wallH, wallSide);
+      if (!layout) continue;
       const { slotW, slotH, pitch, count } = layout;
-      for (const [id, wallSide, faceLabel, cy] of [
-        ["vent_front", "front", "Front", wallThickness / 2],
-        ["vent_back", "back", "Back", depth - wallThickness / 2],
-      ] as [string, WallSide, string, number][]) {
-        if (excluded.has(id)) continue;
-        const startX = getWallVentStartX(model, wallSide, layout);
-        const centerZ = getWallVentCenterZ(model, wallSide, effectiveHeight, layout);
-        const xs = computeWallVentSlotXs(features, wallSide, startX, count, pitch, slotW, centerZ, slotH);
-        if (xs.length > 0) {
-          const spanW = xs[xs.length - 1] - xs[0] + slotW;
-          const cx = (xs[0] + xs[xs.length - 1]) / 2;
-          out.push({
-            id,
-            kind: "vent",
-            label: "Wall vent",
-            faceLabel,
-            sizeText: `${xs.length} slots`,
-            box: { cx, cy, z0: centerZ - slotH / 2, w: spanW, d: wallThickness + VENT.wallCutDepthPadMm, h: slotH },
-          });
-        }
+      const startPos = getWallVentStartX(model, wallSide, layout);
+      const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
+      const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+      if (xs.length > 0) {
+        const spanW = xs[xs.length - 1] - xs[0] + slotW;
+        const centerPos = (xs[0] + xs[xs.length - 1]) / 2;
+        const isLR = wallSide === "left" || wallSide === "right";
+        out.push({
+          id,
+          kind: "vent",
+          label: "Wall vent",
+          faceLabel,
+          sizeText: `${xs.length} slots`,
+          box: {
+            cx: isLR ? wallCoord : centerPos,
+            cy: isLR ? centerPos : wallCoord,
+            z0: centerZ - slotH / 2,
+            w: isLR ? wallThickness + VENT.wallCutDepthPadMm : spanW,
+            d: isLR ? spanW : wallThickness + VENT.wallCutDepthPadMm,
+            h: slotH,
+          },
+        });
       }
     }
   }

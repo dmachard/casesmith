@@ -150,4 +150,12 @@ describe("elements panel model helpers", () => {
     mocks.hoverActions.find((action) => action.del)?.onClick();
     expect(state.doc.autoElementEdits.suppressedIds).toContain("lid_btn_p1_1");
   });
+
+  it("assigns yz move axis to vent_left and vent_right for both horizontal and vertical dragging", async () => {
+    const { getRibMoveAxis } = await import("../src/ui/panels/elementsPanel");
+    expect(getRibMoveAxis("vent_front")).toBe("xz");
+    expect(getRibMoveAxis("vent_back")).toBe("xz");
+    expect(getRibMoveAxis("vent_left")).toBe("yz");
+    expect(getRibMoveAxis("vent_right")).toBe("yz");
+  });
 });

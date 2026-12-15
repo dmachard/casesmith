@@ -122,19 +122,23 @@ describe("enclosureElements & enclosureLid regression net", () => {
     expect(report).toMatchSnapshot();
   });
 
-  it("shifts front/back wall vent grilles along X and Z when overridden", () => {
+  it("shifts front/back/left/right wall vent grilles along wall span and Z when overridden", () => {
     const model = baseModel({
       width: 100,
+      depth: 80,
       height: 36,
       ventilation: "sides",
-      elementPositionOverrides: { vent_front: 70, vent_front_z: 14 },
+      elementPositionOverrides: { vent_front: 70, vent_front_z: 14, vent_left: 48, vent_left_z: 15 },
     });
     const vents = computeVentElements(model);
     const front = vents.find((v) => v.id === "vent_front");
     const back = vents.find((v) => v.id === "vent_back");
+    const left = vents.find((v) => v.id === "vent_left");
     expect(front?.box.cx).toBeCloseTo(70, 1);
     expect((front?.box.z0 ?? 0) + (front?.box.h ?? 0) / 2).toBeCloseTo(14, 1);
     expect(back?.box.cx).toBeCloseTo(50, 1);
+    expect(left?.box.cy).toBeCloseTo(48, 1);
+    expect((left?.box.z0 ?? 0) + (left?.box.h ?? 0) / 2).toBeCloseTo(15, 1);
   });
 
   it("respects configurable wall and lid ventilation slot counts and lengths", () => {

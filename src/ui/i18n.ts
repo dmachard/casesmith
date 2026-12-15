@@ -179,8 +179,8 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
     if (wall === "front" || wall === "back" || wall === "left" || wall === "right") {
       faceLabel = t(`elem.wall.${wall}`);
     }
-  } else if (el.id === "vent_front" || el.id === "vent_back") {
-    const wall = el.id === "vent_front" ? "front" : "back";
+  } else if (el.id === "vent_front" || el.id === "vent_back" || el.id === "vent_left" || el.id === "vent_right") {
+    const wall = el.id.slice("vent_".length) as "front" | "back" | "left" | "right";
     label = t("elem.ventWall");
     faceLabel = t(`elem.wall.${wall}`);
     const count = parseInt(el.sizeText, 10);
