@@ -31,6 +31,7 @@ import {
   lidChamferSizeInput,
   lidFlutesBtn,
   lidBorderBtn,
+  splitLidBtn,
   lidBorderModeRow,
   lidBorderModeBtns,
   lidPatternRow,
@@ -163,6 +164,8 @@ export function renderConfigSelectors() {
   lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
+  splitLidBtn.style.display = doc.lidStyle === "snap" ? "flex" : "none";
+  splitLidBtn.classList.toggle("selected", doc.splitLid);
   lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
   for (const btn of lidBorderModeBtns) {
     btn.classList.toggle("selected", btn.dataset.bordermode === doc.lidBorderMode);
@@ -418,6 +421,10 @@ export function initBoxConfigPanel(): void {
   });
   lidBorderBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
+    actions.recomputeProposals(true);
+  });
+  splitLidBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle 2-part snap lid", { splitLid: !state.doc.splitLid });
     actions.recomputeProposals(true);
   });
   onClickAll(lidBorderModeBtns, (btn) => {

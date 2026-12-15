@@ -780,6 +780,10 @@
                   <span class="o-title" data-i18n="lid.border">Border</span>
                   <span class="switch"></span>
                 </button>
+                <button id="split-lid-btn" class="opt-row clickable" type="button">
+                  <span class="o-title" data-i18n="lid.split">2-part lid (no supports)</span>
+                  <span class="switch"></span>
+                </button>
                 <div id="lid-border-mode-row" class="opt-row opt-sub" style="display: none">
                   <div class="seg-bar" id="lid-border-mode-pills">
                     <button
@@ -1220,6 +1224,15 @@ TEXT</textarea>
           <span id="metrics" class="hint" style="padding: 0 4px; font-variant-numeric: tabular-nums">—</span>
           <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>
           <button id="export-lid" disabled data-i18n="export.lid">Lid STL</button>
+          <button
+            id="export-lid-lip"
+            style="display: none"
+            title="Snap-fit lid rim laid flat on Z = 0 (support-free)"
+            data-i18n="export.lidLip"
+            data-i18n-title="export.lidLipTitle"
+          >
+            Lid Lip STL
+          </button>
           <button
             id="export-din"
             style="display: none"

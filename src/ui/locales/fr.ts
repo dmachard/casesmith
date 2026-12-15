@@ -171,6 +171,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.chamfer": "Chanfrein dessus",
   "lid.pattern": "Motif dessus",
   "lid.border": "Cadre",
+  "lid.split": "Couvercle 2 pièces (sans supports)",
   "lid.ventLength": "Long.",
   "lid.elementsTitle": "Éléments du couvercle",
   "lid.resetTitle": "Restaurer les éléments couvercle supprimés ou déplacés",
@@ -260,6 +261,9 @@ export const fr: Record<I18nKey, string> = {
   // Footer & Export
   "export.box": "STL Boîtier",
   "export.lid": "STL Couvercle",
+  "export.lidLip": "STL Cadre couvercle",
+  "export.lidLipTitle": "Cadre clipsable posé à plat sur Z = 0 (sans supports)",
+  "export.lidLipFile": "casesmith-cadre-couvercle.stl",
   "export.din": "STL Clip DIN 35 mm",
   "export.dinTitle": "Clip DIN 35 mm orienté à plat sur le flanc (0 support)",
   "export.buttons": "STL Boutons-poussoirs",
@@ -406,6 +410,7 @@ export const fr: Record<I18nKey, string> = {
   "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",
   "err.projectAutoElementEdits": "Modifications des éléments automatiques invalides dans le fichier projet.",
   "warn.lidEmbossOverhang": "Couvercle non plat avec relief sur le dessus : supports requis à l'impression.",
+  "warn.splitLidAction": "Séparer en 2 STL",
   "warn.cutoutIslands": "Texte percé sans police pochoir : les îlots (O, A, B…) se détacheront.",
   "warn.thinWallPattern": "Motif sur paroi fine (< 1,6 mm) : risque de fragilité.",
 };

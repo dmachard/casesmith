@@ -14,7 +14,9 @@ import {
   buildFeetPreview,
   buildLid,
   buildLidButtonsPreview,
+  buildLidLipExport,
   hasLid,
+  isSplitSnapLid,
   manifoldToBinaryStl,
   manifoldToMeshData,
   setManifold,
@@ -32,7 +34,7 @@ export type CadWorkerRequest =
   | { type: "init" }
   | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
   | { type: "clear" }
-  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "din" | "buttons" | "feet" };
+  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" };
 
 export type CadWorkerResponse =
   | { type: "ready" }
@@ -41,19 +43,26 @@ export type CadWorkerResponse =
       reqId: number;
       box: MeshTransfer;
       lid: MeshTransfer | null;
+      lidLip: MeshTransfer | null;
       din: MeshTransfer | null;
       buttons: MeshTransfer | null;
       feet: MeshTransfer | null;
       totalVol: number;
       elapsedMs: number;
     }
-  | { type: "stl"; reqId: number; part: "box" | "lid" | "din" | "buttons" | "feet"; buffer: ArrayBuffer | null }
+  | {
+      type: "stl";
+      reqId: number;
+      part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet";
+      buffer: ArrayBuffer | null;
+    }
   | { type: "error"; reqId?: number; code?: CadErrorCode; message: string };
 
 let initPromise: Promise<void> | null = null;
 // Live WASM solids retained for subsequent STL export requests
 let currentBoxSolid: Manifold | null = null;
 let currentLidSolid: Manifold | null = null;
+let currentLidLipSolid: Manifold | null = null;
 let currentDinSolid: Manifold | null = null;
 let currentButtonsSolid: Manifold | null = null;
 let currentFeetSolid: Manifold | null = null;
@@ -76,9 +85,17 @@ function ensureManifold(): Promise<void> {
 
 /** Releases all cached WASM solids to prevent linear-memory leaks across rebuilds. */
 function clearSolids() {
-  const solids = [currentBoxSolid, currentLidSolid, currentDinSolid, currentButtonsSolid, currentFeetSolid];
+  const solids = [
+    currentBoxSolid,
+    currentLidSolid,
+    currentLidLipSolid,
+    currentDinSolid,
+    currentButtonsSolid,
+    currentFeetSolid,
+  ];
   currentBoxSolid = null;
   currentLidSolid = null;
+  currentLidLipSolid = null;
   currentDinSolid = null;
   currentButtonsSolid = null;
   currentFeetSolid = null;
@@ -119,6 +136,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
       const t0 = performance.now();
       let boxSolid: Manifold | null = null;
       let lidSolid: Manifold | null = null;
+      let lidLipSolid: Manifold | null = null;
       let dinSolid: Manifold | null = null;
       let buttonsSolid: Manifold | null = null;
       let buttonsPreviewSolid: Manifold | null = null;
@@ -129,6 +147,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
         boxSolid = boxRes.solid;
         const box = manifoldToMeshData(boxSolid);
         let lid: MeshTransfer | null = null;
+        let lidLip: MeshTransfer | null = null;
         let din: MeshTransfer | null = null;
         let buttons: MeshTransfer | null = null;
         let feet: MeshTransfer | null = null;
@@ -142,6 +161,16 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
           lidSolid = lidRes.solid;
           totalVol += lidRes.volume;
           lid = manifoldToMeshData(lidSolid);
+
+          if (isSplitSnapLid(msg.model)) {
+            const lipRes = buildLidLipExport(msg.model, {
+              thickness: msg.lidThickness,
+              lipHeight: 2,
+            });
+            lidLipSolid = lipRes.solid;
+            totalVol += lipRes.volume;
+            lidLip = manifoldToMeshData(lidLipSolid);
+          }
 
           const buttonsRes = buildButtonsExport(msg.model);
           if (buttonsRes) {
@@ -184,26 +213,38 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
         const transfer: Transferable[] = [];
         pushMeshBuffers(box, transfer);
         pushMeshBuffers(lid, transfer);
+        pushMeshBuffers(lidLip, transfer);
         pushMeshBuffers(din, transfer);
         pushMeshBuffers(buttons, transfer);
         pushMeshBuffers(feet, transfer);
 
         workerSelf.postMessage(
-          { type: "built", reqId: msg.reqId, box, lid, din, buttons, feet, totalVol, elapsedMs },
+          { type: "built", reqId: msg.reqId, box, lid, lidLip, din, buttons, feet, totalVol, elapsedMs },
           transfer,
         );
         currentBoxSolid = boxSolid;
         currentLidSolid = lidSolid;
+        currentLidLipSolid = lidLipSolid;
         currentDinSolid = dinSolid;
         currentButtonsSolid = buttonsSolid;
         currentFeetSolid = feetSolid;
         boxSolid = null;
         lidSolid = null;
+        lidLipSolid = null;
         dinSolid = null;
         buttonsSolid = null;
         feetSolid = null;
       } finally {
-        safeDelete(boxSolid, lidSolid, dinSolid, buttonsSolid, buttonsPreviewSolid, feetSolid, feetPreviewSolid);
+        safeDelete(
+          boxSolid,
+          lidSolid,
+          lidLipSolid,
+          dinSolid,
+          buttonsSolid,
+          buttonsPreviewSolid,
+          feetSolid,
+          feetPreviewSolid,
+        );
       }
       return;
     }
@@ -214,11 +255,13 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
           ? currentBoxSolid
           : msg.part === "lid"
             ? currentLidSolid
-            : msg.part === "buttons"
-              ? currentButtonsSolid
-              : msg.part === "feet"
-                ? currentFeetSolid
-                : currentDinSolid;
+            : msg.part === "lidLip"
+              ? currentLidLipSolid
+              : msg.part === "buttons"
+                ? currentButtonsSolid
+                : msg.part === "feet"
+                  ? currentFeetSolid
+                  : currentDinSolid;
       if (!solid) {
         workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer: null });
         return;

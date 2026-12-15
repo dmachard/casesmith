@@ -10,6 +10,7 @@ import {
   getSlideStyle,
   getSwivelMetrics,
   hasLid,
+  isSplitSnapLid,
 } from "../../cad/enclosure/enclosure";
 import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig } from "../../cad/project/projectStore";
@@ -22,6 +23,7 @@ import {
   exportDinBtn,
   exportFeetBtn,
   exportLidBtn,
+  exportLidLipBtn,
   exportSection,
   metricsEl,
   printWarningEl,
@@ -74,6 +76,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let boxMeshObj: THREE.Mesh | null = null;
   let lidMeshObj: THREE.Mesh | null = null;
   let lidGroupObj: THREE.Group | null = null;
+  let lidLipGroupObj: THREE.Group | null = null;
   let dinGroupObj: THREE.Group | null = null;
   let feetGroupObj: THREE.Group | null = null;
   let buttonsGroupObj: THREE.Group | null = null;
@@ -91,13 +94,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     animateLidBtn.classList.remove("active");
     if (pcbGroupObj) pcbGroupObj.position.z = 0;
     if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
+    if (lidLipGroupObj) lidLipGroupObj.position.z = (state.model.lidThickness ?? state.doc.lidThickness) + 2;
     if (restorePose && lidGroupObj) syncLidDisplay();
   }
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, din, buttons, feet, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, din, buttons, feet, totalVol, elapsedMs);
+    onBuilt: ({ box, lid, lidLip, din, buttons, feet, totalVol, elapsedMs }) => {
+      applyBuiltScene(box, lid, lidLip, din, buttons, feet, totalVol, elapsedMs);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -226,6 +230,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
     if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * f;
     if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
+    if (lidLipGroupObj) {
+      const lidT = state.model.lidThickness ?? state.doc.lidThickness;
+      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
+    }
     if (dinGroupObj) dinGroupObj.position.z = -12 * f;
     if (feetGroupObj) {
       feetGroupObj.position.z = -6 * f;
@@ -306,6 +314,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidMeshObj.material.opacity = f > 0.01 ? 1 - 0.28 * f : 1;
       lidMeshObj.material.needsUpdate = true;
     }
+    const lidLipMesh = lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined;
+    if (lidLipMesh?.material instanceof THREE.MeshStandardMaterial) {
+      lidLipMesh.material.transparent = f > 0.01;
+      lidLipMesh.material.opacity = f > 0.01 ? 1 - 0.28 * f : 1;
+      lidLipMesh.material.needsUpdate = true;
+    }
     if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && f > 0.5;
     deps.refreshCustomHighlight();
     renderer.shadowMap.needsUpdate = true;
@@ -347,6 +361,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   function applyBuiltScene(
     boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
     lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    lidLipMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
@@ -363,6 +378,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
     lidMeshObj = null;
     lidGroupObj = null;
+    lidLipGroupObj = null;
     dinGroupObj = null;
     feetGroupObj = null;
     buttonsGroupObj = null;
@@ -382,6 +398,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         const buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
         buttonsGroupObj = buttonsGroup;
         lidGroup.add(buttonsGroup);
+      }
+      if (lidLipMeshData) {
+        const lidLipGroup = meshDataToThreeGroup(lidLipMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
+        lidLipGroup.rotation.x = Math.PI;
+        lidLipGroup.position.set(0, state.model.depth, (state.model.lidThickness ?? state.doc.lidThickness) + 2);
+        lidLipGroupObj = lidLipGroup;
+        lidGroup.add(lidLipGroup);
       }
       root.add(lidGroup);
 
@@ -441,13 +464,31 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
     const warnings = getPrintWarnings(state.model);
     if (warnings.length > 0) {
-      printWarningEl.textContent = warnings.map((k) => `⚠ ${t(`warn.${k}`)}`).join("\n");
+      printWarningEl.replaceChildren();
+      for (let i = 0; i < warnings.length; i++) {
+        const k = warnings[i]!;
+        if (i > 0) printWarningEl.appendChild(document.createElement("br"));
+        printWarningEl.appendChild(document.createTextNode(`⚠ ${t(`warn.${k}`)}`));
+        if (k === "lidEmbossOverhang" && state.model.lidClosure === "snap") {
+          const splitBtn = document.createElement("button");
+          splitBtn.type = "button";
+          splitBtn.className = "small";
+          splitBtn.style.marginLeft = "8px";
+          splitBtn.textContent = t("warn.splitLidAction");
+          splitBtn.addEventListener("click", () => {
+            actions.dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
+            actions.recomputeProposals(true);
+          });
+          printWarningEl.appendChild(splitBtn);
+        }
+      }
       printWarningEl.style.display = "block";
     } else {
       printWarningEl.style.display = "none";
     }
     exportBoxBtn.disabled = false;
     exportLidBtn.disabled = !lidAvailable;
+    exportLidLipBtn.style.display = lidAvailable && isSplitSnapLid(state.model) ? "block" : "none";
     exportDinBtn.style.display = dinMeshData ? "block" : "none";
     exportButtonsBtn.style.display = buttonsMeshData ? "block" : "none";
     exportFeetBtn.style.display = feetMeshData ? "block" : "none";
@@ -473,6 +514,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       boxMeshObj = null;
       lidMeshObj = null;
       lidGroupObj = null;
+      lidLipGroupObj = null;
       dinGroupObj = null;
       feetGroupObj = null;
       buttonsGroupObj = null;
@@ -545,6 +587,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       new Blob([buf], { type: "application/octet-stream" }),
       t("export.lidFile", { w: state.model.width, d: state.model.depth }),
     );
+  });
+  exportLidLipBtn.addEventListener("click", async () => {
+    if (!hasActiveEnclosure() || !hasLid(state.model) || !isSplitSnapLid(state.model)) return;
+    const buf = await cadWorker.exportStl("lidLip");
+    if (!buf) return;
+    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), t("export.lidLipFile"));
   });
   exportDinBtn.addEventListener("click", async () => {
     const buf = await cadWorker.exportStl("din");

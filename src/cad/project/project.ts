@@ -46,6 +46,7 @@ export interface ProjectConfig {
   pcbs: PcbSpec[];
   boxForm: BoxForm;
   lidStyle: LidStyle;
+  splitLid: boolean;
   screwSize: ScrewSize;
   screwCount: 2 | 4 | 6;
   screwsInverted: boolean;
@@ -138,6 +139,7 @@ type OptionalSerializeKeys =
   | "wallThickness"
   | "lidThickness"
   | "lidClearance"
+  | "splitLid"
   | "cornerStyle"
   | "cornerSize"
   | "customWidth"
@@ -203,6 +205,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     pcbs: [],
     boxForm: "box",
     lidStyle: "snap",
+    splitLid: false,
     screwSize: "M3",
     screwCount: 4,
     screwsInverted: false,
@@ -433,6 +436,14 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidVentLength: doc.lidVentLength,
       mountingTabs: doc.mountingTabs,
       lidClearance: doc.lidClearance,
+      splitLid:
+        doc.splitLid ||
+        (doc.lidStyle === "snap" &&
+          ((doc.lidBorder && doc.lidBorderMode !== "engrave") ||
+            (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
+            doc.customHoles.some(
+              (c) => c.feature.kind === "text" && c.feature.face === "lid" && c.feature.mode === "emboss",
+            ))),
     },
   };
 }

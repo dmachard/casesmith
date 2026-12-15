@@ -1,6 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
-import { LID_VENT_DEFAULTS } from "./enclosureElements";
+import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
@@ -14,6 +14,7 @@ import {
   getThreadMetrics,
   type EnclosureModel,
   type LidOptions,
+  type ProfileShape,
   type WallSide,
 } from "./enclosureTypes";
 import {
@@ -195,6 +196,17 @@ function buildClamshellLid(
         shape,
         angleDeg,
       });
+    } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
+      for (const [px, py] of getSplitLidPinPositions(
+        width,
+        depth,
+        wallThickness,
+        wallThickness,
+        opts.clearance,
+        shape,
+      )) {
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+      }
     }
     if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
       const spec = getScrewSpec(model.screwSize);
@@ -377,17 +389,30 @@ function buildSlopedLid(
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addInnerLip(adds, {
-      plateW: width,
-      plateD,
-      wallX: wallThickness,
-      wallY: wallThickness / Math.cos(rad),
-      clearance: opts.clearance,
-      cornerRadius: r,
-      z0: opts.thickness,
-      lipHeight: opts.lipHeight,
-      shape,
-    });
+    if (!isSplitSnapLid(model)) {
+      addInnerLip(adds, {
+        plateW: width,
+        plateD,
+        wallX: wallThickness,
+        wallY: wallThickness / Math.cos(rad),
+        clearance: opts.clearance,
+        cornerRadius: r,
+        z0: opts.thickness,
+        lipHeight: opts.lipHeight,
+        shape,
+      });
+    } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
+      for (const [px, py] of getSplitLidPinPositions(
+        width,
+        plateD,
+        wallThickness,
+        wallThickness / Math.cos(rad),
+        opts.clearance,
+        shape,
+      )) {
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+      }
+    }
     addLidVentIfEnabled(
       model,
       cuts,
@@ -493,7 +518,7 @@ function buildStandardLid(
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-    } else {
+    } else if (!isSplitSnapLid(model)) {
       addInnerLip(adds, {
         plateW: width,
         plateD: depth,
@@ -506,6 +531,19 @@ function buildStandardLid(
         shape,
         angleDeg,
       });
+    } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
+      for (const [px, py] of getSplitLidPinPositions(
+        width,
+        depth,
+        wallThickness,
+        wallThickness,
+        opts.clearance,
+        shape,
+      )) {
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+      }
+    }
+    if (model.lidClosure !== "screws") {
       cuts.push(
         ...collectLidCutouts(
           model,
@@ -551,4 +589,72 @@ export function buildLid(
   const slope = getConsoleSlopeMetrics(model);
   if (slope.angleDeg > LID.minSlopeAngleDeg) return buildSlopedLid(model, resolvedOpts, slope, skipText);
   return buildStandardLid(model, resolvedOpts, skipText);
+}
+
+function getSplitLidPinPositions(
+  plateW: number,
+  plateD: number,
+  wallX: number,
+  wallY: number,
+  clearance: number,
+  shape: ProfileShape,
+): [number, number][] {
+  const lipWall = 1.6;
+  const innerW = plateW - 2 * (wallX + clearance + lipWall);
+  const innerD = plateD - 2 * (wallY + clearance + lipWall);
+  if (Math.min(innerW, innerD) < 16) return [];
+  const cx = plateW / 2;
+  const cy = plateD / 2;
+  if (shape === "cylinder") {
+    const rp = Math.min(innerW, innerD) / 2 - 0.8;
+    const d = rp * Math.SQRT1_2;
+    return [
+      [cx - d, cy + d],
+      [cx + d, cy - d],
+    ];
+  }
+  const dx = innerW / 2 - 1.2;
+  const dy = innerD / 2 - 1.2;
+  return [
+    [cx - dx, cy + dy],
+    [cx + dx, cy - dy],
+  ];
+}
+
+/** Builds a standalone 3D-printable snap-fit lip ring laid flat on Z = 0 when `splitLid` is enabled. */
+export function buildLidLipExport(
+  model: EnclosureModel,
+  options?: Partial<LidOptions>,
+): { solid: Manifold; volume: number } {
+  const { width, depth, wallThickness } = model;
+  const lidT = Math.max(LID.minThicknessMm, options?.thickness ?? model.lidThickness ?? LID.defaultThicknessMm);
+  const lipHeight = options?.lipHeight ?? LID.defaultLipHeightMm;
+  const clearance = options?.clearance ?? getLidClearance(model);
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const slope = getConsoleSlopeMetrics(model);
+  const isSloped = slope.angleDeg > LID.minSlopeAngleDeg;
+  const rad = (slope.angleDeg * Math.PI) / 180;
+  const plateD = isSloped ? slope.slopeLen : depth;
+  const wallY = isSloped ? wallThickness / Math.cos(rad) : wallThickness;
+  const adds: Manifold[] = [];
+  addInnerLip(adds, {
+    plateW: width,
+    plateD,
+    wallX: wallThickness,
+    wallY,
+    clearance,
+    cornerRadius: r,
+    z0: 0,
+    lipHeight,
+    shape,
+  });
+  if (lidT >= 1.6) {
+    for (const [px, py] of getSplitLidPinPositions(width, plateD, wallThickness, wallY, clearance, shape)) {
+      adds.push(cylAt(px, py, 0, 1.9, lipHeight, 20));
+      adds.push(cylAt(px, py, lipHeight - 0.1, 1.0, 0.9, 20));
+    }
+  }
+  const solid = unionAll(adds[0]!, adds.slice(1));
+  return { solid, volume: solid.volume() };
 }

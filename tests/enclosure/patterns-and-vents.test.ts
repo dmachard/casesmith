@@ -519,4 +519,49 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       lid.solid.delete();
     }
   });
+
+  it("keeps lid decorative patterns clear of lid ventilation slots", () => {
+    const base: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      ventilation: "lid",
+      lidFlutes: false,
+      features: [],
+    };
+    const lidVent = computeVentElements(base).find((v) => v.id === "vent_lid")!;
+    expect(lidVent).toBeDefined();
+
+    const plainLid = buildLid(base);
+    const patternedLid = buildLid({ ...base, lidFlutes: true, lidPattern: "dots", lidPatternMode: "engrave" });
+    const ventZone = probeBox(
+      lidVent.box.w + 2,
+      lidVent.box.d + 2,
+      lidVent.box.cx,
+      base.depth - lidVent.box.cy,
+      0,
+      0.6,
+    );
+    try {
+      const plainHit = plainLid.solid.intersect(ventZone);
+      const patHit = patternedLid.solid.intersect(ventZone);
+      try {
+        expect(patHit.volume()).toBeCloseTo(plainHit.volume(), 1);
+      } finally {
+        plainHit.delete();
+        patHit.delete();
+      }
+    } finally {
+      ventZone.delete();
+      plainLid.solid.delete();
+      patternedLid.solid.delete();
+    }
+  });
 });

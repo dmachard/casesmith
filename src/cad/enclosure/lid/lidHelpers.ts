@@ -1,5 +1,5 @@
 import type { Manifold } from "manifold-3d";
-import { LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
+import { computeVentElements, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
 import { getLidScrewPositions, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionSize } from "../strokeFont";
@@ -82,6 +82,15 @@ export function addLidPatternIfEnabled(
     for (const [sx, sy] of getLidScrewPositions(model)) {
       exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
     }
+  }
+  const lidVent = computeVentElements(model).find((v) => v.id === "vent_lid");
+  if (lidVent) {
+    exclusions.push({
+      cx: lidVent.box.cx - cx,
+      cy: depth - lidVent.box.cy - cy,
+      w: lidVent.box.w + 4,
+      h: lidVent.box.d + 4,
+    });
   }
   const clipProfile = makeProfile2D(availW, availD, isCyl ? 0 : Math.max(0, cornerRadius - margin), profileShape);
   let pat2d;

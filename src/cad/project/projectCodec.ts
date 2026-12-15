@@ -458,6 +458,7 @@ export function parseProject(rawText: string): ProjectFileData {
     pcbs,
     boxForm,
     lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : def.lidStyle,
+    splitLid: Boolean(obj.splitLid),
     screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     screwsInverted: Boolean(obj.screwsInverted),

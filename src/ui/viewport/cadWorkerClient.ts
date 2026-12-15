@@ -5,6 +5,7 @@ import { localizeError, t } from "../i18n";
 export interface CadBuildResult {
   box: MeshTransfer;
   lid: MeshTransfer | null;
+  lidLip: MeshTransfer | null;
   din: MeshTransfer | null;
   buttons: MeshTransfer | null;
   feet: MeshTransfer | null;
@@ -92,6 +93,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
             cb.onBuilt({
               box: msg.box,
               lid: msg.lid,
+              lidLip: msg.lidLip ?? null,
               din: msg.din,
               buttons: msg.buttons ?? null,
               feet: msg.feet ?? null,
@@ -174,7 +176,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
     worker?.postMessage({ type: "clear" } satisfies CadWorkerRequest);
   }
 
-  function exportStl(part: "box" | "lid" | "din" | "buttons" | "feet"): Promise<ArrayBuffer | null> {
+  function exportStl(part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet"): Promise<ArrayBuffer | null> {
     const w = getWorker();
     if (!w) return Promise.resolve(null);
     const reqId = ++seq;

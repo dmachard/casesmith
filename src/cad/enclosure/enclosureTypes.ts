@@ -150,6 +150,8 @@ export interface EnclosureModel {
   /** 2D profile rotation angle in degrees (e.g. 30° to align a hexagon with left/right ports) */
   profileAngleDeg?: number;
   lidClosure?: LidClosure;
+  /** Split snap-fit lid into a flat top plate + separate printable snap lip frame (no supports) */
+  splitLid?: boolean;
   stabilizerFoot?: boolean;
   screwSize?: ScrewSize;
   screwCount?: 2 | 4 | 6;

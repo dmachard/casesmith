@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
 import {
   buildLid,
+  buildLidLipExport,
   computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
@@ -242,5 +243,32 @@ describe("enclosureElements & enclosureLid regression net", () => {
     expect(horz).toBeDefined();
     // div_x_0_s1 moved left to x=18 -> div_y_0_s1 must extend to x=18 (left edge <= 18)
     expect(horz!.box.cx - horz!.box.w / 2).toBeLessThanOrEqual(18);
+  });
+
+  it("supports splitLid on snap enclosures: flat lid plate, separate printable snap lip, and no lidEmbossOverhang warning", () => {
+    const model = baseModel({
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      lidBorder: true,
+      lidBorderMode: "emboss",
+      splitLid: true,
+    });
+    expect(getPrintWarnings(model)).not.toContain("lidEmbossOverhang");
+
+    const lid = buildLid(model);
+    const lip = buildLidLipExport(model);
+    try {
+      expect(lid.solid.status()).toBe("NoError");
+      expect(lid.solid.boundingBox().max[2]).toBeLessThanOrEqual(2.41);
+
+      expect(lip.solid.status()).toBe("NoError");
+      expect(lip.volume).toBeGreaterThan(100);
+      expect(lip.solid.boundingBox().min[2]).toBeCloseTo(0, 2);
+      // 2 mm lip + 0.8 mm alignment pins sticking up
+      expect(lip.solid.boundingBox().max[2]).toBeCloseTo(2.8, 2);
+    } finally {
+      lid.solid.delete();
+      lip.solid.delete();
+    }
   });
 });

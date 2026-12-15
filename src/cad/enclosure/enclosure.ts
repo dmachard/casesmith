@@ -93,9 +93,10 @@ export {
   computeVentElements,
   getPrintWarnings,
   getWallEffectiveHeight,
+  isSplitSnapLid,
   type PrintWarningKey,
 } from "./enclosureElements";
-export { buildLid } from "./enclosureLid";
+export { buildLid, buildLidLipExport } from "./enclosureLid";
 
 export interface EnclosureBuildCtx {
   model: EnclosureModel;

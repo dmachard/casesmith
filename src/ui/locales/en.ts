@@ -169,6 +169,7 @@ export const en = {
   "lid.chamfer": "Top chamfer",
   "lid.pattern": "Top pattern",
   "lid.border": "Border",
+  "lid.split": "2-part lid (no supports)",
   "lid.ventLength": "Len",
   "lid.elementsTitle": "Lid Elements",
   "lid.resetTitle": "Restore deleted or moved lid elements",
@@ -258,6 +259,9 @@ export const en = {
   // Footer & Export
   "export.box": "Enclosure STL",
   "export.lid": "Lid STL",
+  "export.lidLip": "Lid Lip STL",
+  "export.lidLipTitle": "Snap-fit lid rim laid flat on Z = 0 (support-free)",
+  "export.lidLipFile": "casesmith-lid-lip.stl",
   "export.din": "35 mm DIN Clip STL",
   "export.dinTitle": "35 mm DIN clip laid flat on its side (support-free)",
   "export.buttons": "Push-Buttons STL",
@@ -404,6 +408,7 @@ export const en = {
   "err.project3dSource": "Invalid 3D model data in project file.",
   "err.projectAutoElementEdits": "Invalid automatic element edits in project file.",
   "warn.lidEmbossOverhang": "Non-flat lid with top emboss/border: supports required for printing.",
+  "warn.splitLidAction": "Split into 2 STLs",
   "warn.cutoutIslands": "Through-cut text without stencil font: inner islands (O, A, B…) will fall out.",
   "warn.thinWallPattern": "Pattern on thin wall (< 1.6 mm): may be fragile.",
 } as const;
