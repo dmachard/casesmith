@@ -32,6 +32,7 @@ export const nextPaint = (): Promise<void> => new Promise<void>((r) => requestAn
 export function initProjectIo(cb: ProjectIoCallbacks): {
   setLoadingProgress: (label: string | null) => void;
   setSaveEnabled: (enabled: boolean) => void;
+  loadProjectText: (rawText: string, fileName: string) => Promise<void>;
 } {
   const openProjectBtn = document.getElementById("open-project") as HTMLButtonElement;
   const saveProjectBtn = document.getElementById("save-project") as HTMLButtonElement;
@@ -204,5 +205,6 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     setSaveEnabled: (enabled: boolean) => {
       saveProjectBtn.disabled = !enabled;
     },
+    loadProjectText: (rawText: string, fileName: string) => loadProjectFromText(rawText, fileName, null),
   };
 }

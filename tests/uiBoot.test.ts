@@ -328,6 +328,19 @@ describe("UI boot smoke test", () => {
     const slideLidBtn = dom.lidPillBtns.find((btn) => btn.dataset.lid === "slide")!;
     expect(slideLidBtn.disabled).toBe(true);
     expect(getById<HTMLButtonElement>("sloped-face-btn").disabled).toBe(true);
+
+    const samplesBtn = getById<HTMLButtonElement>("samples-btn");
+    const samplesPopover = getById("samples-popover");
+    expect(samplesPopover.children).toHaveLength(3);
+    samplesBtn.click();
+    expect(samplesPopover.classList.contains("open")).toBe(true);
+    const jarItem = samplesPopover.querySelector<HTMLButtonElement>('[data-sample-id="desk-organizer-jar"]')!;
+    jarItem.click();
+    flushAnimationFrames();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(samplesPopover.classList.contains("open")).toBe(false);
+    expect(projectStore.getSnapshot().boxForm).toBe("round");
+    expect(projectStore.getSnapshot().lidStyle).toBe("thread");
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

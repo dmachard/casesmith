@@ -4,10 +4,17 @@ import type { I18nKey } from "./en";
 export const fr: Record<I18nKey, string> = {
   // Header & Settings
   "hdr.open": "Ouvrir",
+  "hdr.samples": "Exemples",
   "hdr.save": "Sauvegarder",
   "hdr.undo": "Annuler",
   "hdr.redo": "Rétablir",
   "hdr.settings": "Préférences",
+  "sample.lora.title": "Nœud météo LoRa",
+  "sample.lora.desc": "Boîtier ESP32 clipsé • cannelures, ventilation, pattes & SMA",
+  "sample.macropad.title": "Macropad incliné 4 touches",
+  "sample.macropad.desc": "Pupitre 18° • motif hexa, 4× MX, encodeur & pieds",
+  "sample.jar.title": "Pot organisateur fileté",
+  "sample.jar.desc": "Boîte ronde à visser • motif diamant & 4 compartiments",
   "settings.language": "Langue",
   "settings.theme": "Thème",
   "settings.themeLight": "Clair",

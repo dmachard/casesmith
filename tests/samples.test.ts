@@ -1,0 +1,47 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Module, { type ManifoldToplevel } from "manifold-3d";
+import { buildEnclosure, buildLid, hasLid, setManifold } from "../src/cad/enclosure/enclosure";
+import { buildProposalFromConfig, parseProject, projectDataToConfig } from "../src/cad/project/project";
+import { SAMPLES } from "../src/ui/samples";
+
+let manifoldApi: ManifoldToplevel;
+
+describe("Sample .casesmith.json projects", () => {
+  beforeAll(async () => {
+    manifoldApi = await Module();
+    manifoldApi.setup();
+    setManifold(manifoldApi);
+  }, 30_000);
+
+  it("provides at least 3 sample projects", () => {
+    expect(SAMPLES.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(SAMPLES)("builds valid manifold geometry for sample $id", ({ fileName, raw }) => {
+    expect(fileName).toMatch(/\.casesmith\.json$/);
+    const parsed = parseProject(raw);
+    const config = projectDataToConfig(parsed);
+    const prop = buildProposalFromConfig(config);
+    prop.model.features.push(...config.customHoles.map((c) => c.feature));
+
+    const box = buildEnclosure(prop.model);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(box.solid.isEmpty()).toBe(false);
+      expect(box.volume).toBeGreaterThan(0);
+
+      if (hasLid(prop.model)) {
+        const lid = buildLid(prop.model);
+        try {
+          expect(lid.solid.status()).toBe("NoError");
+          expect(lid.solid.isEmpty()).toBe(false);
+          expect(lid.volume).toBeGreaterThan(0);
+        } finally {
+          lid.solid.delete();
+        }
+      }
+    } finally {
+      box.solid.delete();
+    }
+  });
+});

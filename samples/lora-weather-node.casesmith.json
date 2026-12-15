@@ -1,0 +1,107 @@
+{
+  "app": "casesmith",
+  "version": 1,
+  "freeBox": false,
+  "pcbs": [
+    {
+      "id": "pcb-esp32-lora",
+      "name": "ESP32 LoRa Node",
+      "width": 52,
+      "depth": 28,
+      "height": 12,
+      "holeInset": 2.5,
+      "ports": [
+        {
+          "wall": "front",
+          "pos": 26,
+          "label": "USB-C",
+          "width": 9.5,
+          "height": 3.6,
+          "centerAbovePcb": 2.2,
+          "shape": "slot"
+        }
+      ],
+      "buttons": [
+        {
+          "x": 10,
+          "y": 21,
+          "label": "RST",
+          "shape": "round",
+          "capDiameter": 4.5,
+          "actuatorHeight": 5
+        }
+      ]
+    }
+  ],
+  "boxForm": "box",
+  "lidStyle": "snap",
+  "cornerStyle": "rounded",
+  "wallThickness": 2,
+  "lidThickness": 2.4,
+  "ventilation": "sides",
+  "wallVentCount": 8,
+  "wallVentHeight": 7,
+  "mountingTabs": true,
+  "mountingTabScrewSize": "M3",
+  "wallFlutes": true,
+  "wallPattern": "flutes",
+  "wallPatternMode": "engrave",
+  "baseChamfer": true,
+  "baseChamferSize": 0.6,
+  "lidChamfer": true,
+  "lidChamferSize": 0.6,
+  "lidPryNotch": true,
+  "boxColor": 4878245,
+  "lidColor": 8166345,
+  "customHoles": [
+    {
+      "id": "sample-sma-antenna",
+      "label": "SMA Antenna",
+      "sizeText": "Ø6.5 mm",
+      "faceLabel": "Back",
+      "feature": {
+        "id": "sample-sma-antenna",
+        "kind": "wall-cutout",
+        "wall": "back",
+        "pos": 20,
+        "z": 15,
+        "width": 6.5,
+        "height": 6.5,
+        "shape": "round"
+      }
+    },
+    {
+      "id": "sample-status-led",
+      "label": "Status LED",
+      "sizeText": "Ø3.2 mm",
+      "faceLabel": "Lid",
+      "feature": {
+        "id": "sample-status-led",
+        "kind": "lid-cutout",
+        "x": 46,
+        "y": 22,
+        "width": 3.2,
+        "height": 3.2,
+        "shape": "round"
+      }
+    },
+    {
+      "id": "sample-lora-label",
+      "label": "Text",
+      "sizeText": "LORA",
+      "faceLabel": "Lid",
+      "feature": {
+        "id": "sample-lora-label",
+        "kind": "text",
+        "face": "lid",
+        "text": "LORA",
+        "u": 34,
+        "v": 20,
+        "fontSize": 6,
+        "depth": 0.6,
+        "align": "center",
+        "mode": "engrave"
+      }
+    }
+  ]
+}

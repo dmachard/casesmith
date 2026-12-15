@@ -31,6 +31,7 @@ import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
 import { renderPcbList } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
+import { SAMPLES } from "./ui/samples";
 import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
 import { createSceneManager, type SceneManager } from "./ui/viewport/sceneManager";
 import {
@@ -311,6 +312,51 @@ projectIo = initProjectIo({
     }
   },
 });
+
+// --- Built-in Sample Projects ---
+const samplesBtn = document.getElementById("samples-btn") as HTMLButtonElement | null;
+const samplesPopover = document.getElementById("samples-popover");
+if (samplesBtn && samplesPopover) {
+  for (const sample of SAMPLES) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "sample-item";
+    item.setAttribute("role", "menuitem");
+    item.dataset.sampleId = sample.id;
+
+    const titleEl = document.createElement("span");
+    titleEl.className = "sample-item-title";
+    titleEl.dataset.i18n = sample.titleKey;
+    titleEl.textContent = t(sample.titleKey);
+
+    const descEl = document.createElement("span");
+    descEl.className = "sample-item-desc";
+    descEl.dataset.i18n = sample.descKey;
+    descEl.textContent = t(sample.descKey);
+
+    item.append(titleEl, descEl);
+    item.addEventListener("click", () => {
+      samplesPopover.classList.remove("open");
+      samplesBtn.classList.remove("open");
+      void projectIo?.loadProjectText(sample.raw, sample.fileName);
+    });
+    samplesPopover.appendChild(item);
+  }
+
+  samplesBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const nextOpen = !samplesPopover.classList.contains("open");
+    samplesPopover.classList.toggle("open", nextOpen);
+    samplesBtn.classList.toggle("open", nextOpen);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!samplesPopover.contains(e.target as Node) && e.target !== samplesBtn) {
+      samplesPopover.classList.remove("open");
+      samplesBtn.classList.remove("open");
+    }
+  });
+}
 
 // Live UI refresh on EN/FR switch
 onLangChange(() => {

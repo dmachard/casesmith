@@ -2,10 +2,17 @@
 export const en = {
   // Header & Settings
   "hdr.open": "Open",
+  "hdr.samples": "Samples",
   "hdr.save": "Save",
   "hdr.undo": "Undo",
   "hdr.redo": "Redo",
   "hdr.settings": "Settings",
+  "sample.lora.title": "LoRa Weather Node",
+  "sample.lora.desc": "ESP32 snap enclosure • flutes, vents, mounting tabs & SMA",
+  "sample.macropad.title": "Sloped 4-Key Macropad",
+  "sample.macropad.desc": "18° console • hex walls, 4× MX cutouts, encoder & feet",
+  "sample.jar.title": "Threaded Organizer Jar",
+  "sample.jar.desc": "Round screw-top jar • diamond walls & 4 compartments",
   "settings.language": "Language",
   "settings.theme": "Theme",
   "settings.themeLight": "Light",
