@@ -1,6 +1,6 @@
 import type { Manifold } from "manifold-3d";
-import { computeVentElements, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
-import { getLidScrewPositions, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
+import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
+import { getLidScrewPositions, getThreadMetrics, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionSize } from "../strokeFont";
 import {
@@ -138,6 +138,99 @@ export function addLidBorderIfEnabled(
   const z0 = engrave ? (mirrorY ? -0.2 : thickness - rimH) : mirrorY ? -rimH : thickness - 0.2;
   const target = engrave ? cuts : adds;
   target.push(extrudeProfileRing(cx, cy, outerW, outerD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
+}
+
+function getRibLayout(model: EnclosureModel, plateW: number, plateD: number) {
+  const wall = model.wallThickness ?? 2;
+  const needsExtraInset =
+    model.lidClosure === "snap" || model.lidClosure === "clamshell" || model.lidClosure === "screws";
+  const margin = wall + (needsExtraInset ? 6 : 4);
+  const spanW = plateW - 2 * margin;
+  const spanD = plateD - 2 * margin;
+  return { spanW, spanD };
+}
+
+/** Returns alignment pin positions (4 intersections on `#` grid, 2 on `+` / `H`) for split-rib assembly. */
+export function getSplitRibPinPositions(
+  model: EnclosureModel,
+  plateW: number,
+  plateD: number,
+  cx = plateW / 2,
+  cy = plateD / 2,
+): [number, number][] {
+  const { spanW, spanD } = getRibLayout(model, plateW, plateD);
+  if (spanW < 16 || spanD < 16) return [];
+  if (model.profileShape === "cylinder") {
+    const maxLen =
+      model.lidClosure === "thread"
+        ? Math.max(0, (getThreadMetrics(model).neckInnerR - 1.5) * 2)
+        : Math.min(spanW, spanD);
+    if (maxLen < 16) return [];
+    return [
+      [cx - maxLen * 0.3, cy],
+      [cx + maxLen * 0.3, cy],
+    ];
+  }
+  if (spanW >= 90 && spanD >= 90) {
+    const dx = spanW * 0.22;
+    const dy = spanD * 0.22;
+    return [
+      [cx - dx, cy - dy],
+      [cx + dx, cy - dy],
+      [cx - dx, cy + dy],
+      [cx + dx, cy + dy],
+    ];
+  }
+  const dy = spanD >= 90 ? spanD * 0.22 : 0;
+  return [
+    [cx - spanW * 0.3, cy + dy],
+    [cx + spanW * 0.3, cy - dy],
+  ];
+}
+
+/** Adds underside stiffening ribs (1.8×2.0 mm) inset inside the cavity so they clear walls, lips, and corner posts. */
+export function addLidRibsIfEnabled(
+  model: EnclosureModel,
+  adds: Manifold[],
+  plateW: number,
+  plateD: number,
+  cx: number,
+  cy: number,
+  thickness: number,
+  mirrorY = true,
+  skipWhenSplit = true,
+  standaloneZ0?: number,
+): void {
+  if (!model.lidRibs || model.lidClosure === "open" || model.lidClosure === "slide") return;
+  if (skipWhenSplit && isSplitSnapLid(model)) return;
+  const { spanW, spanD } = getRibLayout(model, plateW, plateD);
+  if (spanW < 8 || spanD < 8) return;
+
+  const ribW = 1.8;
+  const ribH = 2.0;
+  const z0 = standaloneZ0 !== undefined ? standaloneZ0 : mirrorY ? thickness - 0.2 : -ribH;
+  const h = standaloneZ0 !== undefined ? ribH : ribH + 0.2;
+  const { CrossSection } = getApi();
+  const pushRib = (w: number, d: number, x: number, y: number) => {
+    adds.push(extrude2D(CrossSection.square([w, d], true), h, z0, [x, y]));
+  };
+
+  if (model.profileShape === "cylinder") {
+    const maxLen =
+      model.lidClosure === "thread"
+        ? Math.max(0, (getThreadMetrics(model).neckInnerR - 1.5) * 2)
+        : Math.min(spanW, spanD);
+    if (maxLen < 8) return;
+    pushRib(maxLen, ribW, cx, cy);
+    pushRib(ribW, maxLen, cx, cy);
+    return;
+  }
+
+  const yOffsets = spanD >= 90 ? [-spanD * 0.22, spanD * 0.22] : [0];
+  for (const dy of yOffsets) pushRib(spanW, ribW, cx, cy + dy);
+
+  const xOffsets = spanW >= 90 ? [-spanW * 0.22, spanW * 0.22] : [0];
+  for (const dx of xOffsets) pushRib(ribW, spanD, cx + dx, cy);
 }
 
 export function makeLidPlate(

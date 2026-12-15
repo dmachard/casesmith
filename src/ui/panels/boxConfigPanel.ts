@@ -6,7 +6,13 @@ import {
   type TextMode,
   type WallPattern,
 } from "../../cad/enclosure/enclosure";
-import { getAllowedLids, hasActiveLidButtons, isSlopedBox, isVerticalPcbMount } from "../../cad/project/project";
+import {
+  getAllowedLids,
+  hasActiveLidButtons,
+  isAutoSplitLidConfig,
+  isSlopedBox,
+  isVerticalPcbMount,
+} from "../../cad/project/project";
 import { patchBoxConfig, setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
   proposalsSection,
@@ -31,6 +37,7 @@ import {
   lidChamferSizeInput,
   lidFlutesBtn,
   lidBorderBtn,
+  lidRibsBtn,
   splitLidBtn,
   lidBorderModeRow,
   lidBorderModeBtns,
@@ -164,8 +171,14 @@ export function renderConfigSelectors() {
   lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
-  splitLidBtn.style.display = doc.lidStyle === "snap" ? "flex" : "none";
-  splitLidBtn.classList.toggle("selected", doc.splitLid);
+  lidRibsBtn.style.display = doc.lidStyle === "slide" ? "none" : "flex";
+  lidRibsBtn.classList.toggle("selected", doc.lidRibs);
+  const autoSplit = isAutoSplitLidConfig(doc);
+  splitLidBtn.style.display =
+    !autoSplit && (doc.lidStyle === "snap" || (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"))
+      ? "flex"
+      : "none";
+  splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
   lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
   for (const btn of lidBorderModeBtns) {
     btn.classList.toggle("selected", btn.dataset.bordermode === doc.lidBorderMode);
@@ -421,6 +434,10 @@ export function initBoxConfigPanel(): void {
   });
   lidBorderBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
+    actions.recomputeProposals(true);
+  });
+  lidRibsBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle lid stiffening ribs", { lidRibs: !state.doc.lidRibs });
     actions.recomputeProposals(true);
   });
   splitLidBtn.addEventListener("click", () => {

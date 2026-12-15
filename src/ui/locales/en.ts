@@ -169,6 +169,7 @@ export const en = {
   "lid.chamfer": "Top chamfer",
   "lid.pattern": "Top pattern",
   "lid.border": "Border",
+  "lid.ribs": "Stiffening ribs",
   "lid.split": "2-part lid (no supports)",
   "lid.ventLength": "Len",
   "lid.elementsTitle": "Lid Elements",

@@ -3,6 +3,7 @@ import Module, { type ManifoldToplevel } from "manifold-3d";
 import {
   buildEnclosure,
   buildLid,
+  buildLidLipExport,
   getLidScrewPositions,
   getSlideEntryWall,
   getSlideGrooveMetrics,
@@ -888,5 +889,94 @@ describe("3D Enclosure CSG Engine — lids", () => {
       lid.solid.delete();
       box.solid.delete();
     }
+  });
+
+  it("adds underside stiffening ribs without box collision when lidRibs is enabled", () => {
+    const cases: Array<{ lidClosure: EnclosureModel["lidClosure"]; profileShape?: EnclosureModel["profileShape"] }> = [
+      { lidClosure: "hinge" },
+      { lidClosure: "snap" },
+      { lidClosure: "screws" },
+      { lidClosure: "clamshell" },
+      { lidClosure: "swivel" },
+      { lidClosure: "thread", profileShape: "cylinder" },
+    ];
+    for (const { lidClosure, profileShape } of cases) {
+      const base: EnclosureModel = {
+        width: 110,
+        depth: 80,
+        height: 30,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 4,
+        profileShape: profileShape ?? "rounded",
+        hollow: true,
+        lidClosure,
+        lidThickness: 2.4,
+        features: [],
+      };
+      const box = buildEnclosure(base);
+      const plain = buildLid(base);
+      const ribbed = buildLid({ ...base, lidRibs: true });
+
+      expect(ribbed.solid.status()).toBe("NoError");
+      expect(ribbed.volume).toBeGreaterThan(plain.volume + 100);
+
+      const flipped = ribbed.solid.rotate([180, 0, 0]);
+      const closedZ = lidClosure === "clamshell" ? base.height : base.height + 2.4;
+      const closed = flipped.translate([0, base.depth, closedZ]);
+      const col = box.solid.intersect(closed);
+      expect(col.volume()).toBeLessThan(0.01);
+
+      col.delete();
+      closed.delete();
+      flipped.delete();
+      ribbed.solid.delete();
+      plain.solid.delete();
+      box.solid.delete();
+    }
+  });
+
+  it("splits stiffening ribs with alignment pins into buildLidLipExport when splitLid is enabled", () => {
+    const hingeModel: EnclosureModel = {
+      width: 110,
+      depth: 80,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      hollow: true,
+      lidClosure: "hinge",
+      lidThickness: 2.4,
+      lidRibs: true,
+      splitLid: true,
+      features: [],
+    };
+    const plainHinge = buildLid({ ...hingeModel, lidRibs: false, splitLid: false });
+    const splitHinge = buildLid(hingeModel);
+    const ribsExport = buildLidLipExport(hingeModel);
+
+    expect(splitHinge.solid.status()).toBe("NoError");
+    expect(splitHinge.volume).toBeLessThanOrEqual(plainHinge.volume);
+    expect(ribsExport.solid.status()).toBe("NoError");
+    expect(ribsExport.volume).toBeGreaterThan(200);
+
+    // Pins on ribsExport (rotated 180 deg X + translated Y=depth, Z=lidT+2 as in sceneManager) must align into lid blind holes
+    const assembledRibs = ribsExport.solid.rotate([180, 0, 0]).translate([0, hingeModel.depth, 2.4 + 2]);
+    const pinCol = splitHinge.solid.intersect(assembledRibs);
+    expect(pinCol.volume()).toBeLessThan(0.01);
+    pinCol.delete();
+    assembledRibs.delete();
+
+    const snapBase: EnclosureModel = { ...hingeModel, lidClosure: "snap", lidRibs: false };
+    const snapLipPlain = buildLidLipExport(snapBase);
+    const snapLipWithRibs = buildLidLipExport({ ...snapBase, lidRibs: true });
+    expect(snapLipWithRibs.volume).toBeGreaterThan(snapLipPlain.volume + 200);
+
+    plainHinge.solid.delete();
+    splitHinge.solid.delete();
+    ribsExport.solid.delete();
+    snapLipPlain.solid.delete();
+    snapLipWithRibs.solid.delete();
   });
 });

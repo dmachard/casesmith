@@ -206,6 +206,8 @@ export interface EnclosureModel {
   /** 0.6 mm perimeter border frame on top of the lid (embossed or engraved) */
   lidBorder?: boolean;
   lidBorderMode?: "emboss" | "engrave";
+  /** Underside stiffening ribs inside the enclosure cavity */
+  lidRibs?: boolean;
   feet?: boolean;
   feetHeight?: number;
   feetCount?: number;

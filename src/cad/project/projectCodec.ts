@@ -545,6 +545,7 @@ export function parseProject(rawText: string): ProjectFileData {
     lidFlutes: Boolean(obj.lidFlutes),
     lidBorder: Boolean(obj.lidBorder),
     lidBorderMode: obj.lidBorderMode === "engrave" ? "engrave" : "emboss",
+    lidRibs: Boolean(obj.lidRibs),
     lidPattern: isWallPattern(obj.lidPattern) ? obj.lidPattern : def.lidPattern,
     lidPatternMode:
       obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,

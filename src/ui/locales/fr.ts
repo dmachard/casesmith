@@ -171,6 +171,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.chamfer": "Chanfrein dessus",
   "lid.pattern": "Motif dessus",
   "lid.border": "Cadre",
+  "lid.ribs": "Nervures de renfort",
   "lid.split": "Couvercle 2 pièces (sans supports)",
   "lid.ventLength": "Long.",
   "lid.elementsTitle": "Éléments du couvercle",

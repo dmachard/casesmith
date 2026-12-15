@@ -34,12 +34,27 @@ import {
   addInnerLip,
   addLidBorderIfEnabled,
   addLidPatternIfEnabled,
+  addLidRibsIfEnabled,
   addLidVentIfEnabled,
   collectLidCutouts,
+  getSplitRibPinPositions,
   LID,
   makeLidPlate,
 } from "./lid/lidHelpers";
 import { addSlideThumbNotchIfEnabled, buildSlideLid } from "./lid/slideLid";
+
+function addSplitRibPinHolesIfNeeded(
+  model: EnclosureModel,
+  cuts: Manifold[],
+  plateW: number,
+  plateD: number,
+  thickness: number,
+): void {
+  if (!isSplitSnapLid(model) || !model.lidRibs || model.lidClosure === "snap" || thickness < 1.6) return;
+  for (const [px, py] of getSplitRibPinPositions(model, plateW, plateD)) {
+    cuts.push(cylAt(px, py, thickness - 1.0, 1.0, 1.5, 20));
+  }
+}
 
 function buildThreadLid(
   model: EnclosureModel,
@@ -98,6 +113,8 @@ function buildThreadLid(
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, cuts, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
+    addLidRibsIfEnabled(model, adds, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
+    addSplitRibPinHolesIfNeeded(model, cuts, R * 2, R * 2, opts.thickness);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -239,6 +256,8 @@ function buildClamshellLid(
     shell = unionAll(shell, adds);
     shell = diffAll(shell, cuts);
     // Add lid-button guide sleeves after subtracting the clamshell cavity so the cavity cut does not carve them away
+    addLidRibsIfEnabled(model, buttonAdds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addSplitRibPinHolesIfNeeded(model, buttonCuts, width, depth, opts.thickness);
     collectLidButtonParts(
       model,
       opts.thickness,
@@ -308,6 +327,8 @@ function buildSwivelLid(
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
 
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -363,6 +384,8 @@ function buildHingeLid(
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -434,6 +457,8 @@ function buildSlopedLid(
       ),
     );
     addLidBorderIfEnabled(model, adds, cuts, width, plateD, width / 2, plateD / 2, opts.thickness, true);
+    addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, opts.thickness, true);
+    addSplitRibPinHolesIfNeeded(model, cuts, width, plateD, opts.thickness);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
     return { solid: lid, volume: lid.volume() };
@@ -518,6 +543,8 @@ function buildStandardLid(
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
     } else if (!isSplitSnapLid(model)) {
       addInnerLip(adds, {
         plateW: width,
@@ -557,6 +584,7 @@ function buildStandardLid(
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
     }
 
     lid = unionAll(lid, adds);
@@ -638,21 +666,36 @@ export function buildLidLipExport(
   const plateD = isSloped ? slope.slopeLen : depth;
   const wallY = isSloped ? wallThickness / Math.cos(rad) : wallThickness;
   const adds: Manifold[] = [];
-  addInnerLip(adds, {
-    plateW: width,
-    plateD,
-    wallX: wallThickness,
-    wallY,
-    clearance,
-    cornerRadius: r,
-    z0: 0,
-    lipHeight,
-    shape,
-  });
-  if (lidT >= 1.6) {
-    for (const [px, py] of getSplitLidPinPositions(width, plateD, wallThickness, wallY, clearance, shape)) {
-      adds.push(cylAt(px, py, 0, 1.9, lipHeight, 20));
-      adds.push(cylAt(px, py, lipHeight - 0.1, 1.0, 0.9, 20));
+  if (model.lidClosure === "snap") {
+    addInnerLip(adds, {
+      plateW: width,
+      plateD,
+      wallX: wallThickness,
+      wallY,
+      clearance,
+      cornerRadius: r,
+      z0: 0,
+      lipHeight,
+      shape,
+    });
+    if (model.lidRibs) {
+      addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);
+    }
+    if (lidT >= 1.6) {
+      for (const [px, py] of getSplitLidPinPositions(width, plateD, wallThickness, wallY, clearance, shape)) {
+        const ly = plateD - py;
+        adds.push(cylAt(px, ly, 0, 1.9, lipHeight, 20));
+        adds.push(cylAt(px, ly, lipHeight - 0.1, 1.0, 0.9, 20));
+      }
+    }
+  } else if (model.lidRibs) {
+    const ribH = 2.0;
+    addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);
+    if (lidT >= 1.6) {
+      for (const [px, py] of getSplitRibPinPositions(model, width, plateD)) {
+        const ly = plateD - py;
+        adds.push(cylAt(px, ly, ribH - 0.1, 0.8, 0.9, 20));
+      }
     }
   }
   const solid = unionAll(adds[0]!, adds.slice(1));

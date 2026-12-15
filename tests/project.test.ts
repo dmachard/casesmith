@@ -714,4 +714,34 @@ describe("Casesmith Project Save / Load", () => {
       font: "stencil",
     });
   });
+
+  it("auto-enables splitLid when lidRibs and top emboss relief are active together", () => {
+    const base = {
+      ...createDefaultProjectConfig(),
+      lidStyle: "hinge" as const,
+      lidRibs: true,
+      splitLid: false,
+      customHoles: [
+        {
+          id: "t1",
+          label: "TEXT",
+          sizeText: "10×4",
+          faceLabel: "Lid",
+          feature: {
+            id: "t1",
+            kind: "text" as const,
+            face: "lid" as const,
+            text: "MORGANE",
+            u: 50,
+            v: 30,
+            fontSize: 8,
+            depth: 0.6,
+            mode: "emboss" as const,
+          },
+        },
+      ],
+    };
+    expect(buildProposalFromConfig(base).model.splitLid).toBe(true);
+    expect(buildProposalFromConfig({ ...base, customHoles: [] }).model.splitLid).toBe(false);
+  });
 });

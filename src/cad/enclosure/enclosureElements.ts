@@ -540,9 +540,13 @@ export function computeKeyholePositions(model: EnclosureModel): [number, number]
   return placed;
 }
 
-/** Returns `true` when a snap lid is split into a flat plate + separate snap lip STL. */
+/** Returns `true` when a lid is split into a flat plate + separate underside lip/ribs STL. */
 export function isSplitSnapLid(model: EnclosureModel): boolean {
-  return hasLid(model) && model.lidClosure === "snap" && Boolean(model.splitLid);
+  return (
+    hasLid(model) &&
+    Boolean(model.splitLid) &&
+    (model.lidClosure === "snap" || (Boolean(model.lidRibs) && model.lidClosure !== "slide"))
+  );
 }
 
 export type PrintWarningKey = "lidEmbossOverhang" | "cutoutIslands" | "thinWallPattern";
@@ -556,7 +560,8 @@ export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
       (c === "snap" && !isSplitSnapLid(model)) ||
       c === "clamshell" ||
       c === "thread" ||
-      (c === "slide" && getSlideStyle(model) !== "inner");
+      (c === "slide" && getSlideStyle(model) !== "inner") ||
+      (Boolean(model.lidRibs) && !isSplitSnapLid(model));
     const hasTopEmboss =
       (Boolean(model.lidBorder) && model.lidBorderMode !== "engrave") ||
       (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||

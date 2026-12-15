@@ -118,6 +118,11 @@ describe("UI boot smoke test", () => {
     getById<HTMLButtonElement>("lid-flutes-btn").click();
     expect(projectStore.getSnapshot().lidFlutes).toBe(true);
     expect(getById("lid-pattern-row").style.display).toBe("flex");
+    const lidRibsBtn = getById<HTMLButtonElement>("lid-ribs-btn");
+    expect(lidRibsBtn.style.display).toBe("flex");
+    lidRibsBtn.click();
+    expect(projectStore.getSnapshot().lidRibs).toBe(true);
+    expect(lidRibsBtn.classList.contains("selected")).toBe(true);
     dom.lidPatternBtns.find((btn) => btn.dataset.pattern === "geo")!.click();
     expect(projectStore.getSnapshot().lidPattern).toBe("geo");
 

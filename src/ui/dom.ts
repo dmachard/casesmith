@@ -69,6 +69,7 @@ export const lidChamferSizeRow = byId("lid-chamfer-size-row");
 export const lidChamferSizeInput = byId<HTMLInputElement>("lid-chamfer-size-input");
 export const lidFlutesBtn = byId<HTMLButtonElement>("lid-flutes-btn");
 export const lidBorderBtn = byId<HTMLButtonElement>("lid-border-btn");
+export const lidRibsBtn = byId<HTMLButtonElement>("lid-ribs-btn");
 export const splitLidBtn = byId<HTMLButtonElement>("split-lid-btn");
 export const lidBorderModeRow = byId("lid-border-mode-row");
 export const lidBorderModeBtns = queryAll<HTMLButtonElement>("#lid-border-mode-pills .seg-btn");

@@ -89,6 +89,7 @@ export interface ProjectConfig {
   lidFlutes: boolean;
   lidBorder: boolean;
   lidBorderMode: "emboss" | "engrave";
+  lidRibs: boolean;
   lidPattern: WallPattern;
   lidPatternMode: TextMode;
   feet: boolean;
@@ -161,6 +162,7 @@ type OptionalSerializeKeys =
   | "lidFlutes"
   | "lidBorder"
   | "lidBorderMode"
+  | "lidRibs"
   | "wallVentCount"
   | "wallVentHeight"
   | "lidVentCount"
@@ -247,6 +249,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     lidFlutes: false,
     lidBorder: false,
     lidBorderMode: "emboss",
+    lidRibs: false,
     lidPattern: "flutes",
     lidPatternMode: "engrave",
     feet: false,
@@ -364,6 +367,30 @@ export function normalizeProjectLid<
   return allowed.includes(nextDoc.lidStyle) ? nextDoc : { ...nextDoc, lidStyle: allowed[0] };
 }
 
+/** Returns `true` when the lid has any embossed/raised feature on its top face. */
+export function hasTopLidEmboss(
+  doc: Pick<ProjectSnapshot, "lidBorder" | "lidBorderMode" | "lidFlutes" | "lidPatternMode" | "customHoles">,
+): boolean {
+  return (
+    (doc.lidBorder && doc.lidBorderMode !== "engrave") ||
+    (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
+    doc.customHoles.some((c) => c.feature.kind === "text" && c.feature.face === "lid" && c.feature.mode === "emboss")
+  );
+}
+
+/** Returns `true` when the project automatically splits the lid into 2 STLs for support-free printing. */
+export function isAutoSplitLidConfig(
+  doc: Pick<
+    ProjectSnapshot,
+    "lidStyle" | "lidRibs" | "lidBorder" | "lidBorderMode" | "lidFlutes" | "lidPatternMode" | "customHoles"
+  >,
+): boolean {
+  return (
+    (doc.lidStyle === "snap" || (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide")) &&
+    hasTopLidEmboss(doc)
+  );
+}
+
 /** Builds an `EnclosureProposal` directly from a `ProjectConfig`, including ventilation and mounting tabs. */
 export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal {
   const isFreeOnly = doc.pcbs.length === 0;
@@ -386,6 +413,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidFlutes: doc.lidFlutes,
       lidBorder: doc.lidBorder,
       lidBorderMode: doc.lidBorderMode,
+      lidRibs: doc.lidRibs,
       lidPattern: doc.lidPattern,
       feet: doc.feet,
       feetHeight: doc.feetHeight,
@@ -436,14 +464,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidVentLength: doc.lidVentLength,
       mountingTabs: doc.mountingTabs,
       lidClearance: doc.lidClearance,
-      splitLid:
-        doc.splitLid ||
-        (doc.lidStyle === "snap" &&
-          ((doc.lidBorder && doc.lidBorderMode !== "engrave") ||
-            (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
-            doc.customHoles.some(
-              (c) => c.feature.kind === "text" && c.feature.face === "lid" && c.feature.mode === "emboss",
-            ))),
+      splitLid: doc.splitLid || isAutoSplitLidConfig(doc),
     },
   };
 }
