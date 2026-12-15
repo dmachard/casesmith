@@ -10,6 +10,7 @@ import {
   getApi,
   makeProfile2D,
   makeTextCutters,
+  safeDelete,
 } from "../manifoldPrimitives";
 
 export const LID = {
@@ -56,8 +57,8 @@ export function addLidPatternIfEnabled(
   if (grooveDepth < 0.15) return;
   const { width, depth, wallThickness, cornerRadius = 0, profileShape = "rounded" } = model;
   const isCyl = profileShape === "cylinder";
-  const margin = Math.max(wallThickness + 3, cornerRadius + 3);
-  const availW = isCyl ? (Math.min(width, depth) / 2 - wallThickness - 3) * Math.SQRT2 : width - 2 * margin;
+  const margin = isCyl ? wallThickness + 2.5 : Math.max(wallThickness + 3, cornerRadius + 3);
+  const availW = isCyl ? (Math.min(width, depth) / 2 - margin) * 2 : width - 2 * margin;
   const availD = isCyl ? availW : depth - 2 * margin;
   if (availW < 10 || availD < 10) return;
 
@@ -82,7 +83,13 @@ export function addLidPatternIfEnabled(
       exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
     }
   }
-  const pat2d = buildWallPattern2D(availW, availD, model.lidPattern ?? "flutes", exclusions);
+  const clipProfile = makeProfile2D(availW, availD, isCyl ? 0 : Math.max(0, cornerRadius - margin), profileShape);
+  let pat2d;
+  try {
+    pat2d = buildWallPattern2D(availW, availD, model.lidPattern ?? "flutes", exclusions, clipProfile);
+  } finally {
+    safeDelete(clipProfile);
+  }
   if (!pat2d) return;
   const mode = model.lidPatternMode ?? "engrave";
   if (mode === "emboss") {

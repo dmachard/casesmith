@@ -11,6 +11,7 @@ export function buildWallPattern2D(
   availH: number,
   pattern: WallPattern,
   exclusions: { cx: number; cy: number; w: number; h: number }[],
+  clipProfile?: CrossSection | null,
 ): CrossSection | null {
   const { CrossSection } = getApi();
   const bars: CrossSection[] = [];
@@ -334,8 +335,8 @@ export function buildWallPattern2D(
     let clipped: CrossSection | null = null;
     try {
       combined = CrossSection.union(bars);
-      bounds = CrossSection.square([availW, availH], true);
-      clipped = combined.intersect(bounds);
+      bounds = clipProfile ? null : CrossSection.square([availW, availH], true);
+      clipped = combined.intersect(clipProfile ?? bounds!);
       for (const ex of exclusions) {
         let rawBox: CrossSection | null = null;
         let box: CrossSection | null = null;

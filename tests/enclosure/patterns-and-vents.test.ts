@@ -481,4 +481,42 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       box.solid.delete();
     }
   });
+
+  it("fills the circular area of a round lid rather than an inscribed square", () => {
+    const model: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      lidFlutes: true,
+      lidPattern: "flutes",
+      lidPatternMode: "engrave",
+      features: [],
+    };
+    const lid = buildLid(model);
+    try {
+      expect(lid.solid.status()).toBe("NoError");
+      // (37.1, 59) is on the +2.1 mm flute, 24 mm from center: outside inscribed square (21.2 mm)
+      const grooveProbe = probeBox(0.8, 2.0, 37.1, 59, 0, 0.5);
+      try {
+        const hit = lid.solid.intersect(grooveProbe);
+        try {
+          // Groove is 0.6 mm deep on z = 0..0.6, so probe in z = 0..0.5 must be empty
+          expect(hit.volume()).toBeLessThan(0.05);
+        } finally {
+          hit.delete();
+        }
+      } finally {
+        grooveProbe.delete();
+      }
+    } finally {
+      lid.solid.delete();
+    }
+  });
 });
