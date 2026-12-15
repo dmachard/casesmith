@@ -8,6 +8,7 @@ import {
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
+  getThreadMetrics,
   hasLid,
   r1,
   resolveLidScrews,
@@ -529,11 +530,13 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   const topClear =
     model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
-      : model.lidClosure === "snap"
-        ? 2.4
-        : model.lidClosure === "clamshell"
-          ? 2.2
-          : 1.0;
+      : model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16
+        ? getThreadMetrics(model).neckH + 1.0
+        : model.lidClosure === "snap"
+          ? 2.4
+          : model.lidClosure === "clamshell"
+            ? 2.2
+            : 1.0;
   const divH = effectiveHeight - topClear - floorThickness;
   if (divH < 3) return [];
 

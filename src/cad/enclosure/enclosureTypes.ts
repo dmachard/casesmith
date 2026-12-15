@@ -450,7 +450,7 @@ export function getSwivelMetrics(model: EnclosureModel) {
   const socketDepth = Math.max(0.6, Math.min(lidT - 0.6, pinH + 0.3));
   const detentX = isCyl ? r1(width / 2 + (R - wallThickness / 2) * Math.SQRT1_2) : r1(width - inset);
   const detentY = isCyl ? r1(depth / 2 - (R - wallThickness / 2) * Math.SQRT1_2) : r1(wallThickness / 2);
-  const detentR = 1.2;
+  const detentR = r1(Math.min(1.2, Math.max(0.5, wallThickness * 0.48)));
   const detentH = 0.6;
   return {
     mode,
