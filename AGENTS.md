@@ -16,7 +16,7 @@ Before finishing any task that modifies code (`src/`, `tests/`, `index.html`, co
 
 ```bash
 # Preferred when the dev container is already running (fast)
-docker exec casesmith-app-1 sh -c "npm run lint && npm run format:check && npx tsc --noEmit && npm test"
+docker exec casesmith-app-1 npm run verify
 
 # Or standalone via Docker Compose (no local Node required)
 docker compose run --rm test
