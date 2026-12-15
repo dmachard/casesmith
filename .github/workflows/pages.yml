@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    tags: ["*"]
   workflow_dispatch:
 
 permissions:
@@ -21,10 +21,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main branch
+      - name: Checkout ref
         uses: actions/checkout@v7
-        with:
-          ref: "main"
 
       - name: Build site in Docker and disable Jekyll
         env:
