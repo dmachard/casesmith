@@ -69,6 +69,11 @@ describe("UI boot smoke test", () => {
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(getById("app-version").textContent).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(getById("orbit-hint").textContent?.trim()).toBe("Drag: rotate · Right-drag: pan · Wheel: zoom");
+    const animateLidBtn = getById<HTMLButtonElement>("animate-lid");
+    expect(animateLidBtn.textContent).toBe("Animate");
+    setLang("fr");
+    expect(animateLidBtn.textContent).toBe("Animer");
+    setLang("en");
     expect(getById("github-link").getAttribute("href")).toBe("https://github.com/dmachard/casesmith");
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");
@@ -342,6 +347,13 @@ describe("UI boot smoke test", () => {
     expect(samplesPopover.classList.contains("open")).toBe(false);
     expect(projectStore.getSnapshot().boxForm).toBe("round");
     expect(projectStore.getSnapshot().lidStyle).toBe("thread");
+
+    state.lidExploded = false;
+    animateLidBtn.click();
+    expect(state.showLid).toBe(true);
+    expect(animateLidBtn.classList.contains("active")).toBe(true);
+    animateLidBtn.click();
+    expect(animateLidBtn.classList.contains("active")).toBe(false);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

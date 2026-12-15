@@ -270,6 +270,7 @@ export const en = {
   "view.circuits": "PCB",
   "view.exploded": "Exploded",
   "view.closed": "Closed",
+  "view.animate": "Animate",
   "view.measure": "Measure",
   "view.rotate90": "Rotate 90° (R)",
   "view.cancel": "Cancel",

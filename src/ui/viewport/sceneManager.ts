@@ -15,6 +15,7 @@ import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
 import {
+  animateLidBtn,
   boxSection,
   exportBoxBtn,
   exportButtonsBtn,
@@ -75,9 +76,23 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let lidGroupObj: THREE.Group | null = null;
   let dinGroupObj: THREE.Group | null = null;
   let feetGroupObj: THREE.Group | null = null;
+  let buttonsGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let lidVisualOffset = { x: 0, y: 0 };
+  let lidAnimRaf: number | null = null;
+
+  function cancelLidAnimation(restorePose = true) {
+    if (lidAnimRaf !== null) {
+      cancelAnimationFrame(lidAnimRaf);
+      lidAnimRaf = null;
+    }
+    viewport.controls.autoRotate = false;
+    animateLidBtn.classList.remove("active");
+    if (pcbGroupObj) pcbGroupObj.position.z = 0;
+    if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
+    if (restorePose && lidGroupObj) syncLidDisplay();
+  }
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
@@ -204,15 +219,17 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     viewport.invalidate();
   }
 
-  function syncLidDisplay() {
-    if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
+  function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
+    const f = Math.max(0, Math.min(1, openFactor));
+    const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
+    const pcbLift = hasVisiblePcb ? state.model.height + 6 : 0;
+    const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
+    if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * f;
+    if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
+    if (dinGroupObj) dinGroupObj.position.z = -12 * f;
     if (feetGroupObj) {
-      feetGroupObj.position.z = state.lidExploded ? -6 : 0;
-      viewport.setGroundZ(
-        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
-        state.model.width / 2,
-        state.model.depth / 2,
-      );
+      feetGroupObj.position.z = -6 * f;
+      viewport.setGroundZ(-getFeetMetrics(state.model).footH - 6 * f, state.model.width / 2, state.model.depth / 2);
     } else {
       viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
     }
@@ -228,10 +245,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const rad = (slope.angleDeg * Math.PI) / 180;
       lidGroupObj.rotation.x = Math.PI + rad;
       lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
-      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + (state.lidExploded ? 15 : 0);
+      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + lidLift * f;
     } else if (state.model.lidClosure === "slide") {
       const entry = getSlideEntryWall(state.model);
-      const slideOut = state.lidExploded ? 24 : 0;
+      const slideSpan = entry === "left" || entry === "right" ? state.model.width : state.model.depth;
+      const slideOut = (hasVisiblePcb ? Math.max(24, slideSpan * 0.8) : 24) * f;
       const slideStyle = getSlideStyle(state.model);
       const isTopSlide = slideStyle !== "inner";
       if (isTopSlide) {
@@ -251,13 +269,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       };
     } else if (state.model.lidClosure === "swivel") {
       const { socketX, socketY, px, py } = getSwivelMetrics(state.model);
-      const theta = state.lidExploded ? -Math.PI / 4 : 0;
+      const theta = (hasVisiblePcb ? -Math.PI * 0.65 : -Math.PI / 4) * f;
       const { position, rotation } = getSwivelLidTransform(socketX, px, py, state.model.height + lidT, theta, socketY);
       lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "hinge") {
       const { yOffset, pivotZ } = getHingeMetrics(state.model);
-      const angle = state.lidExploded ? Math.PI / 4 : 0;
+      const angle = (hasVisiblePcb ? Math.PI * 0.6 : Math.PI / 4) * f;
       const { position, rotation } = getHingeLidTransform(
         state.model.depth,
         state.model.height,
@@ -270,20 +288,60 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidGroupObj.position.set(position[0], position[1], position[2]);
     } else if (state.model.lidClosure === "clamshell") {
       lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + (state.lidExploded ? 15 : 0));
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidLift * f);
+    } else if (state.model.lidClosure === "thread") {
+      const spin = f * Math.PI * 2;
+      const cx = state.model.width / 2;
+      const cy = state.model.depth / 2;
+      const posX = cx - (cx * Math.cos(spin) - cy * Math.sin(spin));
+      const posY = cy + (cx * Math.sin(spin) + cy * Math.cos(spin));
+      lidGroupObj.rotation.set(Math.PI, 0, spin);
+      lidGroupObj.position.set(posX, posY, state.model.height + lidT + lidLift * f);
     } else {
       lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + (state.lidExploded ? 15 : 0));
+      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + lidLift * f);
     }
     if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-      lidMeshObj.material.transparent = state.lidExploded;
-      lidMeshObj.material.opacity = state.lidExploded ? 0.72 : 1;
+      lidMeshObj.material.transparent = f > 0.01;
+      lidMeshObj.material.opacity = f > 0.01 ? 1 - 0.28 * f : 1;
       lidMeshObj.material.needsUpdate = true;
     }
-    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && state.lidExploded;
+    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && f > 0.5;
     deps.refreshCustomHighlight();
     renderer.shadowMap.needsUpdate = true;
     viewport.invalidate();
+  }
+
+  function easeInOut(t: number): number {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function demoOpenFactorAt(elapsedMs: number): number {
+    const cycle = elapsedMs % 2800;
+    if (cycle < 900) return easeInOut(cycle / 900);
+    if (cycle < 1400) return 1;
+    if (cycle < 2300) return easeInOut(1 - (cycle - 1400) / 900);
+    return 0;
+  }
+
+  function toggleLidAnimation() {
+    if (lidAnimRaf !== null) {
+      cancelLidAnimation(true);
+      return;
+    }
+    state.showLid = true;
+    quickLidBtn.classList.add("active");
+    viewport.controls.autoRotate = true;
+    viewport.controls.autoRotateSpeed = 1.8;
+    animateLidBtn.classList.add("active");
+
+    const startMs = performance.now();
+    syncLidDisplay(0, true);
+    const step = (now: number) => {
+      syncLidDisplay(demoOpenFactorAt(now - startMs), true);
+      lidAnimRaf = requestAnimationFrame(step);
+    };
+    lidAnimRaf = requestAnimationFrame(step);
   }
 
   function applyBuiltScene(
@@ -307,18 +365,22 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidGroupObj = null;
     dinGroupObj = null;
     feetGroupObj = null;
+    buttonsGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     lidVisualOffset = { x: 0, y: 0 };
     root.add(boxGroup);
 
     const lidAvailable = Boolean(lidMeshData);
+    animateLidBtn.style.display = lidAvailable ? "" : "none";
+    if (!lidAvailable) cancelLidAnimation(false);
     if (lidMeshData) {
       const lidGroup = meshDataToThreeGroup(lidMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
       lidGroupObj = lidGroup;
       lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
       if (buttonsMeshData) {
         const buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
+        buttonsGroupObj = buttonsGroup;
         lidGroup.add(buttonsGroup);
       }
       root.add(lidGroup);
@@ -413,6 +475,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidGroupObj = null;
       dinGroupObj = null;
       feetGroupObj = null;
+      buttonsGroupObj = null;
       lidGuidesGroupObj = null;
       pcbGroupObj = null;
       pcbVisualGroups.clear();
@@ -452,12 +515,16 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
   });
   toggleExplodedBtn.addEventListener("click", () => {
+    cancelLidAnimation(false);
     state.lidExploded = !state.lidExploded;
     toggleExplodedBtn.classList.toggle("active", state.lidExploded);
     toggleExplodedBtn.textContent = state.lidExploded ? t("view.exploded") : t("view.closed");
     if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
     if (lidGroupObj) syncLidDisplay();
     else renderer.shadowMap.needsUpdate = true;
+  });
+  animateLidBtn.addEventListener("click", () => {
+    toggleLidAnimation();
   });
 
   // Binary STL exports

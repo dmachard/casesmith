@@ -272,6 +272,7 @@ export const fr: Record<I18nKey, string> = {
   "view.circuits": "PCB",
   "view.exploded": "Éclaté",
   "view.closed": "Fermé",
+  "view.animate": "Animer",
   "view.measure": "Mesurer",
   "view.rotate90": "Pivoter 90° (R)",
   "view.cancel": "Annuler",

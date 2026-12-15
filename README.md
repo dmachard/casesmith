@@ -1,5 +1,11 @@
 # Casesmith
 
+[![Live App](https://img.shields.io/badge/Live%20App-GitHub%20Pages-2ea44f?logo=githubpages&logoColor=white)](https://dmachard.github.io/casesmith/)
+[![CI](https://github.com/dmachard/casesmith/actions/workflows/ci.yml/badge.svg)](https://github.com/dmachard/casesmith/actions/workflows/ci.yml)
+[![Deploy](https://github.com/dmachard/casesmith/actions/workflows/pages.yml/badge.svg)](https://github.com/dmachard/casesmith/actions/workflows/pages.yml)
+[![Version](https://img.shields.io/github/v/tag/dmachard/casesmith?label=version)](https://github.com/dmachard/casesmith/tags)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Design your own 3D-printable enclosures, directly in your browser.**
 
 Casesmith is a lightweight parametric CAD tool for designing custom 3D-printable enclosures.
