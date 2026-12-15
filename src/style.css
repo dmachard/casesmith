@@ -772,6 +772,18 @@ select:focus {
   border: 1px solid var(--border-strong);
   border-radius: 9px;
 }
+.orbit-hint {
+  position: absolute;
+  bottom: 48px;
+  left: 18px;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 0.85;
+  white-space: nowrap;
+}
 .export-dock {
   position: absolute;
   bottom: 14px;
@@ -1093,6 +1105,9 @@ select:focus {
     font-size: 10.5px;
     width: 100%;
     text-align: center;
+  }
+  .orbit-hint {
+    display: none;
   }
 }
 

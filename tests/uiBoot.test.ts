@@ -68,6 +68,7 @@ describe("UI boot smoke test", () => {
     expect(dom.sidebarTabBtns.map((btn) => btn.dataset.tab)).toEqual(["box", "lid", "custom"]);
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);
     expect(getById("app-version").textContent).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect(getById("orbit-hint").textContent?.trim()).toBe("Drag: rotate · Right-drag: pan · Wheel: zoom");
     expect(getById("github-link").getAttribute("href")).toBe("https://github.com/dmachard/casesmith");
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");

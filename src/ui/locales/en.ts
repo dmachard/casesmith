@@ -273,6 +273,7 @@ export const en = {
   "view.measure": "Measure",
   "view.rotate90": "Rotate 90° (R)",
   "view.cancel": "Cancel",
+  "view.orbitHint": "Drag: rotate · Right-drag: pan · Wheel: zoom",
 
   // Status & Loading
   "status.loadingEngine": "Loading 3D engine…",
