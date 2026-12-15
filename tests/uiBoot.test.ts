@@ -508,4 +508,78 @@ describe("UI boot smoke test", () => {
       (globalThis as { Worker?: unknown }).Worker = prevWorker;
     }
   });
+
+  it("cadWorkerClient times out stalled builds and STL exports, restarts worker, and reports error", async () => {
+    const instances: {
+      onmessage: ((ev: { data: unknown }) => void) | null;
+      onerror: ((ev: { message?: string }) => void) | null;
+      onmessageerror: (() => void) | null;
+      terminated: boolean;
+      posted: { type: string; reqId?: number; model?: { width: number } }[];
+    }[] = [];
+
+    class HungWorker {
+      onmessage: ((ev: { data: unknown }) => void) | null = null;
+      onerror: ((ev: { message?: string }) => void) | null = null;
+      onmessageerror: (() => void) | null = null;
+      terminated = false;
+      posted: { type: string; reqId?: number; model?: { width: number } }[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(msg: { type: string; reqId?: number; model?: { width: number } }) {
+        this.posted.push(msg);
+      }
+      terminate() {
+        this.terminated = true;
+      }
+    }
+
+    const prevWorker = (globalThis as { Worker?: unknown }).Worker;
+    (globalThis as { Worker?: unknown }).Worker = HungWorker;
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
+      const errors: string[] = [];
+      const client = createCadWorkerClient(
+        {
+          onBuilt: () => {},
+          onError: (msg) => errors.push(msg),
+        },
+        { buildTimeoutMs: 25, stlTimeoutMs: 25 },
+      );
+      const mkModel = (width: number) => ({
+        width,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 3,
+        lidClosure: "snap" as const,
+        features: [],
+      });
+
+      // 1. Stalled build triggers timeout, terminates worker #1, and starts queued build on worker #2
+      client.requestBuild(mkModel(50), 2.4);
+      client.requestBuild(mkModel(70), 2.4);
+      await new Promise((r) => setTimeout(r, 40));
+
+      expect(instances[0].terminated).toBe(true);
+      expect(errors.length).toBeGreaterThanOrEqual(1);
+      expect(instances.length).toBeGreaterThanOrEqual(2);
+
+      // Complete build on worker #2 so it doesn't time out, then test stalled exportStl
+      const req2 = instances[1].posted[0];
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      instances[1].onmessage!({
+        data: { type: "built", reqId: req2.reqId, box: dummyMesh, lid: null, din: null, totalVol: 100, elapsedMs: 2 },
+      });
+
+      const stlPromise = client.exportStl("box");
+      await expect(stlPromise).resolves.toBeNull();
+      expect(instances[1].terminated).toBe(true);
+    } finally {
+      (globalThis as { Worker?: unknown }).Worker = prevWorker;
+    }
+  });
 });

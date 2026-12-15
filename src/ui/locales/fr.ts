@@ -372,6 +372,7 @@ export const fr: Record<I18nKey, string> = {
 
   // Errors
   "err.worker": "Erreur Web Worker 3D",
+  "err.workerTimeout": "Délai dépassé pour le calcul 3D — worker redémarré",
   "err.manifoldNotInit": "Moteur Manifold non initialisé.",
   "err.boxDims": "Dimensions du boîtier invalides.",
   "err.photoDims": "Dimensions invalides (minimum 5 × 5 × 1,6 mm).",

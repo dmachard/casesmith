@@ -370,6 +370,7 @@ export const en = {
 
   // Errors
   "err.worker": "3D Web Worker error",
+  "err.workerTimeout": "3D build timed out — worker restarted",
   "err.manifoldNotInit": "Manifold 3D engine is not initialized.",
   "err.boxDims": "Invalid enclosure dimensions.",
   "err.photoDims": "Invalid dimensions (minimum 5 × 5 × 1.6 mm).",

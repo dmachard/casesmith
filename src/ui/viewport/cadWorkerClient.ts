@@ -17,20 +17,51 @@ export interface CadWorkerCallbacks {
   onError: (message: string) => void;
 }
 
+export interface CadWorkerOptions {
+  buildTimeoutMs?: number;
+  stlTimeoutMs?: number;
+}
+
+const DEFAULT_WORKER_TIMEOUT_MS = 45_000;
+
 /**
  * Manifold Web Worker client:
  * - Keeps at most 1 CSG build in flight + 1 latest queued model (coalescing: no backlog).
  * - Drops stale responses if a newer rebuild has been requested.
+ * - Terminates and restarts the worker if a build or STL export exceeds the timeout.
  */
-export function createCadWorkerClient(cb: CadWorkerCallbacks) {
+export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOptions = {}) {
+  const buildTimeoutMs = opts.buildTimeoutMs ?? DEFAULT_WORKER_TIMEOUT_MS;
+  const stlTimeoutMs = opts.stlTimeoutMs ?? DEFAULT_WORKER_TIMEOUT_MS;
   let worker: Worker | null = null;
   let seq = 0;
   let inFlightBuildId: number | null = null;
   let latestBuildId = 0;
   let pendingBuild: { model: EnclosureModel; lidThickness: number } | null = null;
+  let buildTimer: ReturnType<typeof setTimeout> | null = null;
   const stlResolvers = new Map<number, (buf: ArrayBuffer | null) => void>();
+  const stlTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+  function clearBuildTimer() {
+    if (buildTimer !== null) {
+      clearTimeout(buildTimer);
+      buildTimer = null;
+    }
+  }
+
+  function clearStlTimer(reqId: number) {
+    const timer = stlTimers.get(reqId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      stlTimers.delete(reqId);
+    }
+  }
 
   function drainStlResolvers() {
+    for (const timer of stlTimers.values()) {
+      clearTimeout(timer);
+    }
+    stlTimers.clear();
     for (const resolve of stlResolvers.values()) {
       resolve(null);
     }
@@ -38,6 +69,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
   }
 
   function handleWorkerCrash(message: string) {
+    clearBuildTimer();
     const dead = worker;
     worker = null;
     inFlightBuildId = null;
@@ -54,6 +86,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
       worker.onmessage = (ev: MessageEvent<CadWorkerResponse>) => {
         const msg = ev.data;
         if (msg.type === "built") {
+          clearBuildTimer();
           inFlightBuildId = null;
           if (msg.reqId === latestBuildId && !pendingBuild) {
             cb.onBuilt({
@@ -68,6 +101,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
           }
           flushPendingBuild();
         } else if (msg.type === "stl") {
+          clearStlTimer(msg.reqId);
           const resolve = stlResolvers.get(msg.reqId);
           if (resolve) {
             stlResolvers.delete(msg.reqId);
@@ -75,10 +109,12 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
           }
         } else if (msg.type === "error") {
           if (msg.reqId !== undefined && stlResolvers.has(msg.reqId)) {
+            clearStlTimer(msg.reqId);
             const resolve = stlResolvers.get(msg.reqId)!;
             stlResolvers.delete(msg.reqId);
             resolve(null);
           } else if (msg.reqId === inFlightBuildId || msg.reqId === undefined) {
+            clearBuildTimer();
             inFlightBuildId = null;
             flushPendingBuild();
           }
@@ -104,6 +140,12 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
     const reqId = ++seq;
     latestBuildId = reqId;
     inFlightBuildId = reqId;
+    clearBuildTimer();
+    buildTimer = setTimeout(() => {
+      if (inFlightBuildId === reqId) {
+        handleWorkerCrash(t("err.workerTimeout"));
+      }
+    }, buildTimeoutMs);
     w.postMessage({
       type: "build",
       reqId,
@@ -125,6 +167,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
   }
 
   function clear() {
+    clearBuildTimer();
     pendingBuild = null;
     latestBuildId = ++seq;
     drainStlResolvers();
@@ -137,6 +180,14 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks) {
     const reqId = ++seq;
     return new Promise((resolve) => {
       stlResolvers.set(reqId, resolve);
+      stlTimers.set(
+        reqId,
+        setTimeout(() => {
+          if (stlResolvers.has(reqId)) {
+            handleWorkerCrash(t("err.workerTimeout"));
+          }
+        }, stlTimeoutMs),
+      );
       w.postMessage({ type: "exportStl", reqId, part } satisfies CadWorkerRequest);
     });
   }
