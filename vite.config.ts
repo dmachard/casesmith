@@ -15,6 +15,7 @@ export default defineConfig({
     exclude: ["manifold-3d"],
   },
   build: {
+    chunkSizeWarningLimit: 700,
     rolldownOptions: {
       output: {
         codeSplitting: {

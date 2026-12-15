@@ -337,16 +337,18 @@ export function buildWallPattern2D(
       bounds = CrossSection.square([availW, availH], true);
       clipped = combined.intersect(bounds);
       for (const ex of exclusions) {
+        let rawBox: CrossSection | null = null;
         let box: CrossSection | null = null;
         let next: CrossSection | null = null;
         try {
-          box = CrossSection.square([ex.w, ex.h], true).translate([ex.cx, ex.cy]);
+          rawBox = CrossSection.square([ex.w, ex.h], true);
+          box = rawBox.translate([ex.cx, ex.cy]);
           next = clipped.subtract(box);
           clipped.delete();
           clipped = next;
           next = null;
         } finally {
-          safeDelete(box, next);
+          safeDelete(rawBox, box, next);
         }
       }
       const out = clipped;
