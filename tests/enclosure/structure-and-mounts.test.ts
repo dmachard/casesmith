@@ -1,0 +1,469 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Module, { type ManifoldToplevel } from "manifold-3d";
+import {
+  buildDinClip,
+  buildEnclosure,
+  buildFeetExport,
+  buildFeetPreview,
+  buildLid,
+  computeDividerElements,
+  computeKeyholePositions,
+  computeLidElements,
+  computeReinforcementElements,
+  computeVentElements,
+  getLidScrewPositions,
+  getSlideGrooveMetrics,
+  getSlideLockScrewPos,
+  setManifold,
+  type EnclosureModel,
+} from "../../src/cad/enclosure/enclosure";
+
+let manifoldApi: ManifoldToplevel;
+
+function probeBox(w: number, d: number, cx: number, cy: number, z0: number, h: number) {
+  const b = manifoldApi.Manifold.cube([w, d, h], true);
+  const res = b.translate([cx, cy, z0 + h / 2]);
+  b.delete();
+  return res;
+}
+
+describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
+  beforeAll(async () => {
+    manifoldApi = await Module();
+    manifoldApi.setup();
+    setManifold(manifoldApi);
+  }, 30_000);
+
+  it("adds 2 wall-mounting tabs with M4 holes", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      features: [],
+    };
+    const withoutTabs = buildEnclosure(base);
+    const withTabs = buildEnclosure({ ...base, mountingTabs: true });
+    expect(withTabs.volume).toBeGreaterThan(withoutTabs.volume);
+    withoutTabs.solid.delete();
+    withTabs.solid.delete();
+  });
+
+  it("adds anti-torsion reinforcements (floor grid + corner gussets + wall ribs) without colliding with the lid or PCB zone", () => {
+    const base: EnclosureModel = {
+      width: 96,
+      depth: 74,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      lidClosure: "slide",
+      features: [
+        { id: "p1", kind: "wall-cutout", wall: "left", pos: 20, z: 10, width: 11.5, height: 5.2, shape: "slot" },
+      ],
+    };
+    const plain = buildEnclosure(base);
+    const reinf = buildEnclosure({ ...base, reinforced: true });
+    const lid = buildLid({ ...base, reinforced: true });
+
+    // Actual added material (floor grid + 4 gussets + wall ribs)
+    expect(reinf.volume).toBeGreaterThan(plain.volume + 800);
+
+    // 0.00 mm³ collision with the closed sliding lid
+    const { grooveZ } = getSlideGrooveMetrics(base);
+    const closed = lid.solid.translate([0, 0, grooveZ + 0.15]);
+    const lidHit = reinf.solid.intersect(closed);
+    expect(lidHit.volume()).toBeLessThan(0.01);
+
+    // 0.00 mm³ collision with a PCB placed 1 mm from left/front wall when pcbZones is set
+    const flushPcb = { x: 3, y: 3, width: 45, depth: 35 };
+    const reinfSmart = buildEnclosure({ ...base, reinforced: true, pcbZones: [flushPcb] });
+    const pcbZone = probeBox(
+      flushPcb.width,
+      flushPcb.depth,
+      flushPcb.x + flushPcb.width / 2,
+      flushPcb.y + flushPcb.depth / 2,
+      base.floorThickness + 5,
+      10,
+    );
+    const pcbHit = reinfSmart.solid.intersect(pcbZone);
+    expect(pcbHit.volume()).toBeLessThan(0.01);
+
+    pcbHit.delete();
+    pcbZone.delete();
+    reinfSmart.solid.delete();
+    lidHit.delete();
+    closed.delete();
+    lid.solid.delete();
+    reinf.solid.delete();
+    plain.solid.delete();
+  });
+
+  it("allows deleting an individual reinforcement or vent grille via excludedElementIds", () => {
+    const model: EnclosureModel = {
+      width: 96,
+      depth: 74,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      reinforced: true,
+      ventilation: "both",
+      features: [],
+    };
+    const ribs = computeReinforcementElements(model);
+    const vents = computeVentElements(model);
+    expect(ribs.length).toBeGreaterThanOrEqual(6);
+    expect(vents.map((v) => v.id)).toEqual(["vent_front", "vent_back", "vent_lid"]);
+
+    const full = buildEnclosure(model);
+    const withoutOneRib = buildEnclosure({ ...model, excludedElementIds: [ribs[0].id] });
+    const withoutFrontVent = buildEnclosure({ ...model, excludedElementIds: ["vent_front"] });
+
+    // Deleting a single rib reduces volume without affecting the others
+    expect(withoutOneRib.volume).toBeLessThan(full.volume - 100);
+    expect(computeReinforcementElements({ ...model, excludedElementIds: [ribs[0].id] })).toHaveLength(ribs.length - 1);
+
+    // Deleting only the front vent increases enclosure volume (front slots filled)
+    expect(withoutFrontVent.volume).toBeGreaterThan(full.volume + 100);
+    expect(computeVentElements({ ...model, excludedElementIds: ["vent_front"] }).map((v) => v.id)).toEqual([
+      "vent_back",
+      "vent_lid",
+    ]);
+
+    full.solid.delete();
+    withoutOneRib.solid.delete();
+    withoutFrontVent.solid.delete();
+  });
+
+  it("never places a vertical rib or gusset on top of a screw post (lock screw or 6-screw mode)", () => {
+    const cases: { name: string; model: EnclosureModel; bosses: [number, number][] }[] = [
+      {
+        name: "slide + lock screw",
+        model: {
+          width: 96,
+          depth: 74,
+          height: 30,
+          hollow: true,
+          wallThickness: 2.5,
+          floorThickness: 2.5,
+          lidClosure: "slide",
+          slideLockScrew: true,
+          screwSize: "M3",
+          reinforced: true,
+          features: [],
+        },
+        bosses: [],
+      },
+      {
+        name: "screwed 6 M3 screws",
+        model: {
+          width: 110,
+          depth: 74,
+          height: 30,
+          hollow: true,
+          wallThickness: 2.5,
+          floorThickness: 2.5,
+          lidClosure: "screws",
+          screwSize: "M3",
+          screwCount: 6,
+          reinforced: true,
+          features: [],
+        },
+        bosses: [],
+      },
+    ];
+    cases[0].bosses = [getSlideLockScrewPos(cases[0].model)];
+    cases[1].bosses = getLidScrewPositions(cases[1].model);
+
+    for (const c of cases) {
+      const vertEls = computeReinforcementElements(c.model).filter((el) => !el.id.startsWith("rib_floor_"));
+      expect(vertEls.length, c.name).toBeGreaterThan(0);
+      for (const el of vertEls) {
+        const { cx, cy, w, d } = el.box;
+        for (const [bx, by] of c.bosses) {
+          const nearX = Math.max(cx - w / 2, Math.min(bx, cx + w / 2));
+          const nearY = Math.max(cy - d / 2, Math.min(by, cy + d / 2));
+          expect(Math.hypot(bx - nearX, by - nearY), `${c.name} ${el.id}`).toBeGreaterThanOrEqual(3.0 + 1.0);
+        }
+      }
+    }
+
+    // Manual rib move via elementPositionOverrides
+    const movedRibModel: EnclosureModel = {
+      ...cases[0].model,
+      elementPositionOverrides: { rib_floor_x_0: 18 },
+    };
+    const movedRib = computeReinforcementElements(movedRibModel).find((e) => e.id === "rib_floor_x_0");
+    expect(movedRib?.box.cy).toBeCloseTo(18, 1);
+  });
+
+  it("computeLidElements lists, moves, and individually deletes lid elements (screws, lock, vent)", () => {
+    const screwModel: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2.5,
+      floorThickness: 2.5,
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwCount: 4,
+      ventilation: "lid",
+      features: [],
+    };
+    const els = computeLidElements(screwModel);
+    expect(els.map((e) => e.id)).toEqual(["vent_lid", "lid_screw_0", "lid_screw_1", "lid_screw_2", "lid_screw_3"]);
+
+    // Deleting a single lid screw: removed from BOTH lid and enclosure
+    const minusOne: EnclosureModel = { ...screwModel, excludedElementIds: ["lid_screw_1"] };
+    expect(getLidScrewPositions(minusOne).length).toBe(3);
+    expect(computeLidElements(minusOne).some((e) => e.id === "lid_screw_1")).toBe(false);
+    const box4 = buildEnclosure(screwModel);
+    const box3 = buildEnclosure(minusOne);
+    expect(box3.volume).toBeLessThan(box4.volume - 100);
+    box4.solid.delete();
+    box3.solid.delete();
+
+    // 2D move of a lid screw and lid ventilation
+    const moved: EnclosureModel = {
+      ...screwModel,
+      elementPositionOverrides: { lid_screw_0_x: 18, lid_screw_0_y: 16, vent_lid_x: 56, vent_lid_y: 38 },
+    };
+    const movedScrew = computeLidElements(moved).find((e) => e.id === "lid_screw_0");
+    const movedVent = computeLidElements(moved).find((e) => e.id === "vent_lid");
+    expect(movedScrew?.box.cx).toBeCloseTo(18, 1);
+    expect(movedScrew?.box.cy).toBeCloseTo(16, 1);
+    expect(movedVent?.box.cx).toBeCloseTo(56, 1);
+    expect(movedVent?.box.cy).toBeCloseTo(38, 1);
+
+    // Sliding lock screw: listed, movable, and deletable
+    const slideModel: EnclosureModel = {
+      ...screwModel,
+      lidClosure: "slide",
+      slideLockScrew: true,
+      ventilation: "none",
+    };
+    expect(computeLidElements(slideModel).map((e) => e.id)).toEqual(["lid_slide_lock"]);
+    const movedSlide: EnclosureModel = { ...slideModel, elementPositionOverrides: { lid_slide_lock: 22 } };
+    expect(getSlideLockScrewPos(movedSlide)[1]).toBeCloseTo(22, 1);
+    const noLockSlide: EnclosureModel = { ...slideModel, excludedElementIds: ["lid_slide_lock"] };
+    expect(computeLidElements(noLockSlide)).toEqual([]);
+  });
+
+  it("keyhole mounts avoid PCB standoffs and screw posts", () => {
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwCount: 4,
+      reinforced: true,
+      keyholeMounts: true,
+      features: [
+        // PCB standoff placed right on the default left keyhole position (25, 38)
+        { id: "st_hit", kind: "standoff", x: 25, y: 38, outerDiameter: 6, holeDiameter: 2.5, height: 5 },
+      ],
+    };
+    const pts = computeKeyholePositions(model);
+    expect(pts.length).toBe(2);
+    const ribs = computeReinforcementElements(model);
+    for (const [kx, ky] of pts) {
+      // No keyhole touches the PCB standoff (25, 38)
+      expect(Math.hypot(kx - 25, ky - 4 - 38)).toBeGreaterThanOrEqual(3.8 + 3 + 1.5);
+      // No keyhole touches an anti-torsion reinforcement
+      for (const rib of ribs) {
+        const { cx, cy, w, d } = rib.box;
+        const overlapX = kx - 3.8 < cx + w / 2 && kx + 3.8 > cx - w / 2;
+        const overlapY = ky - 7.8 < cy + d / 2 && ky + 4.1 > cy - d / 2;
+        expect(overlapX && overlapY, rib.id).toBe(false);
+      }
+    }
+    // Verify in 3D that the PCB standoff (25, 38) remains intact (not perforated by a keyhole)
+    const built = buildEnclosure(model);
+    const probe = probeBox(1.2, 1.2, 25 + 2.1, 38, 0.5, 4);
+    const hit = built.solid.intersect(probe);
+    expect(hit.volume()).toBeGreaterThan(2);
+    hit.delete();
+    probe.delete();
+    built.solid.delete();
+  });
+
+  it("respects configurable baseChamferSize and mountingTabScrewSize", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const smallChamfer = buildEnclosure({ ...base, baseChamfer: true, baseChamferSize: 0.4 });
+    const largeChamfer = buildEnclosure({ ...base, baseChamfer: true, baseChamferSize: 1.4 });
+    expect(largeChamfer.volume).toBeLessThan(smallChamfer.volume - 50);
+
+    const tabsM4 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M4" });
+    const tabsM2 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M2" });
+    expect(tabsM2.volume).toBeGreaterThan(tabsM4.volume + 30);
+
+    smallChamfer.solid.delete();
+    largeChamfer.solid.delete();
+    tabsM4.solid.delete();
+    tabsM2.solid.delete();
+  });
+
+  it("adds configurable vertical, horizontal, or grid dividers with zero lid collision", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const vert3 = buildEnclosure({ ...base, dividers: true, dividerDir: "vertical", dividerCount: 3 });
+    const both3 = buildEnclosure({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    const thickVert3 = buildEnclosure({
+      ...base,
+      dividers: true,
+      dividerDir: "vertical",
+      dividerCount: 3,
+      dividerThickness: 3,
+    });
+    const roundedBoth3 = buildEnclosure({
+      ...base,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      dividerRounded: true,
+    });
+
+    expect(computeDividerElements({ ...base, dividers: true, dividerDir: "vertical", dividerCount: 5 })).toHaveLength(
+      4,
+    );
+    const gridSegs = computeDividerElements({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    expect(gridSegs).toHaveLength(12);
+    const oneRemoved = computeDividerElements({
+      ...base,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      excludedElementIds: ["div_y_0_s0"],
+    });
+    expect(oneRemoved).toHaveLength(11);
+    expect(vert3.volume).toBeGreaterThan(plain.volume + 500);
+    expect(both3.volume).toBeGreaterThan(vert3.volume + 500);
+    expect(thickVert3.volume).toBeGreaterThan(vert3.volume + 500);
+    expect(roundedBoth3.volume).toBeGreaterThan(both3.volume + 20);
+
+    // Zero collision with closed snap lid
+    const lid = buildLid({ ...base, dividers: true, dividerDir: "both", dividerCount: 3 });
+    const flipped = lid.solid.rotate([180, 0, 0]);
+    const assembled = flipped.translate([0, base.depth, base.height + 2.4]);
+    const collision = both3.solid.intersect(assembled);
+    expect(collision.volume()).toBeLessThan(0.01);
+
+    collision.delete();
+    assembled.delete();
+    flipped.delete();
+    lid.solid.delete();
+    plain.solid.delete();
+    vert3.solid.delete();
+    both3.solid.delete();
+    thickVert3.solid.delete();
+    roundedBoth3.solid.delete();
+  });
+
+  it("cuts 4 floor sockets and builds a printable 4-foot snap-in export STL when feet is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2.2,
+      cornerRadius: 4,
+      hollow: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const withFeet = buildEnclosure({ ...base, feet: true, feetHeight: 5 });
+    expect(withFeet.volume).toBeLessThan(plain.volume - 80);
+
+    expect(buildFeetExport(base)).toBeNull();
+    const feet = buildFeetExport({ ...base, feet: true, feetHeight: 5 });
+    expect(feet).not.toBeNull();
+    expect(feet!.volume).toBeGreaterThan(800);
+    const bb = feet!.solid.boundingBox();
+    expect(bb.min[2]).toBeCloseTo(0, 2);
+    expect(bb.max[2]).toBeGreaterThan(5.5);
+
+    expect(buildFeetPreview(base)).toBeNull();
+    const preview = buildFeetPreview({ ...base, feet: true, feetHeight: 5 });
+    expect(preview).not.toBeNull();
+    const pbb = preview!.solid.boundingBox();
+    expect(pbb.min[2]).toBeCloseTo(-5, 2);
+    expect(pbb.max[2]).toBeGreaterThan(0.5);
+
+    const feet6 = buildFeetExport({ ...base, feet: true, feetHeight: 5, feetCount: 6 });
+    expect(feet6).not.toBeNull();
+    expect(feet6!.volume).toBeCloseTo(feet!.volume * 1.5, 0);
+    feet6!.solid.delete();
+
+    preview!.solid.delete();
+    feet!.solid.delete();
+    withFeet.solid.delete();
+    plain.solid.delete();
+  });
+
+  it("supports configurable DIN rail size (15/35 mm) and clip width", () => {
+    const c15 = buildDinClip({ railSize: 15, clipWidth: 12 });
+    const c35 = buildDinClip({ railSize: 35, clipWidth: 30 });
+    const bb15 = c15.solid.boundingBox();
+    const bb35 = c35.solid.boundingBox();
+    expect(bb15.max[0] - bb15.min[0]).toBeLessThan(32);
+    expect(bb15.max[2] - bb15.min[2]).toBeCloseTo(12, 1);
+    expect(bb35.max[0] - bb35.min[0]).toBeGreaterThan(42);
+    expect(bb35.max[2] - bb35.min[2]).toBeCloseTo(30, 1);
+    c15.solid.delete();
+    c35.solid.delete();
+  });
+
+  it("clips grid dividers inside cylindrical and rounded box walls without outer protrusion", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 4,
+      elementPositionOverrides: { div_x_0_s0: 14 },
+      features: [],
+    };
+    const outerCyl = buildEnclosure({ ...model, hollow: false, dividers: false, lidClosure: "open" });
+    const withDivs = buildEnclosure(model);
+    const overhang = withDivs.solid.subtract(outerCyl.solid);
+    expect(overhang.volume()).toBeLessThan(0.01);
+    overhang.delete();
+    withDivs.solid.delete();
+    outerCyl.solid.delete();
+  });
+});

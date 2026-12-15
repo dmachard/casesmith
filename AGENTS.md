@@ -58,3 +58,7 @@ docker compose run --rm test-integration
 
 - Enclosure world origin `(0, 0, 0)` is the outer front-left-bottom corner (`+X` right/width, `+Y` back/depth, `+Z` up/height).
 - In exploded or slide-lid preview, the lid mesh is visually shifted by `sceneManager.getLidVisualOffset()` in `X/Y` and `placement.getLidTopWorldZ()` in `Z`. Always subtract `getLidVisualOffset()` when mapping a 3D lid raycast hit to `EnclosureFeature` coordinates, and add it back when rendering 3D highlights or dimension guides on the lid.
+
+### 5. Incremental Splitting of Large Modules
+
+- When modifying a large monolithic module (`enclosure.ts`, `enclosureLid.ts`, `enclosureElements.ts`, `project.ts`, `viewportInteractions.ts`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing the monolith or doing a risky global rewrite.

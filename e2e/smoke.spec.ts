@@ -36,6 +36,7 @@ test.describe("Casesmith E2E", () => {
 
     await page.locator('button.tab-btn[data-tab="custom"]').click();
     await page.locator("#custom-pcb-btn").click();
+    await page.locator('button[data-import="pcb"]').click();
 
     const fixturePath = path.resolve("tests/fixtures/pcb/kicad/microwave.kicad_pcb");
     await page.locator("#pcb-input").setInputFiles(fixturePath);

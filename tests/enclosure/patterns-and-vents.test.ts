@@ -1,0 +1,394 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Module, { type ManifoldToplevel } from "manifold-3d";
+import {
+  buildEnclosure,
+  buildLid,
+  computeVentElements,
+  setManifold,
+  type EnclosureModel,
+} from "../../src/cad/enclosure/enclosure";
+
+let manifoldApi: ManifoldToplevel;
+
+function probeBox(w: number, d: number, cx: number, cy: number, z0: number, h: number) {
+  const b = manifoldApi.Manifold.cube([w, d, h], true);
+  const res = b.translate([cx, cy, z0 + h / 2]);
+  b.delete();
+  return res;
+}
+
+describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
+  beforeAll(async () => {
+    manifoldApi = await Module();
+    manifoldApi.setup();
+    setManifold(manifoldApi);
+  }, 30_000);
+
+  it("cuts ventilation slots on the side walls and/or lid", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "screws",
+      ventilation: "none",
+      features: [],
+    };
+    const boxPlain = buildEnclosure(base);
+    const boxVented = buildEnclosure({ ...base, ventilation: "both" });
+    expect(boxVented.volume).toBeLessThan(boxPlain.volume);
+
+    const lidPlain = buildLid(base);
+    const lidVented = buildLid({ ...base, ventilation: "both" });
+    expect(lidVented.volume).toBeLessThan(lidPlain.volume);
+
+    boxPlain.solid.delete();
+    boxVented.solid.delete();
+    lidPlain.solid.delete();
+    lidVented.solid.delete();
+  });
+
+  it("side ventilation slots avoid areas occupied by a wall cutout", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 50,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      ventilation: "sides",
+      features: [],
+    };
+    const allVents = buildEnclosure(base);
+    // A wide port on the front wall removes slots above it -> fewer slots cut
+    const withPort = buildEnclosure({
+      ...base,
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 40, z: 8, width: 30, height: 6, shape: "rect" }],
+    });
+    expect(withPort.volume).toBeGreaterThan(0);
+    allVents.solid.delete();
+    withPort.solid.delete();
+  });
+
+  it("ventilation slots (walls and lid) avoid engraved text and respect excluded vent_lid", () => {
+    const base: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2.5,
+      floorThickness: 2.5,
+      lidClosure: "screws",
+      ventilation: "both",
+      features: [],
+    };
+    const baseFront = computeVentElements(base).find((e) => e.id === "vent_front");
+    const baseLid = computeVentElements(base).find((e) => e.id === "vent_lid");
+    expect(baseFront).toBeDefined();
+    expect(baseLid).toBeDefined();
+    const baseFrontCount = parseInt(baseFront!.sizeText, 10);
+    const baseLidCount = parseInt(baseLid!.sizeText, 10);
+
+    // Add "SOLAR\nINPUT" text on the left of the front wall at slot height, plus text on the lid
+    const withText: EnclosureModel = {
+      ...base,
+      features: [
+        {
+          id: "t_front",
+          kind: "text",
+          face: "front",
+          text: "SOLAR\nINPUT",
+          u: 32,
+          v: 21,
+          fontSize: 5,
+          depth: 0.6,
+          align: "center",
+        },
+        {
+          id: "t_lid",
+          kind: "text",
+          face: "lid",
+          text: "BOX",
+          u: 50,
+          v: 35,
+          fontSize: 8,
+          depth: 0.6,
+          align: "center",
+        },
+      ],
+    };
+    const textFront = computeVentElements(withText).find((e) => e.id === "vent_front");
+    const textLid = computeVentElements(withText).find((e) => e.id === "vent_lid");
+    expect(textFront).toBeDefined();
+    expect(parseInt(textFront!.sizeText, 10)).toBeLessThan(baseFrontCount);
+    expect(textLid).toBeDefined();
+    expect(parseInt(textLid!.sizeText, 10)).toBeLessThan(baseLidCount);
+
+    // Verify in 3D that the front wall text area is not perforated by any vent slot
+    const built = buildEnclosure(withText, { skipText: true });
+    const wallCoreProbe = probeBox(14, 1.0, 32, 1.25, 19, 6);
+    const remaining = built.solid.intersect(wallCoreProbe);
+    expect(remaining.volume()).toBeCloseTo(14 * 1.0 * 6, 0);
+    remaining.delete();
+    wallCoreProbe.delete();
+    built.solid.delete();
+
+    // Verify that excludedElementIds: ["vent_lid"] removes slots on a screwed lid
+    const lidWithVents = buildLid(base, undefined, { skipText: true });
+    const lidNoVents = buildLid({ ...base, excludedElementIds: ["vent_lid"] }, undefined, { skipText: true });
+    expect(lidNoVents.volume).toBeGreaterThan(lidWithVents.volume + 50);
+    lidWithVents.solid.delete();
+    lidNoVents.solid.delete();
+  });
+
+  it("cuts shallow vertical grip flutes on outer walls without piercing the wall or hitting ports", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 45, z: 14, width: 12, height: 6, shape: "slot" }],
+    };
+    const plain = buildEnclosure(base);
+    const fluted = buildEnclosure({ ...base, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Inner 1.2 mm of the 2 mm front wall stays completely solid (flutes never pierce through)
+    const innerWallProbe = probeBox(70, 0.8, 45, 1.5, 4, 4);
+    const innerHit = fluted.solid.intersect(innerWallProbe);
+    expect(innerHit.volume()).toBeGreaterThan(70 * 0.8 * 4 - 0.1);
+    innerHit.delete();
+    innerWallProbe.delete();
+
+    // Cylinder profile also supports radial grip flutes
+    const cylBase: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 26,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [],
+    };
+    const cylPlain = buildEnclosure(cylBase);
+    const cylFluted = buildEnclosure({ ...cylBase, wallFlutes: true });
+    expect(cylFluted.volume).toBeLessThan(cylPlain.volume - 10);
+
+    plain.solid.delete();
+    fluted.solid.delete();
+    cylPlain.solid.delete();
+    cylFluted.solid.delete();
+  });
+
+  it("cuts shallow vertical grip flutes on outer walls without piercing the wall or hitting ports", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [{ id: "p1", kind: "wall-cutout", wall: "front", pos: 45, z: 14, width: 12, height: 6, shape: "slot" }],
+    };
+    const plain = buildEnclosure(base);
+    const fluted = buildEnclosure({ ...base, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Inner 1.2 mm of the 2 mm front wall stays completely solid (flutes never pierce through)
+    const innerWallProbe = probeBox(70, 0.8, 45, 1.5, 4, 4);
+    const innerHit = fluted.solid.intersect(innerWallProbe);
+    expect(innerHit.volume()).toBeGreaterThan(70 * 0.8 * 4 - 0.1);
+    innerHit.delete();
+    innerWallProbe.delete();
+
+    // Cylinder profile also supports radial grip flutes
+    const cylBase: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 26,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [],
+    };
+    const cylPlain = buildEnclosure(cylBase);
+    const cylFluted = buildEnclosure({ ...cylBase, wallFlutes: true });
+    expect(cylFluted.volume).toBeLessThan(cylPlain.volume - 10);
+
+    plain.solid.delete();
+    fluted.solid.delete();
+    cylPlain.solid.delete();
+    cylFluted.solid.delete();
+  });
+
+  it("adapts wallFlutes height to sloped console walls without cutting above the front rim", () => {
+    const slopedBase: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 22,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      slopeAngleDeg: 20,
+      features: [],
+    };
+    const plain = buildEnclosure(slopedBase);
+    const fluted = buildEnclosure({ ...slopedBase, wallFlutes: true });
+    expect(fluted.volume).toBeLessThan(plain.volume - 10);
+
+    // Front wall top rim (y=0.2, z=20.5..22) remains intact (flutes stop 3 mm below frontH=22)
+    const frontRimProbe = probeBox(60, 0.4, 40, 0.2, 20.5, 1.4);
+    const frontRimHit = fluted.solid.intersect(frontRimProbe);
+    expect(frontRimHit.volume()).toBeGreaterThan(60 * 0.4 * 1.4 - 0.1);
+    frontRimHit.delete();
+    frontRimProbe.delete();
+
+    plain.solid.delete();
+    fluted.solid.delete();
+  });
+
+  it("skips cylinder wallFlutes in front of side ventilation slots", () => {
+    const cylVented: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 30,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      ventilation: "sides",
+      features: [],
+    };
+    const plain = buildEnclosure(cylVented);
+    const fluted = buildEnclosure({ ...cylVented, wallFlutes: true });
+
+    // Front center (x=30, y=0.2, z=8..14, below the vent slot) must remain solid (flutes skipped in vent zone)
+    const centerProbe = probeBox(12, 0.4, 30, 0.2, 8, 6);
+    const plainCenter = plain.solid.intersect(centerProbe);
+    const flutedCenter = fluted.solid.intersect(centerProbe);
+    expect(flutedCenter.volume()).toBeCloseTo(plainCenter.volume(), 2);
+
+    centerProbe.delete();
+    plainCenter.delete();
+    flutedCenter.delete();
+    plain.solid.delete();
+    fluted.solid.delete();
+  });
+
+  it("carves rings, chevron, diamond, and geometric wall patterns cleanly", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 36,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    for (const wallPattern of ["rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
+      const res = buildEnclosure({ ...base, wallFlutes: true, wallPattern });
+      expect(res.volume).toBeLessThan(plain.volume - 50);
+      res.solid.delete();
+    }
+    const cylBase: EnclosureModel = { ...base, width: 70, depth: 70, profileShape: "cylinder" };
+    const plainCyl = buildEnclosure(cylBase);
+    const flutesCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: "flutes" });
+    for (const pat of ["rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
+      const patCyl = buildEnclosure({ ...cylBase, wallFlutes: true, wallPattern: pat });
+      expect(patCyl.volume).toBeLessThan(plainCyl.volume - 50);
+      expect(Math.abs(patCyl.volume - flutesCyl.volume)).toBeGreaterThan(5);
+      patCyl.solid.delete();
+    }
+    flutesCyl.solid.delete();
+    plainCyl.solid.delete();
+    plain.solid.delete();
+  });
+
+  it("carves decorative patterns on the top face of the lid when lidFlutes is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plain = buildLid(base);
+    for (const lidPattern of ["flutes", "rings", "chevron", "diamond", "geo", "dots", "hex"] as const) {
+      const res = buildLid({ ...base, lidFlutes: true, lidPattern });
+      expect(res.volume).toBeLessThan(plain.volume - 30);
+      res.solid.delete();
+    }
+    const embossLid = buildLid({ ...base, lidFlutes: true, lidPattern: "hex", lidPatternMode: "emboss" });
+    const cutoutLid = buildLid({ ...base, lidFlutes: true, lidPattern: "hex", lidPatternMode: "cutout" });
+    expect(embossLid.volume).toBeGreaterThan(plain.volume + 20);
+    expect(cutoutLid.volume).toBeLessThan(plain.volume - 100);
+    embossLid.solid.delete();
+    cutoutLid.solid.delete();
+    plain.solid.delete();
+
+    const plainBox = buildEnclosure(base);
+    const embossBox = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex", wallPatternMode: "emboss" });
+    const cutoutBox = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex", wallPatternMode: "cutout" });
+    expect(embossBox.volume).toBeGreaterThan(plainBox.volume + 20);
+    expect(cutoutBox.volume).toBeLessThan(plainBox.volume - 100);
+    embossBox.solid.delete();
+    cutoutBox.solid.delete();
+    plainBox.solid.delete();
+  });
+
+  it("supports waves, triangles, grid, weave, scales, and voronoi patterns on lid and walls", () => {
+    const base: EnclosureModel = {
+      width: 70,
+      depth: 50,
+      height: 22,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [],
+    };
+    const plainLid = buildLid(base);
+    const plainBox = buildEnclosure(base);
+    for (const pat of ["waves", "triangles", "grid", "weave", "scales", "voronoi"] as const) {
+      const lid = buildLid({ ...base, lidFlutes: true, lidPattern: pat, lidPatternMode: "engrave" });
+      const box = buildEnclosure({ ...base, wallFlutes: true, wallPattern: pat, wallPatternMode: "engrave" });
+      expect(lid.volume).toBeGreaterThan(plainLid.volume * 0.5);
+      expect(lid.volume).toBeLessThan(plainLid.volume - 10);
+      expect(box.volume).toBeGreaterThan(plainBox.volume * 0.5);
+      expect(box.volume).toBeLessThan(plainBox.volume - 10);
+      lid.solid.delete();
+      box.solid.delete();
+    }
+    plainLid.solid.delete();
+    plainBox.solid.delete();
+  });
+});
