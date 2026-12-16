@@ -73,15 +73,13 @@ Several closure systems are available:
 
 ### Export
 
-Export separate binary STL files (in mm) for:
-
-- Enclosure
-- Lid
-- 35 mm DIN rail clip
-- Captive push-buttons
-- Snap-in feet
-
 Projects can also be saved and loaded using the `.casesmith.json` format.
+
+For 3D printing, casesmith supports:
+ - STL
+ - 3MF
+
+> STEP export isn't planned. Casesmith is meant to stay a simple tool for designing 3D-printable enclosures, not a full CAD system. Casesmith uses Manifold, which is based on mesh geometry rather than CAD boundary representation (B-Rep).
 
 ### Interface
 
