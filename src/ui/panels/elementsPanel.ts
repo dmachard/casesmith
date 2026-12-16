@@ -386,8 +386,8 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
     sizeRow.appendChild(createListHint(t("lid.diameter")));
     const seg = document.createElement("div");
     seg.className = "seg-bar";
-    seg.style.width = "140px";
-    for (const sz of ["M2", "M3", "M4"] as ScrewSize[]) {
+    seg.style.width = "auto";
+    for (const sz of ["M2", "M2.5", "M3", "M4", "M5"] as ScrewSize[]) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = state.doc.screwSize === sz ? "seg-btn selected" : "seg-btn";

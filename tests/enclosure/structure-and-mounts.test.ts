@@ -316,12 +316,18 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(largeChamfer.volume).toBeLessThan(smallChamfer.volume - 50);
 
     const tabsM4 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M4" });
+    const tabsM25 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M2.5" });
     const tabsM2 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M2" });
-    expect(tabsM2.volume).toBeGreaterThan(tabsM4.volume + 30);
+    const tabsM5 = buildEnclosure({ ...base, mountingTabs: true, mountingTabScrewSize: "M5" });
+    expect(tabsM2.volume).toBeGreaterThan(tabsM25.volume + 10);
+    expect(tabsM25.volume).toBeGreaterThan(tabsM4.volume + 15);
+    expect(tabsM4.volume).toBeGreaterThan(tabsM5.volume + 15);
 
     smallChamfer.solid.delete();
     largeChamfer.solid.delete();
+    tabsM5.solid.delete();
     tabsM4.solid.delete();
+    tabsM25.solid.delete();
     tabsM2.solid.delete();
   });
 
@@ -467,5 +473,62 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     overhang.delete();
     withDivs.solid.delete();
     outerCyl.solid.delete();
+  });
+
+  it("supports frontBack placement and 4-tab count for wall mounting tabs", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      lidClosure: "snap",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const sides2 = buildEnclosure({ ...base, mountingTabs: true, mountingTabPlacement: "sides", mountingTabCount: 2 });
+    const sides4 = buildEnclosure({ ...base, mountingTabs: true, mountingTabPlacement: "sides", mountingTabCount: 4 });
+    const fb2 = buildEnclosure({
+      ...base,
+      mountingTabs: true,
+      mountingTabPlacement: "frontBack",
+      mountingTabCount: 2,
+    });
+    const fb4 = buildEnclosure({
+      ...base,
+      mountingTabs: true,
+      mountingTabPlacement: "frontBack",
+      mountingTabCount: 4,
+    });
+
+    try {
+      for (const s of [sides2, sides4, fb2, fb4]) {
+        expect(s.solid.status()).toBe("NoError");
+      }
+      const delta2 = sides2.volume - plain.volume;
+      const delta4 = sides4.volume - plain.volume;
+      expect(delta4).toBeGreaterThan(delta2 * 1.8);
+      expect(fb4.volume - plain.volume).toBeGreaterThan((fb2.volume - plain.volume) * 1.8);
+
+      // frontBack tabs extend along Y (< 0 and > depth), not X (< 0)
+      const leftProbe = probeBox(12, 40, -6, 35, 0, 5);
+      const frontProbe = probeBox(40, 12, 45, -6, 0, 5);
+      const hitLeft = fb2.solid.intersect(leftProbe);
+      const hitFront = fb2.solid.intersect(frontProbe);
+      expect(hitLeft.volume()).toBeLessThan(0.01);
+      expect(hitFront.volume()).toBeGreaterThan(20);
+      hitLeft.delete();
+      hitFront.delete();
+      leftProbe.delete();
+      frontProbe.delete();
+    } finally {
+      plain.solid.delete();
+      sides2.solid.delete();
+      sides4.solid.delete();
+      fb2.solid.delete();
+      fb4.solid.delete();
+    }
   });
 });

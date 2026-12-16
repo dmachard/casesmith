@@ -39,6 +39,7 @@ import {
   lidBorderBtn,
   lidRibsBtn,
   splitLidBtn,
+  lidSnapLatchesBtn,
   lidBorderModeRow,
   lidBorderModeBtns,
   lidPatternRow,
@@ -60,9 +61,11 @@ import {
   ventToggleBtn,
   lidVentBtn,
   wallVentDimsRow,
+  wallVentPatternBtns,
   wallVentCountInput,
   wallVentHeightInput,
   lidVentDimsRow,
+  lidVentPatternBtns,
   lidVentCountInput,
   lidVentLengthInput,
   slopedFaceBtn,
@@ -74,6 +77,8 @@ import {
   mountingTabsBtn,
   mountingTabsSizeRow,
   mountingTabsSizeBtns,
+  mountingTabsPlaceBtns,
+  mountingTabsCountBtns,
   keyholeMountsBtn,
   dinClipBtn,
   dinOptsRow,
@@ -113,7 +118,12 @@ import {
   onClickAll,
 } from "../dom";
 import { hasActiveEnclosure, state } from "../state";
-import { type ScrewSize, type VentilationMode } from "../../cad/enclosure/enclosure";
+import {
+  type MountingTabPlacement,
+  type ScrewSize,
+  type VentilationMode,
+  type VentPattern,
+} from "../../cad/enclosure/enclosure";
 import { renderBoxElements } from "./elementsPanel";
 import { actions } from "../actions";
 import { t } from "../i18n";
@@ -179,6 +189,8 @@ export function renderConfigSelectors() {
       ? "flex"
       : "none";
   splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
+  lidSnapLatchesBtn.style.display = doc.lidStyle === "snap" && !doc.slopedFace ? "flex" : "none";
+  lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
   lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
   for (const btn of lidBorderModeBtns) {
     btn.classList.toggle("selected", btn.dataset.bordermode === doc.lidBorderMode);
@@ -235,10 +247,16 @@ export function syncBoxInputs() {
   const lidVentOn = doc.ventilation === "lid" || doc.ventilation === "both";
   ventToggleBtn.classList.toggle("selected", sidesVentOn);
   wallVentDimsRow.style.display = sidesVentOn ? "flex" : "none";
+  for (const btn of wallVentPatternBtns) {
+    btn.classList.toggle("selected", btn.dataset.ventpat === doc.wallVentPattern);
+  }
   wallVentCountInput.value = String(doc.wallVentCount);
   wallVentHeightInput.value = String(doc.wallVentHeight);
   lidVentBtn.classList.toggle("selected", lidVentOn);
   lidVentDimsRow.style.display = lidVentOn ? "flex" : "none";
+  for (const btn of lidVentPatternBtns) {
+    btn.classList.toggle("selected", btn.dataset.ventpat === doc.lidVentPattern);
+  }
   lidVentCountInput.value = String(doc.lidVentCount);
   lidVentLengthInput.value = String(doc.lidVentLength);
   const sloped = isSlopedBox(doc);
@@ -254,6 +272,12 @@ export function syncBoxInputs() {
   mountingTabsSizeRow.style.display = doc.mountingTabs ? "flex" : "none";
   for (const btn of mountingTabsSizeBtns) {
     btn.classList.toggle("selected", btn.dataset.size === doc.mountingTabScrewSize);
+  }
+  for (const btn of mountingTabsPlaceBtns) {
+    btn.classList.toggle("selected", btn.dataset.tabplace === doc.mountingTabPlacement);
+  }
+  for (const btn of mountingTabsCountBtns) {
+    btn.classList.toggle("selected", Number(btn.dataset.tabcount) === doc.mountingTabCount);
   }
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
   const dinOk = !sloped && doc.boxForm === "box";
@@ -355,12 +379,24 @@ const PATTERN_SVG_BODY: Record<WallPattern, string> = {
   voronoi: '<path d="M10 2L6 7l-4 1M10 2l5 4 3 1M6 7l3 5-5 5M15 6l-6 6 5 6M9 12l7 1"/>',
 };
 
-function attachPatternPreviews(buttons: readonly HTMLButtonElement[]): void {
+const VENT_PATTERN_SVG_BODY: Record<VentPattern, string> = {
+  slots: PATTERN_SVG_BODY.flutes,
+  hex: PATTERN_SVG_BODY.hex,
+  dots: PATTERN_SVG_BODY.dots,
+  grid: PATTERN_SVG_BODY.grid,
+  diagonal: '<path d="M3 10l7-7M5 16L16 5M10 17l7-7"/>',
+};
+
+function attachPatternPreviews(
+  buttons: readonly HTMLButtonElement[],
+  datasetKey: "pattern" | "ventpat" = "pattern",
+  svgMap: Record<string, string> = PATTERN_SVG_BODY,
+): void {
   const ns = "http://www.w3.org/2000/svg";
   for (const btn of buttons) {
     if (btn.querySelector(".pat-ico")) continue;
-    const pat = btn.dataset.pattern as WallPattern | undefined;
-    if (!pat || !(pat in PATTERN_SVG_BODY)) continue;
+    const pat = btn.dataset[datasetKey];
+    if (!pat || !(pat in svgMap)) continue;
     const label = document.createElement("span");
     label.className = "pat-label";
     if (btn.dataset.i18n) {
@@ -372,7 +408,7 @@ function attachPatternPreviews(buttons: readonly HTMLButtonElement[]): void {
     svg.setAttribute("class", "pat-ico");
     svg.setAttribute("viewBox", "0 0 20 20");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = PATTERN_SVG_BODY[pat];
+    svg.innerHTML = svgMap[pat]!;
     btn.replaceChildren(svg, label);
   }
 }
@@ -482,6 +518,9 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle 2-part snap lid", { splitLid: !state.doc.splitLid });
     actions.recomputeProposals(true);
   });
+  lidSnapLatchesBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle snap latches", { snapLatches: !state.doc.snapLatches });
+  });
   onClickAll(lidBorderModeBtns, (btn) => {
     const next = btn.dataset.bordermode === "engrave" ? "engrave" : "emboss";
     dispatchConfig("Change lid border mode", { lidBorderMode: next });
@@ -494,6 +533,8 @@ export function initBoxConfigPanel(): void {
   });
   attachPatternPreviews(wallPatternBtns);
   attachPatternPreviews(lidPatternBtns);
+  attachPatternPreviews(wallVentPatternBtns, "ventpat", VENT_PATTERN_SVG_BODY);
+  attachPatternPreviews(lidVentPatternBtns, "ventpat", VENT_PATTERN_SVG_BODY);
   onClickAll(lidPatternModeBtns, (btn) => {
     const next = (btn.dataset.mode as TextMode) ?? "engrave";
     dispatchConfig("Change lid pattern mode", { lidPatternMode: next });
@@ -537,6 +578,16 @@ export function initBoxConfigPanel(): void {
     const sidesOn = cur === "sides" || cur === "both";
     const lidOn = cur === "lid" || cur === "both";
     setVent(combineVentilation(sidesOn, !lidOn));
+  });
+  onClickAll(wallVentPatternBtns, (btn) => {
+    const pat = (btn.dataset.ventpat as VentPattern) ?? "slots";
+    dispatchConfig("Change wall vent pattern", { wallVentPattern: pat });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(lidVentPatternBtns, (btn) => {
+    const pat = (btn.dataset.ventpat as VentPattern) ?? "slots";
+    dispatchConfig("Change lid vent pattern", { lidVentPattern: pat });
+    actions.recomputeProposals(true);
   });
   wallVentCountInput.addEventListener("change", () => {
     const v = Math.max(1, Math.min(30, Math.round(Number(wallVentCountInput.value) || 10)));
@@ -705,6 +756,22 @@ export function initBoxConfigPanel(): void {
     const sz = (btn.dataset.size as ScrewSize) ?? "M4";
     dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz });
     state.model.mountingTabScrewSize = sz;
+    syncBoxInputs();
+    renderBoxElements();
+    actions.rebuild3D();
+  });
+  onClickAll(mountingTabsPlaceBtns, (btn) => {
+    const pl: MountingTabPlacement = btn.dataset.tabplace === "frontBack" ? "frontBack" : "sides";
+    dispatchConfig("Change mounting tab placement", { mountingTabPlacement: pl });
+    state.model.mountingTabPlacement = pl;
+    syncBoxInputs();
+    renderBoxElements();
+    actions.rebuild3D();
+  });
+  onClickAll(mountingTabsCountBtns, (btn) => {
+    const cnt: 2 | 4 = Number(btn.dataset.tabcount) === 4 ? 4 : 2;
+    dispatchConfig("Change mounting tab count", { mountingTabCount: cnt });
+    state.model.mountingTabCount = cnt;
     syncBoxInputs();
     renderBoxElements();
     actions.rebuild3D();

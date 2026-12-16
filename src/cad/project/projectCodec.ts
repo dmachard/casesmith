@@ -1,4 +1,12 @@
-import type { EnclosureFeature, ScrewSize, VentilationMode, WallPattern, WallSide } from "../enclosure/enclosure";
+import type {
+  EnclosureFeature,
+  MountingTabPlacement,
+  ScrewSize,
+  VentilationMode,
+  VentPattern,
+  WallPattern,
+  WallSide,
+} from "../enclosure/enclosure";
 import { isValidTextFont, type TextAlign } from "../enclosure/strokeFont";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -438,10 +446,11 @@ export function parseProject(rawText: string): ProjectFileData {
   const def = createDefaultProjectConfig();
   const validLayouts: MultiLayout[] = ["col", "row", "stack"];
   const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
+  const validVentPatterns: VentPattern[] = ["slots", "hex", "dots", "grid", "diagonal"];
   const validForms: BoxForm[] = ["box", "round"];
   const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
   const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "thread", "open"];
-  const validScrewSizes: ScrewSize[] = ["M2", "M3", "M4"];
+  const validScrewSizes: ScrewSize[] = ["M2", "M2.5", "M3", "M4", "M5"];
   const validScrewCounts = [2, 4, 6] as const;
 
   const rawForm = obj.boxForm;
@@ -471,6 +480,7 @@ export function parseProject(rawText: string): ProjectFileData {
           ? "outer"
           : "inner",
     slideThumbNotch: Boolean(obj.slideThumbNotch),
+    snapLatches: Boolean(obj.snapLatches),
     clamshellScrews: Boolean(obj.clamshellScrews),
     swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
     wallThickness:
@@ -507,6 +517,9 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.wallVentHeight) && obj.wallVentHeight >= 4 && obj.wallVentHeight <= 80
         ? Math.round(obj.wallVentHeight * 10) / 10
         : def.wallVentHeight,
+    wallVentPattern: validVentPatterns.includes(obj.wallVentPattern as VentPattern)
+      ? (obj.wallVentPattern as VentPattern)
+      : def.wallVentPattern,
     lidVentCount:
       isFiniteNum(obj.lidVentCount) && obj.lidVentCount >= 1 && obj.lidVentCount <= 24
         ? Math.round(obj.lidVentCount)
@@ -515,10 +528,18 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.lidVentLength) && obj.lidVentLength >= 6 && obj.lidVentLength <= 120
         ? Math.round(obj.lidVentLength * 10) / 10
         : def.lidVentLength,
+    lidVentPattern: validVentPatterns.includes(obj.lidVentPattern as VentPattern)
+      ? (obj.lidVentPattern as VentPattern)
+      : def.lidVentPattern,
     mountingTabs: Boolean(obj.mountingTabs),
     mountingTabScrewSize: validScrewSizes.includes(obj.mountingTabScrewSize as ScrewSize)
       ? (obj.mountingTabScrewSize as ScrewSize)
       : def.mountingTabScrewSize,
+    mountingTabPlacement:
+      obj.mountingTabPlacement === "frontBack"
+        ? ("frontBack" as MountingTabPlacement)
+        : ("sides" as MountingTabPlacement),
+    mountingTabCount: obj.mountingTabCount === 4 ? 4 : 2,
     keyholeMounts: Boolean(obj.keyholeMounts),
     dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
     dinRailSize: obj.dinRailSize === 15 ? 15 : 35,

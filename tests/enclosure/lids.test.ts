@@ -1013,4 +1013,48 @@ describe("3D Enclosure CSG Engine — lids", () => {
     lip.solid.delete();
     lid.solid.delete();
   });
+
+  it("cuts 45-deg grooves and adds slotted snap-fit latches with zero closed-lid collision when snapLatches is enabled", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      lidClearance: 0.2,
+      features: [],
+    };
+    const latched: EnclosureModel = { ...base, snapLatches: true };
+
+    const baseBox = buildEnclosure(base);
+    const baseLid = buildLid(base);
+    const latchBox = buildEnclosure(latched);
+    const latchLid = buildLid(latched);
+
+    expect(latchBox.solid.status()).toBe("NoError");
+    expect(latchLid.solid.status()).toBe("NoError");
+    expect(latchBox.volume).toBeLessThan(baseBox.volume);
+    expect(latchLid.volume).not.toBeCloseTo(baseLid.volume, 1);
+
+    // Flip lid onto box top (z = height + lidThickness) and check zero intersection
+    const closedLid = latchLid.solid.rotate([180, 0, 0]).translate([0, latched.depth, latched.height + 2.4]);
+    const col = latchBox.solid.intersect(closedLid);
+    expect(col.volume()).toBeLessThan(0.01);
+
+    // Also works with splitLid lip export as a single connected solid
+    const splitLip = buildLidLipExport({ ...latched, splitLid: true });
+    expect(splitLip.solid.status()).toBe("NoError");
+    expect(splitLip.solid.decompose().length).toBe(1);
+
+    splitLip.solid.delete();
+    col.delete();
+    closedLid.delete();
+    latchLid.solid.delete();
+    latchBox.solid.delete();
+    baseLid.solid.delete();
+    baseBox.solid.delete();
+  });
 });

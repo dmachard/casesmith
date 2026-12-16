@@ -1,4 +1,4 @@
-import type { Manifold } from "manifold-3d";
+import type { CrossSection, Manifold } from "manifold-3d";
 import { getLidButtonMetrics } from "./enclosureButtons";
 import {
   clamp,
@@ -14,9 +14,10 @@ import {
   type BoxAutoElement,
   type EnclosureFeature,
   type EnclosureModel,
+  type VentPattern,
   type WallSide,
 } from "./enclosureTypes";
-import { extrude2D, makeProfile2D } from "./manifoldPrimitives";
+import { extrude2D, getApi, makeProfile2D, rotateAndTranslate, safeDelete } from "./manifoldPrimitives";
 import { measureTextBox } from "./ttfFont";
 
 import {
@@ -413,7 +414,178 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   return out;
 }
 
-/** Builds extruded cutter solids for all non-colliding ventilation slots on the lid. */
+/**
+ * Builds a unioned 2D CrossSection for non-slot ventilation patterns (`hex`, `dots`, `grid`, `diagonal`)
+ * centered at (0, 0) within `spanW × spanH`, optionally skipping cells that fail `isCellAllowed`.
+ */
+function buildVentPatternCrossSection(
+  pattern: Exclude<VentPattern, "slots">,
+  spanW: number,
+  spanH: number,
+  isCellAllowed?: (dx: number, dy: number, halfSpan: number) => boolean,
+): CrossSection | null {
+  const { CrossSection } = getApi();
+  const parts: CrossSection[] = [];
+  try {
+    if (pattern === "hex" || pattern === "dots") {
+      const r = pattern === "hex" ? 1.6 : 1.35;
+      const segs = pattern === "hex" ? 6 : 20;
+      const dx = pattern === "hex" ? 4.2 : 3.9;
+      const dy = pattern === "hex" ? 3.6 : 3.4;
+      const maxX = spanW / 2 - r;
+      const maxY = spanH / 2 - r;
+      if (maxX >= 0 && maxY >= 0) {
+        const rows = Math.floor(maxY / dy);
+        for (let row = -rows; row <= rows; row++) {
+          const cy = row * dy;
+          const xOff = Math.abs(row) % 2 === 1 ? dx / 2 : 0;
+          const cols = Math.floor((maxX + Math.abs(xOff)) / dx);
+          for (let col = -cols; col <= cols; col++) {
+            const cx = col * dx + xOff;
+            if (Math.abs(cx) > maxX + 1e-6) continue;
+            if (isCellAllowed && !isCellAllowed(cx, cy, r)) continue;
+            const c = CrossSection.circle(r, segs);
+            const moved = c.translate([cx, cy]);
+            c.delete();
+            parts.push(moved);
+          }
+        }
+      }
+    } else if (pattern === "grid") {
+      const cell = 2.6;
+      const pitch = 3.9;
+      const half = cell / 2;
+      const maxX = spanW / 2 - half;
+      const maxY = spanH / 2 - half;
+      if (maxX >= 0 && maxY >= 0) {
+        const cols = Math.floor(maxX / pitch);
+        const rows = Math.floor(maxY / pitch);
+        for (let row = -rows; row <= rows; row++) {
+          for (let col = -cols; col <= cols; col++) {
+            const cx = col * pitch;
+            const cy = row * pitch;
+            if (isCellAllowed && !isCellAllowed(cx, cy, half)) continue;
+            const sq = makeProfile2D(cell, cell, 0.45);
+            const moved = sq.translate([cx, cy]);
+            sq.delete();
+            parts.push(moved);
+          }
+        }
+      }
+    } else if (pattern === "diagonal") {
+      const slotW = 2.0;
+      const pitch = 4.2;
+      const pad = slotW / 2;
+      const hw = spanW / 2 - pad;
+      const hh = spanH / 2 - pad;
+      if (hw > 0 && hh > 0) {
+        const diagPitch = pitch * Math.SQRT2;
+        const maxC = hw + hh;
+        const steps = Math.floor(maxC / diagPitch);
+        for (let k = -steps; k <= steps; k++) {
+          // 45-deg line: u - v = c, parameterized by u = c/2 + t/sqrt2, v = -c/2 + t/sqrt2
+          const c = k * diagPitch;
+          const tMin = Math.max(-hw - c / 2, -hh + c / 2) * Math.SQRT2;
+          const tMax = Math.min(hw - c / 2, hh + c / 2) * Math.SQRT2;
+          const len = tMax - tMin;
+          if (len < 2.6) continue;
+          const tMid = (tMin + tMax) / 2;
+          const cx = c / 2 + tMid / Math.SQRT2;
+          const cy = -c / 2 + tMid / Math.SQRT2;
+          if (isCellAllowed && !isCellAllowed(cx, cy, slotW / 2)) continue;
+          const slot = makeProfile2D(slotW, len, 0.9);
+          const rot = slot.rotate(-45);
+          slot.delete();
+          const moved = rot.translate([cx, cy]);
+          rot.delete();
+          parts.push(moved);
+        }
+      }
+    }
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return parts.pop()!;
+    const unioned = CrossSection.union(parts);
+    return unioned;
+  } finally {
+    safeDelete(...parts);
+  }
+}
+
+/** Builds extruded cutter solids for all non-colliding ventilation slots/patterns on a side wall. */
+export function makeWallVentCutters(
+  model: EnclosureModel,
+  wallSide: WallSide,
+  wallCoord: number,
+  wallH: number,
+  cutDepth: number,
+): Manifold[] {
+  const layout = getWallVentLayout(model, wallH, wallSide);
+  if (!layout) return [];
+  const { slotW, slotH, pitch, count } = layout;
+  const startPos = getWallVentStartX(model, wallSide, layout);
+  const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
+  const isLR = wallSide === "left" || wallSide === "right";
+  const pattern = model.wallVentPattern ?? "slots";
+  const out: Manifold[] = [];
+
+  if (pattern === "slots") {
+    const xs = computeWallVentSlotXs(model.features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+    for (const sPos of xs) {
+      const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
+      out.push(
+        rotateAndTranslate(
+          raw,
+          isLR ? [90, 0, 90] : [90, 0, 0],
+          isLR ? [wallCoord, sPos, centerZ] : [sPos, wallCoord, centerZ],
+        ),
+      );
+    }
+    return out;
+  }
+
+  const spanW = Math.max(slotW, (count - 1) * pitch + slotW);
+  const centerAlong = startPos + ((count - 1) * pitch) / 2;
+  const wallPorts = model.features.filter((f) => f.kind === "wall-cutout" && f.wall === wallSide);
+  const wallTexts = model.features
+    .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === wallSide)
+    .map(getTextBounds2D);
+  const cs = buildVentPatternCrossSection(pattern, spanW, slotH, (dx, dy, half) => {
+    const wx = centerAlong + dx;
+    const wz = centerZ + dy;
+    if (
+      wallPorts.some(
+        (p) => p.kind === "wall-cutout" && Math.abs(wx - p.pos) < p.width / 2 + half + VENT.wallPortClearanceMm,
+      )
+    ) {
+      return false;
+    }
+    if (
+      wallTexts.some(
+        (tb) =>
+          wx + half + VENT.textClearanceMm > tb.uMin &&
+          wx - half - VENT.textClearanceMm < tb.uMax &&
+          wz + half + VENT.textClearanceMm > tb.vMin &&
+          wz - half - VENT.textClearanceMm < tb.vMax,
+      )
+    ) {
+      return false;
+    }
+    return true;
+  });
+  if (cs) {
+    const raw = extrude2D(cs, cutDepth, -cutDepth / 2);
+    out.push(
+      rotateAndTranslate(
+        raw,
+        isLR ? [90, 0, 90] : [90, 0, 0],
+        isLR ? [wallCoord, centerAlong, centerZ] : [centerAlong, wallCoord, centerZ],
+      ),
+    );
+  }
+  return out;
+}
+
+/** Builds extruded cutter solids for all non-colliding ventilation slots/patterns on the lid. */
 export function makeLidVentCutters(
   model: EnclosureModel,
   cx: number,
@@ -426,14 +598,25 @@ export function makeLidVentCutters(
   const [vcx, rawVcy] = getLidVentCenter(model, cx, cy, availW, slotLen);
   const vcy = mirrorY ? model.depth - rawVcy : rawVcy;
   const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, mirrorY);
+  const pattern = model.lidVentPattern ?? "slots";
   const out: Manifold[] = [];
-  for (const sx of xs) {
-    out.push(
-      extrude2D(makeProfile2D(slotW, slotLen, VENT.lidSlotCornerRadiusMm), thickness + VENT.lidCutDepthPadMm, -1, [
-        sx,
-        vcy,
-      ]),
-    );
+  if (pattern === "slots") {
+    for (const sx of xs) {
+      out.push(
+        extrude2D(makeProfile2D(slotW, slotLen, VENT.lidSlotCornerRadiusMm), thickness + VENT.lidCutDepthPadMm, -1, [
+          sx,
+          vcy,
+        ]),
+      );
+    }
+    return out;
+  }
+  const maxSlots = Math.max(1, Math.min(24, Math.round(model.lidVentCount ?? VENT.lidMaxSlots)));
+  const count = Math.min(maxSlots, Math.floor((availW + VENT.lidSlotPitchMm - slotW) / VENT.lidSlotPitchMm));
+  const spanW = Math.max(slotW, (count - 1) * VENT.lidSlotPitchMm + slotW);
+  const cs = buildVentPatternCrossSection(pattern, spanW, slotLen);
+  if (cs) {
+    out.push(extrude2D(cs, thickness + VENT.lidCutDepthPadMm, -1, [vcx, vcy]));
   }
   return out;
 }

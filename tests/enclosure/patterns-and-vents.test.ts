@@ -564,4 +564,77 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       patternedLid.solid.delete();
     }
   });
+
+  it("cuts hex, dots, grid, and diagonal ventilation patterns cleanly on walls and lid", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      wallVentCount: 10,
+      wallVentHeight: 10,
+      lidVentCount: 8,
+      lidVentLength: 24,
+      features: [],
+    };
+    const noVentBox = buildEnclosure(base);
+    const noVentLid = buildLid(base);
+    const boxVols: number[] = [];
+    const lidVols: number[] = [];
+
+    for (const pat of ["slots", "hex", "dots", "grid", "diagonal"] as const) {
+      const m: EnclosureModel = {
+        ...base,
+        ventilation: "both",
+        wallVentPattern: pat,
+        lidVentPattern: pat,
+      };
+      const box = buildEnclosure(m);
+      const lid = buildLid(m);
+      try {
+        expect(box.solid.status()).toBe("NoError");
+        expect(lid.solid.status()).toBe("NoError");
+        expect(box.volume).toBeLessThan(noVentBox.volume - 10);
+        expect(lid.volume).toBeLessThan(noVentLid.volume - 10);
+        boxVols.push(Math.round(box.volume));
+        lidVols.push(Math.round(lid.volume));
+      } finally {
+        box.solid.delete();
+        lid.solid.delete();
+      }
+    }
+
+    noVentBox.solid.delete();
+    // Every pattern must produce a distinct cut geometry from standard slots
+    expect(new Set(boxVols).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(lidVols).size).toBeGreaterThanOrEqual(4);
+
+    // Diagonal slots must stay parallel and separated (no perpendicular corner merges)
+    const diagLid = buildLid({
+      ...base,
+      ventilation: "lid",
+      lidVentPattern: "diagonal",
+      lidVentCount: 10,
+      lidVentLength: 10,
+    });
+    const diagCuts = noVentLid.solid.subtract(diagLid.solid);
+    noVentLid.solid.delete();
+    const pieces = diagCuts.decompose();
+    expect(pieces.length).toBeGreaterThanOrEqual(4);
+    for (const p of pieces) {
+      const bb = p.boundingBox();
+      const dx = bb.max[0] - bb.min[0];
+      const dy = bb.max[1] - bb.min[1];
+      // A clean 45-deg slot has dx ≈ dy; a merged corner L-blob has much larger footprint
+      expect(Math.abs(dx - dy)).toBeLessThan(1.5);
+      p.delete();
+    }
+    diagCuts.delete();
+    diagLid.solid.delete();
+  });
 });

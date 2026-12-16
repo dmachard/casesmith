@@ -300,12 +300,76 @@
                     <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
                     <span class="switch"></span>
                   </button>
-                  <div id="mounting-tabs-size-row" class="opt-row" style="display: none">
-                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                    <div id="mounting-tabs-size-pills" class="seg-bar" style="width: 140px">
-                      <button class="seg-btn" data-size="M2" type="button">M2</button>
-                      <button class="seg-btn" data-size="M3" type="button">M3</button>
-                      <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+                  <div
+                    id="mounting-tabs-size-row"
+                    class="opt-row"
+                    style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                  >
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                      <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                      <div id="mounting-tabs-size-pills" class="seg-bar" style="width: auto">
+                        <button class="seg-btn" data-size="M2" type="button">M2</button>
+                        <button class="seg-btn" data-size="M2.5" type="button">M2.5</button>
+                        <button class="seg-btn" data-size="M3" type="button">M3</button>
+                        <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+                        <button class="seg-btn" data-size="M5" type="button">M5</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                      <span class="hint" data-i18n="box.opt.tabsPlacement">Side</span>
+                      <div id="mounting-tabs-place-pills" class="seg-bar" style="width: 140px">
+                        <button
+                          class="seg-btn selected"
+                          data-tabplace="sides"
+                          type="button"
+                          data-i18n="box.opt.tabsSides"
+                        >
+                          Sides
+                        </button>
+                        <button
+                          class="seg-btn"
+                          data-tabplace="frontBack"
+                          type="button"
+                          data-i18n="box.opt.tabsFrontBack"
+                        >
+                          Front/Back
+                        </button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                      <span class="hint" data-i18n="box.opt.tabsCount">Tabs</span>
+                      <div id="mounting-tabs-count-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn selected" data-tabcount="2" type="button">2</button>
+                        <button class="seg-btn" data-tabcount="4" type="button">4</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                      <span class="hint" data-i18n="box.opt.tabsPlacement">Side</span>
+                      <div id="mounting-tabs-place-pills" class="seg-bar" style="width: 140px">
+                        <button
+                          class="seg-btn selected"
+                          data-tabplace="sides"
+                          type="button"
+                          data-i18n="box.opt.tabsSides"
+                        >
+                          Sides
+                        </button>
+                        <button
+                          class="seg-btn"
+                          data-tabplace="frontBack"
+                          type="button"
+                          data-i18n="box.opt.tabsFrontBack"
+                        >
+                          Front/Back
+                        </button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                      <span class="hint" data-i18n="box.opt.tabsCount">Tabs</span>
+                      <div id="mounting-tabs-count-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn selected" data-tabcount="2" type="button">2</button>
+                        <button class="seg-btn" data-tabcount="4" type="button">4</button>
+                      </div>
                     </div>
                   </div>
                   <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
@@ -396,24 +460,45 @@
                     <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
                   </button>
-                  <div id="wall-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
-                    <div style="display: flex; align-items: center; gap: 6px">
-                      <span class="hint" data-i18n="box.ventCount">Slots</span>
-                      <input
-                        id="wall-vent-count-input"
-                        type="number"
-                        min="1"
-                        max="30"
-                        step="1"
-                        value="10"
-                        style="width: 48px; text-align: center"
-                      />
+                  <div
+                    id="wall-vent-dims-row"
+                    class="opt-row"
+                    style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                  >
+                    <div id="wall-vent-pattern-pills" class="seg-bar">
+                      <button class="seg-btn selected" data-ventpat="slots" type="button" data-i18n="vent.patSlots">
+                        Slots
+                      </button>
+                      <button class="seg-btn" data-ventpat="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                      <button class="seg-btn" data-ventpat="dots" type="button" data-i18n="box.opt.patDots">
+                        Dots
+                      </button>
+                      <button class="seg-btn" data-ventpat="grid" type="button" data-i18n="box.opt.patGrid">
+                        Grid
+                      </button>
+                      <button class="seg-btn" data-ventpat="diagonal" type="button" data-i18n="vent.patDiagonal">
+                        Diag.
+                      </button>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px">
-                      <span class="hint" data-i18n="box.opt.handleH">H</span>
-                      <div class="input-unit">
-                        <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
-                        <span>mm</span>
+                    <div style="display: flex; align-items: center; gap: 10px">
+                      <div style="display: flex; align-items: center; gap: 6px">
+                        <span class="hint" data-i18n="box.ventCount">Slots</span>
+                        <input
+                          id="wall-vent-count-input"
+                          type="number"
+                          min="1"
+                          max="30"
+                          step="1"
+                          value="10"
+                          style="width: 48px; text-align: center"
+                        />
+                      </div>
+                      <div style="display: flex; align-items: center; gap: 6px">
+                        <span class="hint" data-i18n="box.opt.handleH">H</span>
+                        <div class="input-unit">
+                          <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
+                          <span>mm</span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -650,10 +735,12 @@
                     </button>
                     <div id="slide-screw-size-row" class="opt-row" style="display: none">
                       <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                      <div id="slide-screw-size-pills" class="seg-bar" style="width: 140px">
+                      <div id="slide-screw-size-pills" class="seg-bar" style="width: auto">
                         <button class="seg-btn" data-size="M2" type="button">M2</button>
+                        <button class="seg-btn" data-size="M2.5" type="button">M2.5</button>
                         <button class="seg-btn selected" data-size="M3" type="button">M3</button>
                         <button class="seg-btn" data-size="M4" type="button">M4</button>
+                        <button class="seg-btn" data-size="M5" type="button">M5</button>
                       </div>
                     </div>
                     <button id="slide-thumb-btn" class="opt-row clickable" type="button">
@@ -691,10 +778,12 @@
                   <div id="screw-opts" style="display: none; flex-direction: column">
                     <div class="opt-row">
                       <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                      <div id="screw-size-pills" class="seg-bar" style="width: 140px">
+                      <div id="screw-size-pills" class="seg-bar" style="width: auto">
                         <button class="seg-btn" data-size="M2" type="button">M2</button>
+                        <button class="seg-btn" data-size="M2.5" type="button">M2.5</button>
                         <button class="seg-btn selected" data-size="M3" type="button">M3</button>
                         <button class="seg-btn" data-size="M4" type="button">M4</button>
+                        <button class="seg-btn" data-size="M5" type="button">M5</button>
                       </div>
                     </div>
                     <div class="opt-row">
@@ -710,6 +799,11 @@
                       <span class="switch"></span>
                     </button>
                   </div>
+
+                  <button id="lid-snap-latches-btn" class="opt-row clickable" type="button" style="display: none">
+                    <span class="o-title" data-i18n="lid.snapLatches">Snap latches</span>
+                    <span class="switch"></span>
+                  </button>
 
                   <div class="opt-row">
                     <span class="o-title" data-i18n="lid.thickness">Lid thickness</span>
@@ -736,24 +830,45 @@
                     <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
                   </button>
-                  <div id="lid-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
-                    <div style="display: flex; align-items: center; gap: 6px">
-                      <span class="hint" data-i18n="box.ventCount">Slots</span>
-                      <input
-                        id="lid-vent-count-input"
-                        type="number"
-                        min="1"
-                        max="24"
-                        step="1"
-                        value="8"
-                        style="width: 48px; text-align: center"
-                      />
+                  <div
+                    id="lid-vent-dims-row"
+                    class="opt-row"
+                    style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                  >
+                    <div id="lid-vent-pattern-pills" class="seg-bar">
+                      <button class="seg-btn selected" data-ventpat="slots" type="button" data-i18n="vent.patSlots">
+                        Slots
+                      </button>
+                      <button class="seg-btn" data-ventpat="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                      <button class="seg-btn" data-ventpat="dots" type="button" data-i18n="box.opt.patDots">
+                        Dots
+                      </button>
+                      <button class="seg-btn" data-ventpat="grid" type="button" data-i18n="box.opt.patGrid">
+                        Grid
+                      </button>
+                      <button class="seg-btn" data-ventpat="diagonal" type="button" data-i18n="vent.patDiagonal">
+                        Diag.
+                      </button>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px">
-                      <span class="hint" data-i18n="lid.ventLength">Len</span>
-                      <div class="input-unit">
-                        <input id="lid-vent-length-input" type="number" min="6" max="120" step="1" value="34" />
-                        <span>mm</span>
+                    <div style="display: flex; align-items: center; gap: 10px">
+                      <div style="display: flex; align-items: center; gap: 6px">
+                        <span class="hint" data-i18n="box.ventCount">Slots</span>
+                        <input
+                          id="lid-vent-count-input"
+                          type="number"
+                          min="1"
+                          max="24"
+                          step="1"
+                          value="8"
+                          style="width: 48px; text-align: center"
+                        />
+                      </div>
+                      <div style="display: flex; align-items: center; gap: 6px">
+                        <span class="hint" data-i18n="lid.ventLength">Len</span>
+                        <div class="input-unit">
+                          <input id="lid-vent-length-input" type="number" min="6" max="120" step="1" value="34" />
+                          <span>mm</span>
+                        </div>
                       </div>
                     </div>
                   </div>

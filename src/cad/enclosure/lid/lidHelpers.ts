@@ -4,6 +4,7 @@ import { getLidScrewPositions, getThreadMetrics, type EnclosureModel, type Profi
 import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionBox } from "../ttfFont";
 import {
+  boxAt,
   extrude2D,
   extrudeChamferedBase,
   extrudeProfileRing,
@@ -342,4 +343,128 @@ export function addLidVentIfEnabled(
     const slotLen = Math.max(6, Math.min(model.lidVentLength ?? defaultMaxLen, availD));
     cuts.push(...makeLidVentCutters(model, cx, cy, availW, slotLen, thickness, mirrorY));
   }
+}
+
+/** Computes shared snap-fit latch dimensions for left/right lip walls, or `null` if the wall is too short. */
+export function getSnapLatchMetrics(
+  model: EnclosureModel,
+  plateD: number,
+  lipHeight: number,
+): {
+  tabW: number;
+  slitW: number;
+  beadOut: number;
+  beadH: number;
+  beadCenterD: number;
+  grooveW: number;
+  grooveDepth: number;
+  grooveH: number;
+} | null {
+  if (model.lidClosure !== "snap" || !model.snapLatches || lipHeight < 1.5) return null;
+  const r = model.cornerRadius ?? 0;
+  const straightD = plateD - 2 * Math.max(r, model.wallThickness + 1);
+  if (straightD < 14) return null;
+  const tabW = Math.min(12, Math.max(6, Math.floor(straightD * 0.45)));
+  const beadOut = 0.35;
+  const beadH = Math.min(0.9, lipHeight * 0.45);
+  const beadCenterD = Math.max(beadH / 2 + 0.45, lipHeight * 0.6);
+  const grooveDepth = Math.min(0.55, model.wallThickness * 0.4);
+  if (grooveDepth <= beadOut + 0.05) return null;
+  return {
+    tabW,
+    slitW: 1.0,
+    beadOut,
+    beadH,
+    beadCenterD,
+    grooveW: tabW + 1.0,
+    grooveDepth,
+    grooveH: beadH + 0.4,
+  };
+}
+
+function extrudeBevelTrap(
+  x0: number,
+  cy: number,
+  z0: number,
+  spanY: number,
+  innerOverlap: number,
+  outDepth: number,
+  halfH: number,
+  xSign: 1 | -1,
+): Manifold {
+  const { CrossSection } = getApi();
+  const bevel = Math.min(outDepth, Math.max(0.1, halfH - 0.08));
+  const rawPts: [number, number][] = [
+    [-innerOverlap * xSign, -halfH],
+    [outDepth * xSign, -halfH + bevel],
+    [outDepth * xSign, halfH - bevel],
+    [-innerOverlap * xSign, halfH],
+  ];
+  const pts = xSign < 0 ? [...rawPts].reverse() : rawPts;
+  const cs = CrossSection.ofPolygons([pts]);
+  let extruded: Manifold | null = null;
+  let rotated: Manifold | null = null;
+  try {
+    extruded = extrude2D(cs, spanY);
+    rotated = extruded.rotate([90, 0, 0]);
+    return rotated.translate([x0, cy + spanY / 2, z0]);
+  } finally {
+    safeDelete(rotated, extruded);
+  }
+}
+
+/** Cuts relief slits and adds 45-deg outward locking beads on left/right snap-lid lip walls. */
+export function addSnapLatchesToLip(
+  adds: Manifold[],
+  cuts: Manifold[],
+  params: {
+    model: EnclosureModel;
+    plateW: number;
+    plateD: number;
+    wallX: number;
+    clearance: number;
+    z0: number;
+    lipHeight: number;
+    lipWall?: number;
+  },
+): void {
+  const m = getSnapLatchMetrics(params.model, params.plateD, params.lipHeight);
+  if (!m) return;
+  const lipWall = params.lipWall ?? 1.6;
+  const cy = params.plateD / 2;
+  const leftX = params.wallX + params.clearance;
+  const rightX = params.plateW - params.wallX - params.clearance;
+  const slitZ0 = params.z0 + Math.min(0.4, params.lipHeight * 0.2);
+  const slitH = params.lipHeight - (slitZ0 - params.z0) + 0.2;
+  const beadZ = params.z0 + m.beadCenterD;
+  const slitOffset = m.tabW / 2 + m.slitW / 2;
+
+  for (const [edgeX, lipCx, xSign] of [
+    [leftX, leftX + lipWall / 2, -1],
+    [rightX, rightX - lipWall / 2, 1],
+  ] as const) {
+    cuts.push(
+      boxAt(lipCx, cy - slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
+      boxAt(lipCx, cy + slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
+    );
+    adds.push(extrudeBevelTrap(edgeX, cy, beadZ, m.tabW, 0.25, m.beadOut, m.beadH / 2, xSign));
+  }
+}
+
+/** Cuts matching 45-deg locking grooves into left/right inner box walls when `snapLatches` is enabled. */
+export function addSnapLatchGrooves(
+  cuts: Manifold[],
+  model: EnclosureModel,
+  effectiveHeight: number,
+  lipHeight: number,
+): void {
+  const m = getSnapLatchMetrics(model, model.depth, lipHeight);
+  if (!m) return;
+  const cy = model.depth / 2;
+  const grooveZ = effectiveHeight - m.beadCenterD;
+  if (grooveZ - m.grooveH / 2 <= model.floorThickness + 0.5) return;
+  cuts.push(
+    extrudeBevelTrap(model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, -1),
+    extrudeBevelTrap(model.width - model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, 1),
+  );
 }

@@ -92,9 +92,11 @@ export interface VerticalPcbGuide {
   pcbBottomZ?: number;
 }
 
-export type ScrewSize = "M2" | "M3" | "M4";
+export type ScrewSize = "M2" | "M2.5" | "M3" | "M4" | "M5";
 export type SwivelMode = "screw" | "snap";
 export type SlideStyle = "inner" | "outer" | "flush";
+export type VentPattern = "slots" | "hex" | "dots" | "grid" | "diagonal";
+export type MountingTabPlacement = "sides" | "frontBack";
 
 export interface ScrewSpec {
   bossRadius: number;
@@ -104,13 +106,19 @@ export interface ScrewSpec {
   minPcbMargin: number;
 }
 
-/** Returns boss, pilot-hole, clearance-hole, counterbore, and PCB margin radii (in mm) for M2/M3/M4 screws. */
+/** Returns boss, pilot-hole, clearance-hole, counterbore, and PCB margin radii (in mm) for M2–M5 screws. */
 export function getScrewSpec(size: ScrewSize = "M3"): ScrewSpec {
   if (size === "M2") {
     return { bossRadius: 2.4, pilotRadius: 0.95, throughRadius: 1.2, counterboreRadius: 2.1, minPcbMargin: 7.5 };
   }
+  if (size === "M2.5") {
+    return { bossRadius: 2.7, pilotRadius: 1.15, throughRadius: 1.45, counterboreRadius: 2.5, minPcbMargin: 8.2 };
+  }
   if (size === "M4") {
     return { bossRadius: 4.0, pilotRadius: 1.85, throughRadius: 2.2, counterboreRadius: 3.8, minPcbMargin: 11 };
+  }
+  if (size === "M5") {
+    return { bossRadius: 4.8, pilotRadius: 2.3, throughRadius: 2.75, counterboreRadius: 4.6, minPcbMargin: 13 };
   }
   return { bossRadius: 3.0, pilotRadius: 1.4, throughRadius: 1.7, counterboreRadius: 2.9, minPcbMargin: 9 };
 }
@@ -171,17 +179,25 @@ export interface EnclosureModel {
   clamshellScrews?: boolean;
   /** Pivot retention mode for swivel lids: M3 screw axis (default) or split snap-fit pin */
   swivelMode?: SwivelMode;
+  /** Slotted cantilever snap-fit latches on snap-lid side lips with matching 45-deg box grooves */
+  snapLatches?: boolean;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];
   ventilation?: VentilationMode;
   wallVentCount?: number;
   wallVentHeight?: number;
+  wallVentPattern?: VentPattern;
   lidVentCount?: number;
   lidVentLength?: number;
+  lidVentPattern?: VentPattern;
   mountingTabs?: boolean;
   /** Screw size for external mounting tabs (defaults to M4) */
   mountingTabScrewSize?: ScrewSize;
+  /** Placement of external mounting tabs: left/right sides (default) or front/back */
+  mountingTabPlacement?: MountingTabPlacement;
+  /** Total number of external mounting tabs: 2 (1 per side, default) or 4 (2 per side) */
+  mountingTabCount?: 2 | 4;
   /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
   keyholeMounts?: boolean;
   dinRailClip?: boolean;

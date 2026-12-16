@@ -36,6 +36,7 @@ import {
   addLidPatternIfEnabled,
   addLidRibsIfEnabled,
   addLidVentIfEnabled,
+  addSnapLatchesToLip,
   collectLidCutouts,
   getSplitRibPinPositions,
   LID,
@@ -558,6 +559,17 @@ function buildStandardLid(
         shape,
         angleDeg,
       });
+      if (model.lidClosure === "snap") {
+        addSnapLatchesToLip(adds, cuts, {
+          model,
+          plateW: width,
+          plateD: depth,
+          wallX: wallThickness,
+          clearance: opts.clearance,
+          z0: opts.thickness,
+          lipHeight: opts.lipHeight,
+        });
+      }
     } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
       for (const [px, py] of getSplitLidPinPositions(
         width,
@@ -665,6 +677,7 @@ export function buildLidLipExport(
   const plateD = isSloped ? slope.slopeLen : depth;
   const wallY = isSloped ? wallThickness / Math.cos(rad) : wallThickness;
   const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
   if (model.lidClosure === "snap") {
     addInnerLip(adds, {
       plateW: width,
@@ -678,6 +691,17 @@ export function buildLidLipExport(
       shape,
       angleDeg: model.profileAngleDeg ?? 0,
     });
+    if (!isSloped) {
+      addSnapLatchesToLip(adds, cuts, {
+        model,
+        plateW: width,
+        plateD,
+        wallX: wallThickness,
+        clearance,
+        z0: 0,
+        lipHeight,
+      });
+    }
     if (model.lidRibs) {
       addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);
     }
@@ -698,6 +722,7 @@ export function buildLidLipExport(
       }
     }
   }
-  const solid = unionAll(adds[0]!, adds.slice(1));
+  const unioned = unionAll(adds[0]!, adds.slice(1));
+  const solid = cuts.length > 0 ? diffAll(unioned, cuts) : unioned;
   return { solid, volume: solid.volume() };
 }

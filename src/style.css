@@ -865,7 +865,8 @@ select:focus {
   border: 1px solid var(--border-strong);
   border-radius: 9px;
 }
-.seg-bar.grid-4 .seg-btn {
+.seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -903,7 +904,8 @@ select:focus {
   align-items: center;
   gap: 9px;
 }
-.pcb-row.tool-card .seg-bar.grid-4 .seg-btn {
+.pcb-row.tool-card .seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -931,7 +933,8 @@ select:focus {
   flex: 0 0 16px;
   color: var(--muted);
 }
-.pcb-row.tool-card.selected .seg-bar.grid-4 .seg-btn {
+.pcb-row.tool-card.selected .seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1317,7 +1320,8 @@ select:focus {
     gap: 5px;
   }
   .export-dock button,
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1354,7 +1358,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1382,7 +1387,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1412,7 +1418,8 @@ select:focus {
     align-items: center;
     gap: 5px;
   }
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1449,7 +1456,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1477,7 +1485,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1519,7 +1528,8 @@ select:focus {
     font-size: 10.5px;
     white-space: nowrap;
   }
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1556,7 +1566,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1584,7 +1595,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1614,7 +1626,8 @@ select:focus {
     align-items: center;
     gap: 5px;
   }
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1651,7 +1664,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1679,7 +1693,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1736,7 +1751,8 @@ select:focus {
 }
 
 @media (max-width: 1200px) {
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1773,7 +1789,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1801,7 +1818,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1831,7 +1849,8 @@ select:focus {
     align-items: center;
     gap: 5px;
   }
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1868,7 +1887,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1896,7 +1916,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1961,7 +1982,8 @@ select:focus {
     flex-wrap: wrap;
   }
   .brand-name,
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1998,7 +2020,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2026,7 +2049,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2056,7 +2080,8 @@ select:focus {
     align-items: center;
     gap: 5px;
   }
-  .seg-bar.grid-4 .seg-btn {
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2093,7 +2118,8 @@ select:focus {
     align-items: center;
     gap: 8px;
   }
-  .tool-card .seg-bar.grid-4 .seg-btn {
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2121,7 +2147,8 @@ select:focus {
     flex: 0 0 16px;
     color: var(--muted);
   }
-  .tool-card.selected .seg-bar.grid-4 .seg-btn {
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;
     flex-direction: column;
     align-items: center;

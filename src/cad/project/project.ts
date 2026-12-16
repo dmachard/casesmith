@@ -1,11 +1,13 @@
 import type {
   DividerDirection,
   EnclosureFeature,
+  MountingTabPlacement,
   ScrewSize,
   SlideStyle,
   SwivelMode,
   TextMode,
   VentilationMode,
+  VentPattern,
   WallPattern,
 } from "../enclosure/enclosure";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
@@ -54,6 +56,7 @@ export interface ProjectConfig {
   slideOuter: boolean;
   slideStyle: SlideStyle;
   slideThumbNotch: boolean;
+  snapLatches: boolean;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   wallThickness: number;
@@ -69,10 +72,14 @@ export interface ProjectConfig {
   ventilation: VentilationMode;
   wallVentCount: number;
   wallVentHeight: number;
+  wallVentPattern: VentPattern;
   lidVentCount: number;
   lidVentLength: number;
+  lidVentPattern: VentPattern;
   mountingTabs: boolean;
   mountingTabScrewSize: ScrewSize;
+  mountingTabPlacement: MountingTabPlacement;
+  mountingTabCount: 2 | 4;
   keyholeMounts: boolean;
   dinRailClip: boolean;
   dinRailSize: 15 | 35;
@@ -135,6 +142,7 @@ type OptionalSerializeKeys =
   | "slideOuter"
   | "slideStyle"
   | "slideThumbNotch"
+  | "snapLatches"
   | "clamshellScrews"
   | "swivelMode"
   | "wallThickness"
@@ -165,8 +173,10 @@ type OptionalSerializeKeys =
   | "lidRibs"
   | "wallVentCount"
   | "wallVentHeight"
+  | "wallVentPattern"
   | "lidVentCount"
   | "lidVentLength"
+  | "lidVentPattern"
   | "lidPattern"
   | "lidPatternMode"
   | "feet"
@@ -185,6 +195,8 @@ type OptionalSerializeKeys =
   | "slopedFace"
   | "slopeAngleDeg"
   | "mountingTabScrewSize"
+  | "mountingTabPlacement"
+  | "mountingTabCount"
   | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
@@ -215,6 +227,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideOuter: false,
     slideStyle: "inner",
     slideThumbNotch: false,
+    snapLatches: false,
     clamshellScrews: false,
     swivelMode: "screw",
     wallThickness: 2,
@@ -229,10 +242,14 @@ export function createDefaultProjectConfig(): ProjectConfig {
     ventilation: "none",
     wallVentCount: 10,
     wallVentHeight: 8,
+    wallVentPattern: "slots",
     lidVentCount: 8,
     lidVentLength: 34,
+    lidVentPattern: "slots",
     mountingTabs: false,
     mountingTabScrewSize: "M4",
+    mountingTabPlacement: "sides",
+    mountingTabCount: 2,
     keyholeMounts: false,
     dinRailClip: false,
     dinRailSize: 35,
@@ -430,6 +447,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       slideOuter: doc.slideOuter,
       slideStyle: doc.slideStyle,
       slideThumbNotch: doc.slideThumbNotch,
+      snapLatches: doc.lidStyle === "snap" && doc.snapLatches,
       clamshellScrews: doc.clamshellScrews,
       swivelMode: doc.swivelMode,
       screwsInverted: doc.screwsInverted,
@@ -444,6 +462,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       dinClipWidth: doc.dinClipWidth,
       mountingTabs: doc.mountingTabs,
       mountingTabScrewSize: doc.mountingTabScrewSize,
+      mountingTabPlacement: doc.mountingTabPlacement,
+      mountingTabCount: doc.mountingTabCount,
       gasketGroove: doc.gasketGroove,
       verticalMount: doc.verticalMount,
       slopedFace: doc.slopedFace,
@@ -460,8 +480,10 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       wallVentCount: doc.wallVentCount,
       dividerRounded: doc.dividerRounded,
       wallVentHeight: doc.wallVentHeight,
+      wallVentPattern: doc.wallVentPattern,
       lidVentCount: doc.lidVentCount,
       lidVentLength: doc.lidVentLength,
+      lidVentPattern: doc.lidVentPattern,
       mountingTabs: doc.mountingTabs,
       lidClearance: doc.lidClearance,
       splitLid: doc.splitLid || isAutoSplitLidConfig(doc),

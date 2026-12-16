@@ -4,9 +4,11 @@ import {
   getSlideLockScrewPos,
   type DividerDirection,
   type EnclosureModel,
+  type MountingTabPlacement,
   type ScrewSize,
   type SlideStyle,
   type SwivelMode,
+  type VentPattern,
   type WallPattern,
 } from "../enclosure/enclosure";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
@@ -49,6 +51,8 @@ interface ResolvedConfigOpts {
   reinforced: boolean;
   wallFlutes: boolean;
   wallPattern: WallPattern;
+  wallVentPattern: VentPattern;
+  lidVentPattern: VentPattern;
   baseChamfer: boolean;
   baseChamferSize: number;
   lidChamfer: boolean;
@@ -73,6 +77,7 @@ interface ResolvedConfigOpts {
   slideOuter: boolean;
   slideStyle: SlideStyle;
   slideThumbNotch: boolean;
+  snapLatches: boolean;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   screwsInverted: boolean;
@@ -87,6 +92,8 @@ interface ResolvedConfigOpts {
   dinClipWidth?: number;
   mountingTabs?: boolean;
   mountingTabScrewSize: ScrewSize;
+  mountingTabPlacement: MountingTabPlacement;
+  mountingTabCount: 2 | 4;
   gasketGroove: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
@@ -124,6 +131,8 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       reinforced: opts.reinforced || undefined,
       wallFlutes: opts.wallFlutes || undefined,
       wallPattern: opts.wallFlutes ? opts.wallPattern : undefined,
+      wallVentPattern: opts.wallVentPattern,
+      lidVentPattern: opts.lidVentPattern,
       baseChamfer: opts.baseChamfer || undefined,
       baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
       lidChamfer: opts.lidChamfer || undefined,
@@ -143,12 +152,15 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       slideOuter: p.model.lidClosure === "slide" && opts.slideStyle === "outer" ? true : undefined,
       slideStyle: p.model.lidClosure === "slide" ? opts.slideStyle : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
+      snapLatches: p.model.lidClosure === "snap" && opts.snapLatches ? true : undefined,
       swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
       dividerCount: opts.dividers ? opts.dividerCount : undefined,
       dividerThickness: opts.dividers ? opts.dividerThickness : undefined,
       mountingTabScrewSize: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabScrewSize : undefined,
+      mountingTabPlacement: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabPlacement : undefined,
+      mountingTabCount: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabCount : undefined,
       slopeAngleDeg: p.model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
       gasketGroove: opts.gasketGroove || undefined,
@@ -369,6 +381,8 @@ export function buildEnclosureConfig(
     reinforced?: boolean;
     wallFlutes?: boolean;
     wallPattern?: WallPattern;
+    wallVentPattern?: VentPattern;
+    lidVentPattern?: VentPattern;
     baseChamfer?: boolean;
     baseChamferSize?: number;
     lidChamfer?: boolean;
@@ -393,6 +407,7 @@ export function buildEnclosureConfig(
     slideOuter?: boolean;
     slideStyle?: SlideStyle;
     slideThumbNotch?: boolean;
+    snapLatches?: boolean;
     clamshellScrews?: boolean;
     swivelMode?: SwivelMode;
     screwsInverted?: boolean;
@@ -407,6 +422,8 @@ export function buildEnclosureConfig(
     dinClipWidth?: number;
     mountingTabs?: boolean;
     mountingTabScrewSize?: ScrewSize;
+    mountingTabPlacement?: MountingTabPlacement;
+    mountingTabCount?: 2 | 4;
     gasketGroove?: boolean;
     verticalMount?: boolean;
     slopedFace?: boolean;
@@ -421,6 +438,8 @@ export function buildEnclosureConfig(
     reinforced: Boolean(thicknessOpts?.reinforced),
     wallFlutes: Boolean(thicknessOpts?.wallFlutes),
     wallPattern: thicknessOpts?.wallPattern ?? "flutes",
+    wallVentPattern: thicknessOpts?.wallVentPattern ?? "slots",
+    lidVentPattern: thicknessOpts?.lidVentPattern ?? "slots",
     baseChamfer: Boolean(thicknessOpts?.baseChamfer),
     baseChamferSize: thicknessOpts?.baseChamferSize ?? 0.6,
     lidChamfer: Boolean(thicknessOpts?.lidChamfer),
@@ -445,6 +464,7 @@ export function buildEnclosureConfig(
     slideOuter: Boolean(thicknessOpts?.slideOuter),
     slideStyle: thicknessOpts?.slideStyle ?? (thicknessOpts?.slideOuter ? "outer" : "inner"),
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
+    snapLatches: Boolean(thicknessOpts?.snapLatches),
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     swivelMode: thicknessOpts?.swivelMode ?? "screw",
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),
@@ -459,6 +479,8 @@ export function buildEnclosureConfig(
     dinClipWidth: thicknessOpts?.dinClipWidth ?? 20,
     mountingTabs: thicknessOpts?.mountingTabs,
     mountingTabScrewSize: thicknessOpts?.mountingTabScrewSize ?? "M4",
+    mountingTabPlacement: thicknessOpts?.mountingTabPlacement ?? "sides",
+    mountingTabCount: thicknessOpts?.mountingTabCount ?? 2,
     gasketGroove,
     verticalMount: Boolean(thicknessOpts?.verticalMount) && !slopedFace,
     slopedFace,

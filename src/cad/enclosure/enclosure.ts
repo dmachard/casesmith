@@ -7,6 +7,7 @@ import {
   getWallVentCenterZ,
   getWallVentLayout,
   getWallVentStartX,
+  makeWallVentCutters,
 } from "./enclosureElements";
 import {
   getClamshellSplitZ,
@@ -20,6 +21,7 @@ import {
   type WallSide,
 } from "./enclosureTypes";
 import { buildWallPattern2D } from "./wallPatterns";
+import { addSnapLatchGrooves, LID } from "./lid/lidHelpers";
 import { getTextExclusionBox } from "./ttfFont";
 import { CadError } from "../errors";
 import {
@@ -67,12 +69,14 @@ export {
   type TextMode,
   type SwivelMode,
   type LidOptions,
+  type MountingTabPlacement,
   type PcbCornerCradle,
   type ProfileShape,
   type ScrewSize,
   type ScrewSpec,
   type SurfaceHit,
   type VentilationMode,
+  type VentPattern,
   type VerticalPcbGuide,
   type WallPattern,
   type WallShelfLedge,
@@ -490,7 +494,7 @@ function addLidPryNotch(ctx: EnclosureBuildCtx): void {
 
 function addSideVentilation(ctx: EnclosureBuildCtx): void {
   const { model, cuts } = ctx;
-  const { width, depth, wallThickness, features } = model;
+  const { width, depth, wallThickness } = model;
   if (!(
     model.hollow &&
     model.lidClosure !== "clamshell" &&
@@ -508,23 +512,7 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   ] as [WallSide, number][]) {
     if (excludedVents.has(`vent_${wallSide}`)) continue;
     const wallH = getWallEffectiveHeight(model, wallSide);
-    const layout = getWallVentLayout(model, wallH, wallSide);
-    if (!layout) continue;
-    const { slotW, slotH, pitch, count } = layout;
-    const startPos = getWallVentStartX(model, wallSide, layout);
-    const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
-    const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
-    const isLR = wallSide === "left" || wallSide === "right";
-    for (const sPos of xs) {
-      const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
-      cuts.push(
-        rotateAndTranslate(
-          raw,
-          isLR ? [90, 0, 90] : [90, 0, 0],
-          isLR ? [wallCoord, sPos, centerZ] : [sPos, wallCoord, centerZ],
-        ),
-      );
-    }
+    cuts.push(...makeWallVentCutters(model, wallSide, wallCoord, wallH, cutDepth));
   }
 }
 
@@ -665,6 +653,9 @@ export function buildEnclosure(
     addSideVentilation(ctx);
     addWallFlutes(ctx);
     addLidPryNotch(ctx);
+    if (model.hollow && !isSloped && model.lidClosure === "snap" && model.snapLatches) {
+      addSnapLatchGrooves(cuts, model, effectiveHeight, LID.defaultLipHeightMm);
+    }
 
     solid = unionAll(solid, adds);
     solid = diffAll(solid, cuts);
