@@ -24,8 +24,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   // CAD Z-up convention so X/Y match the 2D PCB plane and Z is extrusion height
   camera.up.set(0, 0, 1);
 
-  // Logarithmic depth prevents z-fighting on thin walls, engravings, and PCB overlays
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
