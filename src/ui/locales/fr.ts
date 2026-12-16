@@ -281,6 +281,8 @@ export const fr: Record<I18nKey, string> = {
   "view.exploded": "Éclaté",
   "view.closed": "Fermé",
   "view.animate": "Animer",
+  "view.fit": "Recadrer",
+  "view.fitTitle": "Centrer et ajuster le boîtier à la vue",
   "view.measure": "Mesurer",
   "view.edit": "Éditer",
   "view.rotate90": "Pivoter 90° (R)",

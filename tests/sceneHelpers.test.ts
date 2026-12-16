@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import {
+  computeFitCameraPose,
   demoOpenFactorAt,
   disposePcb3dModel,
   disposeSceneObject,
@@ -185,5 +186,25 @@ describe("assembly animation staging and timing", () => {
     expect(demoOpenFactorAt(2000)).toBe(1);
     expect(demoOpenFactorAt(4000)).toBeCloseTo(0, 5);
     expect(demoOpenFactorAt(4500)).toBe(0);
+  });
+
+  it("computes tighter camera framing proportional to enclosure dimensions", () => {
+    const small = computeFitCameraPose(80, 60, 35, 40, 1.6);
+    expect(small.target).toEqual([40, 30, 17.5]);
+    const smallDist = Math.hypot(
+      small.position[0] - small.target[0],
+      small.position[1] - small.target[1],
+      small.position[2] - small.target[2],
+    );
+    expect(smallDist).toBeGreaterThan(120);
+    expect(smallDist).toBeLessThan(215);
+
+    const large = computeFitCameraPose(200, 150, 80, 40, 1.6);
+    const largeDist = Math.hypot(
+      large.position[0] - large.target[0],
+      large.position[1] - large.target[1],
+      large.position[2] - large.target[2],
+    );
+    expect(largeDist).toBeGreaterThan(smallDist * 1.8);
   });
 });

@@ -278,6 +278,7 @@ projectIo = initProjectIo({
       snapshotAutoElementEdits(),
     ),
   applyLoadedProject: async (data: ProjectFileData) => {
+    state.needsCameraFit = true;
     projectStore.replace(projectDataToConfig(data));
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);

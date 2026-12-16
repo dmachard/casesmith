@@ -21,6 +21,7 @@ import {
   export3mfBtn,
   exportStlSelect,
   exportSection,
+  fitCameraBtn,
   metricsEl,
   printWarningEl,
   quickLidBtn,
@@ -388,8 +389,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       }
       if (lidLipMeshData) {
         const lidLipGroup = meshDataToThreeGroup(lidLipMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
+        const slope = getConsoleSlopeMetrics(state.model);
+        const lidPlateD = slope.angleDeg > 0.1 ? slope.slopeLen : state.model.depth;
         lidLipGroup.rotation.x = Math.PI;
-        lidLipGroup.position.set(0, state.model.depth, (state.model.lidThickness ?? state.doc.lidThickness) + 2);
+        lidLipGroup.position.set(0, lidPlateD, (state.model.lidThickness ?? state.doc.lidThickness) + 2);
         lidLipGroupObj = lidLipGroup;
         lidGroup.add(lidLipGroup);
       }
@@ -444,7 +447,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     sceneGroup = root;
     refreshPcbPreviewGroup();
     renderer.shadowMap.needsUpdate = true;
-    controls.target.set(state.model.width / 2, state.model.depth / 2, state.model.height / 2);
+    if (state.needsCameraFit) {
+      state.needsCameraFit = false;
+      viewport.fitToBox?.(state.model.width, state.model.depth, state.model.height);
+    } else {
+      controls.target.set(state.model.width / 2, state.model.depth / 2, state.model.height / 2);
+    }
 
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
@@ -559,6 +567,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   });
   animateLidBtn.addEventListener("click", () => {
     toggleLidAnimation();
+  });
+  fitCameraBtn.addEventListener("click", () => {
+    if (!hasActiveEnclosure()) return;
+    viewport.fitToBox?.(state.model.width, state.model.depth, state.model.height);
   });
 
   // Binary STL exports

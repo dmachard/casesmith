@@ -641,11 +641,10 @@ function getSplitLidPinPositions(
       [cx + d, cy - d],
     ];
   }
-  const dx = innerW / 2 - 1.2;
-  const dy = innerD / 2 - 1.2;
+  const wallMidX = wallX + clearance + lipWall / 2;
   return [
-    [cx - dx, cy + dy],
-    [cx + dx, cy - dy],
+    [wallMidX, cy],
+    [plateW - wallMidX, cy],
   ];
 }
 
@@ -677,6 +676,7 @@ export function buildLidLipExport(
       z0: 0,
       lipHeight,
       shape,
+      angleDeg: model.profileAngleDeg ?? 0,
     });
     if (model.lidRibs) {
       addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);

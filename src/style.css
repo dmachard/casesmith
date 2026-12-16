@@ -791,7 +791,7 @@ select:focus {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.touch-only {
+.view-bar .touch-only {
   display: none;
 }
 .orbit-hint {
@@ -1046,7 +1046,7 @@ select:focus {
 }
 
 @media (max-width: 768px), (pointer: coarse) {
-  .touch-only {
+  .view-bar .touch-only {
     display: inline-flex;
   }
 }

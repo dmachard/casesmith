@@ -77,6 +77,9 @@ describe("UI boot smoke test", () => {
     expect(exportStlSelect.options.length).toBeGreaterThanOrEqual(7);
     const touchEditBtn = getById<HTMLButtonElement>("toggle-touch-edit");
     expect(touchEditBtn.textContent).toBe("Edit");
+    const fitCameraBtn = getById<HTMLButtonElement>("fit-camera-btn");
+    expect(fitCameraBtn.textContent?.trim()).toBe("Fit");
+    fitCameraBtn.click();
     touchEditBtn.click();
     expect(touchEditBtn.classList.contains("active")).toBe(true);
     touchEditBtn.click();

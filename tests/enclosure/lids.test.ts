@@ -979,4 +979,38 @@ describe("3D Enclosure CSG Engine — lids", () => {
     snapLipPlain.solid.delete();
     snapLipWithRibs.solid.delete();
   });
+
+  it("keeps split snap-lid alignment pins attached on sloped chamfered corners without floating", () => {
+    const chamferModel: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 8,
+      profileShape: "octagon",
+      hollow: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      splitLid: true,
+      slopeAngleDeg: 18,
+      features: [],
+    };
+    const lid = buildLid(chamferModel);
+    const lip = buildLidLipExport(chamferModel);
+    expect(lid.solid.status()).toBe("NoError");
+    expect(lip.solid.status()).toBe("NoError");
+    // Single connected solid: pins must sit on the lip ring, not float outside the chamfer
+    expect(lip.solid.decompose().length).toBe(1);
+
+    const slopeLen = chamferModel.depth / Math.cos((18 * Math.PI) / 180);
+    const assembledLip = lip.solid.rotate([180, 0, 0]).translate([0, slopeLen, 2.4 + 2]);
+    const col = lid.solid.intersect(assembledLip);
+    expect(col.volume()).toBeLessThan(0.01);
+
+    col.delete();
+    assembledLip.delete();
+    lip.solid.delete();
+    lid.solid.delete();
+  });
 });

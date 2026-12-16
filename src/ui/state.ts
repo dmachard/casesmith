@@ -124,6 +124,7 @@ export const state = {
   showLid: true,
   showPcb: true,
   lidExploded: true,
+  needsCameraFit: true,
 };
 
 export const hasActiveEnclosure = (): boolean => state.doc.pcbs.length > 0 || state.doc.freeBox;

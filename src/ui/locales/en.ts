@@ -279,6 +279,8 @@ export const en = {
   "view.exploded": "Exploded",
   "view.closed": "Closed",
   "view.animate": "Animate",
+  "view.fit": "Fit",
+  "view.fitTitle": "Center and fit enclosure in view",
   "view.measure": "Measure",
   "view.edit": "Edit",
   "view.rotate90": "Rotate 90° (R)",

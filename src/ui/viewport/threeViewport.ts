@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getLang, onLangChange, setLang, type Lang } from "../i18n";
+import { computeFitCameraPose } from "./sceneHelpers";
 
 export interface ThreeViewport {
   scene: THREE.Scene;
@@ -12,6 +13,7 @@ export interface ThreeViewport {
   setDarkTheme: (isDark: boolean) => void;
   setGroundZ: (z: number, cx?: number, cy?: number) => void;
   setTouchOrbitEnabled: (enabled: boolean) => void;
+  fitToBox: (width: number, depth: number, height: number) => void;
 }
 
 /**
@@ -168,5 +170,24 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     }
   };
 
-  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme, setGroundZ, setTouchOrbitEnabled };
+  const fitToBox = (width: number, depth: number, height: number) => {
+    const { position, target } = computeFitCameraPose(width, depth, height, camera.fov, camera.aspect || 1);
+    camera.position.set(position[0], position[1], position[2]);
+    controls.target.set(target[0], target[1], target[2]);
+    controls.update();
+    invalidate();
+  };
+
+  return {
+    scene,
+    camera,
+    renderer,
+    controls,
+    resize,
+    invalidate,
+    setDarkTheme,
+    setGroundZ,
+    setTouchOrbitEnabled,
+    fitToBox,
+  };
 }

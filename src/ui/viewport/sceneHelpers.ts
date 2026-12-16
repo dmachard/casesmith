@@ -485,3 +485,30 @@ export function getAssemblyAnimationFactors(
   }
   return { lidF: f, pcbF: f };
 }
+
+/**
+ * Computes a tight isometric camera position and orbit target around the enclosure
+ * so the box fills ~60–65% of the viewport regardless of its dimensions.
+ */
+export function computeFitCameraPose(
+  width: number,
+  depth: number,
+  height: number,
+  fovDeg: number,
+  aspect: number,
+): { position: [number, number, number]; target: [number, number, number] } {
+  const target: [number, number, number] = [width / 2, depth / 2, height / 2];
+  const radius = Math.hypot(width, depth, height + 18) / 2;
+  const halfFov = (fovDeg * Math.PI) / 360;
+  const hHalfFov = Math.atan(Math.tan(halfFov) * Math.max(0.5, aspect));
+  const minHalfFov = Math.min(halfFov, hHalfFov);
+  const dist = (radius / Math.sin(minHalfFov)) * 1.12;
+  const dx = 1.15;
+  const dy = -1.05;
+  const dz = 0.92;
+  const len = Math.hypot(dx, dy, dz);
+  return {
+    target,
+    position: [target[0] + (dx / len) * dist, target[1] + (dy / len) * dist, target[2] + (dz / len) * dist],
+  };
+}
