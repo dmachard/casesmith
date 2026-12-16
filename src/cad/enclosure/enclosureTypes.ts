@@ -1,4 +1,5 @@
-import { measureStrokeText, type TextAlign, type TextFont } from "./strokeFont";
+import type { TextAlign, TextFont } from "./strokeFont";
+import { measureTextBox } from "./ttfFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
 export type TextMode = "engrave" | "emboss" | "cutout";
@@ -732,7 +733,7 @@ export function textFeatureFromSurfaceHit(
   mode: TextMode = "engrave",
   font: TextFont = "sans",
 ): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
-  const measured = measureStrokeText(text, fontSize, font);
+  const measured = measureTextBox(text, fontSize, font);
   const quarterTurn = Math.abs(rotation) % 180 === 90;
   const width = quarterTurn ? measured.height : measured.width;
   const height = quarterTurn ? measured.width : measured.height;

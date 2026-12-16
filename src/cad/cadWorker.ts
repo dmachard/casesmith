@@ -23,6 +23,7 @@ import {
   type EnclosureModel,
 } from "./enclosure/enclosure";
 import { safeDelete } from "./enclosure/manifoldPrimitives";
+import { ensureTtfFontLoaded, isTtfFontLoaded } from "./enclosure/ttfFont";
 
 export interface MeshTransfer {
   vertices: Float32Array;
@@ -133,6 +134,13 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
 
     if (msg.type === "build") {
       clearSolids();
+      const neededFonts = new Set<string>();
+      for (const f of msg.model.features ?? []) {
+        if (f.kind === "text" && f.font && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
+      }
+      if (neededFonts.size > 0) {
+        await Promise.all(Array.from(neededFonts, (font) => ensureTtfFontLoaded(font as never)));
+      }
       const t0 = performance.now();
       let boxSolid: Manifold | null = null;
       let lidSolid: Manifold | null = null;

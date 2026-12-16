@@ -1,5 +1,5 @@
 import type { EnclosureFeature, ScrewSize, VentilationMode, WallPattern, WallSide } from "../enclosure/enclosure";
-import type { TextAlign } from "../enclosure/strokeFont";
+import { isValidTextFont, type TextAlign } from "../enclosure/strokeFont";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbSpec } from "../pcb/pcbLayout";
@@ -306,7 +306,7 @@ function parseEnclosureFeature(
         feat.mode = raw.mode;
       }
       if (raw.font !== undefined) {
-        if (raw.font !== "sans" && raw.font !== "bold" && raw.font !== "stencil") break;
+        if (!isValidTextFont(raw.font)) break;
         feat.font = raw.font;
       }
       return feat;

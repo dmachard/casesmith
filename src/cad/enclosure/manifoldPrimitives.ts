@@ -2,6 +2,7 @@ import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d
 import type { EnclosureFeature, EnclosureModel, ProfileShape, TextMode } from "./enclosureTypes";
 import { CadError } from "../errors";
 import { layoutStrokeText } from "./strokeFont";
+import { buildTtfTextPolygons } from "./ttfFont";
 
 let manifoldApi: ManifoldToplevel | null = null;
 
@@ -328,8 +329,6 @@ export function makeTextCutters(
   opts?: { lidThickness?: number; mirrorLidY?: boolean },
 ): Manifold[] {
   const { CrossSection } = getApi();
-  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center", f.font ?? "sans");
-  if (segments.length === 0) return [];
   const mode: TextMode = f.mode ?? "engrave";
   const t = opts?.lidThickness ?? 2.4;
   const d =
@@ -339,6 +338,67 @@ export function makeTextCutters(
         ? Math.max(0.4, Math.min(2.0, f.depth))
         : Math.max(0.3, Math.min(1.2, f.depth));
   const extH = mode === "cutout" ? d + 1.0 : d + 0.2;
+
+  const placeTextCrossSection = (cs: CrossSection): Manifold => {
+    const mirrorY = opts?.mirrorLidY ?? true;
+    const rotDeg = f.rotation ?? 0;
+    let oriented = cs;
+    if (rotDeg !== 0) {
+      oriented = cs.rotate(rotDeg);
+      cs.delete();
+    }
+    if (f.face === "lid") {
+      const lidCs = mirrorY ? oriented.mirror([0, 1]) : oriented;
+      if (mirrorY) oriented.delete();
+      const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+      return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
+    }
+    if (f.face === "front") {
+      const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
+      const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
+      return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+    }
+    if (f.face === "back") {
+      const backCs = oriented.mirror([1, 0]);
+      oriented.delete();
+      const raw = extrude2D(backCs, extH, 0, [f.u, f.v]);
+      const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
+      return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+    }
+    if (f.face === "left") {
+      const leftCs = oriented.mirror([1, 0]);
+      oriented.delete();
+      const raw = extrude2D(leftCs, extH, 0, [f.u, f.v]);
+      const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
+      return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
+    }
+    const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
+    const xOff =
+      mode === "emboss"
+        ? model.width - 0.2
+        : mode === "cutout"
+          ? model.width - model.wallThickness - 1.0
+          : model.width - d;
+    return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
+  };
+
+  const ttfGroups = f.font ? buildTtfTextPolygons(f.text, f.fontSize, f.align ?? "center", f.font) : null;
+  if (ttfGroups !== null) {
+    const cutters: Manifold[] = [];
+    try {
+      for (const rings of ttfGroups) {
+        const cs = CrossSection.ofPolygons(rings, "NonZero");
+        cutters.push(placeTextCrossSection(cs));
+      }
+      return cutters;
+    } catch (error) {
+      safeDelete(...cutters);
+      throw error;
+    }
+  }
+
+  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center", f.font ?? "sans");
+  if (segments.length === 0) return [];
   const rad = ((f.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);

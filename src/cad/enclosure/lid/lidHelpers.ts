@@ -2,7 +2,7 @@ import type { Manifold } from "manifold-3d";
 import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
 import { getLidScrewPositions, getThreadMetrics, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { buildWallPattern2D } from "../wallPatterns";
-import { getTextExclusionSize } from "../strokeFont";
+import { getTextExclusionBox } from "../ttfFont";
 import {
   extrude2D,
   extrudeChamferedBase,
@@ -69,7 +69,7 @@ export function addLidPatternIfEnabled(
     if (f.kind === "lid-cutout" || f.kind === "lid-button") {
       exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
     } else if (f.kind === "text" && f.face === "lid") {
-      const { w, h } = getTextExclusionSize(f);
+      const { w, h } = getTextExclusionBox(f);
       exclusions.push({
         cx: f.u - cx,
         cy: depth - f.v - cy,

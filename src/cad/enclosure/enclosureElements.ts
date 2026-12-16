@@ -17,7 +17,7 @@ import {
   type WallSide,
 } from "./enclosureTypes";
 import { extrude2D, makeProfile2D } from "./manifoldPrimitives";
-import { measureStrokeText } from "./strokeFont";
+import { measureTextBox } from "./ttfFont";
 
 import {
   collectFloorObstacles,
@@ -147,7 +147,7 @@ function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" }>): {
   vMin: number;
   vMax: number;
 } {
-  const { width, height } = measureStrokeText(f.text, f.fontSize, f.font ?? "sans");
+  const { width, height } = measureTextBox(f.text, f.fontSize, f.font ?? "sans");
   const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
   const w = width + strokeW;
   const h = height + strokeW;
@@ -573,6 +573,7 @@ export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
       f.kind === "text" &&
       f.mode === "cutout" &&
       (f.font ?? "sans") !== "stencil" &&
+      f.font !== "allerta-stencil" &&
       /[ABDOPQR04689]/i.test(f.text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
   );
   if (hasIslandCutout) out.push("cutoutIslands");

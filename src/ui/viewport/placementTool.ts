@@ -13,7 +13,13 @@ import {
 } from "../../cad/enclosure/enclosure";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import type { SavedCustomItem } from "../../cad/project/project";
-import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
+import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
+import {
+  buildTtfTextPolygons,
+  ensureTtfFontLoaded,
+  isTtfFontLoaded,
+  measureTextBox,
+} from "../../cad/enclosure/ttfFont";
 import {
   customDiamInput,
   customDiamRow,
@@ -26,7 +32,7 @@ import {
   customTextBtn,
   customTextInput,
   customTextModeBtns,
-  customTextFontBtns,
+  customTextFontSelect,
   customTextRow,
   customTextSize,
   dimBadge1,
@@ -123,7 +129,8 @@ function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: num
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
   }
   if (f.kind === "text") {
-    const measured = measureStrokeText(f.text, f.fontSize);
+    const font = f.font ?? "sans";
+    const measured = measureTextBox(f.text, f.fontSize, font);
     const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
     const w = Math.max(4, swapped ? measured.height : measured.width);
     const h = Math.max(4, swapped ? measured.width : measured.height);
@@ -173,25 +180,38 @@ function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
 
     // True-thickness preview (high-visibility white on dark background) for readability on any PLA color
     if (item.kind === "text") {
-      const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
       const rad = (item.rotation * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-      const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
-      for (const [ox1, oy1, ox2, oy2] of segments) {
-        const x1 = ox1 * cos - oy1 * sin;
-        const y1 = ox1 * sin + oy1 * cos;
-        const x2 = ox2 * cos - oy2 * sin;
-        const y2 = ox2 * sin + oy2 * cos;
-        const len = Math.hypot(x2 - x1, y2 - y1);
-        const segMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
-          strokeMat,
-        );
-        segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
-        segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
-        segMesh.renderOrder = 12;
-        ghostGroup.add(segMesh);
+      const ttfGroups = buildTtfTextPolygons(item.text, item.fontSize, item.align, item.font);
+      if (ttfGroups !== null) {
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
+        for (const rings of ttfGroups) {
+          for (const ring of rings) {
+            const pts = ring.map(([ox, oy]) => new THREE.Vector3(ox * cos - oy * sin, ox * sin + oy * cos, 0.05));
+            const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+            loop.renderOrder = 12;
+            ghostGroup.add(loop);
+          }
+        }
+      } else {
+        const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
+        const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
+        for (const [ox1, oy1, ox2, oy2] of segments) {
+          const x1 = ox1 * cos - oy1 * sin;
+          const y1 = ox1 * sin + oy1 * cos;
+          const x2 = ox2 * cos - oy2 * sin;
+          const y2 = ox2 * sin + oy2 * cos;
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const segMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
+            strokeMat,
+          );
+          segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
+          segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+          segMesh.renderOrder = 12;
+          ghostGroup.add(segMesh);
+        }
       }
     }
     return;
@@ -539,9 +559,9 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       state.currentTextMode = f.mode ?? "engrave";
       for (const b of customTextModeBtns) b.classList.toggle("selected", b.dataset.mode === state.currentTextMode);
       state.currentTextFont = f.font ?? "sans";
-      for (const b of customTextFontBtns) b.classList.toggle("selected", b.dataset.font === state.currentTextFont);
+      customTextFontSelect.value = state.currentTextFont;
       customTextRow.style.display = "flex";
-      const dims = measureStrokeText(f.text, f.fontSize, state.currentTextFont);
+      const dims = measureTextBox(f.text, f.fontSize, state.currentTextFont);
       const rot = f.rotation ?? 0;
       const swapped = Math.abs(rot) % 180 === 90;
       placingItem = {
@@ -643,6 +663,14 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       targetFeature = state.model.features.find((f) => f.id === state.selectedBoxElemId);
     }
     if (!targetFeature) return;
+    if (targetFeature.kind === "text") {
+      const font = targetFeature.font ?? "sans";
+      if (!isTtfFontLoaded(font)) {
+        void ensureTtfFontLoaded(font).then((ok) => {
+          if (ok) refreshCustomHighlight();
+        });
+      }
+    }
     const box = getCustomFeatureBox3D(targetFeature);
     if (!box) return;
     if (box.onLid && (!state.showLid || !hasLid(state.model))) return;

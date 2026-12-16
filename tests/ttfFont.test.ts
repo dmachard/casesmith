@@ -1,0 +1,143 @@
+import fs from "node:fs";
+import path from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import Module, { type ManifoldToplevel } from "manifold-3d";
+import { setManifold, type EnclosureModel } from "../src/cad/enclosure/enclosure";
+import { makeTextCutters } from "../src/cad/enclosure/manifoldPrimitives";
+import {
+  buildTtfTextPolygons,
+  isTtfFontLoaded,
+  measureTextBox,
+  measureTtfText,
+  registerTtfFont,
+} from "../src/cad/enclosure/ttfFont";
+import { measureStrokeText } from "../src/cad/enclosure/strokeFont";
+import { parseProject } from "../src/cad/project/project";
+
+let manifold: ManifoldToplevel;
+
+beforeAll(async () => {
+  manifold = await Module();
+  manifold.setup();
+  setManifold(manifold);
+});
+
+describe("TrueType font support (opentype.js)", () => {
+  it("parses TTF fonts, measures text, and builds valid Manifold text solids", () => {
+    const orbitronBuf = fs.readFileSync(path.resolve("public/fonts/orbitron.ttf"));
+    const ab = orbitronBuf.buffer.slice(orbitronBuf.byteOffset, orbitronBuf.byteOffset + orbitronBuf.byteLength);
+    registerTtfFont("orbitron", ab);
+
+    expect(isTtfFontLoaded("orbitron")).toBe(true);
+    const dims = measureTtfText("Morgane", 10, "orbitron");
+    expect(dims).not.toBeNull();
+    expect(dims!.width).toBeGreaterThan(20);
+    expect(dims!.height).toBeGreaterThan(5);
+
+    const polys = buildTtfTextPolygons("Morgane", 10, "center", "orbitron");
+    expect(polys).not.toBeNull();
+    expect(polys!.length).toBeGreaterThan(0);
+
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      lidClosure: "hinge",
+      features: [],
+    };
+    const solids = makeTextCutters(
+      {
+        id: "t1",
+        kind: "text",
+        face: "lid",
+        text: "Morgane",
+        u: 50,
+        v: 35,
+        fontSize: 10,
+        depth: 0.6,
+        mode: "emboss",
+        font: "orbitron",
+      },
+      model,
+      { lidThickness: 2.4, mirrorLidY: true },
+    );
+    expect(solids.length).toBeGreaterThan(0);
+    let totalVol = 0;
+    for (const s of solids) {
+      expect(s.status()).toBe("NoError");
+      totalVol += s.volume();
+      s.delete();
+    }
+    expect(totalVol).toBeGreaterThan(5);
+
+    const pacificoBuf = fs.readFileSync(path.resolve("public/fonts/pacifico.ttf"));
+    registerTtfFont(
+      "pacifico",
+      pacificoBuf.buffer.slice(pacificoBuf.byteOffset, pacificoBuf.byteOffset + pacificoBuf.byteLength),
+    );
+    const scriptSolids = makeTextCutters(
+      {
+        id: "t2",
+        kind: "text",
+        face: "lid",
+        text: "Morgane",
+        u: 50,
+        v: 35,
+        fontSize: 10,
+        depth: 0.6,
+        mode: "emboss",
+        font: "pacifico",
+      },
+      model,
+      { lidThickness: 2.4, mirrorLidY: true },
+    );
+    expect(scriptSolids.length).toBeGreaterThan(0);
+    for (const s of scriptSolids) {
+      expect(s.status()).toBe("NoError");
+      expect(s.volume()).toBeGreaterThan(1);
+      s.delete();
+    }
+  });
+
+  it("round-trips TTF font names through parseProject", () => {
+    const caveatBuf = fs.readFileSync(path.resolve("public/fonts/caveat.ttf"));
+    registerTtfFont(
+      "caveat",
+      caveatBuf.buffer.slice(caveatBuf.byteOffset, caveatBuf.byteOffset + caveatBuf.byteLength),
+    );
+    const caveatBox = measureTextBox("Morgane", 10, "caveat");
+    const legacyBox = measureStrokeText("Morgane", 10);
+    expect(caveatBox.width).toBeLessThan(legacyBox.width);
+
+    const raw = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: [
+        {
+          id: "t1",
+          label: "TEXT",
+          sizeText: "30×10",
+          faceLabel: "Lid",
+          feature: {
+            id: "t1",
+            kind: "text",
+            face: "lid",
+            text: "Test",
+            u: 40,
+            v: 30,
+            fontSize: 8,
+            depth: 0.6,
+            mode: "emboss",
+            font: "orbitron",
+          },
+        },
+      ],
+    });
+    const parsed = parseProject(raw);
+    expect(parsed.customHoles[0]?.feature).toMatchObject({ kind: "text", font: "orbitron" });
+  });
+});

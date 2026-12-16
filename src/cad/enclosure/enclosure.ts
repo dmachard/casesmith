@@ -20,7 +20,7 @@ import {
   type WallSide,
 } from "./enclosureTypes";
 import { buildWallPattern2D } from "./wallPatterns";
-import { getTextExclusionSize } from "./strokeFont";
+import { getTextExclusionBox } from "./ttfFont";
 import { CadError } from "../errors";
 import {
   boxAt,
@@ -385,7 +385,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       }
       for (const f of features) {
         if (f.kind === "text" && f.face === wallSide) {
-          const { w, h } = getTextExclusionSize(f);
+          const { w, h } = getTextExclusionBox(f);
           exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w, h });
         }
       }

@@ -117,7 +117,7 @@ export const state = {
   tool: { mode: "idle" } as ToolState,
   currentTextAlign: "center" as TextAlign,
   currentTextMode: "engrave" as TextMode,
-  currentTextFont: "sans" as TextFont,
+  currentTextFont: "inter" as TextFont,
   pointerDownXY: null as [number, number] | null,
 
   // --- Display ---

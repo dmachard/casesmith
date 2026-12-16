@@ -25,7 +25,7 @@ import {
   customTextBtn,
   customTextAlignBtns,
   customTextModeBtns,
-  customTextFontBtns,
+  customTextFontSelect,
   placeCustomTextBtn,
 } from "../dom";
 import { state, updatePlacingItem } from "../state";
@@ -33,7 +33,8 @@ import { attachRowHoverActions, CUTOUT_PRESETS } from "../viewport/sceneHelpers"
 import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
 import { type SavedCustomItem } from "../../cad/project/project";
 import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
-import { measureStrokeText, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
+import { measureStrokeText, TEXT_FONT_OPTIONS, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
+import { ensureTtfFontLoaded, measureTtfText } from "../../cad/enclosure/ttfFont";
 import { actions } from "../actions";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import { localizeFeatureFace, t } from "../i18n";
@@ -167,23 +168,23 @@ export function renderCustomHoles() {
     }
     customInspectorEl.appendChild(modeBar);
 
-    const fontBar = document.createElement("div");
-    fontBar.className = "seg-bar";
-    for (const [fn, key] of [
-      ["sans", "custom.fontSans"],
-      ["bold", "custom.fontBold"],
-      ["stencil", "custom.fontStencil"],
-    ] as const) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `seg-btn${(f.font ?? "sans") === fn ? " selected" : ""}`;
-      btn.textContent = t(key);
-      btn.addEventListener("click", () => {
-        applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
-      });
-      fontBar.appendChild(btn);
+    const fontSelect = document.createElement("select");
+    fontSelect.className = "text-input";
+    const resolvedFont =
+      f.font === "stencil" ? "allerta-stencil" : f.font === "sans" || f.font === "bold" || !f.font ? "inter" : f.font;
+    for (const opt of TEXT_FONT_OPTIONS) {
+      const el = document.createElement("option");
+      el.value = opt.id;
+      el.textContent = opt.label;
+      el.selected = resolvedFont === opt.id;
+      fontSelect.appendChild(el);
     }
-    customInspectorEl.appendChild(fontBar);
+    fontSelect.addEventListener("change", () => {
+      const fn = (fontSelect.value as TextFont) || "inter";
+      void ensureTtfFontLoaded(fn);
+      applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
+    });
+    customInspectorEl.appendChild(fontSelect);
   } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
     customInspectorEl.appendChild(
       createRectDimRow({
@@ -245,7 +246,8 @@ function syncActiveTextPlacement() {
   const txt = customTextInput.value.trim();
   if (!txt) return;
   const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
-  const dims = measureStrokeText(txt, fontSize, state.currentTextFont);
+  const dims =
+    measureTtfText(txt, fontSize, state.currentTextFont) ?? measureStrokeText(txt, fontSize, state.currentTextFont);
   const rot = state.tool.item.rotation;
   const swapped = Math.abs(rot) % 180 === 90;
   updatePlacingItem({
@@ -346,20 +348,27 @@ export function initCustomPanel(): void {
       syncActiveTextPlacement();
     });
   }
-  for (const btn of customTextFontBtns) {
-    btn.addEventListener("click", () => {
-      state.currentTextFont = (btn.dataset.font as TextFont) || "sans";
-      for (const b of customTextFontBtns) b.classList.toggle("selected", b === btn);
-      syncActiveTextPlacement();
-    });
+  for (const opt of TEXT_FONT_OPTIONS) {
+    const el = document.createElement("option");
+    el.value = opt.id;
+    el.textContent = opt.label;
+    el.selected = state.currentTextFont === opt.id;
+    customTextFontSelect.appendChild(el);
   }
+  void ensureTtfFontLoaded(state.currentTextFont);
+  customTextFontSelect.addEventListener("change", () => {
+    state.currentTextFont = (customTextFontSelect.value as TextFont) || "inter";
+    void ensureTtfFontLoaded(state.currentTextFont);
+    syncActiveTextPlacement();
+  });
   customTextInput.addEventListener("input", syncActiveTextPlacement);
   customTextSize.addEventListener("input", syncActiveTextPlacement);
   placeCustomTextBtn.addEventListener("click", () => {
     const txt = customTextInput.value.trim();
     if (!txt) return;
     const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
-    const dims = measureStrokeText(txt, fontSize, state.currentTextFont);
+    const dims =
+      measureTtfText(txt, fontSize, state.currentTextFont) ?? measureStrokeText(txt, fontSize, state.currentTextFont);
     const rot = state.tool.mode === "placing" && state.tool.item.kind === "text" ? state.tool.item.rotation : 0;
     const swapped = Math.abs(rot) % 180 === 90;
     (document.activeElement as HTMLElement | null)?.blur();

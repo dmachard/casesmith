@@ -5,7 +5,24 @@
  */
 export type StrokeSegment = [number, number, number, number]; // [x1, y1, x2, y2]
 export type TextAlign = "left" | "center" | "right";
-export type TextFont = "sans" | "bold" | "stencil";
+export type TtfTextFont = "inter" | "orbitron" | "jetbrains-mono" | "allerta-stencil" | "pacifico" | "caveat";
+export type TextFont = "sans" | "bold" | "stencil" | TtfTextFont;
+
+export const TEXT_FONT_OPTIONS: ReadonlyArray<{ id: TtfTextFont; label: string }> = [
+  { id: "inter", label: "Inter" },
+  { id: "orbitron", label: "Orbitron" },
+  { id: "jetbrains-mono", label: "JetBrains Mono" },
+  { id: "allerta-stencil", label: "Allerta Stencil" },
+  { id: "pacifico", label: "Pacifico" },
+  { id: "caveat", label: "Caveat" },
+];
+
+export function isValidTextFont(font: unknown): font is TextFont {
+  return (
+    typeof font === "string" &&
+    (font === "sans" || font === "bold" || font === "stencil" || TEXT_FONT_OPTIONS.some((o) => o.id === font))
+  );
+}
 
 const GLYPHS: Record<string, StrokeSegment[]> = {
   A: [

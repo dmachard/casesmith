@@ -93,6 +93,11 @@ describe("UI boot smoke test", () => {
     getById<HTMLButtonElement>("custom-pcb-btn").click();
     expect(getById("custom-editor-section").style.display).toBe("none");
     expect(getById("pcb-import-panel").style.display).toBe("none");
+    const fontSelect = getById<HTMLSelectElement>("custom-text-font-select");
+    expect(fontSelect.options.length).toBeGreaterThanOrEqual(6);
+    fontSelect.value = "orbitron";
+    fontSelect.dispatchEvent(new Event("change"));
+    expect(fontSelect.value).toBe("orbitron");
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "lid")!.click();
     const lidThickInput = getById<HTMLInputElement>("lid-thick-input");
     const lidClearanceInput = getById<HTMLInputElement>("lid-clearance-input");
