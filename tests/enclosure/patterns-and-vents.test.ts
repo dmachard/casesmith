@@ -745,4 +745,40 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     }
     plainCyl.solid.delete();
   });
+
+  it("keeps wall patterns below the threaded neck on threaded cylindrical jars", () => {
+    const base: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 36,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "thread",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const patterned = buildEnclosure({
+      ...base,
+      wallFlutes: true,
+      wallPattern: "voronoi",
+      wallPatternMode: "cutout",
+    });
+    const neckProbe = probeBox(70, 70, 30, 30, 36 - 7.5, 8.5);
+    try {
+      const plainNeck = plain.solid.intersect(neckProbe);
+      const patNeck = patterned.solid.intersect(neckProbe);
+      try {
+        expect(patNeck.volume()).toBeCloseTo(plainNeck.volume(), 1);
+      } finally {
+        plainNeck.delete();
+        patNeck.delete();
+      }
+    } finally {
+      neckProbe.delete();
+      plain.solid.delete();
+      patterned.solid.delete();
+    }
+  });
 });

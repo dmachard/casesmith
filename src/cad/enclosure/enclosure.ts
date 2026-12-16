@@ -200,7 +200,9 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   const topClear =
     model.lidClosure === "slide"
       ? getSlideGrooveMetrics(model).grooveH + WALL_FLUTES.slideTopExtraMm
-      : WALL_FLUTES.topMarginMm;
+      : model.lidClosure === "thread"
+        ? getThreadMetrics(model).neckH + 2
+        : WALL_FLUTES.topMarginMm;
   if (grooveDepth < 0.15) return;
 
   const slopeTan = isSloped ? Math.tan((slope.angleDeg * Math.PI) / 180) : 0;
