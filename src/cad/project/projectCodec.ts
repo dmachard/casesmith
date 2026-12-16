@@ -481,6 +481,7 @@ export function parseProject(rawText: string): ProjectFileData {
           : "inner",
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     snapLatches: Boolean(obj.snapLatches),
+    hingeCount: obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1,
     clamshellScrews: Boolean(obj.clamshellScrews),
     swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
     wallThickness:
@@ -577,6 +578,10 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.feetCount) && obj.feetCount >= 2 && obj.feetCount <= 8
         ? Math.round(obj.feetCount)
         : def.feetCount,
+    feetDiameter:
+      isFiniteNum(obj.feetDiameter) && obj.feetDiameter >= 6 && obj.feetDiameter <= 25
+        ? Math.round(obj.feetDiameter * 10) / 10
+        : def.feetDiameter,
     handles: Boolean(obj.handles),
     handleWidth:
       isFiniteNum(obj.handleWidth) && obj.handleWidth >= 10 && obj.handleWidth <= 80

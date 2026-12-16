@@ -71,6 +71,8 @@ import {
   slopedFaceBtn,
   swivelModeBtns,
   swivelOptsEl,
+  hingeOptsRow,
+  hingeCountBtns,
   slopedAngleRow,
   slopedAngleInput,
   reinforcedBtn,
@@ -103,6 +105,7 @@ import {
   feetBtn,
   feetHeightRow,
   feetCountInput,
+  feetDiameterInput,
   feetHeightInput,
   handlesBtn,
   handlesDimsRow,
@@ -185,10 +188,19 @@ export function renderConfigSelectors() {
   lidRibsBtn.classList.toggle("selected", doc.lidRibs);
   const autoSplit = isAutoSplitLidConfig(doc);
   splitLidBtn.style.display =
-    !autoSplit && (doc.lidStyle === "snap" || (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"))
+    !autoSplit &&
+    (doc.lidStyle === "snap" ||
+      doc.lidStyle === "hinge" ||
+      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"))
       ? "flex"
       : "none";
   splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
+  const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
+  if (splitTitleEl) {
+    const splitKey = doc.lidStyle === "hinge" ? "lid.splitHingeGuide" : "lid.split";
+    splitTitleEl.dataset.i18n = splitKey;
+    splitTitleEl.textContent = t(splitKey);
+  }
   lidSnapLatchesBtn.style.display = doc.lidStyle === "snap" && !doc.slopedFace ? "flex" : "none";
   lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
   lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
@@ -228,6 +240,10 @@ export function renderConfigSelectors() {
   clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
   swivelOptsEl.style.display = doc.lidStyle === "swivel" && allowed.includes("swivel") ? "block" : "none";
+  hingeOptsRow.style.display = doc.lidStyle === "hinge" && allowed.includes("hinge") ? "flex" : "none";
+  for (const btn of hingeCountBtns) {
+    btn.classList.toggle("selected", Number(btn.dataset.hingecount) === doc.hingeCount);
+  }
   for (const btn of swivelModeBtns) {
     btn.classList.toggle("selected", btn.dataset.swivelMode === doc.swivelMode);
   }
@@ -324,6 +340,7 @@ export function syncBoxInputs() {
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
   feetCountInput.value = String(doc.feetCount);
+  feetDiameterInput.value = String(doc.feetDiameter);
   feetHeightInput.value = String(doc.feetHeight);
   const handlesOk = !sloped && doc.boxForm !== "round";
   handlesBtn.disabled = !handlesOk;
@@ -456,6 +473,12 @@ export function initBoxConfigPanel(): void {
   onClickAll(swivelModeBtns, (btn) => {
     const swivelMode = btn.dataset.swivelMode === "snap" ? "snap" : "screw";
     dispatchConfig("Change swivel pivot mode", { swivelMode });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(hingeCountBtns, (btn) => {
+    const raw = Number(btn.dataset.hingecount);
+    const hingeCount: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
+    dispatchConfig("Change hinge count", { hingeCount });
     actions.recomputeProposals(true);
   });
   wallThickInput.addEventListener("change", () => {
@@ -704,6 +727,16 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v)) {
       const clamped = Math.round(Math.max(2, Math.min(8, v)));
       dispatchConfig("Change feet count", { feetCount: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  feetDiameterInput.addEventListener("change", () => {
+    const v = Number(feetDiameterInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(6, Math.min(25, v)) * 10) / 10;
+      dispatchConfig("Change feet diameter", { feetDiameter: clamped });
       actions.recomputeProposals(true);
     } else {
       renderConfigSelectors();

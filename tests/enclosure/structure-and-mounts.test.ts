@@ -432,6 +432,14 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(feet6!.volume).toBeCloseTo(feet!.volume * 1.5, 0);
     feet6!.solid.delete();
 
+    const feetSmall = buildFeetExport({ ...base, feet: true, feetHeight: 5, feetDiameter: 8 });
+    const feetLarge = buildFeetExport({ ...base, feet: true, feetHeight: 5, feetDiameter: 16 });
+    expect(feetSmall).not.toBeNull();
+    expect(feetLarge).not.toBeNull();
+    expect(feetLarge!.volume).toBeGreaterThan(feetSmall!.volume * 2);
+    feetSmall!.solid.delete();
+    feetLarge!.solid.delete();
+
     preview!.solid.delete();
     feet!.solid.delete();
     withFeet.solid.delete();

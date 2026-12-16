@@ -57,6 +57,7 @@ export interface ProjectConfig {
   slideStyle: SlideStyle;
   slideThumbNotch: boolean;
   snapLatches: boolean;
+  hingeCount: 1 | 2 | 3;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   wallThickness: number;
@@ -102,6 +103,7 @@ export interface ProjectConfig {
   feet: boolean;
   feetHeight: number;
   feetCount: number;
+  feetDiameter: number;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -143,6 +145,7 @@ type OptionalSerializeKeys =
   | "slideStyle"
   | "slideThumbNotch"
   | "snapLatches"
+  | "hingeCount"
   | "clamshellScrews"
   | "swivelMode"
   | "wallThickness"
@@ -182,6 +185,7 @@ type OptionalSerializeKeys =
   | "feet"
   | "feetHeight"
   | "feetCount"
+  | "feetDiameter"
   | "handles"
   | "handleWidth"
   | "handleHeight"
@@ -228,6 +232,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideStyle: "inner",
     slideThumbNotch: false,
     snapLatches: false,
+    hingeCount: 1,
     clamshellScrews: false,
     swivelMode: "screw",
     wallThickness: 2,
@@ -272,6 +277,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     feet: false,
     feetHeight: 4,
     feetCount: 4,
+    feetDiameter: 10,
     handles: false,
     handleWidth: undefined,
     handleHeight: undefined,
@@ -435,6 +441,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       feet: doc.feet,
       feetHeight: doc.feetHeight,
       feetCount: doc.feetCount,
+      feetDiameter: doc.feetDiameter,
       handles: doc.handles,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,
@@ -448,6 +455,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       slideStyle: doc.slideStyle,
       slideThumbNotch: doc.slideThumbNotch,
       snapLatches: doc.lidStyle === "snap" && doc.snapLatches,
+      hingeCount: doc.lidStyle === "hinge" ? doc.hingeCount : 1,
       clamshellScrews: doc.clamshellScrews,
       swivelMode: doc.swivelMode,
       screwsInverted: doc.screwsInverted,

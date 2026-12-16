@@ -65,6 +65,7 @@ interface ResolvedConfigOpts {
   feet: boolean;
   feetHeight: number;
   feetCount?: number;
+  feetDiameter?: number;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -78,6 +79,7 @@ interface ResolvedConfigOpts {
   slideStyle: SlideStyle;
   slideThumbNotch: boolean;
   snapLatches: boolean;
+  hingeCount: 1 | 2 | 3;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   screwsInverted: boolean;
@@ -145,6 +147,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feet: opts.feet || undefined,
       feetHeight: opts.feet ? opts.feetHeight : undefined,
       feetCount: opts.feet ? opts.feetCount : undefined,
+      feetDiameter: opts.feet ? opts.feetDiameter : undefined,
       handles: opts.handles || undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
@@ -153,6 +156,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       slideStyle: p.model.lidClosure === "slide" ? opts.slideStyle : undefined,
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       snapLatches: p.model.lidClosure === "snap" && opts.snapLatches ? true : undefined,
+      hingeCount: p.model.lidClosure === "hinge" ? opts.hingeCount : undefined,
       swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
@@ -395,6 +399,7 @@ export function buildEnclosureConfig(
     feet?: boolean;
     feetHeight?: number;
     feetCount?: number;
+    feetDiameter?: number;
     handles?: boolean;
     handleWidth?: number;
     handleHeight?: number;
@@ -408,6 +413,7 @@ export function buildEnclosureConfig(
     slideStyle?: SlideStyle;
     slideThumbNotch?: boolean;
     snapLatches?: boolean;
+    hingeCount?: 1 | 2 | 3;
     clamshellScrews?: boolean;
     swivelMode?: SwivelMode;
     screwsInverted?: boolean;
@@ -452,6 +458,7 @@ export function buildEnclosureConfig(
     feet: Boolean(thicknessOpts?.feet),
     feetHeight: thicknessOpts?.feetHeight ?? 4,
     feetCount: thicknessOpts?.feetCount ?? 4,
+    feetDiameter: thicknessOpts?.feetDiameter ?? 10,
     handles: Boolean(thicknessOpts?.handles),
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,
@@ -465,6 +472,7 @@ export function buildEnclosureConfig(
     slideStyle: thicknessOpts?.slideStyle ?? (thicknessOpts?.slideOuter ? "outer" : "inner"),
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     snapLatches: Boolean(thicknessOpts?.snapLatches),
+    hingeCount: thicknessOpts?.hingeCount === 2 ? 2 : thicknessOpts?.hingeCount === 3 ? 3 : 1,
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     swivelMode: thicknessOpts?.swivelMode ?? "screw",
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),

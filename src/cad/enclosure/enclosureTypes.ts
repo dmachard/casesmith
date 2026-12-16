@@ -181,6 +181,8 @@ export interface EnclosureModel {
   swivelMode?: SwivelMode;
   /** Slotted cantilever snap-fit latches on snap-lid side lips with matching 45-deg box grooves */
   snapLatches?: boolean;
+  /** Number of rear hinge knuckles (1, 2, or 3; defaults to 1) */
+  hingeCount?: 1 | 2 | 3;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];
@@ -228,6 +230,7 @@ export interface EnclosureModel {
   feet?: boolean;
   feetHeight?: number;
   feetCount?: number;
+  feetDiameter?: number;
   handles?: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -403,9 +406,9 @@ export function getFeetMetrics(model: EnclosureModel) {
   const { width, depth, wallThickness, floorThickness, cornerRadius = 0, profileShape = "rounded" } = model;
   const footH = clamp(model.feetHeight ?? 4, 2, 12);
   const count = Math.round(clamp(model.feetCount ?? 4, 2, 8));
-  const socketR = 3.2;
-  const stemR = 3.05;
-  const footR = 5.0;
+  const footR = clamp(model.feetDiameter ?? 10, 6, 25) / 2;
+  const socketR = Math.min(3.2, Math.round(footR * 0.64 * 100) / 100);
+  const stemR = Math.round((socketR - 0.15) * 100) / 100;
   const pocketDepth = Math.min(1.4, floorThickness * 0.6);
   let positions: [number, number][] = [];
   if (width >= 30 && depth >= 30 && pocketDepth >= 0.6) {
@@ -500,16 +503,35 @@ export function getHingeMetrics(model: EnclosureModel) {
   const earR = pivotZ;
   const barrelR = 2.4;
   const pegBaseR = Math.round(Math.min(1.0, Math.max(0.5, lidT * 0.42)) * 100) / 100;
-  const pegTipR = Math.round(pegBaseR * 0.55 * 100) / 100;
-  const pinR = Math.round((pegBaseR + 0.18) * 100) / 100;
+  const pegTipR = Math.round(pegBaseR * 0.78 * 100) / 100;
+  const pinR = Math.round((pegBaseR + 0.12) * 100) / 100;
   const pegLen = 1.4;
   const armThick = 1.6;
-  const armGap = getLidClearance(model) + 0.15;
+  const armGap = Math.max(0.12, getLidClearance(model));
   const yOffset = barrelR + 0.4;
   const maxSpan = Math.max(12, model.width - 2 * Math.max(model.cornerRadius ?? 0, model.wallThickness) - 10);
   const barrelSpan = Math.min(maxSpan, Math.max(20, model.width * 0.55));
   const latchW = Math.min(14, Math.max(8, model.width * 0.22));
   return { barrelR, pinR, pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW, pivotZ, earR };
+}
+
+/** Computes centered `{ cx, barrelSpan }` segments for 1, 2, or 3 rear hinges. */
+export function getHingePositions(model: EnclosureModel): { cx: number; barrelSpan: number }[] {
+  const { armThick, armGap, barrelSpan } = getHingeMetrics(model);
+  const requested = model.hingeCount === 2 ? 2 : model.hingeCount === 3 ? 3 : 1;
+  if (requested === 1) return [{ cx: model.width / 2, barrelSpan }];
+  const maxTotal = Math.max(12, model.width - 2 * Math.max(model.cornerRadius ?? 0, model.wallThickness) - 6);
+  const gapBetween = 4;
+  const minSeg = 2 * (armThick + armGap) + 8;
+  const n = Math.min(requested, Math.max(1, Math.floor((maxTotal + gapBetween) / (minSeg + gapBetween))));
+  if (n === 1) return [{ cx: model.width / 2, barrelSpan }];
+  const segW = (maxTotal - (n - 1) * gapBetween) / n;
+  const subBarrel = Math.max(8, Math.round((segW - 2 * (armThick + armGap)) * 10) / 10);
+  const startCx = model.width / 2 - maxTotal / 2 + segW / 2;
+  return Array.from({ length: n }, (_, i) => ({
+    cx: Math.round((startCx + i * (segW + gapBetween)) * 100) / 100,
+    barrelSpan: subBarrel,
+  }));
 }
 
 /** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */

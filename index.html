@@ -404,7 +404,7 @@
                   <div
                     id="feet-height-row"
                     class="opt-row"
-                    style="display: none; gap: 10px; justify-content: space-between"
+                    style="display: none; gap: 10px; justify-content: space-between; flex-wrap: wrap"
                   >
                     <div style="display: flex; align-items: center; gap: 6px">
                       <span class="hint" data-i18n="box.opt.feetCount">Count</span>
@@ -422,6 +422,13 @@
                       <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
                       <div class="input-unit">
                         <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
+                        <span>mm</span>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                      <div class="input-unit">
+                        <input id="feet-diameter-input" type="number" min="6" max="25" step="1" value="10" />
                         <span>mm</span>
                       </div>
                     </div>
@@ -772,6 +779,15 @@
                           Snap-fit
                         </button>
                       </div>
+                    </div>
+                  </div>
+
+                  <div id="hinge-opts" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="lid.hingeCount">Hinges</span>
+                    <div id="hinge-count-pills" class="seg-bar" style="width: 140px">
+                      <button class="seg-btn selected" data-hingecount="1" type="button">1</button>
+                      <button class="seg-btn" data-hingecount="2" type="button">2</button>
+                      <button class="seg-btn" data-hingecount="3" type="button">3</button>
                     </div>
                   </div>
 

@@ -728,7 +728,9 @@ export function isSplitSnapLid(model: EnclosureModel): boolean {
   return (
     hasLid(model) &&
     Boolean(model.splitLid) &&
-    (model.lidClosure === "snap" || (Boolean(model.lidRibs) && model.lidClosure !== "slide"))
+    (model.lidClosure === "snap" ||
+      model.lidClosure === "hinge" ||
+      (Boolean(model.lidRibs) && model.lidClosure !== "slide"))
   );
 }
 

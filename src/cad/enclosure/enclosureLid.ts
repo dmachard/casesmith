@@ -6,6 +6,7 @@ import {
   getConsoleSlopeMetrics,
   getGasketGrooveMetrics,
   getHingeMetrics,
+  getHingePositions,
   getInvertedLidBossHeight,
   getLidClearance,
   getLidScrewPositions,
@@ -18,6 +19,7 @@ import {
   type WallSide,
 } from "./enclosureTypes";
 import {
+  boxAt,
   cylAt,
   diffAll,
   extrude2D,
@@ -51,7 +53,14 @@ function addSplitRibPinHolesIfNeeded(
   plateD: number,
   thickness: number,
 ): void {
-  if (!isSplitSnapLid(model) || !model.lidRibs || model.lidClosure === "snap" || thickness < 1.6) return;
+  if (
+    !isSplitSnapLid(model) ||
+    !model.lidRibs ||
+    model.lidClosure === "snap" ||
+    model.lidClosure === "hinge" ||
+    thickness < 1.6
+  )
+    return;
   for (const [px, py] of getSplitRibPinPositions(model, plateW, plateD)) {
     cuts.push(cylAt(px, py, thickness - 1.0, 1.0, 1.5, 20));
   }
@@ -218,12 +227,12 @@ function buildClamshellLid(
       for (const [px, py] of getSplitLidPinPositions(
         width,
         depth,
-        wallThickness,
-        wallThickness,
+        model.wallThickness,
+        model.wallThickness,
         opts.clearance,
         shape,
       )) {
-        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
       }
     }
     if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
@@ -349,8 +358,7 @@ function buildHingeLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, barrelSpan, latchW, pivotZ, earR } =
-    getHingeMetrics(model);
+  const { pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, latchW, pivotZ, earR } = getHingeMetrics(model);
 
   let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
@@ -366,17 +374,19 @@ function buildHingeLid(
       opts.thickness,
       true,
     );
-    const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
     const bridgeLen = 2 + yOffset;
-    for (const sign of [-1, 1] as const) {
-      const armX = width / 2 + sign * armHalfSpan;
-      // Flat bridge from lid back edge to pivot axis (z in [0, opts.thickness], flush top & bottom)
-      adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
-      // Rounded ear centered at lid mid-plane so both top (z=0) and bottom (z=opts.thickness) sit flat
-      adds.push(xCylAt(armX - armThick / 2, -yOffset, pivotZ, earR, earR, armThick, 24));
-      // Short tapered snap-in peg along X centered at pivotZ (inside [0, opts.thickness])
-      const pegStartX = armX - sign * (armThick / 2 - 0.2);
-      adds.push(xCylAt(pegStartX, -yOffset, pivotZ, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
+    for (const { cx, barrelSpan } of getHingePositions(model)) {
+      const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
+      for (const sign of [-1, 1] as const) {
+        const armX = cx + sign * armHalfSpan;
+        // Flat bridge from lid back edge to pivot axis (z in [0, opts.thickness], flush top & bottom)
+        adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
+        // Rounded ear centered at lid mid-plane so both top (z=0) and bottom (z=opts.thickness) sit flat
+        adds.push(xCylAt(armX - armThick / 2, -yOffset, pivotZ, earR, earR, armThick, 24));
+        // Short tapered snap-in peg along X centered at pivotZ (inside [0, opts.thickness])
+        const pegStartX = armX - sign * (armThick / 2 - 0.2);
+        adds.push(xCylAt(pegStartX, -yOffset, pivotZ, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
+      }
     }
     // Flush front thumb tab (z in [0, opts.thickness], no downward protrusion so lid prints flat face-up)
     adds.push(extrude2D(makeProfile2D(latchW, 3.8, 1.0), opts.thickness, 0, [width / 2, depth + 0.9]));
@@ -386,7 +396,18 @@ function buildHingeLid(
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
     addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
     addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
-    addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
+    if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
+      for (const [px, py] of getSplitLidPinPositions(
+        width,
+        depth,
+        model.wallThickness,
+        model.wallThickness,
+        opts.clearance,
+        shape,
+      )) {
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
+      }
+    }
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
     lid = unionAll(lid, adds);
@@ -434,7 +455,7 @@ function buildSlopedLid(
         opts.clearance,
         shape,
       )) {
-        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
       }
     }
     addLidVentIfEnabled(
@@ -574,12 +595,12 @@ function buildStandardLid(
       for (const [px, py] of getSplitLidPinPositions(
         width,
         depth,
-        wallThickness,
-        wallThickness,
+        model.wallThickness,
+        model.wallThickness,
         opts.clearance,
         shape,
       )) {
-        cuts.push(cylAt(px, py, opts.thickness - 1.0, 1.2, 1.5, 20));
+        cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
       }
     }
     if (model.lidClosure !== "screws") {
@@ -631,7 +652,7 @@ export function buildLid(
   return buildStandardLid(model, resolvedOpts, skipText);
 }
 
-function getSplitLidPinPositions(
+export function getSplitLidPinPositions(
   plateW: number,
   plateD: number,
   wallX: number,
@@ -650,14 +671,23 @@ function getSplitLidPinPositions(
     const d = rp * Math.SQRT1_2;
     return [
       [cx - d, cy + d],
+      [cx + d, cy + d],
+      [cx - d, cy - d],
       [cx + d, cy - d],
     ];
   }
   const wallMidX = wallX + clearance + lipWall / 2;
-  return [
-    [wallMidX, cy],
-    [plateW - wallMidX, cy],
-  ];
+  const wallMidY = wallY + clearance + lipWall / 2;
+  const pins: [number, number][] = [];
+  const sideYs = innerD >= 36 ? [cy - innerD * 0.25, cy + innerD * 0.25] : [cy];
+  for (const py of sideYs) {
+    pins.push([wallMidX, py], [plateW - wallMidX, py]);
+  }
+  const frontXs = innerW >= 36 ? [cx - innerW * 0.25, cx + innerW * 0.25] : [cx];
+  for (const px of frontXs) {
+    pins.push([px, plateD - wallMidY]);
+  }
+  return pins;
 }
 
 /** Builds a standalone 3D-printable snap-fit lip ring laid flat on Z = 0 when `splitLid` is enabled. */
@@ -678,7 +708,7 @@ export function buildLidLipExport(
   const wallY = isSloped ? wallThickness / Math.cos(rad) : wallThickness;
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
-  if (model.lidClosure === "snap") {
+  if (model.lidClosure === "snap" || model.lidClosure === "hinge") {
     addInnerLip(adds, {
       plateW: width,
       plateD,
@@ -691,7 +721,11 @@ export function buildLidLipExport(
       shape,
       angleDeg: model.profileAngleDeg ?? 0,
     });
-    if (!isSloped) {
+    if (model.lidClosure === "hinge") {
+      // Open rear edge (y_lip near plateD, which maps to y_lid = 0) so the U-guide clears the rear hinge swing
+      const rearCutD = wallY + clearance + 4;
+      cuts.push(boxAt(width / 2, plateD - rearCutD / 2 + 0.5, -1, width + 2, rearCutD + 1, lipHeight + 2));
+    } else if (!isSloped) {
       addSnapLatchesToLip(adds, cuts, {
         model,
         plateW: width,
@@ -708,8 +742,7 @@ export function buildLidLipExport(
     if (lidT >= 1.6) {
       for (const [px, py] of getSplitLidPinPositions(width, plateD, wallThickness, wallY, clearance, shape)) {
         const ly = plateD - py;
-        adds.push(cylAt(px, ly, 0, 1.9, lipHeight, 20));
-        adds.push(cylAt(px, ly, lipHeight - 0.1, 1.0, 0.9, 20));
+        adds.push(cylAt(px, ly, lipHeight - 0.1, 0.7, 0.9, 20));
       }
     }
   } else if (model.lidRibs) {

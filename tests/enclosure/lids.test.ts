@@ -1057,4 +1057,95 @@ describe("3D Enclosure CSG Engine — lids", () => {
     baseLid.solid.delete();
     baseBox.solid.delete();
   });
+
+  it("supports configurable 1/2/3 hinge count with tighter tolerances and zero closed-lid collision", async () => {
+    const { getHingeMetrics } = await import("../../src/cad/enclosure/enclosureTypes");
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "hinge",
+      lidThickness: 2.4,
+      lidClearance: 0.2,
+      features: [],
+    };
+    const hm = getHingeMetrics(base);
+    expect(hm.armGap).toBeCloseTo(0.2, 2);
+    expect(hm.pinR).toBeCloseTo(hm.pegBaseR + 0.12, 2);
+    expect(hm.pegTipR).toBeGreaterThanOrEqual(hm.pegBaseR * 0.75);
+
+    const h1Box = buildEnclosure({ ...base, hingeCount: 1 });
+    const h3Box = buildEnclosure({ ...base, hingeCount: 3 });
+    const h3Lid = buildLid({ ...base, hingeCount: 3 });
+
+    try {
+      expect(h3Box.solid.status()).toBe("NoError");
+      expect(h3Lid.solid.status()).toBe("NoError");
+      expect(h3Lid.solid.boundingBox().max[2]).toBeLessThanOrEqual(2.41);
+      expect(h3Box.volume).not.toBeCloseTo(h1Box.volume, 1);
+
+      const closed = h3Lid.solid.rotate([180, 0, 0]).translate([0, base.depth, base.height + 2.4]);
+      const col = h3Box.solid.intersect(closed);
+      expect(col.volume()).toBeLessThan(0.01);
+      col.delete();
+      closed.delete();
+    } finally {
+      h1Box.solid.delete();
+      h3Box.solid.delete();
+      h3Lid.solid.delete();
+    }
+  });
+
+  it("supports splitLid U-shaped guide lip with alignment pins for hinged lids", async () => {
+    const { isSplitSnapLid } = await import("../../src/cad/enclosure/enclosureElements");
+    const { getSplitLidPinPositions } = await import("../../src/cad/enclosure/enclosureLid");
+    expect(getSplitLidPinPositions(80, 60, 2, 2, 0.2, "rounded").length).toBeGreaterThanOrEqual(4);
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "hinge",
+      lidThickness: 2.4,
+      lidClearance: 0.2,
+      splitLid: true,
+      features: [],
+    };
+    expect(isSplitSnapLid(model)).toBe(true);
+    const lid = buildLid(model);
+    const guide = buildLidLipExport(model);
+    try {
+      expect(lid.solid.status()).toBe("NoError");
+      expect(guide.solid.status()).toBe("NoError");
+      expect(lid.solid.boundingBox().max[2]).toBeLessThanOrEqual(2.41);
+      expect(guide.solid.decompose().length).toBe(1);
+      // Rear hinge side (y_lip near depth, which maps to y_lid = 0) must be open; front (y_lip near 0) must be solid
+      expect(guide.solid.boundingBox().min[1]).toBeLessThan(4);
+      expect(guide.solid.boundingBox().max[1]).toBeLessThan(model.depth - 4);
+
+      const assembledGuide = guide.solid.rotate([180, 0, 0]).translate([0, model.depth, 2.4 + 2]);
+      const col = lid.solid.intersect(assembledGuide);
+      expect(col.volume()).toBeLessThan(0.01);
+
+      const box = buildEnclosure(model);
+      const closedGuide = guide.solid.rotate([180, 0, 0]).translate([0, model.depth, model.height]);
+      const boxCol = box.solid.intersect(closedGuide);
+      expect(boxCol.volume()).toBeLessThan(0.01);
+      boxCol.delete();
+      closedGuide.delete();
+      box.solid.delete();
+      col.delete();
+      assembledGuide.delete();
+    } finally {
+      lid.solid.delete();
+      guide.solid.delete();
+    }
+  });
 });
