@@ -74,6 +74,14 @@ describe("UI boot smoke test", () => {
     setLang("fr");
     expect(animateLidBtn.textContent).toBe("Animer");
     setLang("en");
+    // Switching language must not reset #status-3d to "Loading 3D engine…" once built
+    const statusEl = getById("status-3d");
+    delete statusEl.dataset.i18n;
+    statusEl.textContent = "80×60×35 mm (4 ms)";
+    setLang("fr");
+    expect(statusEl.textContent).not.toContain("Chargement");
+    setLang("en");
+    expect(statusEl.textContent).not.toContain("Loading");
     expect(getById("github-link").getAttribute("href")).toBe("https://github.com/dmachard/casesmith");
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");

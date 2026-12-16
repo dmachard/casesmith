@@ -452,6 +452,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
+    delete status3d.dataset.i18n;
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
     const warnings = getPrintWarnings(state.model);
     if (warnings.length > 0) {

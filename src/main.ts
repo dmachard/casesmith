@@ -367,6 +367,9 @@ onLangChange(() => {
   renderBoxElements();
   renderCustomHoles();
   toggleExplodedBtn.textContent = state.lidExploded ? t("view.exploded") : t("view.closed");
+  if (!status3d.dataset.i18n && state.model.width > 0) {
+    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
+  }
 });
 
 // Boot
