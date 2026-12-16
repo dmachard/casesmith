@@ -163,357 +163,391 @@
                 </div>
               </div>
 
-              <div class="opt-stack">
-                <div class="opt-row">
-                  <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
-                  <div class="input-unit">
-                    <input id="wall-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
-                    <span>mm</span>
+              <details class="opt-group" open>
+                <summary data-i18n="box.groupDimensions">Dimensions &amp; Shape</summary>
+                <div class="opt-stack">
+                  <div class="opt-row">
+                    <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
+                    <div class="input-unit">
+                      <input id="wall-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
+                      <span>mm</span>
+                    </div>
                   </div>
-                </div>
 
-                <div id="free-width-row" class="opt-row" style="display: none">
-                  <span id="free-width-label" class="o-title" data-i18n="box.width">Box width</span>
-                  <div class="input-unit">
-                    <input
-                      id="box-width-input"
-                      type="number"
-                      min="20"
-                      max="300"
-                      step="1"
-                      value="80"
-                      title="Enclosure width (mm)"
-                      data-i18n-title="box.widthTitle"
-                    />
-                    <span>mm</span>
-                  </div>
-                </div>
-
-                <div id="free-depth-row" class="opt-row" style="display: none">
-                  <span class="o-title" data-i18n="box.depth">Box depth</span>
-                  <div class="input-unit">
-                    <input
-                      id="box-depth-input"
-                      type="number"
-                      min="20"
-                      max="300"
-                      step="1"
-                      value="60"
-                      title="Enclosure depth (mm)"
-                      data-i18n-title="box.depthTitle"
-                    />
-                    <span>mm</span>
-                  </div>
-                </div>
-
-                <div class="opt-row">
-                  <span class="o-title" data-i18n="box.height">Box height</span>
-                  <div style="display: flex; align-items: center; gap: 5px">
+                  <div id="free-width-row" class="opt-row" style="display: none">
+                    <span id="free-width-label" class="o-title" data-i18n="box.width">Box width</span>
                     <div class="input-unit">
                       <input
-                        id="box-height-input"
+                        id="box-width-input"
                         type="number"
-                        min="12"
-                        max="250"
+                        min="20"
+                        max="300"
                         step="1"
-                        title="Enclosure height (mm)"
-                        data-i18n-title="box.heightTitle"
+                        value="80"
+                        title="Enclosure width (mm)"
+                        data-i18n-title="box.widthTitle"
                       />
                       <span>mm</span>
                     </div>
-                    <button
-                      id="reset-box-height"
-                      class="small"
-                      type="button"
-                      style="display: none"
-                      title="Reset to automatic height"
-                      data-i18n-title="box.resetHeight"
-                    >
-                      ↺
-                    </button>
                   </div>
-                </div>
-                <button id="corner-toggle-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.corners">Corners</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="corner-opts-row" class="opt-row" style="display: flex; gap: 6px">
-                  <div id="corner-style-pills" class="seg-bar" style="flex: 1">
-                    <button class="seg-btn selected" data-corner="rounded" type="button" data-i18n="box.corner.rounded">
-                      Rounded
-                    </button>
-                    <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">
-                      Chamfer
-                    </button>
-                  </div>
-                  <div id="corner-size-wrap" style="display: flex; align-items: center; gap: 4px">
-                    <input
-                      id="corner-size-input"
-                      type="number"
-                      min="1"
-                      max="20"
-                      step="1"
-                      value="3"
-                      style="width: 48px; text-align: center"
-                      title="Corner radius or chamfer (mm)"
-                      data-i18n-title="box.cornerSizeTitle"
-                    />
-                    <span class="hint">mm</span>
-                  </div>
-                </div>
-                <button id="vent-toggle-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.vent">Ventilation</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="wall-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.ventCount">Slots</span>
-                    <input
-                      id="wall-vent-count-input"
-                      type="number"
-                      min="1"
-                      max="30"
-                      step="1"
-                      value="10"
-                      style="width: 48px; text-align: center"
-                    />
-                  </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.handleH">H</span>
+
+                  <div id="free-depth-row" class="opt-row" style="display: none">
+                    <span class="o-title" data-i18n="box.depth">Box depth</span>
                     <div class="input-unit">
-                      <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
+                      <input
+                        id="box-depth-input"
+                        type="number"
+                        min="20"
+                        max="300"
+                        step="1"
+                        value="60"
+                        title="Enclosure depth (mm)"
+                        data-i18n-title="box.depthTitle"
+                      />
+                      <span>mm</span>
+                    </div>
+                  </div>
+
+                  <div class="opt-row">
+                    <span class="o-title" data-i18n="box.height">Box height</span>
+                    <div style="display: flex; align-items: center; gap: 5px">
+                      <div class="input-unit">
+                        <input
+                          id="box-height-input"
+                          type="number"
+                          min="12"
+                          max="250"
+                          step="1"
+                          title="Enclosure height (mm)"
+                          data-i18n-title="box.heightTitle"
+                        />
+                        <span>mm</span>
+                      </div>
+                      <button
+                        id="reset-box-height"
+                        class="small"
+                        type="button"
+                        style="display: none"
+                        title="Reset to automatic height"
+                        data-i18n-title="box.resetHeight"
+                      >
+                        ↺
+                      </button>
+                    </div>
+                  </div>
+                  <button id="corner-toggle-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.corners">Corners</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="corner-opts-row" class="opt-row" style="display: flex; gap: 6px">
+                    <div id="corner-style-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-corner="rounded"
+                        type="button"
+                        data-i18n="box.corner.rounded"
+                      >
+                        Rounded
+                      </button>
+                      <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">
+                        Chamfer
+                      </button>
+                    </div>
+                    <div id="corner-size-wrap" style="display: flex; align-items: center; gap: 4px">
+                      <input
+                        id="corner-size-input"
+                        type="number"
+                        min="1"
+                        max="20"
+                        step="1"
+                        value="3"
+                        style="width: 48px; text-align: center"
+                        title="Corner radius or chamfer (mm)"
+                        data-i18n-title="box.cornerSizeTitle"
+                      />
+                      <span class="hint">mm</span>
+                    </div>
+                  </div>
+                  <button id="sloped-face-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="sloped-angle-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="box.opt.slopeAngle">Angle</span>
+                    <div class="input-unit">
+                      <input id="sloped-angle-input" type="number" min="5" max="35" step="1" value="20" />
+                      <span>°</span>
+                    </div>
+                  </div>
+                  <button id="base-chamfer-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="base-chamfer-size-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="custom.size">Size</span>
+                    <div class="input-unit">
+                      <input id="base-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
                       <span>mm</span>
                     </div>
                   </div>
                 </div>
-                <button id="sloped-face-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="sloped-angle-row" class="opt-row" style="display: none">
-                  <span class="hint" data-i18n="box.opt.slopeAngle">Angle</span>
-                  <div class="input-unit">
-                    <input id="sloped-angle-input" type="number" min="5" max="35" step="1" value="20" />
-                    <span>°</span>
+              </details>
+
+              <details class="opt-group">
+                <summary data-i18n="box.groupMounting">Mounting &amp; Hardware</summary>
+                <div class="opt-stack">
+                  <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="mounting-tabs-size-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                    <div id="mounting-tabs-size-pills" class="seg-bar" style="width: 140px">
+                      <button class="seg-btn" data-size="M2" type="button">M2</button>
+                      <button class="seg-btn" data-size="M3" type="button">M3</button>
+                      <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+                    </div>
                   </div>
-                </div>
-                <button id="reinforced-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="mounting-tabs-size-row" class="opt-row" style="display: none">
-                  <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                  <div id="mounting-tabs-size-pills" class="seg-bar" style="width: 140px">
-                    <button class="seg-btn" data-size="M2" type="button">M2</button>
-                    <button class="seg-btn" data-size="M3" type="button">M3</button>
-                    <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+                  <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="din-clip-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div
+                    id="din-opts-row"
+                    class="opt-row opt-sub"
+                    style="display: none; gap: 10px; justify-content: space-between"
+                  >
+                    <div class="seg-bar" id="din-size-pills" style="flex: 1">
+                      <button class="seg-btn" data-dinsize="15" type="button">15 mm</button>
+                      <button class="seg-btn selected" data-dinsize="35" type="button">35 mm</button>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.dinWidth">Width</span>
+                      <div class="input-unit">
+                        <input id="din-width-input" type="number" min="10" max="40" step="1" value="20" />
+                        <span>mm</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="din-clip-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
-                  <span class="switch"></span>
-                </button>
-                <div
-                  id="din-opts-row"
-                  class="opt-row opt-sub"
-                  style="display: none; gap: 10px; justify-content: space-between"
-                >
-                  <div class="seg-bar" id="din-size-pills" style="flex: 1">
-                    <button class="seg-btn" data-dinsize="15" type="button">15 mm</button>
-                    <button class="seg-btn selected" data-dinsize="35" type="button">35 mm</button>
+                  <button id="feet-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div
+                    id="feet-height-row"
+                    class="opt-row"
+                    style="display: none; gap: 10px; justify-content: space-between"
+                  >
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.feetCount">Count</span>
+                      <input
+                        id="feet-count-input"
+                        type="number"
+                        min="2"
+                        max="8"
+                        step="1"
+                        value="4"
+                        style="width: 44px; text-align: center"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
+                      <div class="input-unit">
+                        <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
+                        <span>mm</span>
+                      </div>
+                    </div>
                   </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.dinWidth">Width</span>
-                    <div class="input-unit">
-                      <input id="din-width-input" type="number" min="10" max="40" step="1" value="20" />
-                      <span>mm</span>
+                  <button id="handles-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.handles">Side handles</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div
+                    id="handles-dims-row"
+                    class="opt-row"
+                    style="display: none; gap: 10px; justify-content: space-between"
+                  >
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.handleW">W</span>
+                      <div class="input-unit">
+                        <input id="handle-w-input" type="number" min="10" max="80" step="1" value="21" />
+                        <span>mm</span>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.handleH">H</span>
+                      <div class="input-unit">
+                        <input id="handle-h-input" type="number" min="5" max="25" step="0.5" value="7" />
+                        <span>mm</span>
+                      </div>
                     </div>
                   </div>
                 </div>
-                <button id="gasket-groove-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="wall-flutes-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
-                  <span class="switch"></span>
-                </button>
-                <div
-                  id="wall-pattern-row"
-                  class="opt-row"
-                  style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
-                >
-                  <div id="wall-pattern-pills" class="seg-bar grid-4">
-                    <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
-                      Flutes
-                    </button>
-                    <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
-                      Rings
-                    </button>
-                    <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
-                      Chevron
-                    </button>
-                    <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
-                      Diamond
-                    </button>
-                    <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
-                    <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
-                    <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
-                    <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
-                      Waves
-                    </button>
-                    <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
-                      Triangles
-                    </button>
-                    <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
-                    <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
-                      Weave
-                    </button>
-                    <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
-                      Scales
-                    </button>
-                    <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
-                      Voronoi
-                    </button>
-                  </div>
-                  <div id="wall-pattern-mode-pills" class="seg-bar">
-                    <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
-                      Engrave
-                    </button>
-                    <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
-                      Emboss
-                    </button>
-                    <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
-                      Cutout
-                    </button>
-                  </div>
-                </div>
-                <button id="base-chamfer-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="base-chamfer-size-row" class="opt-row" style="display: none">
-                  <span class="hint" data-i18n="custom.size">Size</span>
-                  <div class="input-unit">
-                    <input id="base-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
-                    <span>mm</span>
-                  </div>
-                </div>
-                <button id="lid-pry-notch-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="dividers-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="dividers-opts-row" class="opt-row" style="display: none">
-                  <div id="divider-dir-pills" class="seg-bar" style="flex: 1">
-                    <button
-                      class="seg-btn selected"
-                      data-divdir="vertical"
-                      type="button"
-                      data-i18n="box.opt.divVertical"
-                    >
-                      Vertical
-                    </button>
-                    <button class="seg-btn" data-divdir="horizontal" type="button" data-i18n="box.opt.divHorizontal">
-                      Horizontal
-                    </button>
-                    <button class="seg-btn" data-divdir="both" type="button" data-i18n="box.opt.divBoth">Both</button>
-                  </div>
-                </div>
-                <div
-                  id="dividers-dims-row"
-                  class="opt-row"
-                  style="display: none; gap: 10px; justify-content: space-between"
-                >
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.divCompartments">Compartments</span>
-                    <input
-                      id="divider-count-input"
-                      type="number"
-                      min="2"
-                      max="10"
-                      step="1"
-                      value="3"
-                      style="width: 44px; text-align: center"
-                    />
-                  </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.divThickness">Thickness</span>
-                    <div class="input-unit">
-                      <input id="divider-thick-input" type="number" min="0.8" max="4" step="0.1" value="1.5" />
-                      <span>mm</span>
+              </details>
+
+              <details class="opt-group">
+                <summary data-i18n="box.groupFinish">Finish &amp; Interior</summary>
+                <div class="opt-stack">
+                  <button id="vent-toggle-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="wall-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.ventCount">Slots</span>
+                      <input
+                        id="wall-vent-count-input"
+                        type="number"
+                        min="1"
+                        max="30"
+                        step="1"
+                        value="10"
+                        style="width: 48px; text-align: center"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.handleH">H</span>
+                      <div class="input-unit">
+                        <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
+                        <span>mm</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <button id="dividers-rounded-btn" class="opt-row clickable opt-sub" type="button" style="display: none">
-                  <span class="hint" data-i18n="box.opt.divRounded">Rounded corners</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="feet-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
-                  <span class="switch"></span>
-                </button>
-                <div
-                  id="feet-height-row"
-                  class="opt-row"
-                  style="display: none; gap: 10px; justify-content: space-between"
-                >
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.feetCount">Count</span>
-                    <input
-                      id="feet-count-input"
-                      type="number"
-                      min="2"
-                      max="8"
-                      step="1"
-                      value="4"
-                      style="width: 44px; text-align: center"
-                    />
-                  </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
-                    <div class="input-unit">
-                      <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
-                      <span>mm</span>
+                  <button id="wall-flutes-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div
+                    id="wall-pattern-row"
+                    class="opt-row"
+                    style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                  >
+                    <div id="wall-pattern-pills" class="seg-bar grid-4">
+                      <button
+                        class="seg-btn selected"
+                        data-pattern="flutes"
+                        type="button"
+                        data-i18n="box.opt.patFlutes"
+                      >
+                        Flutes
+                      </button>
+                      <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
+                        Rings
+                      </button>
+                      <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
+                        Chevron
+                      </button>
+                      <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
+                        Diamond
+                      </button>
+                      <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+                      <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">
+                        Dots
+                      </button>
+                      <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                      <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
+                        Waves
+                      </button>
+                      <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
+                        Triangles
+                      </button>
+                      <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">
+                        Grid
+                      </button>
+                      <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
+                        Weave
+                      </button>
+                      <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
+                        Scales
+                      </button>
+                      <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
+                        Voronoi
+                      </button>
+                    </div>
+                    <div id="wall-pattern-mode-pills" class="seg-bar">
+                      <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
+                        Engrave
+                      </button>
+                      <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
+                        Emboss
+                      </button>
+                      <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                        Cutout
+                      </button>
                     </div>
                   </div>
-                </div>
-                <button id="handles-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.opt.handles">Side handles</span>
-                  <span class="switch"></span>
-                </button>
-                <div
-                  id="handles-dims-row"
-                  class="opt-row"
-                  style="display: none; gap: 10px; justify-content: space-between"
-                >
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.handleW">W</span>
-                    <div class="input-unit">
-                      <input id="handle-w-input" type="number" min="10" max="80" step="1" value="21" />
-                      <span>mm</span>
+                  <button id="reinforced-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="gasket-groove-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="lid-pry-notch-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="dividers-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="dividers-opts-row" class="opt-row" style="display: none">
+                    <div id="divider-dir-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-divdir="vertical"
+                        type="button"
+                        data-i18n="box.opt.divVertical"
+                      >
+                        Vertical
+                      </button>
+                      <button class="seg-btn" data-divdir="horizontal" type="button" data-i18n="box.opt.divHorizontal">
+                        Horizontal
+                      </button>
+                      <button class="seg-btn" data-divdir="both" type="button" data-i18n="box.opt.divBoth">Both</button>
                     </div>
                   </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.opt.handleH">H</span>
-                    <div class="input-unit">
-                      <input id="handle-h-input" type="number" min="5" max="25" step="0.5" value="7" />
-                      <span>mm</span>
+                  <div
+                    id="dividers-dims-row"
+                    class="opt-row"
+                    style="display: none; gap: 10px; justify-content: space-between"
+                  >
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.divCompartments">Compartments</span>
+                      <input
+                        id="divider-count-input"
+                        type="number"
+                        min="2"
+                        max="10"
+                        step="1"
+                        value="3"
+                        style="width: 44px; text-align: center"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.opt.divThickness">Thickness</span>
+                      <div class="input-unit">
+                        <input id="divider-thick-input" type="number" min="0.8" max="4" step="0.1" value="1.5" />
+                        <span>mm</span>
+                      </div>
                     </div>
                   </div>
+                  <button
+                    id="dividers-rounded-btn"
+                    class="opt-row clickable opt-sub"
+                    type="button"
+                    style="display: none"
+                  >
+                    <span class="hint" data-i18n="box.opt.divRounded">Rounded corners</span>
+                    <span class="switch"></span>
+                  </button>
                 </div>
-              </div>
+              </details>
             </div>
 
             <div id="box-elements-section" class="section" style="display: none">
@@ -571,7 +605,14 @@
                   <div class="pcb-name" data-i18n="lid.swivel">Swivel</div>
                   <div class="pcb-meta" data-i18n="lid.swivelMeta">Corner pivot, rotates open flat</div>
                 </button>
-                <button class="pcb-row" data-lid="thread" type="button" style="text-align: left">
+                <button
+                  class="pcb-row"
+                  data-lid="thread"
+                  type="button"
+                  style="text-align: left"
+                  title="Available in Round enclosure form"
+                  data-i18n-title="lid.threadDisabledTitle"
+                >
                   <div class="pcb-name" data-i18n="lid.thread">Threaded</div>
                   <div class="pcb-meta" data-i18n="lid.threadMeta">Screw-on jar lid (round)</div>
                 </button>
@@ -580,230 +621,247 @@
 
             <div id="lid-thick-section" class="section">
               <h2 data-i18n="lid.optionsTitle">Lid Options</h2>
-              <div class="opt-stack">
-                <div id="slide-opts" style="display: none; flex-direction: column">
+              <details class="opt-group" open>
+                <summary data-i18n="lid.groupClosure">Closure &amp; Thickness</summary>
+                <div class="opt-stack">
+                  <div id="slide-opts" style="display: none; flex-direction: column">
+                    <div class="opt-row">
+                      <span class="hint" data-i18n="lid.slideStyle">Slide rail</span>
+                      <div id="slide-style-pills" class="seg-bar" style="flex: 1">
+                        <button
+                          class="seg-btn selected"
+                          data-slide-style="inner"
+                          type="button"
+                          data-i18n="lid.slideInner"
+                        >
+                          Inner
+                        </button>
+                        <button class="seg-btn" data-slide-style="outer" type="button" data-i18n="lid.slideOuter">
+                          Outer cap
+                        </button>
+                        <button class="seg-btn" data-slide-style="flush" type="button" data-i18n="lid.slideFlush">
+                          Flush
+                        </button>
+                      </div>
+                    </div>
+                    <button id="slide-lock-btn" class="opt-row clickable" type="button">
+                      <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
+                      <span class="switch"></span>
+                    </button>
+                    <div id="slide-screw-size-row" class="opt-row" style="display: none">
+                      <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                      <div id="slide-screw-size-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn" data-size="M2" type="button">M2</button>
+                        <button class="seg-btn selected" data-size="M3" type="button">M3</button>
+                        <button class="seg-btn" data-size="M4" type="button">M4</button>
+                      </div>
+                    </div>
+                    <button id="slide-thumb-btn" class="opt-row clickable" type="button">
+                      <span class="o-title" data-i18n="lid.slideThumb">Thumb grip notch</span>
+                      <span class="switch"></span>
+                    </button>
+                  </div>
+
+                  <div id="clamshell-opts" style="display: none; flex-direction: column">
+                    <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
+                      <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
+                      <span class="switch"></span>
+                    </button>
+                  </div>
+
+                  <div id="swivel-opts" style="display: none; flex-direction: column">
+                    <div class="opt-row">
+                      <span class="hint" data-i18n="lid.swivelMode">Pivot</span>
+                      <div id="swivel-mode-pills" class="seg-bar" style="width: 165px">
+                        <button
+                          class="seg-btn selected"
+                          data-swivel-mode="screw"
+                          type="button"
+                          data-i18n="lid.swivelScrew"
+                        >
+                          M3 Screw
+                        </button>
+                        <button class="seg-btn" data-swivel-mode="snap" type="button" data-i18n="lid.swivelSnap">
+                          Snap-fit
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="screw-opts" style="display: none; flex-direction: column">
+                    <div class="opt-row">
+                      <span class="hint" data-i18n="lid.diameter">Diameter</span>
+                      <div id="screw-size-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn" data-size="M2" type="button">M2</button>
+                        <button class="seg-btn selected" data-size="M3" type="button">M3</button>
+                        <button class="seg-btn" data-size="M4" type="button">M4</button>
+                      </div>
+                    </div>
+                    <div class="opt-row">
+                      <span class="hint" data-i18n="lid.screwCount">Screw count</span>
+                      <div id="screw-count-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn" data-count="2" type="button">2</button>
+                        <button class="seg-btn selected" data-count="4" type="button">4</button>
+                        <button class="seg-btn" data-count="6" type="button">6</button>
+                      </div>
+                    </div>
+                    <button id="screws-inverted-btn" class="opt-row clickable" type="button">
+                      <span class="o-title" data-i18n="lid.screwsInverted">Invert screws (from bottom)</span>
+                      <span class="switch"></span>
+                    </button>
+                  </div>
+
                   <div class="opt-row">
-                    <span class="hint" data-i18n="lid.slideStyle">Slide rail</span>
-                    <div id="slide-style-pills" class="seg-bar" style="flex: 1">
-                      <button
-                        class="seg-btn selected"
-                        data-slide-style="inner"
-                        type="button"
-                        data-i18n="lid.slideInner"
-                      >
-                        Inner
-                      </button>
-                      <button class="seg-btn" data-slide-style="outer" type="button" data-i18n="lid.slideOuter">
-                        Outer cap
-                      </button>
-                      <button class="seg-btn" data-slide-style="flush" type="button" data-i18n="lid.slideFlush">
-                        Flush
-                      </button>
-                    </div>
-                  </div>
-                  <button id="slide-lock-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
-                    <span class="switch"></span>
-                  </button>
-                  <div id="slide-screw-size-row" class="opt-row" style="display: none">
-                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                    <div id="slide-screw-size-pills" class="seg-bar" style="width: 140px">
-                      <button class="seg-btn" data-size="M2" type="button">M2</button>
-                      <button class="seg-btn selected" data-size="M3" type="button">M3</button>
-                      <button class="seg-btn" data-size="M4" type="button">M4</button>
-                    </div>
-                  </div>
-                  <button id="slide-thumb-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.slideThumb">Thumb grip notch</span>
-                    <span class="switch"></span>
-                  </button>
-                </div>
-
-                <div id="clamshell-opts" style="display: none; flex-direction: column">
-                  <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
-                    <span class="switch"></span>
-                  </button>
-                </div>
-
-                <div id="swivel-opts" style="display: none; flex-direction: column">
-                  <div class="opt-row">
-                    <span class="hint" data-i18n="lid.swivelMode">Pivot</span>
-                    <div id="swivel-mode-pills" class="seg-bar" style="width: 165px">
-                      <button
-                        class="seg-btn selected"
-                        data-swivel-mode="screw"
-                        type="button"
-                        data-i18n="lid.swivelScrew"
-                      >
-                        M3 Screw
-                      </button>
-                      <button class="seg-btn" data-swivel-mode="snap" type="button" data-i18n="lid.swivelSnap">
-                        Snap-fit
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div id="screw-opts" style="display: none; flex-direction: column">
-                  <div class="opt-row">
-                    <span class="hint" data-i18n="lid.diameter">Diameter</span>
-                    <div id="screw-size-pills" class="seg-bar" style="width: 140px">
-                      <button class="seg-btn" data-size="M2" type="button">M2</button>
-                      <button class="seg-btn selected" data-size="M3" type="button">M3</button>
-                      <button class="seg-btn" data-size="M4" type="button">M4</button>
-                    </div>
-                  </div>
-                  <div class="opt-row">
-                    <span class="hint" data-i18n="lid.screwCount">Screw count</span>
-                    <div id="screw-count-pills" class="seg-bar" style="width: 140px">
-                      <button class="seg-btn" data-count="2" type="button">2</button>
-                      <button class="seg-btn selected" data-count="4" type="button">4</button>
-                      <button class="seg-btn" data-count="6" type="button">6</button>
-                    </div>
-                  </div>
-                  <button id="screws-inverted-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.screwsInverted">Invert screws (from bottom)</span>
-                    <span class="switch"></span>
-                  </button>
-                </div>
-
-                <div class="opt-row">
-                  <span class="o-title" data-i18n="lid.thickness">Lid thickness</span>
-                  <div class="input-unit">
-                    <input id="lid-thick-input" type="number" min="1.2" max="6" step="0.1" value="2.4" />
-                    <span>mm</span>
-                  </div>
-                </div>
-
-                <div class="opt-row">
-                  <span class="o-title" data-i18n="lid.clearance">Lid fit clearance</span>
-                  <div class="input-unit">
-                    <input id="lid-clearance-input" type="number" min="0.05" max="1" step="0.05" value="0.2" />
-                    <span>mm</span>
-                  </div>
-                </div>
-
-                <button id="lid-vent-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="box.vent">Ventilation</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="lid-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="box.ventCount">Slots</span>
-                    <input
-                      id="lid-vent-count-input"
-                      type="number"
-                      min="1"
-                      max="24"
-                      step="1"
-                      value="8"
-                      style="width: 48px; text-align: center"
-                    />
-                  </div>
-                  <div style="display: flex; align-items: center; gap: 6px">
-                    <span class="hint" data-i18n="lid.ventLength">Len</span>
+                    <span class="o-title" data-i18n="lid.thickness">Lid thickness</span>
                     <div class="input-unit">
-                      <input id="lid-vent-length-input" type="number" min="6" max="120" step="1" value="34" />
+                      <input id="lid-thick-input" type="number" min="1.2" max="6" step="0.1" value="2.4" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+
+                  <div class="opt-row">
+                    <span class="o-title" data-i18n="lid.clearance">Lid fit clearance</span>
+                    <div class="input-unit">
+                      <input id="lid-clearance-input" type="number" min="0.05" max="1" step="0.05" value="0.2" />
                       <span>mm</span>
                     </div>
                   </div>
                 </div>
+              </details>
 
-                <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="lid-chamfer-size-row" class="opt-row" style="display: none">
-                  <span class="hint" data-i18n="custom.size">Size</span>
-                  <div class="input-unit">
-                    <input id="lid-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
-                    <span>mm</span>
+              <details class="opt-group">
+                <summary data-i18n="lid.groupFinish">Finish &amp; Reinforcement</summary>
+                <div class="opt-stack">
+                  <button id="lid-vent-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="lid-vent-dims-row" class="opt-row" style="display: none; gap: 10px">
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="box.ventCount">Slots</span>
+                      <input
+                        id="lid-vent-count-input"
+                        type="number"
+                        min="1"
+                        max="24"
+                        step="1"
+                        value="8"
+                        style="width: 48px; text-align: center"
+                      />
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px">
+                      <span class="hint" data-i18n="lid.ventLength">Len</span>
+                      <div class="input-unit">
+                        <input id="lid-vent-length-input" type="number" min="6" max="120" step="1" value="34" />
+                        <span>mm</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <button id="lid-flutes-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
-                  <span class="switch"></span>
-                </button>
-                <div
-                  id="lid-pattern-row"
-                  class="opt-row"
-                  style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
-                >
-                  <div id="lid-pattern-pills" class="seg-bar grid-4">
-                    <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
-                      Flutes
-                    </button>
-                    <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
-                      Rings
-                    </button>
-                    <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
-                      Chevron
-                    </button>
-                    <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
-                      Diamond
-                    </button>
-                    <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
-                    <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
-                    <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
-                    <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
-                      Waves
-                    </button>
-                    <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
-                      Triangles
-                    </button>
-                    <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
-                    <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
-                      Weave
-                    </button>
-                    <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
-                      Scales
-                    </button>
-                    <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
-                      Voronoi
-                    </button>
+                  <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="lid-chamfer-size-row" class="opt-row" style="display: none">
+                    <span class="hint" data-i18n="custom.size">Size</span>
+                    <div class="input-unit">
+                      <input id="lid-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
+                      <span>mm</span>
+                    </div>
                   </div>
-                  <div id="lid-pattern-mode-pills" class="seg-bar">
-                    <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
-                      Engrave
-                    </button>
-                    <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
-                      Emboss
-                    </button>
-                    <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
-                      Cutout
-                    </button>
+
+                  <button id="lid-flutes-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div
+                    id="lid-pattern-row"
+                    class="opt-row"
+                    style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+                  >
+                    <div id="lid-pattern-pills" class="seg-bar grid-4">
+                      <button
+                        class="seg-btn selected"
+                        data-pattern="flutes"
+                        type="button"
+                        data-i18n="box.opt.patFlutes"
+                      >
+                        Flutes
+                      </button>
+                      <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">
+                        Rings
+                      </button>
+                      <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">
+                        Chevron
+                      </button>
+                      <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">
+                        Diamond
+                      </button>
+                      <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+                      <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">
+                        Dots
+                      </button>
+                      <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+                      <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">
+                        Waves
+                      </button>
+                      <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
+                        Triangles
+                      </button>
+                      <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">
+                        Grid
+                      </button>
+                      <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">
+                        Weave
+                      </button>
+                      <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">
+                        Scales
+                      </button>
+                      <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">
+                        Voronoi
+                      </button>
+                    </div>
+                    <div id="lid-pattern-mode-pills" class="seg-bar">
+                      <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
+                        Engrave
+                      </button>
+                      <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">
+                        Emboss
+                      </button>
+                      <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                        Cutout
+                      </button>
+                    </div>
                   </div>
+                  <button id="lid-border-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.border">Border</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="lid-border-mode-row" class="opt-row opt-sub" style="display: none">
+                    <div class="seg-bar" id="lid-border-mode-pills">
+                      <button
+                        class="seg-btn selected"
+                        data-bordermode="emboss"
+                        type="button"
+                        data-i18n="custom.modeEmboss"
+                      >
+                        Emboss
+                      </button>
+                      <button class="seg-btn" data-bordermode="engrave" type="button" data-i18n="custom.modeEngrave">
+                        Engrave
+                      </button>
+                    </div>
+                  </div>
+                  <button id="lid-ribs-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.ribs">Stiffening ribs</span>
+                    <span class="switch"></span>
+                  </button>
+                  <button id="split-lid-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.split">2-part lid (no supports)</span>
+                    <span class="switch"></span>
+                  </button>
                 </div>
-                <button id="lid-border-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.border">Border</span>
-                  <span class="switch"></span>
-                </button>
-                <div id="lid-border-mode-row" class="opt-row opt-sub" style="display: none">
-                  <div class="seg-bar" id="lid-border-mode-pills">
-                    <button
-                      class="seg-btn selected"
-                      data-bordermode="emboss"
-                      type="button"
-                      data-i18n="custom.modeEmboss"
-                    >
-                      Emboss
-                    </button>
-                    <button class="seg-btn" data-bordermode="engrave" type="button" data-i18n="custom.modeEngrave">
-                      Engrave
-                    </button>
-                  </div>
-                </div>
-                <button id="lid-ribs-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.ribs">Stiffening ribs</span>
-                  <span class="switch"></span>
-                </button>
-                <button id="split-lid-btn" class="opt-row clickable" type="button">
-                  <span class="o-title" data-i18n="lid.split">2-part lid (no supports)</span>
-                  <span class="switch"></span>
-                </button>
-              </div>
+              </details>
             </div>
 
             <div id="lid-elements-section" class="section" style="display: none">
@@ -833,25 +891,59 @@
             <div class="section">
               <h2 data-i18n="custom.addTitle">Add on 3D Model</h2>
               <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px">
-                <button id="custom-hole-btn" class="pcb-row" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="custom.round">Hole</div>
-                  <div class="pcb-meta" data-i18n="custom.roundMeta">Circular cutout Ø</div>
+                <button id="custom-hole-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.round">Hole</div>
+                    <div class="pcb-meta" data-i18n="custom.roundMeta">Circular cutout Ø</div>
+                  </div>
                 </button>
-                <button id="custom-rect-btn" class="pcb-row" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="custom.rect">Rectangle</div>
-                  <div class="pcb-meta" data-i18n="custom.rectMeta">W × H cutout</div>
+                <button id="custom-rect-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="2.5" y="4" width="11" height="8" rx="1.5" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.rect">Rectangle</div>
+                    <div class="pcb-meta" data-i18n="custom.rectMeta">W × H cutout</div>
+                  </div>
                 </button>
-                <button id="custom-text-btn" class="pcb-row" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="custom.text">Text</div>
-                  <div class="pcb-meta" data-i18n="custom.textMeta">Engraved label</div>
+                <button id="custom-text-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 4h10M8 4v9M5.5 13h5" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.text">Text</div>
+                    <div class="pcb-meta" data-i18n="custom.textMeta">Engraved label</div>
+                  </div>
                 </button>
-                <button id="custom-preset-btn" class="pcb-row" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="custom.presets">Presets</div>
-                  <div class="pcb-meta" data-i18n="custom.presetsMeta">USB, SMA, button…</div>
+                <button id="custom-preset-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="4" y="4" width="8" height="8" rx="1.5" />
+                    <path d="M6 2v2M10 2v2M6 12v2M10 12v2M2 6h2M2 10h2M12 6h2M12 10h2" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.presets">Presets</div>
+                    <div class="pcb-meta" data-i18n="custom.presetsMeta">USB, SMA, button…</div>
+                  </div>
                 </button>
-                <button id="custom-pcb-btn" class="pcb-row" type="button" style="text-align: left; grid-column: 1 / -1">
-                  <div class="pcb-name" data-i18n="custom.pcb">Import PCB / Photo</div>
-                  <div class="pcb-meta" data-i18n="custom.pcbMeta">KiCad, EasyEDA, Eagle or photo</div>
+                <button
+                  id="custom-pcb-btn"
+                  class="pcb-row tool-card"
+                  type="button"
+                  style="text-align: left; grid-column: 1 / -1"
+                >
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+                    <circle cx="5.5" cy="6" r="1" />
+                    <circle cx="10.5" cy="10" r="1" />
+                    <path d="M6.5 6h2v4h1" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.pcb">Import PCB / Photo</div>
+                    <div class="pcb-meta" data-i18n="custom.pcbMeta">KiCad, EasyEDA, Eagle or photo</div>
+                  </div>
                 </button>
               </div>
               <div
@@ -1190,22 +1282,33 @@ TEXT</textarea>
           </button>
           <div class="sep"></div>
           <button id="toggle-exploded" class="view-pill active" data-i18n="view.exploded">Exploded</button>
-          <button id="animate-lid" class="view-pill" type="button" data-i18n="view.animate">Animate</button>
+          <button id="animate-lid" class="view-pill" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <polygon points="5,3.5 13,8 5,12.5" /></svg
+            ><span data-i18n="view.animate">Animate</span>
+          </button>
           <button
             id="fit-camera-btn"
             class="view-pill"
             type="button"
             title="Center and fit enclosure in view"
-            data-i18n="view.fit"
             data-i18n-title="view.fitTitle"
           >
-            Fit
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M2.5 6V3.5A1 1 0 0 1 3.5 2.5H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"
+              /></svg
+            ><span data-i18n="view.fit">Fit</span>
           </button>
           <div class="sep"></div>
           <button id="toggle-measure" class="view-pill">
             <span class="dot"></span><span data-i18n="view.measure">Measure</span>
           </button>
-          <button id="toggle-touch-edit" class="view-pill touch-only" type="button" data-i18n="view.edit">Edit</button>
+          <button id="toggle-touch-edit" class="view-pill touch-only" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2" /></svg
+            ><span data-i18n="view.edit">Edit</span>
+          </button>
         </div>
         <div id="print-warning" class="print-warning" style="display: none"></div>
         <div
@@ -1229,15 +1332,17 @@ TEXT</textarea>
         </div>
         <div id="export-section" class="export-dock" style="display: none">
           <span id="metrics" class="hint" style="padding: 0 4px; font-variant-numeric: tabular-nums">—</span>
+          <span class="hint export-label" data-i18n="export.label">Export</span>
           <button
             id="export-3mf"
             class="primary"
             disabled
             title="All parts in one multi-object 3MF file (mm + colors)"
-            data-i18n="export.threemf"
             data-i18n-title="export.threemfTitle"
           >
-            3MF
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 12.5h10" /></svg
+            ><span data-i18n="export.threemf">3MF</span>
           </button>
           <select id="export-stl-select" class="export-select" disabled aria-label="Export STL">
             <option value="" hidden disabled selected>STL</option>
