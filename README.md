@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/github/v/tag/dmachard/casesmith?label=version)](https://github.com/dmachard/casesmith/tags)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Design your own 3D-printable enclosures, directly in your browser.**
+**Design your own 3D-printable boxes and enclosures, directly in your browser.**
 
 Casesmith is a lightweight parametric CAD tool for designing custom 3D-printable enclosures.
 
@@ -76,8 +76,9 @@ Several closure systems are available:
 Projects can also be saved and loaded using the `.casesmith.json` format.
 
 For 3D printing, casesmith supports:
- - STL
- - 3MF
+
+- STL
+- 3MF
 
 > STEP export isn't planned. Casesmith is meant to stay a simple tool for designing 3D-printable enclosures, not a full CAD system. Casesmith uses Manifold, which is based on mesh geometry rather than CAD boundary representation (B-Rep).
 

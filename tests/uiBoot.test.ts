@@ -110,7 +110,9 @@ describe("UI boot smoke test", () => {
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");
     expect(document.getElementById("brand-tagline")).not.toBeNull();
-    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain("Design your own 3D-printable enclosures.");
+    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain(
+      "Design your own 3D-printable boxes and enclosures.",
+    );
     expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
     expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
