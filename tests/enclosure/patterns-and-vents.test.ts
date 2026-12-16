@@ -643,6 +643,7 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     expect(getWallPatternPeriodX("diamond")).toBe(7);
     expect(getWallPatternPeriodX("chevron")).toBe(15);
     expect(getWallPatternPeriodX("waves")).toBe(16);
+    expect(getWallPatternPeriodX("voronoi")).toBe(16.8);
 
     const cyl = buildEnclosure({
       width: 60,
@@ -687,6 +688,61 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     expect(triCyl.solid.status()).toBe("NoError");
     expect(triCyl.volume).toBeLessThan(plainCyl.volume - 10);
     triCyl.solid.delete();
+
+    for (const pat of ["flutes", "rings", "diamond"] as const) {
+      const engrave = buildEnclosure({
+        width: 60,
+        depth: 60,
+        height: 36,
+        wallThickness: 2.2,
+        floorThickness: 2,
+        profileShape: "cylinder",
+        hollow: true,
+        lidClosure: "snap",
+        wallFlutes: true,
+        wallPattern: pat,
+        wallPatternMode: "engrave",
+        features: [],
+      });
+      const emboss = buildEnclosure({
+        width: 60,
+        depth: 60,
+        height: 36,
+        wallThickness: 2.2,
+        floorThickness: 2,
+        profileShape: "cylinder",
+        hollow: true,
+        lidClosure: "snap",
+        wallFlutes: true,
+        wallPattern: pat,
+        wallPatternMode: "emboss",
+        features: [],
+      });
+      const cutout = buildEnclosure({
+        width: 60,
+        depth: 60,
+        height: 36,
+        wallThickness: 2.2,
+        floorThickness: 2,
+        profileShape: "cylinder",
+        hollow: true,
+        lidClosure: "snap",
+        wallFlutes: true,
+        wallPattern: pat,
+        wallPatternMode: "cutout",
+        features: [],
+      });
+      try {
+        expect(emboss.solid.status()).toBe("NoError");
+        expect(cutout.solid.status()).toBe("NoError");
+        expect(emboss.volume).toBeGreaterThan(plainCyl.volume + 5);
+        expect(cutout.volume).toBeLessThan(engrave.volume - 5);
+      } finally {
+        engrave.solid.delete();
+        emboss.solid.delete();
+        cutout.solid.delete();
+      }
+    }
     plainCyl.solid.delete();
   });
 });

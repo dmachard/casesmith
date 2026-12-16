@@ -17,6 +17,8 @@ export function getWallPatternPeriodX(pattern: WallPattern): number | null {
       return 9.2;
     case "geo":
       return 16.0;
+    case "voronoi":
+      return 16.8;
     default:
       return null;
   }
@@ -32,6 +34,7 @@ export function buildWallPattern2D(
   pattern: WallPattern,
   exclusions: { cx: number; cy: number; w: number; h: number }[],
   clipProfile?: CrossSection | null,
+  wrapCols?: number,
 ): CrossSection | null {
   const { CrossSection } = getApi();
   const bars: CrossSection[] = [];
@@ -267,8 +270,9 @@ export function buildWallPattern2D(
       const rMin = -Math.floor(rows / 2);
       const rMax = Math.floor(rows / 2);
       const seedPt = (c: number, r: number): [number, number] => {
-        const h1 = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
-        const h2 = Math.sin(c * 93.989 + r * 67.345) * 24634.6345;
+        const hc = wrapCols ? ((c % wrapCols) + wrapCols) % wrapCols : c;
+        const h1 = Math.sin(hc * 12.9898 + r * 78.233) * 43758.5453;
+        const h2 = Math.sin(hc * 93.989 + r * 67.345) * 24634.6345;
         const jx = (h1 - Math.floor(h1) - 0.5) * pitch * 0.62;
         const jy = (h2 - Math.floor(h2) - 0.5) * pitch * 0.62;
         return [c * pitch + jx, r * pitch + jy];

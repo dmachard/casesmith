@@ -277,9 +277,16 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
           (vl) => vl && Math.abs(rz + bandH / 2 - vl.centerZ) < vl.slotH / 2 + bandH + 1,
         );
         if (hitsPort || hitsVent) continue;
-        const outD = (radius + 1) * 2;
-        const inD = (radius - grooveDepth) * 2;
-        cuts.push(extrudeProfileRing(width / 2, depth / 2, outD, outD, inD, inD, 0, 0, rz, bandH, "cylinder", 0));
+        if (patternMode === "emboss") {
+          const outD = (radius + grooveDepth) * 2;
+          const inD = (radius - 0.3) * 2;
+          adds.push(extrudeProfileRing(width / 2, depth / 2, outD, outD, inD, inD, 0, 0, rz, bandH, "cylinder", 0));
+        } else {
+          const outD = (radius + 1) * 2;
+          const inD =
+            patternMode === "cutout" ? Math.max(2, (radius - wallThickness - 1) * 2) : (radius - grooveDepth) * 2;
+          cuts.push(extrudeProfileRing(width / 2, depth / 2, outD, outD, inD, inD, 0, 0, rz, bandH, "cylinder", 0));
+        }
       }
       return;
     }
@@ -293,15 +300,33 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
         : Math.max(8, Math.floor((2 * Math.PI * radius) / Math.min(16, radius * 0.45)));
       const actualW = (2 * Math.PI * radius) / count;
       const sag = radius - Math.sqrt(Math.max(0, radius * radius - (actualW / 2) ** 2));
-      let pat2d = buildWallPattern2D(periodX ?? actualW + 0.6, slotH, model.wallPattern, []);
+      let pat2d = buildWallPattern2D(
+        periodX ?? actualW + 0.6,
+        slotH,
+        model.wallPattern,
+        [],
+        undefined,
+        model.wallPattern === "voronoi" ? 2 : undefined,
+      );
       if (!pat2d) return;
       if (periodX) {
         const scaled = pat2d.scale([actualW / periodX, 1]);
         safeDelete(pat2d);
         pat2d = scaled;
       }
-      const tileCutDepth = grooveDepth + sag + 0.8;
-      const tileProto = extrude2D(pat2d, tileCutDepth, -(grooveDepth + 0.4));
+      const tileCutDepth =
+        patternMode === "emboss"
+          ? grooveDepth + sag + 0.3
+          : patternMode === "cutout"
+            ? wallThickness + sag + 2.0
+            : grooveDepth + sag + 0.8;
+      const tileZ0 =
+        patternMode === "emboss"
+          ? -(sag + 0.3)
+          : patternMode === "cutout"
+            ? -(wallThickness + 1.0)
+            : -(grooveDepth + 0.4);
+      const tileProto = extrude2D(pat2d, tileCutDepth, tileZ0);
       try {
         for (let i = 0; i < count; i++) {
           const angle = (i * 2 * Math.PI) / count;
@@ -315,7 +340,8 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
           if (hitsPort) continue;
           const rot = tileProto.rotate([90, 0, (angle * 180) / Math.PI + 90]);
           try {
-            cuts.push(rot.translate([px, py, (zMin + zMax) / 2]));
+            const target = patternMode === "emboss" ? adds : cuts;
+            target.push(rot.translate([px, py, (zMin + zMax) / 2]));
           } finally {
             safeDelete(rot);
           }
@@ -361,8 +387,12 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       const zMax = wallTopAtY(py) - topClear;
       const slotH = zMax - zMin;
       if (slotH < WALL_FLUTES.minSlotHeightMm) continue;
-      const raw = extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
-      cuts.push(rotateAndTranslate(raw, [90, 0, (angle * 180) / Math.PI + 90], [px, py, (zMin + zMax) / 2]));
+      const raw =
+        patternMode === "emboss"
+          ? extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), grooveDepth + 0.3, -0.3)
+          : extrude2D(makeProfile2D(slotW, slotH, WALL_FLUTES.cornerRadiusMm), cutDepth, -cutDepth / 2);
+      const target = patternMode === "emboss" ? adds : cuts;
+      target.push(rotateAndTranslate(raw, [90, 0, (angle * 180) / Math.PI + 90], [px, py, (zMin + zMax) / 2]));
     }
     return;
   }
