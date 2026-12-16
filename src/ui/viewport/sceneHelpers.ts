@@ -13,6 +13,16 @@ import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import { unrotateHolePoint } from "../../cad/importers/photoPcb";
 import type { SavedPcb3dSource } from "../../cad/project/project";
 import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
+import {
+  getScrewSpec,
+  getSlideGrooveMetrics,
+  getSlideLockScrewPos,
+  getSlideStyle,
+  getSwivelMetrics,
+  resolveLidScrews,
+  type EnclosureModel,
+  type ScrewSpec,
+} from "../../cad/enclosure/enclosureTypes";
 import type { I18nKey } from "../i18n";
 
 /** Common connector and hardware cutout presets (dimensions in mm, including clearance). */
@@ -486,22 +496,27 @@ export function getAssemblyAnimationFactors(
   openFactor: number,
   lidClosure: string | undefined,
   hasVisiblePcb: boolean,
-): { lidF: number; pcbF: number } {
+  hasLidScrews = false,
+): { lidF: number; pcbF: number; screwF: number } {
   const f = Math.max(0, Math.min(1, openFactor));
-  if (!hasVisiblePcb) return { lidF: f, pcbF: f };
+  const screwF = Math.min(1, f / 0.25);
+  const restF = hasLidScrews ? Math.max(0, (f - 0.25) / 0.75) : f;
+  if (!hasVisiblePcb) return { lidF: restF, pcbF: restF, screwF };
   if (lidClosure === "slide") {
     return {
-      lidF: Math.min(1, f / 0.45),
-      pcbF: Math.max(0, (f - 0.45) / 0.55),
+      lidF: Math.min(1, restF / 0.45),
+      pcbF: Math.max(0, (restF - 0.45) / 0.55),
+      screwF,
     };
   }
   if (lidClosure === "swivel" || lidClosure === "hinge") {
     return {
-      lidF: Math.min(1, f / 0.5),
-      pcbF: Math.max(0, (f - 0.35) / 0.65),
+      lidF: Math.min(1, restF / 0.5),
+      pcbF: Math.max(0, (restF - 0.35) / 0.65),
+      screwF,
     };
   }
-  return { lidF: f, pcbF: f };
+  return { lidF: restF, pcbF: restF, screwF };
 }
 
 /**
@@ -529,4 +544,125 @@ export function computeFitCameraPose(
     target,
     position: [target[0] + (dx / len) * dist, target[1] + (dy / len) * dist, target[2] + (dz / len) * dist],
   };
+}
+
+export interface AssemblyScrewSpec {
+  x: number;
+  y: number;
+  z: number;
+  dir: 1 | -1;
+  spec: ScrewSpec;
+  length: number;
+  group: "lid" | "pcb";
+}
+
+/** Collects world-space screw positions and sizes for assembly/exploded visualization. */
+export function collectAssemblyScrews(
+  model: EnclosureModel,
+  lidThickness: number,
+  includePcbScrews: boolean,
+): AssemblyScrewSpec[] {
+  const out: AssemblyScrewSpec[] = [];
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const lidT = Math.max(1.2, lidThickness);
+
+  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
+    const spec = getScrewSpec(model.screwSize ?? "M3");
+    const dir: 1 | -1 = model.screwsInverted ? -1 : 1;
+    const z = model.screwsInverted ? 0 : model.height + (model.lidClosure === "clamshell" ? 0 : lidT);
+    const length = Math.min(12, Math.max(5, lidT + 4));
+    for (const { x, y } of resolveLidScrews(model)) {
+      out.push({ x, y, z, dir, spec, length, group: "lid" });
+    }
+  } else if (model.lidClosure === "slide" && getSlideStyle(model) === "inner" && model.slideLockScrew) {
+    if (!excluded.has("lid_lock")) {
+      const [lx, ly] = getSlideLockScrewPos(model);
+      const groove = getSlideGrooveMetrics(model);
+      const spec = getScrewSpec(model.screwSize ?? "M3");
+      out.push({
+        x: lx,
+        y: ly,
+        z: groove.grooveZ + 0.15 + lidT,
+        dir: 1,
+        spec,
+        length: Math.min(10, Math.max(4, lidT + 3)),
+        group: "lid",
+      });
+    }
+  } else if (model.lidClosure === "swivel" && (model.swivelMode ?? "screw") === "screw") {
+    const { px, py } = getSwivelMetrics(model);
+    const spec = getScrewSpec("M3");
+    out.push({
+      x: px,
+      y: py,
+      z: model.height + lidT,
+      dir: 1,
+      spec,
+      length: Math.min(10, Math.max(5, lidT + 4)),
+      group: "lid",
+    });
+  }
+
+  if (includePcbScrews) {
+    const floor = model.floorThickness ?? 2;
+    const pcbSpec = getScrewSpec("M3");
+    for (const f of model.features) {
+      if (f.kind !== "standoff") continue;
+      out.push({
+        x: f.x,
+        y: f.y,
+        z: floor + f.height + 1.6,
+        dir: 1,
+        spec: pcbSpec,
+        length: 5,
+        group: "pcb",
+      });
+    }
+  }
+
+  return out;
+}
+
+/** Builds a low-poly 3D screw (socket head + shaft + cross slot) with its underside at Z = 0. */
+export function makeScrewMesh(
+  spec: ScrewSpec,
+  length: number,
+  dir: 1 | -1,
+  mat: THREE.Material,
+  edgeMat: THREE.LineBasicMaterial,
+): THREE.Group {
+  const g = new THREE.Group();
+  const headR = Math.max(1.5, spec.counterboreRadius * 0.85);
+  const headH = Math.max(1.2, headR * 0.65);
+  const shaftR = Math.max(0.8, spec.throughRadius * 0.85);
+
+  const headGeom = new THREE.CylinderGeometry(headR, headR, headH, 16);
+  headGeom.rotateX(Math.PI / 2);
+  const headMesh = new THREE.Mesh(headGeom, mat);
+  headMesh.position.z = dir * (headH / 2);
+  headMesh.castShadow = true;
+  g.add(headMesh);
+  const headEdges = new THREE.LineSegments(new THREE.EdgesGeometry(headGeom, 35), edgeMat);
+  headEdges.position.z = headMesh.position.z;
+  g.add(headEdges);
+
+  const shaftGeom = new THREE.CylinderGeometry(shaftR, shaftR * 0.85, length, 12);
+  shaftGeom.rotateX(Math.PI / 2);
+  const shaftMesh = new THREE.Mesh(shaftGeom, mat);
+  shaftMesh.position.z = -dir * (length / 2);
+  shaftMesh.castShadow = true;
+  g.add(shaftMesh);
+
+  // Subtle cross-drive indicator on the head face so spin is visible during animation
+  const slotR = headR * 0.55;
+  const slotZ = dir * (headH + 0.05);
+  const crossGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-slotR, 0, slotZ),
+    new THREE.Vector3(slotR, 0, slotZ),
+    new THREE.Vector3(0, -slotR, slotZ),
+    new THREE.Vector3(0, slotR, slotZ),
+  ]);
+  g.add(new THREE.LineSegments(crossGeom, edgeMat));
+
+  return g;
 }

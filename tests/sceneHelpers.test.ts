@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import {
+  collectAssemblyScrews,
   computeFitCameraPose,
   demoOpenFactorAt,
   disposePcb3dModel,
@@ -10,6 +11,7 @@ import {
   getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
+  makeScrewMesh,
   resolvePreviewPcbHoles,
 } from "../src/ui/viewport/sceneHelpers";
 
@@ -177,8 +179,8 @@ describe("assembly animation staging and timing", () => {
   });
 
   it("keeps vertical-lift closures synchronized with PCB lift", () => {
-    expect(getAssemblyAnimationFactors(0.5, "snap", true)).toEqual({ lidF: 0.5, pcbF: 0.5 });
-    expect(getAssemblyAnimationFactors(0.5, "slide", false)).toEqual({ lidF: 0.5, pcbF: 0.5 });
+    expect(getAssemblyAnimationFactors(0.5, "snap", true)).toEqual({ lidF: 0.5, pcbF: 0.5, screwF: 1 });
+    expect(getAssemblyAnimationFactors(0.5, "slide", false)).toEqual({ lidF: 0.5, pcbF: 0.5, screwF: 1 });
   });
 
   it("uses a slower 4.8s open/hold/close cycle", () => {
@@ -219,5 +221,90 @@ describe("assembly animation staging and timing", () => {
     const explicit = [{ x: 10, y: 10, diameter: 3.2 }];
     expect(resolvePreviewPcbHoles({ holeInset: 2.5, holes: explicit }, 52, 28)).toBe(explicit);
     expect(resolvePreviewPcbHoles({ holeInset: 0 }, 52, 28)).toEqual([]);
+  });
+
+  it("collects lid, slide-lock, swivel, and PCB standoff screws and builds 3D screw meshes", () => {
+    const screwed = collectAssemblyScrews(
+      {
+        width: 80,
+        depth: 60,
+        height: 30,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        lidClosure: "screws",
+        screwCount: 4,
+        screwSize: "M3",
+        features: [{ id: "st1", kind: "standoff", x: 12, y: 12, outerDiameter: 6, holeDiameter: 2.8, height: 6 }],
+      },
+      2.4,
+      true,
+    );
+    expect(screwed.filter((s) => s.group === "lid")).toHaveLength(4);
+    expect(screwed.filter((s) => s.group === "pcb")).toHaveLength(1);
+    expect(screwed.find((s) => s.group === "lid")!.dir).toBe(1);
+
+    const inverted = collectAssemblyScrews(
+      {
+        width: 80,
+        depth: 60,
+        height: 30,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        lidClosure: "screws",
+        screwsInverted: true,
+        excludedElementIds: ["lid_screw_0"],
+        features: [],
+      },
+      2.4,
+      false,
+    );
+    expect(inverted.filter((s) => s.group === "lid")).toHaveLength(3);
+    expect(inverted[0]!.dir).toBe(-1);
+    expect(inverted[0]!.z).toBe(0);
+
+    const mat = new THREE.MeshStandardMaterial();
+    const edgeMat = new THREE.LineBasicMaterial();
+    const meshGroup = makeScrewMesh(screwed[0]!.spec, screwed[0]!.length, screwed[0]!.dir, mat, edgeMat);
+    expect(meshGroup.children.length).toBeGreaterThanOrEqual(2);
+    disposeSceneObject(meshGroup);
+    mat.dispose();
+    edgeMat.dispose();
+
+    const slideScrews = collectAssemblyScrews(
+      {
+        width: 80,
+        depth: 60,
+        height: 30,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        lidClosure: "slide",
+        lidThickness: 2.4,
+        slideLockScrew: true,
+        features: [],
+      },
+      2.4,
+      false,
+    );
+    expect(slideScrews).toHaveLength(1);
+    // Seated on top of the sliding lid (grooveZ + 0.15 + lidT), not buried inside it
+    expect(slideScrews[0]!.z).toBeCloseTo(30 - 1.2 - 2.7 + 0.15 + 2.4, 2);
+
+    // Lid must be 100% closed (lidF === 0) whenever screws are moving (screwF < 1),
+    // and screws must be 100% lifted (screwF === 1) whenever lid is moving (lidF > 0)
+    for (const closure of ["screws", "slide", "swivel"] as const) {
+      for (const f of [0.05, 0.15, 0.24, 0.26, 0.5, 0.85, 1]) {
+        const res = getAssemblyAnimationFactors(f, closure, true, true);
+        if (res.screwF < 1) {
+          expect(res.lidF).toBe(0);
+          expect(res.pcbF).toBe(0);
+        }
+        if (res.lidF > 0) {
+          expect(res.screwF).toBe(1);
+        }
+      }
+    }
   });
 });

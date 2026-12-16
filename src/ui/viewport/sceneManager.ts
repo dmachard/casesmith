@@ -32,6 +32,7 @@ import {
   viewBarEl,
 } from "../dom";
 import {
+  collectAssemblyScrews,
   demoOpenFactorAt,
   disposeSceneObject,
   downloadBlob,
@@ -41,7 +42,9 @@ import {
   makePcbGroup,
   resolvePreviewPcbHoles,
   makePhotoPcbGroup,
+  makeScrewMesh,
   meshDataToThreeGroup,
+  type AssemblyScrewSpec,
 } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
 import { actions } from "../actions";
@@ -82,6 +85,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let buttonsGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
+  let screwsGroupObj: THREE.Group | null = null;
+  let assemblyScrews: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] = [];
   let lidVisualOffset = { x: 0, y: 0 };
   let lidAnimRaf: number | null = null;
 
@@ -234,7 +239,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
     const f = Math.max(0, Math.min(1, openFactor));
     const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
-    const { lidF, pcbF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb);
+    const hasLidScrews = assemblyScrews.some((s) => s.spec.group === "lid");
+    const { lidF, pcbF, screwF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb, hasLidScrews);
     const pcbLift = hasVisiblePcb ? state.model.height + 6 : 0;
     const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
     if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * pcbF;
@@ -249,6 +255,25 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       viewport.setGroundZ(-getFeetMetrics(state.model).footH - 6 * f, state.model.width / 2, state.model.depth / 2);
     } else {
       viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
+    }
+    if (screwsGroupObj) {
+      const showScrews = liftPcb || f > 0.001;
+      screwsGroupObj.visible = showScrews;
+      if (showScrews) {
+        const isSlide = state.model.lidClosure === "slide";
+        const lidScrewLift = (isSlide ? 12 : liftPcb ? lidLift + 10 : lidLift + 8) * screwF;
+        for (const { mesh, spec } of assemblyScrews) {
+          if (spec.group === "pcb") {
+            mesh.visible = state.showPcb && Boolean(pcbGroupObj);
+            mesh.position.z = spec.z + pcbLift * pcbF + 10 * screwF;
+            mesh.rotation.z = screwF * Math.PI * 4;
+          } else {
+            mesh.visible = state.showLid;
+            mesh.position.z = spec.z + spec.dir * lidScrewLift;
+            mesh.rotation.z = spec.dir * screwF * Math.PI * 4;
+          }
+        }
+      }
     }
     if (!lidGroupObj) return;
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
@@ -381,6 +406,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     buttonsGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
+    screwsGroupObj = null;
+    assemblyScrews = [];
     lidVisualOffset = { x: 0, y: 0 };
     root.add(boxGroup);
 
@@ -452,9 +479,27 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
     }
 
+    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
+    const screwSpecs = collectAssemblyScrews(state.model, lidT, state.activePlacements.length > 0);
+    if (screwSpecs.length > 0) {
+      const sGroup = new THREE.Group();
+      const screwMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.28 });
+      const screwEdgeMat = new THREE.LineBasicMaterial({ color: 0x334155 });
+      for (const sp of screwSpecs) {
+        const mesh = makeScrewMesh(sp.spec, sp.length, sp.dir, screwMat, screwEdgeMat);
+        mesh.position.set(sp.x, sp.y, sp.z);
+        sGroup.add(mesh);
+        assemblyScrews.push({ mesh, spec: sp });
+      }
+      sGroup.visible = false;
+      screwsGroupObj = sGroup;
+      root.add(sGroup);
+    }
+
     scene.add(root);
     sceneGroup = root;
     refreshPcbPreviewGroup();
+    syncLidDisplay();
     renderer.shadowMap.needsUpdate = true;
     if (state.needsCameraFit) {
       state.needsCameraFit = false;
@@ -532,6 +577,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       buttonsGroupObj = null;
       lidGuidesGroupObj = null;
       pcbGroupObj = null;
+      screwsGroupObj = null;
+      assemblyScrews = [];
       pcbVisualGroups.clear();
       lidVisualOffset = { x: 0, y: 0 };
       viewport.setGroundZ(0);

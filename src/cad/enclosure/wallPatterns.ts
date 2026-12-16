@@ -2,6 +2,26 @@ import type { CrossSection } from "manifold-3d";
 import type { WallPattern } from "./enclosureTypes";
 import { getApi, safeDelete } from "./manifoldPrimitives";
 
+/** Returns the horizontal repeat period (mm) for seamless cylindrical wrapping, or `null` if non-periodic. */
+export function getWallPatternPeriodX(pattern: WallPattern): number | null {
+  switch (pattern) {
+    case "diamond":
+      return 7.0;
+    case "chevron":
+      return 15.0;
+    case "waves":
+      return 16.0;
+    case "weave":
+      return 8.8;
+    case "scales":
+      return 9.2;
+    case "geo":
+      return 16.0;
+    default:
+      return null;
+  }
+}
+
 /**
  * Builds a clipped 2D `CrossSection` of decorative wall grooves centered at `(0, 0)`
  * within `[-availW/2, availW/2] × [-availH/2, availH/2]`, with optional 2D cutout exclusions.

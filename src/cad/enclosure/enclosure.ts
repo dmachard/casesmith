@@ -20,7 +20,7 @@ import {
   type WallPattern,
   type WallSide,
 } from "./enclosureTypes";
-import { buildWallPattern2D } from "./wallPatterns";
+import { buildWallPattern2D, getWallPatternPeriodX } from "./wallPatterns";
 import { addSnapLatchGrooves, LID } from "./lid/lidHelpers";
 import { getTextExclusionBox } from "./ttfFont";
 import { CadError } from "../errors";
@@ -287,12 +287,19 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
       const zMax = effectiveHeight - topClear;
       const slotH = zMax - zMin;
       if (slotH < WALL_FLUTES.minSlotHeightMm) return;
-      const tileW = Math.min(16, radius * 0.45);
-      const count = Math.max(8, Math.floor((2 * Math.PI * radius) / tileW));
+      const periodX = getWallPatternPeriodX(model.wallPattern);
+      const count = periodX
+        ? Math.max(8, Math.round((2 * Math.PI * radius) / periodX))
+        : Math.max(8, Math.floor((2 * Math.PI * radius) / Math.min(16, radius * 0.45)));
       const actualW = (2 * Math.PI * radius) / count;
       const sag = radius - Math.sqrt(Math.max(0, radius * radius - (actualW / 2) ** 2));
-      const pat2d = buildWallPattern2D(actualW + 0.6, slotH, model.wallPattern, []);
+      let pat2d = buildWallPattern2D(periodX ?? actualW + 0.6, slotH, model.wallPattern, []);
       if (!pat2d) return;
+      if (periodX) {
+        const scaled = pat2d.scale([actualW / periodX, 1]);
+        safeDelete(pat2d);
+        pat2d = scaled;
+      }
       const tileCutDepth = grooveDepth + sag + 0.8;
       const tileProto = extrude2D(pat2d, tileCutDepth, -(grooveDepth + 0.4));
       try {

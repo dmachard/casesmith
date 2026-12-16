@@ -637,4 +637,56 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     diagCuts.delete();
     diagLid.solid.delete();
   });
+
+  it("aligns cylindrical diamond wall pattern tiles seamlessly to the pattern period", async () => {
+    const { getWallPatternPeriodX } = await import("../../src/cad/enclosure/wallPatterns");
+    expect(getWallPatternPeriodX("diamond")).toBe(7);
+    expect(getWallPatternPeriodX("chevron")).toBe(15);
+    expect(getWallPatternPeriodX("waves")).toBe(16);
+
+    const cyl = buildEnclosure({
+      width: 60,
+      depth: 60,
+      height: 36,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "snap",
+      wallFlutes: true,
+      wallPattern: "diamond",
+      features: [],
+    });
+    expect(cyl.solid.status()).toBe("NoError");
+    cyl.solid.delete();
+
+    const plainCyl = buildEnclosure({
+      width: 60,
+      depth: 60,
+      height: 36,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "snap",
+      features: [],
+    });
+    const triCyl = buildEnclosure({
+      width: 60,
+      depth: 60,
+      height: 36,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "snap",
+      wallFlutes: true,
+      wallPattern: "triangles",
+      features: [],
+    });
+    expect(triCyl.solid.status()).toBe("NoError");
+    expect(triCyl.volume).toBeLessThan(plainCyl.volume - 10);
+    triCyl.solid.delete();
+    plainCyl.solid.delete();
+  });
 });
