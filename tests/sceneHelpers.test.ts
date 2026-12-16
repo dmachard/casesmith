@@ -10,6 +10,7 @@ import {
   getSwivelLidTransform,
   makePcbGroup,
   makePhotoPcbGroup,
+  resolvePreviewPcbHoles,
 } from "../src/ui/viewport/sceneHelpers";
 
 describe("3D PCB model disposal", () => {
@@ -206,5 +207,17 @@ describe("assembly animation staging and timing", () => {
       large.position[2] - large.target[2],
     );
     expect(largeDist).toBeGreaterThan(smallDist * 1.8);
+  });
+
+  it("synthesizes corner mounting holes from holeInset when explicit holes are absent", () => {
+    expect(resolvePreviewPcbHoles({ holeInset: 2.5 }, 52, 28)).toEqual([
+      { x: 2.5, y: 2.5, diameter: 2.8 },
+      { x: 49.5, y: 2.5, diameter: 2.8 },
+      { x: 2.5, y: 25.5, diameter: 2.8 },
+      { x: 49.5, y: 25.5, diameter: 2.8 },
+    ]);
+    const explicit = [{ x: 10, y: 10, diameter: 3.2 }];
+    expect(resolvePreviewPcbHoles({ holeInset: 2.5, holes: explicit }, 52, 28)).toBe(explicit);
+    expect(resolvePreviewPcbHoles({ holeInset: 0 }, 52, 28)).toEqual([]);
   });
 });

@@ -39,6 +39,7 @@ import {
   getHingeLidTransform,
   getSwivelLidTransform,
   makePcbGroup,
+  resolvePreviewPcbHoles,
   makePhotoPcbGroup,
   meshDataToThreeGroup,
 } from "./sceneHelpers";
@@ -142,7 +143,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         ? mesh3d.group.clone(true)
         : spec?.photoDataUrl
           ? makePhotoPcbGroup(clonePcbSpec(spec), origW, origD, rotDeg, pcbMat, edgeMat)
-          : makePcbGroup(spec?.name ?? pl.name, spec?.holes ?? [], origW, origD, rotDeg, pcbMat, edgeMat);
+          : makePcbGroup(
+              spec?.name ?? pl.name,
+              resolvePreviewPcbHoles(spec, pl.width, pl.depth),
+              origW,
+              origD,
+              rotDeg,
+              pcbMat,
+              edgeMat,
+            );
       const rotWrapper = new THREE.Group();
       if (mesh3d && !mesh3d.alignedToJson) {
         innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);

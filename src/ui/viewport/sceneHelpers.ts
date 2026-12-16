@@ -108,6 +108,23 @@ const photoTextureCache = new Map<string, { texture: THREE.Texture; users: numbe
 const photoTextureMaterials = new WeakMap<THREE.Material, string>();
 const photoTextureLoader = new THREE.TextureLoader();
 
+/** Returns explicit PCB mounting holes or synthesizes 4 corner holes from `holeInset` to match generated standoffs. */
+export function resolvePreviewPcbHoles(
+  spec: { holes?: readonly PcbHole[]; holeInset?: number } | undefined,
+  width: number,
+  depth: number,
+): readonly PcbHole[] {
+  if (spec?.holes && spec.holes.length > 0) return spec.holes;
+  const inset = spec?.holeInset ?? 0;
+  if (inset <= 0 || width < inset * 2 + 4 || depth < inset * 2 + 4) return [];
+  return [
+    { x: inset, y: inset, diameter: 2.8 },
+    { x: width - inset, y: inset, diameter: 2.8 },
+    { x: inset, y: depth - inset, diameter: 2.8 },
+    { x: width - inset, y: depth - inset, diameter: 2.8 },
+  ];
+}
+
 function makePcbSlabGroup(
   holes: readonly PcbHole[],
   origW: number,
@@ -205,11 +222,12 @@ export function makePhotoPcbGroup(
   pcbMat: THREE.Material,
   edgeMat: THREE.LineBasicMaterial,
 ): THREE.Group {
-  const {
-    group: g,
-    shape,
-    thickness: pcbThick,
-  } = makePcbSlabGroup(spec.holes ?? [], origW, origD, rotDeg, pcbMat, edgeMat);
+  const holes = resolvePreviewPcbHoles(
+    spec,
+    rotDeg === 90 || rotDeg === 270 ? origD : origW,
+    rotDeg === 90 || rotDeg === 270 ? origW : origD,
+  );
+  const { group: g, shape, thickness: pcbThick } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
   const photoDataUrl = spec.photoDataUrl!;
   let cachedTexture = photoTextureCache.get(photoDataUrl);
   if (!cachedTexture) {
