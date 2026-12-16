@@ -191,3 +191,4 @@ export const quickPcbBtn = byId<HTMLButtonElement>("quick-pcb");
 export const toggleExplodedBtn = byId<HTMLButtonElement>("toggle-exploded");
 export const animateLidBtn = byId<HTMLButtonElement>("animate-lid");
 export const toggleMeasureBtn = byId<HTMLButtonElement>("toggle-measure");
+export const toggleTouchEditBtn = byId<HTMLButtonElement>("toggle-touch-edit");

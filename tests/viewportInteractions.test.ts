@@ -31,6 +31,7 @@ vi.mock("../src/ui/dom", () => {
     placeBarLabelEl: element(),
     placeCancelBtn: element(),
     placeRotateBtn: element(),
+    toggleTouchEditBtn: element(),
   };
 });
 vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));

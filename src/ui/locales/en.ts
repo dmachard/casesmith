@@ -280,6 +280,7 @@ export const en = {
   "view.closed": "Closed",
   "view.animate": "Animate",
   "view.measure": "Measure",
+  "view.edit": "Edit",
   "view.rotate90": "Rotate 90° (R)",
   "view.cancel": "Cancel",
   "view.orbitHint": "Drag: rotate · Right-drag: pan · Wheel: zoom",

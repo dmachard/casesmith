@@ -180,7 +180,7 @@ export function handlePcbDragStart(
   if (!pl || pl.vertical) return false;
   const zPlane = pl.z ?? state.model.floorThickness + 5;
   const hit = raycastHorizontalPlane(e, zPlane);
-  const grabPad = 6;
+  const grabPad = e.pointerType === "touch" ? 14 : 6;
   if (
     !hit ||
     hit.x < pl.x - grabPad ||

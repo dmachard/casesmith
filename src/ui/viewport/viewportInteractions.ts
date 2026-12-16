@@ -17,7 +17,14 @@ import {
   suppressAutoElement,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
-import { customDiamRow, customRectRow, customTextRow, placeCancelBtn, placeRotateBtn } from "../dom";
+import {
+  customDiamRow,
+  customRectRow,
+  customTextRow,
+  placeCancelBtn,
+  placeRotateBtn,
+  toggleTouchEditBtn,
+} from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
 import { getAutoPortFeatures, isMovableRib, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
@@ -524,6 +531,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
   });
 
+  let touchEditMode = false;
+  toggleTouchEditBtn.addEventListener("click", () => {
+    touchEditMode = !touchEditMode;
+    toggleTouchEditBtn.classList.toggle("active", touchEditMode);
+    viewport.setTouchOrbitEnabled?.(!touchEditMode);
+  });
+
   renderer.domElement.addEventListener("pointermove", (e) => {
     if (state.tool.mode === "movingRib") {
       return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
@@ -543,6 +557,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       e.button === 0
     ) {
       state.pointerDownXY = [e.clientX, e.clientY];
+      if (touchEditMode) {
+        if (state.tool.mode === "movingRib") {
+          handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+        } else if (state.tool.mode === "placing") {
+          handlePlacementMove(e, raycastEnclosure, deps);
+        }
+      }
     }
   });
 
@@ -555,7 +576,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (!state.pointerDownXY || e.button !== 0) return;
     const dist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
     state.pointerDownXY = null;
-    if (dist > 5) return; // User orbited the camera
+    if (dist > 5 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
+      return; // User orbited the camera
+    }
 
     if (state.tool.mode === "idle") return handleIdleClick(e, raycastEnclosure, deps);
     if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);

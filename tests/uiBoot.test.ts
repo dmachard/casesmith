@@ -75,6 +75,12 @@ describe("UI boot smoke test", () => {
     expect(export3mfBtn.textContent?.trim()).toBe("3MF");
     const exportStlSelect = getById<HTMLSelectElement>("export-stl-select");
     expect(exportStlSelect.options.length).toBeGreaterThanOrEqual(7);
+    const touchEditBtn = getById<HTMLButtonElement>("toggle-touch-edit");
+    expect(touchEditBtn.textContent).toBe("Edit");
+    touchEditBtn.click();
+    expect(touchEditBtn.classList.contains("active")).toBe(true);
+    touchEditBtn.click();
+    expect(touchEditBtn.classList.contains("active")).toBe(false);
     setLang("fr");
     expect(animateLidBtn.textContent).toBe("Animer");
     setLang("en");

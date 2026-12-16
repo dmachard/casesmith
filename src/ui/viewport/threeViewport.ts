@@ -11,6 +11,7 @@ export interface ThreeViewport {
   invalidate: () => void;
   setDarkTheme: (isDark: boolean) => void;
   setGroundZ: (z: number, cx?: number, cy?: number) => void;
+  setTouchOrbitEnabled: (enabled: boolean) => void;
 }
 
 /**
@@ -161,5 +162,11 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
 
   invalidate();
 
-  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme, setGroundZ };
+  const setTouchOrbitEnabled = (enabled: boolean) => {
+    if (controls.touches) {
+      controls.touches.ONE = enabled ? THREE.TOUCH.ROTATE : (null as unknown as THREE.TOUCH);
+    }
+  };
+
+  return { scene, camera, renderer, controls, resize, invalidate, setDarkTheme, setGroundZ, setTouchOrbitEnabled };
 }
