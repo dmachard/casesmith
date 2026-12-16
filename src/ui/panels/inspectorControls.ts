@@ -61,6 +61,7 @@ export function createScalarMmRow(opts: {
   inputMin?: number;
   inputMax?: number;
   widthPx?: number;
+  unit?: string;
   onChange: (next: number) => void;
   onRotate?: () => void;
 }): HTMLDivElement {
@@ -76,7 +77,9 @@ export function createScalarMmRow(opts: {
   input.addEventListener("change", () => {
     opts.onChange(parseClamped(input.value, opts.value, opts.min, opts.max));
   });
-  row.append(input, makeHintSpan("mm"));
+  row.appendChild(input);
+  const unit = opts.unit ?? "mm";
+  if (unit) row.appendChild(makeHintSpan(unit));
   if (opts.onRotate) row.appendChild(makeRotate90Btn(opts.onRotate));
   return row;
 }

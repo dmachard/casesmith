@@ -90,6 +90,7 @@ export const en = {
   "box.corner.chamfer": "Chamfer",
   "box.vent": "Ventilation",
   "box.ventCount": "Slots",
+  "box.ventHeight": "Slot height",
   "box.vent.none": "None",
   "box.vent.lid": "Top",
   "box.vent.sides": "Sides",

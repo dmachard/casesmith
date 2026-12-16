@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   setMovingRib: vi.fn(),
   refreshCustomHighlight: vi.fn(),
   hoverActions: [] as { title: string; onClick: () => void; del?: boolean }[],
+  computeVentElements: vi.fn(() => [] as unknown[]),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -33,7 +34,7 @@ vi.mock("../src/cad/enclosure/enclosure", () => ({
   computeDividerElements: () => [],
   computeLidElements: () => [],
   computeReinforcementElements: () => [],
-  computeVentElements: () => [],
+  computeVentElements: mocks.computeVentElements,
   getSlideEntryWall: () => "front",
   hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
 }));
@@ -157,5 +158,35 @@ describe("elements panel model helpers", () => {
     expect(getRibMoveAxis("vent_back")).toBe("xz");
     expect(getRibMoveAxis("vent_left")).toBe("yz");
     expect(getRibMoveAxis("vent_right")).toBe("yz");
+  });
+
+  it("shows slot count and slot height instead of X/Z coordinates when editing a wall vent", () => {
+    mocks.computeVentElements.mockReturnValueOnce([
+      {
+        id: "vent_back",
+        kind: "vent",
+        label: "Wall vent",
+        sizeText: "10 slots",
+        faceLabel: "Back",
+        box: { cx: 40, cy: 58, z0: 14, w: 30, d: 2, h: 8 },
+      },
+    ]);
+    state.selectedBoxElemId = "vent_back";
+
+    renderBoxElements();
+    const inspector = document.getElementById("box-elem-inspector")!;
+    expect(inspector.textContent).not.toContain("elem.positionAxis");
+    expect(inspector.textContent).toContain("box.ventCount");
+    expect(inspector.textContent).toContain("box.ventHeight");
+
+    const inputs = Array.from(inspector.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    expect(inputs).toHaveLength(2);
+    inputs[0]!.value = "14";
+    inputs[0]!.dispatchEvent(new Event("change"));
+    inputs[1]!.value = "12";
+    inputs[1]!.dispatchEvent(new Event("change"));
+
+    expect(state.doc.wallVentCount).toBe(14);
+    expect(state.doc.wallVentHeight).toBe(12);
   });
 });

@@ -434,15 +434,61 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
       xyRow.style.flexWrap = "wrap";
       xyRow.append(makeCoordInput("x", `${el.id}_x`, el.box.cx), makeCoordInput("y", `${el.id}_y`, el.box.cy));
       container.appendChild(xyRow);
+      if (el.id === "vent_lid") {
+        container.appendChild(
+          createScalarMmRow({
+            label: t("lid.ventLength"),
+            value: state.doc.lidVentLength,
+            min: 6,
+            max: 120,
+            step: 1,
+            widthPx: 64,
+            onChange: (v) => {
+              actions.dispatchProject(patchBoxConfig("Change lid vent length", { lidVentLength: v }));
+              actions.recomputeProposals(true);
+            },
+          }),
+        );
+      }
     } else if (axis === "xz" || axis === "yz") {
-      const wallRow = document.createElement("div");
-      wallRow.style.display = "flex";
-      wallRow.style.gap = "8px";
-      wallRow.style.flexWrap = "wrap";
-      const hAxis = axis === "xz" ? "x" : "y";
-      const hVal = axis === "xz" ? el.box.cx : el.box.cy;
-      wallRow.append(makeCoordInput(hAxis, el.id, hVal), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
-      container.appendChild(wallRow);
+      if (el.id.startsWith("vent_")) {
+        container.append(
+          createScalarMmRow({
+            label: t("box.ventCount"),
+            value: state.doc.wallVentCount,
+            min: 1,
+            max: 30,
+            step: 1,
+            widthPx: 64,
+            unit: "",
+            onChange: (v) => {
+              actions.dispatchProject(patchBoxConfig("Change wall vent count", { wallVentCount: Math.round(v) }));
+              actions.recomputeProposals(true);
+            },
+          }),
+          createScalarMmRow({
+            label: t("box.ventHeight"),
+            value: state.doc.wallVentHeight,
+            min: 4,
+            max: 80,
+            step: 0.5,
+            widthPx: 64,
+            onChange: (v) => {
+              actions.dispatchProject(patchBoxConfig("Change wall vent height", { wallVentHeight: v }));
+              actions.recomputeProposals(true);
+            },
+          }),
+        );
+      } else {
+        const wallRow = document.createElement("div");
+        wallRow.style.display = "flex";
+        wallRow.style.gap = "8px";
+        wallRow.style.flexWrap = "wrap";
+        const hAxis = axis === "xz" ? "x" : "y";
+        const hVal = axis === "xz" ? el.box.cx : el.box.cy;
+        wallRow.append(makeCoordInput(hAxis, el.id, hVal), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
+        container.appendChild(wallRow);
+      }
     } else {
       container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
     }

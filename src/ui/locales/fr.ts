@@ -92,6 +92,7 @@ export const fr: Record<I18nKey, string> = {
   "box.corner.chamfer": "Chanfrein",
   "box.vent": "Aération",
   "box.ventCount": "Fentes",
+  "box.ventHeight": "Hauteur fentes",
   "box.vent.none": "Aucune",
   "box.vent.lid": "Dessus",
   "box.vent.sides": "Côtés",
