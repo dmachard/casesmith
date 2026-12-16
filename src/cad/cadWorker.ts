@@ -22,6 +22,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "./enclosure/enclosure";
+import { build3mfArchive, type Export3mfPart } from "./enclosure/export3mf";
 import { safeDelete } from "./enclosure/manifoldPrimitives";
 import { ensureTtfFontLoaded, isTtfFontLoaded } from "./enclosure/ttfFont";
 
@@ -35,7 +36,8 @@ export type CadWorkerRequest =
   | { type: "init" }
   | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
   | { type: "clear" }
-  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" };
+  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" }
+  | { type: "export3mf"; reqId: number; boxColor: number; lidColor: number };
 
 export type CadWorkerResponse =
   | { type: "ready" }
@@ -254,6 +256,23 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
           feetPreviewSolid,
         );
       }
+      return;
+    }
+
+    if (msg.type === "export3mf") {
+      const parts: Export3mfPart[] = [];
+      if (currentBoxSolid) parts.push({ name: "Enclosure", solid: currentBoxSolid, colorHex: msg.boxColor });
+      if (currentLidSolid) parts.push({ name: "Lid", solid: currentLidSolid, colorHex: msg.lidColor });
+      if (currentLidLipSolid) parts.push({ name: "Lid Lip", solid: currentLidLipSolid, colorHex: msg.lidColor });
+      if (currentDinSolid) parts.push({ name: "35mm DIN Clip", solid: currentDinSolid, colorHex: msg.boxColor });
+      if (currentButtonsSolid) parts.push({ name: "Push-Buttons", solid: currentButtonsSolid, colorHex: msg.lidColor });
+      if (currentFeetSolid) parts.push({ name: "Snap-in Feet", solid: currentFeetSolid, colorHex: msg.boxColor });
+      if (parts.length === 0) {
+        workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer: null });
+        return;
+      }
+      const buffer = build3mfArchive(parts);
+      workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer }, [buffer]);
       return;
     }
 

@@ -1218,44 +1218,25 @@ TEXT</textarea>
         </div>
         <div id="export-section" class="export-dock" style="display: none">
           <span id="metrics" class="hint" style="padding: 0 4px; font-variant-numeric: tabular-nums">—</span>
-          <button id="export-box" class="primary" disabled data-i18n="export.box">Enclosure STL</button>
-          <button id="export-lid" disabled data-i18n="export.lid">Lid STL</button>
           <button
-            id="export-lid-lip"
-            style="display: none"
-            title="Snap-fit lid rim laid flat on Z = 0 (support-free)"
-            data-i18n="export.lidLip"
-            data-i18n-title="export.lidLipTitle"
+            id="export-3mf"
+            class="primary"
+            disabled
+            title="All parts in one multi-object 3MF file (mm + colors)"
+            data-i18n="export.threemf"
+            data-i18n-title="export.threemfTitle"
           >
-            Lid Lip STL
+            3MF
           </button>
-          <button
-            id="export-din"
-            style="display: none"
-            title="35 mm DIN clip laid flat on its side (support-free)"
-            data-i18n="export.din"
-            data-i18n-title="export.dinTitle"
-          >
-            35 mm DIN Clip STL
-          </button>
-          <button
-            id="export-buttons"
-            style="display: none"
-            title="Push-button caps laid flat face down on Z = 0 (support-free)"
-            data-i18n="export.buttons"
-            data-i18n-title="export.buttonsTitle"
-          >
-            Push-Buttons STL
-          </button>
-          <button
-            id="export-feet"
-            style="display: none"
-            title="4 snap-in feet laid flat on Z = 0 (support-free)"
-            data-i18n="export.feet"
-            data-i18n-title="export.feetTitle"
-          >
-            Feet STL
-          </button>
+          <select id="export-stl-select" class="export-select" disabled aria-label="Export STL">
+            <option value="" hidden disabled selected>STL</option>
+            <option value="box" data-i18n="export.box">Enclosure STL</option>
+            <option value="lid" data-i18n="export.lid">Lid STL</option>
+            <option value="lidLip" data-i18n="export.lidLip" hidden>Lid Lip STL</option>
+            <option value="din" data-i18n="export.din" hidden>35 mm DIN Clip STL</option>
+            <option value="buttons" data-i18n="export.buttons" hidden>Push-Buttons STL</option>
+            <option value="feet" data-i18n="export.feet" hidden>Feet STL</option>
+          </select>
         </div>
         <div id="loading-overlay">
           <div class="loading-card">

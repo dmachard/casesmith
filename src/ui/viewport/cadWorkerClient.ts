@@ -176,7 +176,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
     worker?.postMessage({ type: "clear" } satisfies CadWorkerRequest);
   }
 
-  function exportStl(part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet"): Promise<ArrayBuffer | null> {
+  function requestBinaryExport(buildMsg: (reqId: number) => CadWorkerRequest): Promise<ArrayBuffer | null> {
     const w = getWorker();
     if (!w) return Promise.resolve(null);
     const reqId = ++seq;
@@ -190,9 +190,17 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
           }
         }, stlTimeoutMs),
       );
-      w.postMessage({ type: "exportStl", reqId, part } satisfies CadWorkerRequest);
+      w.postMessage(buildMsg(reqId));
     });
   }
 
-  return { warmUp, requestBuild, clear, exportStl };
+  function exportStl(part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet"): Promise<ArrayBuffer | null> {
+    return requestBinaryExport((reqId) => ({ type: "exportStl", reqId, part }));
+  }
+
+  function export3mf(boxColor: number, lidColor: number): Promise<ArrayBuffer | null> {
+    return requestBinaryExport((reqId) => ({ type: "export3mf", reqId, boxColor, lidColor }));
+  }
+
+  return { warmUp, requestBuild, clear, exportStl, export3mf };
 }

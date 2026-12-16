@@ -18,12 +18,8 @@ import { hasActiveEnclosure, state } from "../state";
 import {
   animateLidBtn,
   boxSection,
-  exportBoxBtn,
-  exportButtonsBtn,
-  exportDinBtn,
-  exportFeetBtn,
-  exportLidBtn,
-  exportLidLipBtn,
+  export3mfBtn,
+  exportStlSelect,
   exportSection,
   metricsEl,
   printWarningEl,
@@ -478,12 +474,19 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     } else {
       printWarningEl.style.display = "none";
     }
-    exportBoxBtn.disabled = false;
-    exportLidBtn.disabled = !lidAvailable;
-    exportLidLipBtn.style.display = lidAvailable && isSplitSnapLid(state.model) ? "block" : "none";
-    exportDinBtn.style.display = dinMeshData ? "block" : "none";
-    exportButtonsBtn.style.display = buttonsMeshData ? "block" : "none";
-    exportFeetBtn.style.display = feetMeshData ? "block" : "none";
+    export3mfBtn.disabled = false;
+    exportStlSelect.disabled = false;
+    const setOpt = (val: string, visible: boolean) => {
+      const opt = exportStlSelect.querySelector<HTMLOptionElement>(`option[value="${val}"]`);
+      if (!opt) return;
+      opt.hidden = !visible;
+      opt.disabled = !visible;
+    };
+    setOpt("lid", lidAvailable);
+    setOpt("lidLip", lidAvailable && isSplitSnapLid(state.model));
+    setOpt("din", Boolean(dinMeshData));
+    setOpt("buttons", Boolean(buttonsMeshData));
+    setOpt("feet", Boolean(feetMeshData));
     viewport.invalidate();
   }
 
@@ -518,11 +521,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       cadWorker.clear();
       metricsEl.textContent = t("status.noCircuit");
       status3d.textContent = t("status.importStart");
-      exportBoxBtn.disabled = true;
-      exportLidBtn.disabled = true;
-      exportDinBtn.style.display = "none";
-      exportButtonsBtn.style.display = "none";
-      exportFeetBtn.style.display = "none";
+      export3mfBtn.disabled = true;
+      exportStlSelect.disabled = true;
       viewport.invalidate();
       return;
     }
@@ -562,51 +562,36 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   });
 
   // Binary STL exports
-  exportBoxBtn.addEventListener("click", async () => {
+  exportStlSelect.addEventListener("change", async () => {
+    const part = exportStlSelect.value as "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "";
+    exportStlSelect.value = "";
+    if (!part || !hasActiveEnclosure()) return;
+    if ((part === "lid" || part === "lidLip" || part === "buttons") && !hasLid(state.model)) return;
+    if (part === "lidLip" && !isSplitSnapLid(state.model)) return;
+    if (part === "feet" && !state.doc.feet) return;
+    const buf = await cadWorker.exportStl(part);
+    if (!buf) return;
+    const filename =
+      part === "box"
+        ? t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height })
+        : part === "lid"
+          ? t("export.lidFile", { w: state.model.width, d: state.model.depth })
+          : part === "lidLip"
+            ? t("export.lidLipFile")
+            : part === "din"
+              ? t("export.dinFile")
+              : part === "buttons"
+                ? t("export.buttonsFile", { w: state.model.width, d: state.model.depth })
+                : t("export.feetFile", { w: state.model.width, d: state.model.depth });
+    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), filename);
+  });
+  export3mfBtn.addEventListener("click", async () => {
     if (!hasActiveEnclosure()) return;
-    const buf = await cadWorker.exportStl("box");
+    const buf = await cadWorker.export3mf(state.doc.boxColor, state.doc.lidColor);
     if (!buf) return;
     downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
-    );
-  });
-  exportLidBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure() || !hasLid(state.model)) return;
-    const buf = await cadWorker.exportStl("lid");
-    if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      t("export.lidFile", { w: state.model.width, d: state.model.depth }),
-    );
-  });
-  exportLidLipBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure() || !hasLid(state.model) || !isSplitSnapLid(state.model)) return;
-    const buf = await cadWorker.exportStl("lidLip");
-    if (!buf) return;
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), t("export.lidLipFile"));
-  });
-  exportDinBtn.addEventListener("click", async () => {
-    const buf = await cadWorker.exportStl("din");
-    if (!buf) return;
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), t("export.dinFile"));
-  });
-  exportButtonsBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure() || !hasLid(state.model)) return;
-    const buf = await cadWorker.exportStl("buttons");
-    if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      t("export.buttonsFile", { w: state.model.width, d: state.model.depth }),
-    );
-  });
-  exportFeetBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure() || !state.doc.feet) return;
-    const buf = await cadWorker.exportStl("feet");
-    if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "application/octet-stream" }),
-      t("export.feetFile", { w: state.model.width, d: state.model.depth }),
+      new Blob([buf], { type: "model/3mf" }),
+      t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
     );
   });
 

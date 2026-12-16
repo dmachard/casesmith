@@ -776,6 +776,21 @@ select:focus {
   border: 1px solid var(--border-strong);
   border-radius: 9px;
 }
+.export-select {
+  width: 68px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.export-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .orbit-hint {
   position: absolute;
   bottom: 18px;
@@ -1096,20 +1111,35 @@ select:focus {
   .export-dock {
     bottom: 8px;
     right: 8px;
-    left: 8px;
-    max-width: none;
-    justify-content: center;
-    padding: 5px 6px;
+    left: auto;
+    max-width: calc(100% - 16px);
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    padding: 4px 6px;
     gap: 5px;
   }
-  .export-dock button {
+  .export-dock button,
+  .export-select {
     padding: 5px 8px;
     font-size: 11px;
   }
-  .metrics {
+  #metrics {
     font-size: 10.5px;
-    width: 100%;
-    text-align: center;
+    white-space: nowrap;
+  }
+  .export-select {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .export-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .orbit-hint {
     display: none;
@@ -1117,18 +1147,60 @@ select:focus {
 }
 
 @media (max-width: 1200px) {
+  .export-select {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .export-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
   .orbit-hint {
     display: none;
   }
 }
 
 @media (max-width: 520px) {
+  header {
+    height: auto;
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
   .brand-name {
     display: none;
   }
+  .header-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .header-group {
+    height: 28px;
+    padding: 2px;
+    gap: 1px;
+  }
+  .hdr-sep {
+    margin: 0;
+    height: 12px;
+  }
   .hdr-btn {
-    padding: 4px 5px;
+    padding: 3px 5px;
     font-size: 10.5px;
+  }
+  .github-link,
+  .settings-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
   }
 }
 

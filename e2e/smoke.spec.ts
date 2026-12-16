@@ -12,8 +12,8 @@ test.describe("Casesmith E2E", () => {
 
     await page.goto("/");
 
-    const exportBoxBtn = page.locator("#export-box");
-    await expect(exportBoxBtn).toBeEnabled({ timeout: 20_000 });
+    const exportStlSelect = page.locator("#export-stl-select");
+    await expect(exportStlSelect).toBeEnabled({ timeout: 20_000 });
 
     const metrics = page.locator("#metrics");
     const initialMetrics = await metrics.textContent();
@@ -23,7 +23,7 @@ test.describe("Casesmith E2E", () => {
     await wallInput.dispatchEvent("change");
 
     await expect(metrics).not.toHaveText(initialMetrics ?? "", { timeout: 15_000 });
-    await expect(exportBoxBtn).toBeEnabled();
+    await expect(exportStlSelect).toBeEnabled();
     expect(errors).toEqual([]);
   });
 
@@ -32,7 +32,7 @@ test.describe("Casesmith E2E", () => {
     page.on("pageerror", (err) => errors.push(err.message));
 
     await page.goto("/");
-    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
     await page.locator('button.tab-btn[data-tab="custom"]').click();
     await page.locator("#custom-pcb-btn").click();
@@ -46,11 +46,11 @@ test.describe("Casesmith E2E", () => {
     await runImportBtn.click();
 
     await expect(page.locator("#pcb-list")).toContainText("microwave");
-    const exportBoxBtn = page.locator("#export-box");
-    await expect(exportBoxBtn).toBeEnabled({ timeout: 20_000 });
+    const exportStlSelect = page.locator("#export-stl-select");
+    await expect(exportStlSelect).toBeEnabled({ timeout: 20_000 });
 
     const downloadPromise = page.waitForEvent("download");
-    await exportBoxBtn.click();
+    await exportStlSelect.selectOption("box");
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.stl$/i);
 
@@ -72,7 +72,7 @@ test.describe("Casesmith E2E", () => {
     });
 
     await page.goto("/");
-    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
     const wallInput = page.locator("#wall-thick-input");
     const undoBtn = page.locator("#undo-project");
@@ -93,13 +93,13 @@ test.describe("Casesmith E2E", () => {
     expect(savedPath).not.toBeNull();
 
     await page.reload();
-    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
     await expect(wallInput).toHaveValue("2");
     await expect(undoBtn).toBeDisabled();
 
     await page.locator("#project-input").setInputFiles(savedPath!);
     await expect(wallInput).toHaveValue("3.2", { timeout: 15_000 });
-    await expect(page.locator("#export-box")).toBeEnabled({ timeout: 20_000 });
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
     await expect(undoBtn).toBeDisabled();
     await expect(redoBtn).toBeDisabled();
 

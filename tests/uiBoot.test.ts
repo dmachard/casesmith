@@ -71,6 +71,10 @@ describe("UI boot smoke test", () => {
     expect(getById("orbit-hint").textContent?.trim()).toBe("Drag: rotate · Right-drag: pan · Wheel: zoom");
     const animateLidBtn = getById<HTMLButtonElement>("animate-lid");
     expect(animateLidBtn.textContent).toBe("Animate");
+    const export3mfBtn = getById<HTMLButtonElement>("export-3mf");
+    expect(export3mfBtn.textContent?.trim()).toBe("3MF");
+    const exportStlSelect = getById<HTMLSelectElement>("export-stl-select");
+    expect(exportStlSelect.options.length).toBeGreaterThanOrEqual(7);
     setLang("fr");
     expect(animateLidBtn.textContent).toBe("Animer");
     setLang("en");
@@ -333,9 +337,9 @@ describe("UI boot smoke test", () => {
     expect(state.model.stabilizerFoot).toBe(true);
     expect(state.model.verticalGuides?.length).toBe(1);
 
-    // Export buttons button starts hidden; slide lid and sloped face disable when active PCB push-buttons exist
-    const exportButtonsBtn = getById<HTMLButtonElement>("export-buttons");
-    expect(exportButtonsBtn.style.display).toBe("none");
+    // Export buttons option starts hidden; slide lid and sloped face disable when active PCB push-buttons exist
+    const exportButtonsOpt = exportStlSelect.querySelector<HTMLOptionElement>('option[value="buttons"]')!;
+    expect(exportButtonsOpt.hidden).toBe(true);
     getById<HTMLButtonElement>("mount-flat").click();
     const { addPcbButton } = await import("../src/cad/project/projectStore");
     actions.dispatchProject(

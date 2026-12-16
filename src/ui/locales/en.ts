@@ -259,6 +259,9 @@ export const en = {
 
   // Footer & Export
   "export.box": "Enclosure STL",
+  "export.threemf": "3MF",
+  "export.threemfTitle": "All parts in one multi-object 3MF file (mm + colors)",
+  "export.threemfFile": "casesmith-{w}x{d}x{h}mm.3mf",
   "export.lid": "Lid STL",
   "export.lidLip": "Lid Lip STL",
   "export.lidLipTitle": "Snap-fit lid rim laid flat on Z = 0 (support-free)",

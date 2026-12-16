@@ -261,6 +261,9 @@ export const fr: Record<I18nKey, string> = {
 
   // Footer & Export
   "export.box": "STL Boîtier",
+  "export.threemf": "3MF",
+  "export.threemfTitle": "Toutes les pièces dans un seul fichier 3MF (mm + couleurs)",
+  "export.threemfFile": "casesmith-{w}x{d}x{h}mm.3mf",
   "export.lid": "STL Couvercle",
   "export.lidLip": "STL Cadre couvercle",
   "export.lidLipTitle": "Cadre clipsable posé à plat sur Z = 0 (sans supports)",
