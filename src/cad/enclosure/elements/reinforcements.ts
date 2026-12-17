@@ -7,6 +7,7 @@ import {
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getThreadMetrics,
+  isDomedLidActive,
   isStackableActive,
   STACKABLE,
   r1,
@@ -200,7 +201,8 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
 
-  if (shape !== "rounded") {
+  const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
+  if (!exterior && shape !== "rounded") {
     if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
       const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
       const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
@@ -225,7 +227,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   }
 
   // 1. Floor rib grid
-  if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
+  if (!exterior && floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
     const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
     yFracs.forEach((yf, i) => {
       const id = `rib_floor_x_${i}`;
@@ -294,7 +296,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     });
 
   // 2. 4 vertical corner gussets
-  if (vertH >= 4 && model.lidClosure !== "screws") {
+  if (!exterior && vertH >= 4 && model.lidClosure !== "screws") {
     const gSize = 3.0;
     const corners: [string, string, number, number][] = [
       ["gusset_fl", "Front-Left", wallThickness - 0.3 + gSize / 2, wallThickness - 0.3 + gSize / 2],
@@ -327,44 +329,75 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     }
   }
 
-  // 3. Interior vertical ribs on unobstructed walls
-  if (vertH >= 4) {
+  // 3. Vertical ribs on unobstructed walls (interior or exterior)
+  const ribZ0 = exterior
+    ? isStackableActive(model)
+      ? STACKABLE.stepHeightMm + wallThickness + STACKABLE.clearanceMm
+      : model.baseChamfer
+        ? Math.min(2, model.baseChamferSize ?? 0.6)
+        : 0
+    : floorThickness;
+  const domed = isDomedLidActive(model);
+  const ribH = exterior ? Math.max(0, effectiveHeight - ribZ0) : vertH;
+  if (ribH >= 4) {
     const ribD = 2.0;
     const wallLabels: Record<WallSide, string> = { front: "Front", back: "Back", left: "Left", right: "Right" };
     const placeWallRibs = (wallSide: WallSide, spanLen: number) => {
       if (spanLen < 40) return;
-      const maxRibs = spanLen >= 110 ? 3 : 2;
+      const isHoriz = wallSide === "front" || wallSide === "back";
+      const domedStrap = exterior && domed && isHoriz;
+      const inset = Math.min(3, Math.max(0.6, (model.cornerRadius ?? 0) * 0.4));
+      const effRibW = domedStrap ? Math.max(4, Math.min(8, (width - 2 * inset) * 0.08)) : ribW;
+      const maxRibs = domedStrap ? 2 : spanLen >= 110 ? 3 : 2;
       const minSpacing = 18;
       const candidates: number[] = [];
       for (let pos = wallThickness + 5; pos <= spanLen - wallThickness - 5; pos += 2) {
-        const isHoriz = wallSide === "front" || wallSide === "back";
         const cx = isHoriz
           ? pos
           : wallSide === "left"
-            ? wallThickness - 0.3 + ribD / 2
-            : width - wallThickness + 0.3 - ribD / 2;
+            ? exterior
+              ? 0.3 - ribD / 2
+              : wallThickness - 0.3 + ribD / 2
+            : exterior
+              ? width - 0.3 + ribD / 2
+              : width - wallThickness + 0.3 - ribD / 2;
         const cy = isHoriz
           ? wallSide === "front"
-            ? wallThickness - 0.3 + ribD / 2
-            : depth - wallThickness + 0.3 - ribD / 2
+            ? exterior
+              ? 0.3 - ribD / 2
+              : wallThickness - 0.3 + ribD / 2
+            : exterior
+              ? depth - 0.3 + ribD / 2
+              : depth - wallThickness + 0.3 - ribD / 2
           : pos;
-        const bw = isHoriz ? ribW : ribD;
-        const bd = isHoriz ? ribD : ribW;
+        const bw = isHoriz ? effRibW : ribD;
+        const bd = isHoriz ? ribD : effRibW;
         const blockedPort = wallCutouts.some(
-          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + ribW / 2 + 3.5,
+          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + effRibW / 2 + 3.5,
         );
-        if (!blockedPort && !hitsPcb(cx, cy, bw, bd) && !hitsBoss(cx, cy, bw, bd)) {
+        if (!blockedPort && (exterior || (!hitsPcb(cx, cy, bw, bd) && !hitsBoss(cx, cy, bw, bd)))) {
           candidates.push(pos);
         }
       }
       if (candidates.length === 0) return;
-      const center = spanLen / 2;
-      candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
       const chosen: number[] = [];
-      for (const pos of candidates) {
-        if (chosen.length >= maxRibs) break;
-        if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) {
-          chosen.push(pos);
+      if (exterior) {
+        const targets =
+          maxRibs === 2 ? [spanLen * 0.22, spanLen * 0.78] : [spanLen * 0.2, spanLen * 0.5, spanLen * 0.8];
+        for (const t of targets) {
+          const nearest = [...candidates].sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+          if (nearest !== undefined && chosen.every((c) => Math.abs(c - nearest) >= minSpacing)) {
+            chosen.push(domedStrap && Math.abs(nearest - t) <= 2 ? r1(t) : nearest);
+          }
+        }
+      } else {
+        const center = spanLen / 2;
+        candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+        for (const pos of candidates) {
+          if (chosen.length >= maxRibs) break;
+          if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) {
+            chosen.push(pos);
+          }
         }
       }
       chosen.sort((a, b) => a - b);
@@ -373,25 +406,46 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
         const box =
           wallSide === "front"
-            ? { cx: pos, cy: wallThickness - 0.3 + ribD / 2, z0: floorThickness, w: ribW, d: ribD, h: vertH }
+            ? {
+                cx: pos,
+                cy: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2,
+                z0: ribZ0,
+                w: effRibW,
+                d: ribD,
+                h: ribH,
+              }
             : wallSide === "back"
-              ? { cx: pos, cy: depth - wallThickness + 0.3 - ribD / 2, z0: floorThickness, w: ribW, d: ribD, h: vertH }
+              ? {
+                  cx: pos,
+                  cy: exterior ? depth - 0.3 + ribD / 2 : depth - wallThickness + 0.3 - ribD / 2,
+                  z0: ribZ0,
+                  w: effRibW,
+                  d: ribD,
+                  h: ribH,
+                }
               : wallSide === "left"
-                ? { cx: wallThickness - 0.3 + ribD / 2, cy: pos, z0: floorThickness, w: ribD, d: ribW, h: vertH }
-                : {
-                    cx: width - wallThickness + 0.3 - ribD / 2,
+                ? {
+                    cx: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2,
                     cy: pos,
-                    z0: floorThickness,
+                    z0: ribZ0,
                     w: ribD,
-                    d: ribW,
-                    h: vertH,
+                    d: effRibW,
+                    h: ribH,
+                  }
+                : {
+                    cx: exterior ? width - 0.3 + ribD / 2 : width - wallThickness + 0.3 - ribD / 2,
+                    cy: pos,
+                    z0: ribZ0,
+                    w: ribD,
+                    d: effRibW,
+                    h: ribH,
                   };
         pushIf({
           id,
           kind: "rib",
           label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
           faceLabel: wallLabels[wallSide],
-          sizeText: `${ribW}×${Math.round(vertH)} mm`,
+          sizeText: `${r1(effRibW)}×${Math.round(ribH)} mm`,
           box,
         });
       });

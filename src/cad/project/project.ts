@@ -88,6 +88,7 @@ export interface ProjectConfig {
   dinClipWidth: number;
   gasketGroove: boolean;
   reinforced: boolean;
+  reinforcedExterior: boolean;
   wallFlutes: boolean;
   wallPattern: WallPattern;
   wallPatternMode: TextMode;
@@ -106,6 +107,7 @@ export interface ProjectConfig {
   feetCount: number;
   feetDiameter: number;
   stackable: boolean;
+  domedLid: boolean;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -166,6 +168,7 @@ type OptionalSerializeKeys =
   | "dinClipWidth"
   | "gasketGroove"
   | "reinforced"
+  | "reinforcedExterior"
   | "wallFlutes"
   | "wallPattern"
   | "wallPatternMode"
@@ -190,6 +193,7 @@ type OptionalSerializeKeys =
   | "feetCount"
   | "feetDiameter"
   | "stackable"
+  | "domedLid"
   | "handles"
   | "handleWidth"
   | "handleHeight"
@@ -266,6 +270,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     dinClipWidth: 20,
     gasketGroove: false,
     reinforced: false,
+    reinforcedExterior: false,
     wallFlutes: false,
     wallPattern: "flutes",
     wallPatternMode: "engrave",
@@ -284,6 +289,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     feetCount: 4,
     feetDiameter: 10,
     stackable: false,
+    domedLid: false,
     handles: false,
     handleWidth: undefined,
     handleHeight: undefined,
@@ -434,6 +440,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       floor: doc.floorThickness,
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
+      reinforcedExterior: doc.reinforcedExterior,
       wallFlutes: doc.wallFlutes,
       wallPattern: doc.wallPattern,
       baseChamfer: doc.baseChamfer,
@@ -450,6 +457,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       feetCount: doc.feetCount,
       feetDiameter: doc.feetDiameter,
       stackable: doc.stackable,
+      domedLid: doc.domedLid,
       handles: doc.handles,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,

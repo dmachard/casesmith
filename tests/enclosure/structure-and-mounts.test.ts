@@ -539,4 +539,62 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
       fb4.solid.delete();
     }
   });
+
+  it("places wall reinforcement ribs outside the enclosure when reinforcedExterior is enabled", () => {
+    const model: EnclosureModel & { reinforcedExterior?: boolean } = {
+      width: 90,
+      depth: 70,
+      height: 32,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      reinforced: true,
+      reinforcedExterior: true,
+      features: [],
+    };
+    const ribs = computeReinforcementElements(model);
+    expect(ribs.length).toBeGreaterThan(0);
+    expect(ribs.every((r) => r.id.startsWith("rib_"))).toBe(true);
+    const frontRib = ribs.find((r) => r.id.startsWith("rib_front_"));
+    expect(frontRib).toBeDefined();
+    expect(frontRib!.box.cy).toBeLessThan(0);
+
+    const built = buildEnclosure(model);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      const bb = built.solid.boundingBox();
+      expect(bb.min[0]).toBeLessThan(-0.5);
+      expect(bb.max[0]).toBeGreaterThan(model.width + 0.5);
+    } finally {
+      built.solid.delete();
+    }
+  });
+
+  it("aligns exterior front/back ribs with domed lid straps and reaches the lid seam flush", () => {
+    const model: EnclosureModel & { reinforcedExterior?: boolean; domedLid?: boolean } = {
+      width: 100,
+      depth: 70,
+      height: 32,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      domedLid: true,
+      reinforced: true,
+      reinforcedExterior: true,
+      features: [],
+    };
+    const ribs = computeReinforcementElements(model);
+    const frontRibs = ribs.filter((r) => r.id.startsWith("rib_front_")).sort((a, b) => a.box.cx - b.box.cx);
+    expect(frontRibs).toHaveLength(2);
+    expect(frontRibs[0].box.cx).toBeCloseTo(22, 1);
+    expect(frontRibs[1].box.cx).toBeCloseTo(78, 1);
+    expect(frontRibs[0].box.z0 + frontRibs[0].box.h).toBeCloseTo(model.height, 2);
+  });
 });

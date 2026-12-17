@@ -50,6 +50,7 @@ interface ResolvedConfigOpts {
   floorT?: number;
   lidT: number;
   reinforced: boolean;
+  reinforcedExterior: boolean;
   wallFlutes: boolean;
   wallPattern: WallPattern;
   wallVentPattern: VentPattern;
@@ -68,6 +69,7 @@ interface ResolvedConfigOpts {
   feetCount?: number;
   feetDiameter?: number;
   stackable: boolean;
+  domedLid: boolean;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -134,6 +136,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       lidThickness: opts.lidT,
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
       reinforced: opts.reinforced || undefined,
+      reinforcedExterior: opts.reinforced && opts.reinforcedExterior ? true : undefined,
       wallFlutes: opts.wallFlutes || undefined,
       wallPattern: opts.wallFlutes ? opts.wallPattern : undefined,
       wallVentPattern: opts.wallVentPattern,
@@ -152,6 +155,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feetCount: opts.feet ? opts.feetCount : undefined,
       feetDiameter: opts.feet ? opts.feetDiameter : undefined,
       stackable: opts.stackable || undefined,
+      domedLid: opts.domedLid || undefined,
       handles: opts.handles || undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
@@ -388,6 +392,7 @@ export function buildEnclosureConfig(
     floor?: number;
     lid?: number;
     reinforced?: boolean;
+    reinforcedExterior?: boolean;
     wallFlutes?: boolean;
     wallPattern?: WallPattern;
     wallVentPattern?: VentPattern;
@@ -406,6 +411,7 @@ export function buildEnclosureConfig(
     feetCount?: number;
     feetDiameter?: number;
     stackable?: boolean;
+    domedLid?: boolean;
     handles?: boolean;
     handleWidth?: number;
     handleHeight?: number;
@@ -449,6 +455,7 @@ export function buildEnclosureConfig(
     floorT: thicknessOpts?.floor !== undefined ? Math.max(1.2, thicknessOpts.floor) : undefined,
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
     reinforced: Boolean(thicknessOpts?.reinforced),
+    reinforcedExterior: Boolean(thicknessOpts?.reinforcedExterior),
     wallFlutes: Boolean(thicknessOpts?.wallFlutes),
     wallPattern: thicknessOpts?.wallPattern ?? "flutes",
     wallVentPattern: thicknessOpts?.wallVentPattern ?? "slots",
@@ -467,6 +474,7 @@ export function buildEnclosureConfig(
     feetCount: thicknessOpts?.feetCount ?? 4,
     feetDiameter: thicknessOpts?.feetDiameter ?? 10,
     stackable: Boolean(thicknessOpts?.stackable),
+    domedLid: Boolean(thicknessOpts?.domedLid),
     handles: Boolean(thicknessOpts?.handles),
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,

@@ -210,6 +210,8 @@ export interface EnclosureModel {
   /** O-ring / TPU filament gasket groove on the top rim (outdoor enclosure) */
   gasketGroove?: boolean;
   reinforced?: boolean;
+  /** Place vertical reinforcement ribs on exterior walls instead of inside */
+  reinforcedExterior?: boolean;
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
   wallPattern?: WallPattern;
@@ -233,6 +235,8 @@ export interface EnclosureModel {
   feetDiameter?: number;
   /** Interlocking bottom step and top lid rim for stacking identical enclosures */
   stackable?: boolean;
+  /** Barrel-vaulted chest-style domed lid (snap / hinge enclosures) */
+  domedLid?: boolean;
   handles?: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -409,9 +413,19 @@ export const STACKABLE = {
   dividerTopMarginMm: 0.4,
 } as const;
 
+/** Returns `true` when barrel-vaulted chest lid geometry is active. */
+export function isDomedLidActive(model: EnclosureModel): boolean {
+  if (!model.domedLid) return false;
+  if (model.lidClosure !== "snap" && model.lidClosure !== "hinge") return false;
+  if ((model.profileShape ?? "rounded") === "cylinder") return false;
+  if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
+  return model.width > 16 && model.depth > 16;
+}
+
 /** Returns `true` when interlocking stacking geometry is active and geometrically valid. */
 export function isStackableActive(model: EnclosureModel): boolean {
   if (!model.stackable || !model.hollow || model.feet || model.lidClosure === "tower") return false;
+  if (hasLid(model) && isDomedLidActive(model)) return false;
   if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
   const inset = model.wallThickness + STACKABLE.clearanceMm;
   return model.width - 2 * inset > 8 && model.depth - 2 * inset > 8;

@@ -3,6 +3,7 @@ import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutt
 import {
   getLidScrewPositions,
   getThreadMetrics,
+  isDomedLidActive,
   isStackableActive,
   STACKABLE,
   type EnclosureModel,
@@ -60,7 +61,7 @@ export function addLidPatternIfEnabled(
   thickness: number,
   mirrorY = true,
 ): void {
-  if (!model.lidFlutes) return;
+  if (!model.lidFlutes || isDomedLidActive(model)) return;
   const grooveDepth = Math.min(0.6, thickness * 0.25);
   if (grooveDepth < 0.15) return;
   const { width, depth, wallThickness, cornerRadius = 0, profileShape = "rounded" } = model;
@@ -141,6 +142,77 @@ function addStackableLidRimIfEnabled(
   adds.push(extrudeProfileRing(cx, cy, plateW, plateD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
 }
 
+function makeArchVaultSolid(
+  spanX: number,
+  halfD: number,
+  baseOffset: number,
+  domeH: number,
+  tx: number,
+  cy: number,
+): Manifold {
+  const { CrossSection } = getApi();
+  const segs = 28;
+  const pts: [number, number][] = [
+    [baseOffset, halfD],
+    [baseOffset, -halfD],
+  ];
+  for (let i = segs; i >= 0; i--) {
+    if (baseOffset === 0 && (i === 0 || i === segs)) continue;
+    const theta = (Math.PI * i) / segs;
+    const y = halfD * Math.cos(theta);
+    const x2d = Math.max(0, domeH) * Math.sin(theta);
+    pts.push([x2d, y]);
+  }
+  const cs = CrossSection.ofPolygons([pts]);
+  let raw: Manifold | null = null;
+  let rotated: Manifold | null = null;
+  try {
+    raw = cs.extrude(spanX);
+    rotated = raw.rotate([0, 90, 0]);
+    return rotated.translate([tx, cy, 0]);
+  } finally {
+    safeDelete(rotated);
+    safeDelete(raw);
+    cs.delete();
+  }
+}
+
+function addDomedVaultIfEnabled(
+  model: EnclosureModel,
+  adds: Manifold[],
+  cuts: Manifold[],
+  plateW: number,
+  plateD: number,
+  thickness: number,
+): void {
+  if (!isDomedLidActive(model)) return;
+  const inset = Math.min(3, Math.max(0.6, (model.cornerRadius ?? 0) * 0.4));
+  const vaultW = plateW - 2 * inset;
+  const vaultD = plateD - 2 * inset;
+  const halfD = vaultD / 2;
+  const domeH = Math.min(vaultD * 0.4, 24);
+  const wallT = Math.max(1.4, thickness);
+  if (vaultW <= 2 * wallT + 4 || vaultD <= 2 * wallT + 4 || domeH <= wallT + 2) return;
+
+  adds.push(makeArchVaultSolid(vaultW, halfD, -0.2, domeH, inset, plateD / 2));
+
+  // Two raised chest straps along the vault
+  const strapW = Math.max(4, Math.min(8, vaultW * 0.08));
+  for (const frac of [0.22, 0.78]) {
+    const sx = plateW * frac - strapW / 2;
+    adds.push(makeArchVaultSolid(strapW, halfD + 0.5, 0, domeH + 0.5, sx, plateD / 2));
+  }
+
+  // Hollow interior opening through the lid plate
+  const innerMargin = Math.max(wallT, model.wallThickness + 1.2);
+  const innerW = plateW - 2 * innerMargin;
+  const innerHalfD = Math.min(halfD - wallT, plateD / 2 - innerMargin);
+  const innerDomeH = domeH - wallT;
+  if (innerW > 4 && innerHalfD > 4 && innerDomeH > 2) {
+    cuts.push(makeArchVaultSolid(innerW, innerHalfD, -(thickness + 0.6), innerDomeH, innerMargin, plateD / 2));
+  }
+}
+
 export function addLidBorderIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
@@ -152,6 +224,8 @@ export function addLidBorderIfEnabled(
   thickness: number,
   mirrorY: boolean,
 ): void {
+  addDomedVaultIfEnabled(model, adds, cuts, plateW, plateD, thickness);
+  if (isDomedLidActive(model)) return;
   addStackableLidRimIfEnabled(model, adds, plateW, plateD, cx, cy, thickness, mirrorY);
   if (!model.lidBorder) return;
   const inset = Math.max(2.5, (model.lidChamfer ? (model.lidChamferSize ?? 0.6) : 0) + 2.2);
@@ -233,7 +307,7 @@ export function addLidRibsIfEnabled(
   skipWhenSplit = true,
   standaloneZ0?: number,
 ): void {
-  if (!model.lidRibs || model.lidClosure === "open" || model.lidClosure === "slide") return;
+  if (!model.lidRibs || model.lidClosure === "open" || model.lidClosure === "slide" || isDomedLidActive(model)) return;
   if (skipWhenSplit && isSplitSnapLid(model)) return;
   const { spanW, spanD } = getRibLayout(model, plateW, plateD);
   if (spanW < 8 || spanD < 8) return;
@@ -370,7 +444,7 @@ export function addLidVentIfEnabled(
   defaultMaxLen: number = LID_VENT_DEFAULTS.maxSlotLenMm,
 ): void {
   if ((model.excludedElementIds ?? []).includes("vent_lid")) return;
-  if (model.ventilation === "lid" || model.ventilation === "both") {
+  if ((model.ventilation === "lid" || model.ventilation === "both") && !isDomedLidActive(model)) {
     const slotLen = Math.max(6, Math.min(model.lidVentLength ?? defaultMaxLen, availD));
     cuts.push(...makeLidVentCutters(model, cx, cy, availW, slotLen, thickness, mirrorY));
   }

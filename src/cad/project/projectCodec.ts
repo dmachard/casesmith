@@ -556,6 +556,7 @@ export function parseProject(rawText: string): ProjectFileData {
         : def.dinClipWidth,
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
+    reinforcedExterior: Boolean(obj.reinforcedExterior),
     wallFlutes: Boolean(obj.wallFlutes),
     wallPattern: isWallPattern(obj.wallPattern) ? obj.wallPattern : def.wallPattern,
     wallPatternMode:
@@ -579,6 +580,7 @@ export function parseProject(rawText: string): ProjectFileData {
       obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,
     feet: Boolean(obj.feet),
     stackable: Boolean(obj.stackable),
+    domedLid: Boolean(obj.domedLid),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
     feetCount:

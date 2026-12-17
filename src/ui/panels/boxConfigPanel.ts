@@ -33,6 +33,7 @@ import {
   floorThickInput,
   lidThickInput,
   lidClearanceInput,
+  domedLidBtn,
   lidChamferBtn,
   lidChamferSizeRow,
   lidChamferSizeInput,
@@ -77,6 +78,7 @@ import {
   slopedAngleRow,
   slopedAngleInput,
   reinforcedBtn,
+  reinforcedExteriorBtn,
   mountingTabsBtn,
   mountingTabsSizeRow,
   mountingTabsSizeBtns,
@@ -182,6 +184,9 @@ export function renderConfigSelectors() {
   floorThickInput.value = String(doc.floorThickness);
   lidThickInput.value = String(doc.lidThickness);
   lidClearanceInput.value = String(doc.lidClearance);
+  const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
+  domedLidBtn.style.display = canDome ? "flex" : "none";
+  domedLidBtn.classList.toggle("selected", canDome && doc.domedLid);
   lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
   lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
   lidChamferSizeInput.value = String(doc.lidChamferSize);
@@ -287,6 +292,8 @@ export function syncBoxInputs() {
   slopedAngleRow.style.display = sloped ? "flex" : "none";
   slopedAngleInput.value = String(doc.slopeAngleDeg);
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
+  reinforcedExteriorBtn.style.display = doc.reinforced && doc.boxForm !== "round" ? "flex" : "none";
+  reinforcedExteriorBtn.classList.toggle("selected", doc.reinforcedExterior);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
   mountingTabsSizeRow.style.display = doc.mountingTabs ? "flex" : "none";
   for (const btn of mountingTabsSizeBtns) {
@@ -525,6 +532,10 @@ export function initBoxConfigPanel(): void {
       renderConfigSelectors();
     }
   });
+  domedLidBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle domed chest lid", { domedLid: !state.doc.domedLid });
+    actions.recomputeProposals(true);
+  });
   lidChamferBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
     actions.recomputeProposals(true);
@@ -663,6 +674,10 @@ export function initBoxConfigPanel(): void {
   });
   reinforcedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
+    actions.recomputeProposals(true);
+  });
+  reinforcedExteriorBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle exterior reinforcement", { reinforcedExterior: !state.doc.reinforcedExterior });
     actions.recomputeProposals(true);
   });
   wallFlutesBtn.addEventListener("click", () => {
