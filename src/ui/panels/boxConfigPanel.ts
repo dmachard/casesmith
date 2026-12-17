@@ -30,6 +30,7 @@ import {
   screwCountBtns,
   screwsInvertedBtn,
   wallThickInput,
+  floorThickInput,
   lidThickInput,
   lidClearanceInput,
   lidChamferBtn,
@@ -177,6 +178,7 @@ export function renderConfigSelectors() {
   }
   screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
   wallThickInput.value = String(doc.wallThickness);
+  floorThickInput.value = String(doc.floorThickness);
   lidThickInput.value = String(doc.lidThickness);
   lidClearanceInput.value = String(doc.lidClearance);
   lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
@@ -486,6 +488,16 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v)) {
       const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
       dispatchConfig("Change wall thickness", { wallThickness: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
+  });
+  floorThickInput.addEventListener("change", () => {
+    const v = Number(floorThickInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
+      dispatchConfig("Change bottom thickness", { floorThickness: clamped });
       actions.recomputeProposals(true);
     } else {
       renderConfigSelectors();

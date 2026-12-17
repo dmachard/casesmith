@@ -138,6 +138,14 @@ describe("UI boot smoke test", () => {
     lidThickInput.value = "3.2";
     lidThickInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidThickness).toBe(3.2);
+    const floorThickInput = getById<HTMLInputElement>("floor-thick-input");
+    floorThickInput.value = "3.6";
+    floorThickInput.dispatchEvent(new Event("change"));
+    expect((projectStore.getSnapshot() as unknown as Record<string, unknown>).floorThickness).toBe(3.6);
+    getById<HTMLButtonElement>("undo-project").click();
+    expect((projectStore.getSnapshot() as unknown as Record<string, unknown>).floorThickness).toBe(2);
+    getById<HTMLButtonElement>("redo-project").click();
+    expect((projectStore.getSnapshot() as unknown as Record<string, unknown>).floorThickness).toBe(3.6);
     lidClearanceInput.value = "0.15";
     lidClearanceInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
@@ -381,7 +389,7 @@ describe("UI boot smoke test", () => {
 
     const samplesBtn = getById<HTMLButtonElement>("samples-btn");
     const samplesPopover = getById("samples-popover");
-    expect(samplesPopover.children).toHaveLength(3);
+    expect(samplesPopover.children).toHaveLength(8);
     samplesBtn.click();
     expect(samplesPopover.classList.contains("open")).toBe(true);
     const jarItem = samplesPopover.querySelector<HTMLButtonElement>('[data-sample-id="desk-organizer-jar"]')!;

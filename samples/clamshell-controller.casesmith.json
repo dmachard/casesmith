@@ -1,0 +1,51 @@
+{
+  "app": "casesmith",
+  "version": 1,
+  "freeBox": false,
+  "pcbs": [
+    {
+      "id": "pcb-clamshell",
+      "name": "Controller Board",
+      "width": 70,
+      "depth": 42,
+      "height": 10,
+      "holeInset": 3,
+      "ports": [
+        {
+          "wall": "left",
+          "pos": 21,
+          "label": "USB-C",
+          "width": 9.5,
+          "height": 3.6,
+          "centerAbovePcb": 2.2,
+          "shape": "slot"
+        },
+        {
+          "wall": "right",
+          "pos": 21,
+          "label": "Terminal",
+          "width": 16,
+          "height": 9,
+          "centerAbovePcb": 5,
+          "shape": "rect"
+        }
+      ]
+    }
+  ],
+  "boxForm": "box",
+  "lidStyle": "clamshell",
+  "clamshellScrews": true,
+  "screwSize": "M3",
+  "screwCount": 4,
+  "cornerStyle": "rounded",
+  "cornerSize": 5,
+  "wallThickness": 2.2,
+  "floorThickness": 2.2,
+  "lidThickness": 2.2,
+  "wallFlutes": true,
+  "wallPattern": "flutes",
+  "wallPatternMode": "engrave",
+  "boxColor": 3430010,
+  "lidColor": 13426150,
+  "customHoles": []
+}

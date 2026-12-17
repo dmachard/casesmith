@@ -959,6 +959,9 @@ select:focus {
 .btn-ico {
   color: var(--accent);
 }
+button.primary .btn-ico {
+  color: currentColor;
+}
 .export-dock button {
   display: inline-flex;
   align-items: center;
@@ -1294,10 +1297,22 @@ select:focus {
   .view-bar {
     top: 8px;
     right: 8px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     padding: 3px;
     gap: 2px;
   }
+  .view-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .view-bar .sep {
+    flex-shrink: 0;
+  }
   .view-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
     padding: 4px 7px;
     font-size: 10.5px;
     gap: 4px;
@@ -1316,10 +1331,25 @@ select:focus {
     max-width: calc(100% - 16px);
     flex-wrap: nowrap;
     justify-content: flex-end;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     padding: 4px 6px;
     gap: 5px;
   }
-  .export-dock button,
+  .export-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .export-dock button {
+    flex-direction: row;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .export-dock .export-select {
+    flex-shrink: 0;
+  }
   .seg-bar.grid-4 .seg-btn,
   .seg-bar .seg-btn:has(.pat-ico) {
     display: flex;

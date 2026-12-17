@@ -1,0 +1,49 @@
+{
+  "app": "casesmith",
+  "version": 1,
+  "freeBox": false,
+  "pcbs": [
+    {
+      "id": "pcb-sbc-tower",
+      "name": "Raspberry / SBC Board",
+      "width": 65,
+      "depth": 45,
+      "height": 12,
+      "holeInset": 3,
+      "ports": [
+        {
+          "wall": "front",
+          "pos": 14,
+          "label": "USB-C",
+          "width": 9.5,
+          "height": 3.6,
+          "centerAbovePcb": 2.2,
+          "shape": "slot"
+        },
+        {
+          "wall": "back",
+          "pos": 22,
+          "label": "RJ45",
+          "width": 16,
+          "height": 13.5,
+          "centerAbovePcb": 7,
+          "shape": "rect"
+        }
+      ]
+    }
+  ],
+  "boxForm": "box",
+  "verticalMount": true,
+  "lidStyle": "snap",
+  "cornerStyle": "rounded",
+  "wallThickness": 2,
+  "floorThickness": 2.4,
+  "lidThickness": 2.4,
+  "ventilation": "sides",
+  "wallVentPattern": "hex",
+  "wallVentCount": 6,
+  "wallVentHeight": 10,
+  "boxColor": 2443368,
+  "lidColor": 15505941,
+  "customHoles": []
+}

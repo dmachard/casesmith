@@ -61,6 +61,7 @@ export interface ProjectConfig {
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   wallThickness: number;
+  floorThickness: number;
   lidThickness: number;
   /** Lid fit clearance per side in mm (printer tolerance) */
   lidClearance: number;
@@ -149,6 +150,7 @@ type OptionalSerializeKeys =
   | "clamshellScrews"
   | "swivelMode"
   | "wallThickness"
+  | "floorThickness"
   | "lidThickness"
   | "lidClearance"
   | "splitLid"
@@ -236,6 +238,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     clamshellScrews: false,
     swivelMode: "screw",
     wallThickness: 2,
+    floorThickness: 2,
     lidThickness: 2.4,
     lidClearance: DEFAULT_LID_CLEARANCE,
     cornerStyle: "square",
@@ -425,6 +428,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
     { size: doc.screwSize, count: doc.screwCount },
     {
       wall: doc.wallThickness,
+      floor: doc.floorThickness,
       lid: doc.lidThickness,
       reinforced: doc.reinforced,
       wallFlutes: doc.wallFlutes,

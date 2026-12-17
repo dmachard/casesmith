@@ -1,0 +1,46 @@
+{
+  "app": "casesmith",
+  "version": 1,
+  "freeBox": true,
+  "pcbs": [],
+  "customWidth": 140,
+  "customDepth": 100,
+  "customHeight": 28,
+  "boxForm": "box",
+  "lidStyle": "slide",
+  "slideThumbNotch": true,
+  "wallThickness": 2,
+  "floorThickness": 1.8,
+  "lidThickness": 2,
+  "cornerStyle": "rounded",
+  "cornerSize": 4,
+  "baseChamfer": true,
+  "baseChamferSize": 0.6,
+  "dividers": true,
+  "dividerDir": "both",
+  "dividerCount": 3,
+  "dividerThickness": 1.4,
+  "dividerRounded": true,
+  "boxColor": 3430010,
+  "lidColor": 13426150,
+  "customHoles": [
+    {
+      "id": "lbl-hardware",
+      "label": "TEXT",
+      "sizeText": "M2 · M3 · SMD",
+      "faceLabel": "Lid",
+      "feature": {
+        "id": "lbl-hardware",
+        "kind": "text",
+        "face": "lid",
+        "text": "M2 · M3 · SMD",
+        "u": 70,
+        "v": 50,
+        "fontSize": 8,
+        "depth": 0.6,
+        "mode": "engrave",
+        "font": "bold"
+      }
+    }
+  ]
+}

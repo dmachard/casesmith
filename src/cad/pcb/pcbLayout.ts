@@ -47,6 +47,7 @@ export {
 
 interface ResolvedConfigOpts {
   wallT: number;
+  floorT?: number;
   lidT: number;
   reinforced: boolean;
   wallFlutes: boolean;
@@ -128,6 +129,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       height,
       profileShape,
       cornerRadius,
+      floorThickness: opts.floorT ?? p.model.floorThickness,
       lidThickness: opts.lidT,
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
       reinforced: opts.reinforced || undefined,
@@ -205,7 +207,7 @@ function buildFreeBoxConfig(
     height,
     hollow: true,
     wallThickness: opts.wallT,
-    floorThickness: Math.max(2, opts.wallT),
+    floorThickness: opts.floorT ?? Math.max(2, opts.wallT),
     cornerRadius: isRound ? width / 2 : 3,
     profileShape: isRound ? "cylinder" : "rounded",
     lidClosure: effLid,
@@ -381,6 +383,7 @@ export function buildEnclosureConfig(
   screwOpts?: { size: ScrewSize; count: 2 | 4 | 6 },
   thicknessOpts?: {
     wall?: number;
+    floor?: number;
     lid?: number;
     reinforced?: boolean;
     wallFlutes?: boolean;
@@ -440,6 +443,7 @@ export function buildEnclosureConfig(
   const gasketGroove = Boolean(thicknessOpts?.gasketGroove) && !slopedFace;
   const opts: ResolvedConfigOpts = {
     wallT: Math.max(gasketGroove ? 3 : 1.2, thicknessOpts?.wall ?? 2),
+    floorT: thicknessOpts?.floor !== undefined ? Math.max(1.2, thicknessOpts.floor) : undefined,
     lidT: Math.max(1.2, thicknessOpts?.lid ?? 2.4),
     reinforced: Boolean(thicknessOpts?.reinforced),
     wallFlutes: Boolean(thicknessOpts?.wallFlutes),

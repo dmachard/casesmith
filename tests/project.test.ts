@@ -744,4 +744,50 @@ describe("Casesmith Project Save / Load", () => {
     expect(buildProposalFromConfig(base).model.splitLid).toBe(true);
     expect(buildProposalFromConfig({ ...base, customHoles: [] }).model.splitLid).toBe(false);
   });
+
+  it("parses, defaults, and propagates floorThickness into the enclosure model", () => {
+    const def = createDefaultProjectConfig() as unknown as Record<string, unknown>;
+    expect(def.floorThickness).toBe(2);
+
+    const parsed = projectDataToConfig(
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          wallThickness: 2.5,
+          floorThickness: 3.4,
+        }),
+      ),
+    );
+    expect(parsed.floorThickness).toBe(3.4);
+    expect(buildProposalFromConfig(parsed).model.floorThickness).toBe(3.4);
+
+    // Legacy files without floorThickness fall back to Math.max(2, wallThickness)
+    const legacy = projectDataToConfig(
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          wallThickness: 3.5,
+        }),
+      ),
+    );
+    expect(legacy.floorThickness).toBe(3.5);
+
+    // Out-of-range values fall back
+    const invalid = projectDataToConfig(
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          wallThickness: 2,
+          floorThickness: 12,
+        }),
+      ),
+    );
+    expect(invalid.floorThickness).toBe(2);
+  });
 });

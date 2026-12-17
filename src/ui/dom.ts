@@ -61,6 +61,7 @@ export const clamshellScrewsBtn = byId<HTMLButtonElement>("clamshell-screws-btn"
 export const swivelOptsEl = byId("swivel-opts");
 export const swivelModeBtns = queryAll<HTMLButtonElement>("#swivel-mode-pills .seg-btn");
 export const wallThickInput = byId<HTMLInputElement>("wall-thick-input");
+export const floorThickInput = byId<HTMLInputElement>("floor-thick-input");
 export const lidThickInput = byId<HTMLInputElement>("lid-thick-input");
 export const lidClearanceInput = byId<HTMLInputElement>("lid-clearance-input");
 export const lidChamferBtn = byId<HTMLButtonElement>("lid-chamfer-btn");

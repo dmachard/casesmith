@@ -488,6 +488,12 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
         ? obj.wallThickness
         : def.wallThickness,
+    floorThickness:
+      isFiniteNum(obj.floorThickness) && obj.floorThickness >= 1.2 && obj.floorThickness <= 6
+        ? obj.floorThickness
+        : isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
+          ? Math.max(2, obj.wallThickness)
+          : def.floorThickness,
     lidThickness:
       isFiniteNum(obj.lidThickness) && obj.lidThickness >= 1.2 && obj.lidThickness <= 6
         ? obj.lidThickness

@@ -1,0 +1,49 @@
+{
+  "app": "casesmith",
+  "version": 1,
+  "freeBox": true,
+  "pcbs": [],
+  "customWidth": 90,
+  "customDepth": 90,
+  "customHeight": 58,
+  "boxForm": "box",
+  "lidStyle": "snap",
+  "snapLatches": true,
+  "wallThickness": 2.2,
+  "floorThickness": 2.4,
+  "lidThickness": 2.4,
+  "cornerStyle": "rounded",
+  "cornerSize": 4,
+  "baseChamfer": true,
+  "baseChamferSize": 0.6,
+  "wallFlutes": true,
+  "wallPattern": "hex",
+  "wallPatternMode": "engrave",
+  "dividers": true,
+  "dividerDir": "both",
+  "dividerCount": 5,
+  "dividerThickness": 1.5,
+  "dividerRounded": true,
+  "boxColor": 2443368,
+  "lidColor": 15505941,
+  "customHoles": [
+    {
+      "id": "lbl-batteries",
+      "label": "TEXT",
+      "sizeText": "25× AA",
+      "faceLabel": "Lid",
+      "feature": {
+        "id": "lbl-batteries",
+        "kind": "text",
+        "face": "lid",
+        "text": "25× AA",
+        "u": 45,
+        "v": 45,
+        "fontSize": 9,
+        "depth": 0.6,
+        "mode": "engrave",
+        "font": "bold"
+      }
+    }
+  ]
+}

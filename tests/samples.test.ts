@@ -13,8 +13,8 @@ describe("Sample .casesmith.json projects", () => {
     setManifold(manifoldApi);
   }, 30_000);
 
-  it("provides at least 3 sample projects", () => {
-    expect(SAMPLES.length).toBeGreaterThanOrEqual(3);
+  it("provides at least 8 sample projects", () => {
+    expect(SAMPLES.length).toBeGreaterThanOrEqual(8);
   });
 
   it.each(SAMPLES)("builds valid manifold geometry for sample $id", ({ fileName, raw }) => {
