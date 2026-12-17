@@ -132,6 +132,15 @@ describe("UI boot smoke test", () => {
     fontSelect.value = "orbitron";
     fontSelect.dispatchEvent(new Event("change"));
     expect(fontSelect.value).toBe("orbitron");
+    getById<HTMLButtonElement>("custom-hole-btn").click();
+    const holeDepth = getById<HTMLInputElement>("custom-diam-depth");
+    holeDepth.value = "1.4";
+    getById<HTMLButtonElement>("place-custom-diam").click();
+    expect(state.tool.mode).toBe("placing");
+    if (state.tool.mode === "placing" && state.tool.item.kind === "hole") {
+      expect(state.tool.item.depth).toBe(1.4);
+    }
+    getById<HTMLButtonElement>("custom-hole-btn").click();
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "lid")!.click();
     const lidThickInput = getById<HTMLInputElement>("lid-thick-input");
     const lidClearanceInput = getById<HTMLInputElement>("lid-clearance-input");
@@ -164,6 +173,19 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().reinforcedExterior).toBe(false);
     getById<HTMLButtonElement>("undo-project").click();
     expect(projectStore.getSnapshot().reinforced).toBe(false);
+    getById<HTMLButtonElement>("magnet-closure-btn").click();
+    expect(projectStore.getSnapshot().magnetClosure).toBe(true);
+    dom.magnetSizeBtns.find((b) => b.dataset.magsize === "8x3")!.click();
+    expect(projectStore.getSnapshot().magnetSize).toBe("8x3");
+    getById<HTMLButtonElement>("undo-project").click();
+    expect(projectStore.getSnapshot().magnetSize).toBe("6x2");
+    getById<HTMLButtonElement>("undo-project").click();
+    expect(projectStore.getSnapshot().magnetClosure).toBe(false);
+    document.querySelector<HTMLButtonElement>('[data-lid="snap"]')!.click();
+    getById<HTMLButtonElement>("lid-snap-latches-btn").click();
+    expect(projectStore.getSnapshot().snapLatches).toBe(true);
+    expect(state.model.snapLatches).toBe(true);
+    getById<HTMLButtonElement>("undo-project").click();
     lidClearanceInput.value = "0.15";
     lidClearanceInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);

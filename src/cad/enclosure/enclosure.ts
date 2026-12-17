@@ -72,6 +72,7 @@ export {
   type TextMode,
   type SwivelMode,
   type LidOptions,
+  type MagnetSize,
   type MountingTabPlacement,
   type PcbCornerCradle,
   type ProfileShape,
@@ -121,7 +122,7 @@ export interface EnclosureBuildCtx {
 }
 
 import { addStabilizerFoot, addVerticalGuides } from "./box/verticalGuides";
-import { addHingeParts, addSlideGroove, addSwivelParts, addThreadNeck } from "./box/boxClosures";
+import { addHingeParts, addMagnetBosses, addSlideGroove, addSwivelParts, addThreadNeck } from "./box/boxClosures";
 
 import {
   addDinClipHoles,
@@ -157,11 +158,22 @@ function addConsoleSlopeCut(ctx: EnclosureBuildCtx): void {
 function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
   const { model, shape, adds, cuts } = ctx;
   const { width, depth, height, wallThickness, features } = model;
+  const floorTop = model.hollow ? getEffectiveFloorThickness(model) : height;
   for (const f of features) {
     if (f.kind === "hole" && f.diameter > 0) {
-      cuts.push(cylAt(f.x, f.y, -1, f.diameter / 2, height + 2));
+      if (f.depth && f.depth > 0) {
+        const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
+        cuts.push(cylAt(f.x, f.y, floorTop - pocketD, f.diameter / 2, pocketD + 0.5));
+      } else {
+        cuts.push(cylAt(f.x, f.y, -1, f.diameter / 2, height + 2));
+      }
     } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-      cuts.push(boxAt(f.x, f.y, -1, f.width, f.height, height + 2));
+      if (f.depth && f.depth > 0) {
+        const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
+        cuts.push(boxAt(f.x, f.y, floorTop - pocketD, f.width, f.height, pocketD + 0.5));
+      } else {
+        cuts.push(boxAt(f.x, f.y, -1, f.width, f.height, height + 2));
+      }
     } else if (f.kind === "wall-cutout" && f.width > 0 && f.height > 0) {
       const effWall = shape === "rounded" ? wallThickness : Math.min(width, depth) * 0.35;
       cuts.push(makeWallCutoutSolid(f, width, depth, effWall));
@@ -666,6 +678,7 @@ export function buildEnclosure(
       addShelfLedges(ctx);
       addPcbCradles(ctx);
       addScrewBosses(ctx);
+      addMagnetBosses(ctx);
 
       // Anti-torsion reinforcements & compartment dividers (individually toggleable)
       for (const el of computeReinforcementElements(model)) {

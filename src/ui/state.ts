@@ -14,7 +14,7 @@ import {
 import { ProjectStore } from "../cad/project/projectStore";
 
 export type PlacingItem =
-  | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot" }
+  | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot"; depth?: number }
   | {
       kind: "text";
       text: string;

@@ -192,10 +192,25 @@ function parseEnclosureFeature(
   switch (raw.kind) {
     case "hole":
       if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.diameter)) break;
-      return { id: raw.id, kind: "hole", x: raw.x, y: raw.y, diameter: raw.diameter };
+      return {
+        id: raw.id,
+        kind: "hole",
+        x: raw.x,
+        y: raw.y,
+        diameter: raw.diameter,
+        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
+      };
     case "cutout":
       if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.width) || !isPositiveNum(raw.height)) break;
-      return { id: raw.id, kind: "cutout", x: raw.x, y: raw.y, width: raw.width, height: raw.height };
+      return {
+        id: raw.id,
+        kind: "cutout",
+        x: raw.x,
+        y: raw.y,
+        width: raw.width,
+        height: raw.height,
+        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
+      };
     case "standoff":
       if (
         !isFiniteNum(raw.x) ||
@@ -236,6 +251,7 @@ function parseEnclosureFeature(
         width: raw.width,
         height: raw.height,
         shape: raw.shape,
+        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
       };
     case "lid-cutout":
       if (
@@ -255,6 +271,7 @@ function parseEnclosureFeature(
         width: raw.width,
         height: raw.height,
         shape: raw.shape,
+        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
       };
     case "lid-button":
       if (
@@ -581,6 +598,8 @@ export function parseProject(rawText: string): ProjectFileData {
     feet: Boolean(obj.feet),
     stackable: Boolean(obj.stackable),
     domedLid: Boolean(obj.domedLid),
+    magnetClosure: Boolean(obj.magnetClosure),
+    magnetSize: obj.magnetSize === "8x3" ? "8x3" : "6x2",
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
     feetCount:

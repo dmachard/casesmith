@@ -302,13 +302,28 @@ export function makeWallCutoutSolid(
   wallT: number,
 ): Manifold {
   const { CrossSection } = getApi();
-  const cutDepth = wallT + 2;
   const prof =
     f.shape === "round"
       ? CrossSection.circle(Math.min(f.width, f.height) / 2, 32)
       : f.shape === "slot"
         ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
         : CrossSection.square([f.width, f.height], true);
+
+  if (f.depth && f.depth > 0) {
+    const pocketD = Math.max(0.3, Math.min(wallT - 0.4, f.depth));
+    const cutDepth = pocketD + 0.5;
+    if (f.wall === "front") {
+      return rotateAndTranslate(extrude2D(prof, cutDepth, -pocketD), [90, 0, 0], [f.pos, 0, f.z]);
+    } else if (f.wall === "back") {
+      return rotateAndTranslate(extrude2D(prof, cutDepth, -0.5), [90, 0, 0], [f.pos, depth, f.z]);
+    } else if (f.wall === "left") {
+      return rotateAndTranslate(extrude2D(prof, cutDepth, -0.5), [90, 0, 90], [0, f.pos, f.z]);
+    } else {
+      return rotateAndTranslate(extrude2D(prof, cutDepth, -pocketD), [90, 0, 90], [width, f.pos, f.z]);
+    }
+  }
+
+  const cutDepth = wallT + 2;
   const raw = extrude2D(prof, cutDepth, -cutDepth / 2);
 
   if (f.wall === "front") {

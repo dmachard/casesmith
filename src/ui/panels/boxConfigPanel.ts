@@ -34,6 +34,9 @@ import {
   lidThickInput,
   lidClearanceInput,
   domedLidBtn,
+  magnetClosureBtn,
+  magnetSizeRow,
+  magnetSizeBtns,
   lidChamferBtn,
   lidChamferSizeRow,
   lidChamferSizeInput,
@@ -187,6 +190,12 @@ export function renderConfigSelectors() {
   const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
   domedLidBtn.style.display = canDome ? "flex" : "none";
   domedLidBtn.classList.toggle("selected", canDome && doc.domedLid);
+  magnetClosureBtn.style.display = canDome ? "flex" : "none";
+  magnetClosureBtn.classList.toggle("selected", canDome && doc.magnetClosure);
+  magnetSizeRow.style.display = canDome && doc.magnetClosure ? "flex" : "none";
+  for (const btn of magnetSizeBtns) {
+    btn.classList.toggle("selected", btn.dataset.magsize === doc.magnetSize);
+  }
   lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
   lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
   lidChamferSizeInput.value = String(doc.lidChamferSize);
@@ -536,6 +545,17 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle domed chest lid", { domedLid: !state.doc.domedLid });
     actions.recomputeProposals(true);
   });
+  magnetClosureBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle magnetic closure", { magnetClosure: !state.doc.magnetClosure });
+    actions.recomputeProposals(true);
+  });
+  for (const btn of magnetSizeBtns) {
+    btn.addEventListener("click", () => {
+      const magnetSize = btn.dataset.magsize === "8x3" ? "8x3" : "6x2";
+      dispatchConfig("Change magnet size", { magnetSize });
+      actions.recomputeProposals(true);
+    });
+  }
   lidChamferBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
     actions.recomputeProposals(true);
@@ -568,6 +588,7 @@ export function initBoxConfigPanel(): void {
   });
   lidSnapLatchesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle snap latches", { snapLatches: !state.doc.snapLatches });
+    actions.recomputeProposals(true);
   });
   onClickAll(lidBorderModeBtns, (btn) => {
     const next = btn.dataset.bordermode === "engrave" ? "engrave" : "emboss";

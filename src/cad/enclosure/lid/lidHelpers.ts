@@ -375,7 +375,13 @@ export function collectLidCutouts(
           : f.shape === "slot"
             ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
             : getApi().CrossSection.square([f.width, f.height], true);
-      out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
+      if (f.depth && f.depth > 0) {
+        const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
+        const z0 = mirrorY ? -0.5 : thickness - pocketD;
+        out.push(extrude2D(prof, pocketD + 0.5, z0, [f.x, ly]));
+      } else {
+        out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
+      }
     } else if (!skipText && f.kind === "text" && f.face === "lid") {
       const solids = makeTextCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
       if (f.mode === "emboss" && adds) adds.push(...solids);

@@ -22,10 +22,12 @@ import {
 } from "../../cad/enclosure/ttfFont";
 import {
   customDiamInput,
+  customDiamDepth,
   customDiamRow,
   customHoleBtn,
   customRectBtn,
   customRectH,
+  customRectDepth,
   customRectRow,
   customRectW,
   customTextAlignBtns,
@@ -578,12 +580,53 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
       customRectW.value = String(f.width);
       customRectH.value = String(f.height);
+      customRectDepth.value = String(f.depth ?? 0);
       customRectRow.style.display = "flex";
-      placingItem = { kind: "hole", label: item.label, width: f.width, height: f.height, shape: f.shape };
+      placingItem = {
+        kind: "hole",
+        label: item.label,
+        width: f.width,
+        height: f.height,
+        shape: f.shape,
+        ...(f.depth ? { depth: f.depth } : {}),
+      };
     } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
       customDiamInput.value = String(f.width);
+      customDiamDepth.value = String(f.depth ?? 0);
       customDiamRow.style.display = "flex";
-      placingItem = { kind: "hole", label: item.label, width: f.width, height: f.width, shape: "round" };
+      placingItem = {
+        kind: "hole",
+        label: item.label,
+        width: f.width,
+        height: f.width,
+        shape: "round",
+        ...(f.depth ? { depth: f.depth } : {}),
+      };
+    } else if (f.kind === "hole") {
+      customDiamInput.value = String(f.diameter);
+      customDiamDepth.value = String(f.depth ?? 0);
+      customDiamRow.style.display = "flex";
+      placingItem = {
+        kind: "hole",
+        label: item.label,
+        width: f.diameter,
+        height: f.diameter,
+        shape: "round",
+        ...(f.depth ? { depth: f.depth } : {}),
+      };
+    } else if (f.kind === "cutout") {
+      customRectW.value = String(f.width);
+      customRectH.value = String(f.height);
+      customRectDepth.value = String(f.depth ?? 0);
+      customRectRow.style.display = "flex";
+      placingItem = {
+        kind: "hole",
+        label: item.label,
+        width: f.width,
+        height: f.height,
+        shape: "rect",
+        ...(f.depth ? { depth: f.depth } : {}),
+      };
     }
 
     if (!placingItem) return;

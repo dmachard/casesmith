@@ -855,6 +855,17 @@
                     <span class="o-title" data-i18n="lid.domed">Domed chest lid</span>
                     <span class="switch"></span>
                   </button>
+                  <button id="magnet-closure-btn" class="opt-row clickable" type="button">
+                    <span class="o-title" data-i18n="lid.magnet">Magnetic closure</span>
+                    <span class="switch"></span>
+                  </button>
+                  <div id="magnet-size-row" class="opt-row" style="display: none">
+                    <span class="o-title" data-i18n="lid.magnetSize">Magnets</span>
+                    <div id="magnet-size-pills" class="seg-bar">
+                      <button class="seg-btn selected" data-magsize="6x2" type="button">Ø6×2 mm</button>
+                      <button class="seg-btn" data-magsize="8x3" type="button">Ø8×3 mm</button>
+                    </div>
+                  </div>
                 </div>
               </details>
 
@@ -1111,17 +1122,31 @@
               <div id="custom-preset-row" class="inline-editor" style="flex-direction: column; align-items: stretch">
                 <div id="custom-preset-grid" class="preset-grid"></div>
               </div>
-              <div id="custom-diam-row" class="inline-editor">
+              <div id="custom-diam-row" class="inline-editor" style="flex-wrap: wrap; gap: 6px">
                 <span class="o-title">Ø</span>
                 <div class="input-unit">
                   <input id="custom-diam-input" type="number" min="2" max="40" step="0.5" value="6.5" />
+                  <span>mm</span>
+                </div>
+                <span class="o-title" data-i18n="custom.depth">Depth</span>
+                <div class="input-unit">
+                  <input
+                    id="custom-diam-depth"
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="0.2"
+                    value="0"
+                    title="0 = through-hole; > 0 = blind pocket (mm)"
+                    data-i18n-title="custom.depthTitle"
+                  />
                   <span>mm</span>
                 </div>
                 <button id="place-custom-diam" class="small primary" style="margin-left: auto" data-i18n="custom.place">
                   Place
                 </button>
               </div>
-              <div id="custom-rect-row" class="inline-editor">
+              <div id="custom-rect-row" class="inline-editor" style="flex-wrap: wrap; gap: 6px">
                 <div class="input-unit">
                   <input
                     id="custom-rect-w"
@@ -1143,6 +1168,20 @@
                     value="14"
                     title="Height (mm)"
                     data-i18n-title="custom.heightTitle"
+                  />
+                  <span>mm</span>
+                </div>
+                <span class="o-title" data-i18n="custom.depth">Depth</span>
+                <div class="input-unit">
+                  <input
+                    id="custom-rect-depth"
+                    type="number"
+                    min="0"
+                    max="20"
+                    step="0.2"
+                    value="0"
+                    title="0 = through-hole; > 0 = blind pocket (mm)"
+                    data-i18n-title="custom.depthTitle"
                   />
                   <span>mm</span>
                 </div>

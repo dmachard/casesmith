@@ -1,8 +1,10 @@
 import type { EnclosureBuildCtx } from "../enclosure";
 import {
+  getEffectiveFloorThickness,
   getFlushSlideMetrics,
   getHingeMetrics,
   getHingePositions,
+  getMagnetMetrics,
   getOuterSlideMetrics,
   getScrewSpec,
   getSlideEntryWall,
@@ -11,6 +13,7 @@ import {
   getSlideStyle,
   getSwivelMetrics,
   getThreadMetrics,
+  isMagnetClosureActive,
 } from "../enclosureTypes";
 import {
   boxAt,
@@ -262,5 +265,18 @@ export function addSlideGroove(ctx: EnclosureBuildCtx): void {
     if (holeDepth >= 2) {
       cuts.push(cylAt(sx, sy, grooveZ - holeDepth, spec.pilotRadius, holeDepth + 0.5));
     }
+  }
+}
+
+export function addMagnetBosses(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, adds, cuts } = ctx;
+  if (!isMagnetClosureActive(model)) return;
+  const floorZ = getEffectiveFloorThickness(model);
+  const { magR, magDepth, bossR, positions } = getMagnetMetrics(model);
+  const bossH = effectiveHeight - floorZ;
+  if (bossH <= magDepth + 1) return;
+  for (const [mx, my] of positions) {
+    adds.push(cylAt(mx, my, floorZ, bossR, bossH, 24));
+    cuts.push(cylAt(mx, my, effectiveHeight - magDepth, magR, magDepth + 0.5, 24));
   }
 }

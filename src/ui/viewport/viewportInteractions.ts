@@ -273,11 +273,13 @@ function handlePlacementCommit(
       state.model,
       placingHole.height,
       placingHole.shape,
+      placingHole.depth,
     );
+    const depthSuffix = placingHole.depth ? ` × ${placingHole.depth}` : "";
     const sizeText =
       placingHole.shape === "rect" || placingHole.shape === "slot"
-        ? `${placingHole.width}×${placingHole.height} mm`
-        : `Ø${placingHole.width} mm`;
+        ? `${placingHole.width}×${placingHole.height}${depthSuffix} mm`
+        : `Ø${placingHole.width}${depthSuffix} mm`;
     saveCustomItem(
       {
         id,

@@ -18,10 +18,12 @@ import {
   customHoleBtn,
   placeCustomDiamBtn,
   customDiamInput,
+  customDiamDepth,
   customRectBtn,
   placeCustomRectBtn,
   customRectW,
   customRectH,
+  customRectDepth,
   customTextBtn,
   customTextAlignBtns,
   customTextModeBtns,
@@ -307,7 +309,16 @@ export function initCustomPanel(): void {
   });
   placeCustomDiamBtn.addEventListener("click", () => {
     const diam = Math.max(2, Math.min(40, Number(customDiamInput.value) || 6.5));
-    actions.setPlacingHole({ kind: "hole", label: t("custom.roundLabel"), width: diam, height: diam, shape: "round" });
+    const rawDepth = Number(customDiamDepth.value);
+    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    actions.setPlacingHole({
+      kind: "hole",
+      label: t("custom.roundLabel"),
+      width: diam,
+      height: diam,
+      shape: "round",
+      ...(depth ? { depth } : {}),
+    });
   });
   customRectBtn.addEventListener("click", () => {
     const opening = customRectRow.style.display !== "flex";
@@ -323,7 +334,16 @@ export function initCustomPanel(): void {
   placeCustomRectBtn.addEventListener("click", () => {
     const w = Math.max(4, Math.min(120, Number(customRectW.value) || 25));
     const h = Math.max(4, Math.min(120, Number(customRectH.value) || 14));
-    actions.setPlacingHole({ kind: "hole", label: t("custom.rectLabel"), width: w, height: h, shape: "rect" });
+    const rawDepth = Number(customRectDepth.value);
+    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    actions.setPlacingHole({
+      kind: "hole",
+      label: t("custom.rectLabel"),
+      width: w,
+      height: h,
+      shape: "rect",
+      ...(depth ? { depth } : {}),
+    });
   });
   customTextBtn.addEventListener("click", () => {
     const opening = customTextRow.style.display !== "flex";

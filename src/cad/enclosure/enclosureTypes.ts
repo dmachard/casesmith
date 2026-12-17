@@ -2,6 +2,7 @@ import type { TextAlign, TextFont } from "./strokeFont";
 import { measureTextBox } from "./ttfFont";
 
 export type WallSide = "front" | "back" | "left" | "right";
+export type MagnetSize = "6x2" | "8x3";
 export type TextMode = "engrave" | "emboss" | "cutout";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
@@ -23,8 +24,8 @@ export type WallPattern =
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
-  | { id: string; kind: "hole"; x: number; y: number; diameter: number }
-  | { id: string; kind: "cutout"; x: number; y: number; width: number; height: number }
+  | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number }
+  | { id: string; kind: "cutout"; x: number; y: number; width: number; height: number; depth?: number }
   | {
       id: string;
       kind: "standoff";
@@ -43,6 +44,7 @@ export type EnclosureFeature =
       width: number;
       height: number;
       shape: "rect" | "round" | "slot";
+      depth?: number;
     }
   | {
       id: string;
@@ -52,6 +54,7 @@ export type EnclosureFeature =
       width: number;
       height: number;
       shape: "rect" | "round" | "slot";
+      depth?: number;
     }
   | {
       id: string;
@@ -212,6 +215,9 @@ export interface EnclosureModel {
   reinforced?: boolean;
   /** Place vertical reinforcement ribs on exterior walls instead of inside */
   reinforcedExterior?: boolean;
+  /** Magnetic lid closure with corner magnet pockets (snap / hinge) */
+  magnetClosure?: boolean;
+  magnetSize?: MagnetSize;
   /** Decorative vertical grip flutes recessed into outer walls */
   wallFlutes?: boolean;
   wallPattern?: WallPattern;
@@ -412,6 +418,42 @@ export const STACKABLE = {
   clearanceMm: 0.25,
   dividerTopMarginMm: 0.4,
 } as const;
+
+/** Returns `true` when magnetic corner closure is active and geometrically valid. */
+export function isMagnetClosureActive(model: EnclosureModel): boolean {
+  if (!model.magnetClosure || !model.hollow) return false;
+  if (model.lidClosure !== "snap" && model.lidClosure !== "hinge") return false;
+  if ((model.profileShape ?? "rounded") === "cylinder") return false;
+  if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
+  return model.width >= 30 && model.depth >= 30;
+}
+
+/** Returns magnet pocket radius/depth, corner boss radius, and corner centers (in mm). */
+export function getMagnetMetrics(model: EnclosureModel): {
+  magR: number;
+  magDepth: number;
+  bossR: number;
+  positions: [number, number][];
+} {
+  const is8x3 = model.magnetSize === "8x3";
+  const magR = is8x3 ? 4.15 : 3.15;
+  const magDepth = is8x3 ? 3.2 : 2.2;
+  const bossR = is8x3 ? 5.8 : 4.8;
+  const inset = Math.max(model.wallThickness + bossR - 0.5, (model.cornerRadius ?? 0) * 0.4 + bossR);
+  const positions: [number, number][] =
+    model.lidClosure === "hinge"
+      ? [
+          [inset, inset],
+          [model.width - inset, inset],
+        ]
+      : [
+          [inset, inset],
+          [model.width - inset, inset],
+          [inset, model.depth - inset],
+          [model.width - inset, model.depth - inset],
+        ];
+  return { magR, magDepth, bossR, positions };
+}
 
 /** Returns `true` when barrel-vaulted chest lid geometry is active. */
 export function isDomedLidActive(model: EnclosureModel): boolean {
@@ -759,6 +801,7 @@ export function featureFromSurfaceHit(
   model: EnclosureModel,
   height: number = width,
   shape: "round" | "rect" | "slot" = "round",
+  depth?: number,
 ): { feature: EnclosureFeature; faceLabel: string } {
   const halfW = width / 2;
   const halfH = height / 2;
@@ -766,13 +809,29 @@ export function featureFromSurfaceHit(
   const padY = model.wallThickness + halfH + 1;
   const minZ = model.floorThickness + halfH + 1;
   const maxZ = Math.max(minZ, model.height - halfH - 1);
+  const depthProp = depth && depth > 0 ? { depth } : {};
 
   if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
     const x = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
     const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
     return {
-      feature: { id, kind: "lid-cutout", x, y, width, height, shape },
+      feature: { id, kind: "lid-cutout", x, y, width, height, shape, ...depthProp },
       faceLabel: "Lid",
+    };
+  }
+
+  if (hit.nz > 0.7 && hit.z <= model.height * 0.5 && (model.lidClosure === "open" || !model.hollow)) {
+    const x = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
+    const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
+    if (shape === "round") {
+      return {
+        feature: { id, kind: "hole", x, y, diameter: width, ...depthProp },
+        faceLabel: "Floor",
+      };
+    }
+    return {
+      feature: { id, kind: "cutout", x, y, width, height, ...depthProp },
+      faceLabel: "Floor",
     };
   }
 
@@ -781,7 +840,7 @@ export function featureFromSurfaceHit(
     const wall: WallSide = hit.x < model.width / 2 ? "left" : "right";
     const pos = r1(clamp(hit.y, padX, Math.max(padX, model.depth - padX)));
     return {
-      feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
+      feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape, ...depthProp },
       faceLabel: wall === "left" ? "Left" : "Right",
     };
   }
@@ -789,7 +848,7 @@ export function featureFromSurfaceHit(
   const wall: WallSide = hit.y < model.depth / 2 ? "front" : "back";
   const pos = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
   return {
-    feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape },
+    feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape, ...depthProp },
     faceLabel: wall === "front" ? "Front" : "Back",
   };
 }

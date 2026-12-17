@@ -10,9 +10,11 @@ import {
   getInvertedLidBossHeight,
   getLidClearance,
   getLidScrewPositions,
+  getMagnetMetrics,
   getScrewSpec,
   getSwivelMetrics,
   getThreadMetrics,
+  isMagnetClosureActive,
   type EnclosureModel,
   type LidOptions,
   type ProfileShape,
@@ -390,6 +392,7 @@ function buildHingeLid(
     }
     // Flush front thumb tab (z in [0, opts.thickness], no downward protrusion so lid prints flat face-up)
     adds.push(extrude2D(makeProfile2D(latchW, 3.8, 1.0), opts.thickness, 0, [width / 2, depth + 0.9]));
+    addMagnetLidPockets(model, adds, cuts, opts.thickness);
 
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
@@ -487,6 +490,19 @@ function buildSlopedLid(
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
+  }
+}
+
+function addMagnetLidPockets(model: EnclosureModel, adds: Manifold[], cuts: Manifold[], thickness: number): void {
+  if (!isMagnetClosureActive(model)) return;
+  const { magR, magDepth, bossR, positions } = getMagnetMetrics(model);
+  const extraPad = Math.max(0, magDepth + 0.6 - thickness);
+  for (const [mx, my] of positions) {
+    const ly = model.depth - my;
+    if (extraPad > 0) {
+      adds.push(cylAt(mx, ly, -extraPad, bossR, extraPad + 0.2, 24));
+    }
+    cuts.push(cylAt(mx, ly, thickness - magDepth, magR, magDepth + 0.5, 24));
   }
 }
 
@@ -590,6 +606,19 @@ function buildStandardLid(
           z0: opts.thickness,
           lipHeight: opts.lipHeight,
         });
+      }
+      if (isMagnetClosureActive(model)) {
+        const { bossR, positions } = getMagnetMetrics(model);
+        const cornerCuts = positions.map(([mx, my]) =>
+          cylAt(mx, depth - my, opts.thickness - 0.1, bossR + opts.clearance, opts.lipHeight + 0.5, 24),
+        );
+        const lastLip = adds.pop();
+        if (lastLip) {
+          adds.push(diffAll(lastLip, cornerCuts));
+        } else {
+          for (const c of cornerCuts) c.delete();
+        }
+        addMagnetLidPockets(model, adds, cuts, opts.thickness);
       }
     } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
       for (const [px, py] of getSplitLidPinPositions(

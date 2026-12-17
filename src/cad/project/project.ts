@@ -1,6 +1,7 @@
 import type {
   DividerDirection,
   EnclosureFeature,
+  MagnetSize,
   MountingTabPlacement,
   ScrewSize,
   SlideStyle,
@@ -108,6 +109,8 @@ export interface ProjectConfig {
   feetDiameter: number;
   stackable: boolean;
   domedLid: boolean;
+  magnetClosure: boolean;
+  magnetSize: MagnetSize;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -194,6 +197,8 @@ type OptionalSerializeKeys =
   | "feetDiameter"
   | "stackable"
   | "domedLid"
+  | "magnetClosure"
+  | "magnetSize"
   | "handles"
   | "handleWidth"
   | "handleHeight"
@@ -290,6 +295,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     feetDiameter: 10,
     stackable: false,
     domedLid: false,
+    magnetClosure: false,
+    magnetSize: "6x2",
     handles: false,
     handleWidth: undefined,
     handleHeight: undefined,
@@ -458,6 +465,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       feetDiameter: doc.feetDiameter,
       stackable: doc.stackable,
       domedLid: doc.domedLid,
+      magnetClosure: doc.magnetClosure,
+      magnetSize: doc.magnetSize,
       handles: doc.handles,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,

@@ -16,10 +16,12 @@ vi.mock("../src/ui/dom", () => {
   });
   return {
     customDiamInput: element(),
+    customDiamDepth: element(),
     customDiamRow: element(),
     customHoleBtn: element(),
     customRectBtn: element(),
     customRectH: element(),
+    customRectDepth: element(),
     customRectRow: element(),
     customRectW: element(),
     customTextAlignBtns: [],

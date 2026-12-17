@@ -4,6 +4,7 @@ import {
   getSlideLockScrewPos,
   type DividerDirection,
   type EnclosureModel,
+  type MagnetSize,
   type MountingTabPlacement,
   type ScrewSize,
   type SlideStyle,
@@ -70,6 +71,8 @@ interface ResolvedConfigOpts {
   feetDiameter?: number;
   stackable: boolean;
   domedLid: boolean;
+  magnetClosure: boolean;
+  magnetSize: MagnetSize;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -156,6 +159,8 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feetDiameter: opts.feet ? opts.feetDiameter : undefined,
       stackable: opts.stackable || undefined,
       domedLid: opts.domedLid || undefined,
+      magnetClosure: opts.magnetClosure || undefined,
+      magnetSize: opts.magnetClosure ? opts.magnetSize : undefined,
       handles: opts.handles || undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
@@ -412,6 +417,8 @@ export function buildEnclosureConfig(
     feetDiameter?: number;
     stackable?: boolean;
     domedLid?: boolean;
+    magnetClosure?: boolean;
+    magnetSize?: MagnetSize;
     handles?: boolean;
     handleWidth?: number;
     handleHeight?: number;
@@ -475,6 +482,8 @@ export function buildEnclosureConfig(
     feetDiameter: thicknessOpts?.feetDiameter ?? 10,
     stackable: Boolean(thicknessOpts?.stackable),
     domedLid: Boolean(thicknessOpts?.domedLid),
+    magnetClosure: Boolean(thicknessOpts?.magnetClosure),
+    magnetSize: thicknessOpts?.magnetSize === "8x3" ? "8x3" : "6x2",
     handles: Boolean(thicknessOpts?.handles),
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,
