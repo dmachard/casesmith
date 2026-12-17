@@ -103,6 +103,7 @@ import {
   dividerCountInput,
   dividerThickInput,
   dividersRoundedBtn,
+  stackableBtn,
   feetBtn,
   feetHeightRow,
   feetCountInput,
@@ -339,6 +340,7 @@ export function syncBoxInputs() {
   dividerThickInput.value = String(doc.dividerThickness);
   dividersRoundedBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
+  stackableBtn.classList.toggle("selected", doc.stackable);
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
   feetCountInput.value = String(doc.feetCount);
@@ -730,8 +732,14 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
     actions.recomputeProposals(true);
   });
+  stackableBtn.addEventListener("click", () => {
+    const next = !state.doc.stackable;
+    dispatchConfig("Toggle stackable", { stackable: next, feet: next ? false : state.doc.feet });
+    actions.recomputeProposals(true);
+  });
   feetBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle snap-in feet", { feet: !state.doc.feet });
+    const next = !state.doc.feet;
+    dispatchConfig("Toggle snap-in feet", { feet: next, stackable: next ? false : state.doc.stackable });
     actions.recomputeProposals(true);
   });
   feetCountInput.addEventListener("change", () => {

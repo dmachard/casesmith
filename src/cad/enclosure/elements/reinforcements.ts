@@ -1,11 +1,14 @@
 import {
   clamp,
   getClamshellSplitZ,
+  getEffectiveFloorThickness,
   getLidScrewPositions,
   getScrewSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getThreadMetrics,
+  isStackableActive,
+  STACKABLE,
   r1,
   type BoxAutoElement,
   type EnclosureFeature,
@@ -407,14 +410,15 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
  */
 export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.dividers || (model.slopeAngleDeg ?? 0) > 0.1) return [];
-  const { width, depth, height, wallThickness, floorThickness } = model;
+  const { width, depth, height, wallThickness } = model;
+  const floorThickness = getEffectiveFloorThickness(model);
   const shape = model.profileShape ?? "rounded";
   const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
   if (innerW < 10 || innerD < 10) return [];
 
-  const topClear =
+  let topClear =
     model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
       : model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16
@@ -424,6 +428,9 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
           : model.lidClosure === "clamshell"
             ? 2.2
             : 1.0;
+  if (isStackableActive(model) && model.lidClosure === "open") {
+    topClear = Math.max(topClear, STACKABLE.stepHeightMm + STACKABLE.dividerTopMarginMm);
+  }
   const divH = effectiveHeight - topClear - floorThickness;
   if (divH < 3) return [];
 

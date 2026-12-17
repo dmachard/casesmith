@@ -12,8 +12,11 @@ import {
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getEffectiveFloorThickness,
   getSlideGrooveMetrics,
   getThreadMetrics,
+  isStackableActive,
+  STACKABLE,
   type EnclosureFeature,
   type EnclosureModel,
   type ProfileShape,
@@ -496,7 +499,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   }
 }
 
-function buildOuterBody(
+function buildStackableOuterBody(
   width: number,
   depth: number,
   effectiveHeight: number,
@@ -504,9 +507,54 @@ function buildOuterBody(
   r: number,
   shape: ProfileShape,
   angleDeg: number,
-  baseChamfer: boolean | undefined,
-  baseChamferSize: number | undefined,
 ): Manifold {
+  const stepH = STACKABLE.stepHeightMm;
+  const stepInset = wallThickness + STACKABLE.clearanceMm;
+  const bevelH = stepInset;
+  if (effectiveHeight <= stepH + bevelH + 1) {
+    return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight, 0, [width / 2, depth / 2]);
+  }
+  const { Manifold } = getApi();
+  const stepW = width - 2 * stepInset;
+  const stepD = depth - 2 * stepInset;
+  const stepR = Math.max(0, r - stepInset);
+  let stepSolid: Manifold | null = null;
+  let bevelBot: Manifold | null = null;
+  let bevelTop: Manifold | null = null;
+  let bevelSolid: Manifold | null = null;
+  let upperSolid: Manifold | null = null;
+  try {
+    stepSolid = extrude2D(makeProfile2D(stepW, stepD, stepR, shape, angleDeg), stepH + 0.05, 0, [width / 2, depth / 2]);
+    bevelBot = extrude2D(makeProfile2D(stepW, stepD, stepR, shape, angleDeg), 0.05, stepH, [width / 2, depth / 2]);
+    bevelTop = extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), 0.05, stepH + bevelH, [width / 2, depth / 2]);
+    bevelSolid = Manifold.hull([bevelBot, bevelTop]);
+    upperSolid = extrude2D(
+      makeProfile2D(width, depth, r, shape, angleDeg),
+      effectiveHeight - (stepH + bevelH),
+      stepH + bevelH,
+      [width / 2, depth / 2],
+    );
+    return Manifold.union([stepSolid, bevelSolid, upperSolid]);
+  } finally {
+    safeDelete(upperSolid);
+    safeDelete(bevelSolid);
+    safeDelete(bevelTop);
+    safeDelete(bevelBot);
+    safeDelete(stepSolid);
+  }
+}
+
+function buildOuterBody(
+  model: EnclosureModel,
+  effectiveHeight: number,
+  r: number,
+  shape: ProfileShape,
+  angleDeg: number,
+): Manifold {
+  const { width, depth, wallThickness, baseChamfer, baseChamferSize } = model;
+  if (isStackableActive(model)) {
+    return buildStackableOuterBody(width, depth, effectiveHeight, wallThickness, r, shape, angleDeg);
+  }
   if (!(baseChamfer && effectiveHeight > 2 && width > 4 && depth > 4)) {
     return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight, 0, [width / 2, depth / 2]);
   }
@@ -560,7 +608,7 @@ export function buildEnclosure(
   model: EnclosureModel,
   buildOpts?: { skipText?: boolean },
 ): { solid: Manifold; volume: number } {
-  const { width, depth, height, hollow, wallThickness, floorThickness } = model;
+  const { width, depth, height, hollow, wallThickness } = model;
   if (!(width > 0 && depth > 0 && height > 0)) {
     throw new CadError("ERR_BOX_DIMS", "Invalid enclosure dimensions.");
   }
@@ -580,17 +628,8 @@ export function buildEnclosure(
   const isThread = hollow && model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16;
   const threadNeckH = isThread ? getThreadMetrics(model).neckH : 0;
 
-  let solid: Manifold | null = buildOuterBody(
-    width,
-    depth,
-    effectiveHeight - threadNeckH,
-    wallThickness,
-    r,
-    shape,
-    angleDeg,
-    model.baseChamfer,
-    model.baseChamferSize,
-  );
+  const effectiveFloor = getEffectiveFloorThickness(model);
+  let solid: Manifold | null = buildOuterBody(model, effectiveHeight - threadNeckH, r, shape, angleDeg);
 
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
@@ -604,7 +643,7 @@ export function buildEnclosure(
     effectiveHeight,
     innerW: width - 2 * wallThickness,
     innerD: depth - 2 * wallThickness,
-    innerH: effectiveHeight - floorThickness,
+    innerH: effectiveHeight - effectiveFloor,
     adds,
     cuts,
   };
@@ -616,7 +655,7 @@ export function buildEnclosure(
       if (ctx.innerW > 0.5 && ctx.innerD > 0.5 && ctx.innerH > 0.5) {
         const innerR = Math.max(0, r - wallThickness);
         const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
-        solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, floorThickness, [width / 2, depth / 2])]);
+        solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, effectiveFloor, [width / 2, depth / 2])]);
       }
 
       addVerticalGuides(ctx);

@@ -1,6 +1,13 @@
 import type { Manifold } from "manifold-3d";
 import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
-import { getLidScrewPositions, getThreadMetrics, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
+import {
+  getLidScrewPositions,
+  getThreadMetrics,
+  isStackableActive,
+  STACKABLE,
+  type EnclosureModel,
+  type ProfileShape,
+} from "../enclosureTypes";
 import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionBox } from "../ttfFont";
 import {
@@ -111,6 +118,29 @@ export function addLidPatternIfEnabled(
   }
 }
 
+function addStackableLidRimIfEnabled(
+  model: EnclosureModel,
+  adds: Manifold[],
+  plateW: number,
+  plateD: number,
+  cx: number,
+  cy: number,
+  thickness: number,
+  mirrorY: boolean,
+): void {
+  if (!isStackableActive(model)) return;
+  const rimH = STACKABLE.stepHeightMm;
+  const innerW = model.width - 2 * model.wallThickness;
+  const innerD = model.depth - 2 * model.wallThickness;
+  if (plateW - innerW < 1.4 || plateD - innerD < 1.4) return;
+  const rOut = Math.max(0, model.cornerRadius ?? 0);
+  const rIn = Math.max(0, rOut - model.wallThickness);
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const z0 = mirrorY ? -rimH : thickness - 0.2;
+  adds.push(extrudeProfileRing(cx, cy, plateW, plateD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
+}
+
 export function addLidBorderIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
@@ -122,6 +152,7 @@ export function addLidBorderIfEnabled(
   thickness: number,
   mirrorY: boolean,
 ): void {
+  addStackableLidRimIfEnabled(model, adds, plateW, plateD, cx, cy, thickness, mirrorY);
   if (!model.lidBorder) return;
   const inset = Math.max(2.5, (model.lidChamfer ? (model.lidChamferSize ?? 0.6) : 0) + 2.2);
   const rimW = 1.2;

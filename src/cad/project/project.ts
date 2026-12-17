@@ -105,6 +105,7 @@ export interface ProjectConfig {
   feetHeight: number;
   feetCount: number;
   feetDiameter: number;
+  stackable: boolean;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -188,6 +189,7 @@ type OptionalSerializeKeys =
   | "feetHeight"
   | "feetCount"
   | "feetDiameter"
+  | "stackable"
   | "handles"
   | "handleWidth"
   | "handleHeight"
@@ -281,6 +283,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     feetHeight: 4,
     feetCount: 4,
     feetDiameter: 10,
+    stackable: false,
     handles: false,
     handleWidth: undefined,
     handleHeight: undefined,
@@ -446,6 +449,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       feetHeight: doc.feetHeight,
       feetCount: doc.feetCount,
       feetDiameter: doc.feetDiameter,
+      stackable: doc.stackable,
       handles: doc.handles,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,

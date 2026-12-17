@@ -231,6 +231,8 @@ export interface EnclosureModel {
   feetHeight?: number;
   feetCount?: number;
   feetDiameter?: number;
+  /** Interlocking bottom step and top lid rim for stacking identical enclosures */
+  stackable?: boolean;
   handles?: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -399,6 +401,25 @@ export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.
   const handleZ = effectiveHeight - topClear - handleH / 2;
   const valid = depth >= 36 && availH >= 12 && maxW >= 14;
   return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ };
+}
+
+export const STACKABLE = {
+  stepHeightMm: 1.8,
+  clearanceMm: 0.25,
+  dividerTopMarginMm: 0.4,
+} as const;
+
+/** Returns `true` when interlocking stacking geometry is active and geometrically valid. */
+export function isStackableActive(model: EnclosureModel): boolean {
+  if (!model.stackable || !model.hollow || model.feet || model.lidClosure === "tower") return false;
+  if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
+  const inset = model.wallThickness + STACKABLE.clearanceMm;
+  return model.width - 2 * inset > 8 && model.depth - 2 * inset > 8;
+}
+
+/** Returns the effective inner floor Z height, ensuring a solid base when `stackable` is enabled. */
+export function getEffectiveFloorThickness(model: EnclosureModel): number {
+  return isStackableActive(model) ? Math.max(model.floorThickness, STACKABLE.stepHeightMm + 1.2) : model.floorThickness;
 }
 
 /** Returns shared 4-corner snap-in feet positions and pocket/stem dimensions (in mm). */

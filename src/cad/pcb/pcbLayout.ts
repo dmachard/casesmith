@@ -67,6 +67,7 @@ interface ResolvedConfigOpts {
   feetHeight: number;
   feetCount?: number;
   feetDiameter?: number;
+  stackable: boolean;
   handles: boolean;
   handleWidth?: number;
   handleHeight?: number;
@@ -150,6 +151,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feetHeight: opts.feet ? opts.feetHeight : undefined,
       feetCount: opts.feet ? opts.feetCount : undefined,
       feetDiameter: opts.feet ? opts.feetDiameter : undefined,
+      stackable: opts.stackable || undefined,
       handles: opts.handles || undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
@@ -403,6 +405,7 @@ export function buildEnclosureConfig(
     feetHeight?: number;
     feetCount?: number;
     feetDiameter?: number;
+    stackable?: boolean;
     handles?: boolean;
     handleWidth?: number;
     handleHeight?: number;
@@ -463,6 +466,7 @@ export function buildEnclosureConfig(
     feetHeight: thicknessOpts?.feetHeight ?? 4,
     feetCount: thicknessOpts?.feetCount ?? 4,
     feetDiameter: thicknessOpts?.feetDiameter ?? 10,
+    stackable: Boolean(thicknessOpts?.stackable),
     handles: Boolean(thicknessOpts?.handles),
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,

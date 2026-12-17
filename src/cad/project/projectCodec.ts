@@ -578,6 +578,7 @@ export function parseProject(rawText: string): ProjectFileData {
     lidPatternMode:
       obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,
     feet: Boolean(obj.feet),
+    stackable: Boolean(obj.stackable),
     feetHeight:
       isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
     feetCount:

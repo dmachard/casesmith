@@ -146,6 +146,11 @@ describe("UI boot smoke test", () => {
     expect((projectStore.getSnapshot() as unknown as Record<string, unknown>).floorThickness).toBe(2);
     getById<HTMLButtonElement>("redo-project").click();
     expect((projectStore.getSnapshot() as unknown as Record<string, unknown>).floorThickness).toBe(3.6);
+    const stackableBtn = getById<HTMLButtonElement>("stackable-btn");
+    stackableBtn.click();
+    expect(projectStore.getSnapshot().stackable).toBe(true);
+    getById<HTMLButtonElement>("undo-project").click();
+    expect(projectStore.getSnapshot().stackable).toBe(false);
     lidClearanceInput.value = "0.15";
     lidClearanceInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
