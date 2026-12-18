@@ -100,6 +100,19 @@
               ></button>
             </div>
           </div>
+          <div class="settings-row">
+            <span data-i18n="settings.boxColor">Box / Lid</span>
+            <div class="color-pair">
+              <label class="color-chip" title="Box" data-i18n-title="tab.box">
+                <input id="settings-box-color" class="color-picker" type="color" value="#4a6fa5" />
+                <span data-i18n="tab.box">Box</span>
+              </label>
+              <label class="color-chip" title="Lid" data-i18n-title="tab.lid">
+                <input id="settings-lid-color" class="color-picker" type="color" value="#7c9bc9" />
+                <span data-i18n="tab.lid">Lid</span>
+              </label>
+            </div>
+          </div>
         </div>
         <input id="project-input" type="file" accept=".json" style="display: none" />
       </div>
@@ -474,6 +487,10 @@
               <details class="opt-group">
                 <summary data-i18n="box.groupFinish">Finish &amp; Interior</summary>
                 <div class="opt-stack">
+                  <div class="opt-row">
+                    <span class="o-title" data-i18n="box.color">Box color</span>
+                    <input id="box-color-input" class="color-picker" type="color" value="#4a6fa5" />
+                  </div>
                   <button id="vent-toggle-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
@@ -797,12 +814,25 @@
                     </div>
                   </div>
 
-                  <div id="hinge-opts" class="opt-row" style="display: none">
-                    <span class="hint" data-i18n="lid.hingeCount">Hinges</span>
-                    <div id="hinge-count-pills" class="seg-bar" style="width: 140px">
-                      <button class="seg-btn selected" data-hingecount="1" type="button">1</button>
-                      <button class="seg-btn" data-hingecount="2" type="button">2</button>
-                      <button class="seg-btn" data-hingecount="3" type="button">3</button>
+                  <div id="hinge-opts" style="display: none; flex-direction: column">
+                    <div class="opt-row">
+                      <span class="hint" data-i18n="lid.hingeCount">Hinges</span>
+                      <div id="hinge-count-pills" class="seg-bar" style="width: 140px">
+                        <button class="seg-btn selected" data-hingecount="1" type="button">1</button>
+                        <button class="seg-btn" data-hingecount="2" type="button">2</button>
+                        <button class="seg-btn" data-hingecount="3" type="button">3</button>
+                      </div>
+                    </div>
+                    <button id="hinge-stop-btn" class="opt-row clickable" type="button">
+                      <span class="o-title" data-i18n="lid.hingeStop">Travel stop</span>
+                      <span class="switch"></span>
+                    </button>
+                    <div id="hinge-stop-angle-row" class="opt-row" style="display: none">
+                      <span class="hint" data-i18n="lid.hingeStopAngle">Opening angle</span>
+                      <div class="input-unit">
+                        <input id="hinge-stop-angle-input" type="number" min="85" max="145" step="5" value="95" />
+                        <span>°</span>
+                      </div>
                     </div>
                   </div>
 
@@ -872,6 +902,10 @@
               <details class="opt-group">
                 <summary data-i18n="lid.groupFinish">Finish &amp; Reinforcement</summary>
                 <div class="opt-stack">
+                  <div class="opt-row">
+                    <span class="o-title" data-i18n="lid.color">Lid color</span>
+                    <input id="lid-color-input" class="color-picker" type="color" value="#7c9bc9" />
+                  </div>
                   <button id="lid-vent-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.vent">Ventilation</span>
                     <span class="switch"></span>
@@ -1462,6 +1496,7 @@ TEXT</textarea>
 
       <main id="pane-3d">
         <div class="pane-title" id="status-3d" data-i18n="status.loadingEngine">Loading 3D engine…</div>
+        <div id="selection-badge" class="selection-badge" style="display: none"></div>
         <div id="view-bar" class="view-bar" style="display: none">
           <button id="quick-lid" class="view-pill active">
             <span class="dot"></span><span data-i18n="view.lid">Lid</span>
@@ -1490,6 +1525,15 @@ TEXT</textarea>
             ><span data-i18n="view.fit">Fit</span>
           </button>
           <div class="sep"></div>
+          <button
+            id="toggle-dims"
+            class="view-pill"
+            type="button"
+            title="Toggle 3D edit mode (hover, select, edit dimensions)"
+            data-i18n-title="view.dimsTitle"
+          >
+            <span class="dot"></span><span data-i18n="view.dims">Edit 3D</span>
+          </button>
           <button id="toggle-measure" class="view-pill">
             <span class="dot"></span><span data-i18n="view.measure">Measure</span>
           </button>

@@ -186,6 +186,16 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().snapLatches).toBe(true);
     expect(state.model.snapLatches).toBe(true);
     getById<HTMLButtonElement>("undo-project").click();
+    getById<HTMLButtonElement>("hinge-stop-btn").click();
+    expect(projectStore.getSnapshot().hingeStop).toBe(true);
+    const angleInput = getById<HTMLInputElement>("hinge-stop-angle-input");
+    angleInput.value = "120";
+    angleInput.dispatchEvent(new Event("change"));
+    expect(projectStore.getSnapshot().hingeStopAngle).toBe(120);
+    getById<HTMLButtonElement>("undo-project").click();
+    expect(projectStore.getSnapshot().hingeStopAngle).toBe(95);
+    getById<HTMLButtonElement>("undo-project").click();
+    expect(projectStore.getSnapshot().hingeStop).toBe(false);
     lidClearanceInput.value = "0.15";
     lidClearanceInput.dispatchEvent(new Event("change"));
     expect(projectStore.getSnapshot().lidClearance).toBe(0.15);
@@ -446,6 +456,31 @@ describe("UI boot smoke test", () => {
     expect(animateLidBtn.classList.contains("active")).toBe(true);
     animateLidBtn.click();
     expect(animateLidBtn.classList.contains("active")).toBe(false);
+
+    // Custom box & lid color pickers (sidebar tabs + settings popover)
+    const boxColorInput = getById<HTMLInputElement>("box-color-input");
+    const lidColorInput = getById<HTMLInputElement>("lid-color-input");
+    const settingsBoxColor = getById<HTMLInputElement>("settings-box-color");
+    const settingsLidColor = getById<HTMLInputElement>("settings-lid-color");
+    boxColorInput.value = "#ff3366";
+    boxColorInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(projectStore.getSnapshot().boxColor).toBe(0xff3366);
+    expect(settingsBoxColor.value.toLowerCase()).toBe("#ff3366");
+    lidColorInput.value = "#11aa88";
+    lidColorInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(projectStore.getSnapshot().lidColor).toBe(0x11aa88);
+    expect(projectStore.getSnapshot().boxColor).toBe(0xff3366);
+    expect(settingsLidColor.value.toLowerCase()).toBe("#11aa88");
+
+    const toggleDimsBtn = getById<HTMLButtonElement>("toggle-dims");
+    expect(state.editMode3d).toBe(false);
+    expect(toggleDimsBtn.classList.contains("active")).toBe(false);
+    toggleDimsBtn.click();
+    expect(state.editMode3d).toBe(true);
+    expect(toggleDimsBtn.classList.contains("active")).toBe(true);
+    toggleDimsBtn.click();
+    expect(state.editMode3d).toBe(false);
+    expect(toggleDimsBtn.classList.contains("active")).toBe(false);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

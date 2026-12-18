@@ -87,6 +87,8 @@ interface ResolvedConfigOpts {
   slideThumbNotch: boolean;
   snapLatches: boolean;
   hingeCount: 1 | 2 | 3;
+  hingeStop: boolean;
+  hingeStopAngle: number;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   screwsInverted: boolean;
@@ -170,6 +172,8 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       snapLatches: p.model.lidClosure === "snap" && opts.snapLatches ? true : undefined,
       hingeCount: p.model.lidClosure === "hinge" ? opts.hingeCount : undefined,
+      hingeStop: p.model.lidClosure === "hinge" && opts.hingeStop ? true : undefined,
+      hingeStopAngle: p.model.lidClosure === "hinge" && opts.hingeStop ? opts.hingeStopAngle : undefined,
       swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
       dividers: opts.dividers || undefined,
       dividerDir: opts.dividers ? opts.dividerDir : undefined,
@@ -433,6 +437,8 @@ export function buildEnclosureConfig(
     slideThumbNotch?: boolean;
     snapLatches?: boolean;
     hingeCount?: 1 | 2 | 3;
+    hingeStop?: boolean;
+    hingeStopAngle?: number;
     clamshellScrews?: boolean;
     swivelMode?: SwivelMode;
     screwsInverted?: boolean;
@@ -498,6 +504,11 @@ export function buildEnclosureConfig(
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     snapLatches: Boolean(thicknessOpts?.snapLatches),
     hingeCount: thicknessOpts?.hingeCount === 2 ? 2 : thicknessOpts?.hingeCount === 3 ? 3 : 1,
+    hingeStop: Boolean(thicknessOpts?.hingeStop),
+    hingeStopAngle:
+      typeof thicknessOpts?.hingeStopAngle === "number" && Number.isFinite(thicknessOpts.hingeStopAngle)
+        ? Math.max(85, Math.min(145, thicknessOpts.hingeStopAngle))
+        : 95,
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     swivelMode: thicknessOpts?.swivelMode ?? "screw",
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),

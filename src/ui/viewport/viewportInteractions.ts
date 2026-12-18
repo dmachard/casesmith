@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   computeDividerElements,
   computeLidElements,
+  computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
   featureFromSurfaceHit,
@@ -13,6 +14,7 @@ import { isVerticalPcbMount, type SavedCustomItem } from "../../cad/project/proj
 import {
   deleteCustomFeature,
   isLidAutoElementId,
+  patchBoxConfig,
   setAutoPortOverride,
   suppressAutoElement,
   upsertCustomFeature,
@@ -21,8 +23,12 @@ import {
   customDiamRow,
   customRectRow,
   customTextRow,
+  dimBadge1,
+  dimBadge2,
   placeCancelBtn,
   placeRotateBtn,
+  selectionBadgeEl,
+  toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
@@ -31,9 +37,11 @@ import type { MeasureTool } from "./measureTool";
 import { rotateMovingPcb, setMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import { cancelActiveTool, state } from "../state";
+import { cancelActiveTool, onToolChange, state } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { actions } from "../actions";
+import { createFaceDimensionController, type FaceDimensionController } from "./faceDimensions";
+import { localizeAutoElement, t } from "../i18n";
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;
@@ -310,6 +318,7 @@ function findNearestAutoElementHit(hit: SurfaceHit, deps: ViewportInteractionsDe
     ...computeVentElements(model),
     ...computeReinforcementElements(model),
     ...computeDividerElements(model),
+    ...computeMountAutoElements(model),
     ...computeLidElements(model),
   ];
   const pad = 2.5;
@@ -331,37 +340,141 @@ function findNearestAutoElementHit(hit: SurfaceHit, deps: ViewportInteractionsDe
   return bestEl;
 }
 
-function handleIdleClick(e: MouseEvent, raycastEnclosure: EnclosureRaycaster, deps: ViewportInteractionsDeps): void {
+type IdleHitTarget =
+  | { kind: "custom"; item: SavedCustomItem }
+  | { kind: "autoPort"; feature: EnclosureFeature }
+  | { kind: "autoElem"; element: BoxAutoElement };
+
+function pickIdleTarget(hit: SurfaceHit, deps: ViewportInteractionsDeps): IdleHitTarget | null {
+  const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
+  if (bestItem) return { kind: "custom", item: bestItem };
+  const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
+  if (bestAuto) return { kind: "autoPort", feature: bestAuto };
+  const bestElem = findNearestAutoElementHit(hit, deps);
+  if (bestElem) return { kind: "autoElem", element: bestElem };
+  return null;
+}
+
+function formatTargetBadge(target: IdleHitTarget): string {
+  if (target.kind === "custom") {
+    return `${target.item.label} • ${target.item.sizeText}`;
+  }
+  if (target.kind === "autoPort") {
+    return `${target.feature.kind} • ${target.feature.id}`;
+  }
+  const el = target.element;
+  const mountBadgeKeys = {
+    __tabs__: "elem.tabs",
+    __din__: "elem.dinClip",
+    __keyhole__: "elem.keyholes",
+    __feet__: "elem.feet",
+    __handles__: "elem.handles",
+    __hinges__: "elem.hinges",
+    __latches__: "elem.latches",
+  } as const;
+  if (el.id in mountBadgeKeys) {
+    const key = mountBadgeKeys[el.id as keyof typeof mountBadgeKeys];
+    return `${t(key)} • ${el.sizeText}`;
+  }
+  const loc = localizeAutoElement(el);
+  return `${loc.label} • ${loc.sizeText}`;
+}
+
+function updateSelectionBadge(text: string | null, mode: "hover" | "selected" | null): void {
+  if (!text || !mode) {
+    selectionBadgeEl.style.display = "none";
+    selectionBadgeEl.classList.toggle("hover", false);
+    selectionBadgeEl.classList.toggle("selected", false);
+    return;
+  }
+  selectionBadgeEl.textContent = text;
+  selectionBadgeEl.classList.toggle("hover", mode === "hover");
+  selectionBadgeEl.classList.toggle("selected", mode === "selected");
+  selectionBadgeEl.style.display = "block";
+}
+
+function handleIdleHover(
+  e: PointerEvent,
+  raycastEnclosure: EnclosureRaycaster,
+  rendererDom: HTMLElement,
+  deps: ViewportInteractionsDeps,
+): void {
+  if (!state.editMode3d) {
+    rendererDom.style.cursor = "";
+    return;
+  }
+  const hit = raycastEnclosure(e);
+  const target = hit ? pickIdleTarget(hit, deps) : null;
+  rendererDom.style.cursor = target ? "pointer" : "";
+  if (!target) {
+    deps.placement.setHoverHighlight?.(null);
+    if (!state.selectedCustomId && !state.selectedBoxElemId) {
+      updateSelectionBadge(null, null);
+    }
+  } else if (target.kind === "custom") {
+    deps.placement.setHoverHighlight?.({ kind: "feature", id: target.item.id, feature: target.item.feature });
+    updateSelectionBadge(formatTargetBadge(target), "hover");
+  } else if (target.kind === "autoPort") {
+    deps.placement.setHoverHighlight?.({ kind: "feature", id: target.feature.id, feature: target.feature });
+    updateSelectionBadge(formatTargetBadge(target), "hover");
+  } else {
+    deps.placement.setHoverHighlight?.({ kind: "auto", element: target.element });
+    updateSelectionBadge(formatTargetBadge(target), "hover");
+  }
+}
+
+function handleIdleClick(
+  e: MouseEvent,
+  raycastEnclosure: EnclosureRaycaster,
+  deps: ViewportInteractionsDeps,
+  faceDims: FaceDimensionController,
+): void {
+  if (!state.editMode3d) return;
   const hit = raycastEnclosure(e);
   if (hit) {
-    const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
-    if (bestItem) {
+    const target = pickIdleTarget(hit, deps);
+    if (target?.kind === "custom") {
+      faceDims.clear();
       state.selectedBoxElemId = null;
-      state.selectedCustomId = bestItem.id;
+      state.selectedCustomId = target.item.id;
+      updateSelectionBadge(formatTargetBadge(target), "selected");
       deps.switchSidebarTab("custom");
       renderBoxElements();
       renderCustomHoles();
       return;
     }
-    const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
-    if (bestAuto) {
+    if (target?.kind === "autoPort") {
+      faceDims.clear();
       state.selectedCustomId = null;
-      state.selectedBoxElemId = bestAuto.id;
-      deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
+      state.selectedBoxElemId = target.feature.id;
+      updateSelectionBadge(formatTargetBadge(target), "selected");
+      deps.switchSidebarTab(isLidAutoElementId(target.feature.id) ? "lid" : "box");
       renderCustomHoles();
       renderBoxElements();
       return;
     }
-    const bestElem = findNearestAutoElementHit(hit, deps);
-    if (bestElem) {
+    if (target?.kind === "autoElem") {
+      faceDims.clear();
       state.selectedCustomId = null;
-      state.selectedBoxElemId = bestElem.id;
-      deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
+      state.selectedBoxElemId = target.element.id;
+      updateSelectionBadge(formatTargetBadge(target), "selected");
+      deps.switchSidebarTab(isLidAutoElementId(target.element.id) ? "lid" : "box");
       renderCustomHoles();
       renderBoxElements();
       return;
     }
+    if (state.selectedCustomId || state.selectedBoxElemId) {
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = null;
+      updateSelectionBadge(null, null);
+      renderCustomHoles();
+      renderBoxElements();
+    }
+    faceDims.showForHit(hit);
+    return;
   }
+  faceDims.clear();
+  updateSelectionBadge(null, null);
   if (state.selectedCustomId || state.selectedBoxElemId) {
     state.selectedCustomId = null;
     state.selectedBoxElemId = null;
@@ -422,10 +535,29 @@ function handleDoubleClick(
  * cutout/text placement, double-click editing) and placement keyboard shortcuts (R / Esc).
  */
 export function initViewportInteractions(viewport: ThreeViewport, deps: ViewportInteractionsDeps): void {
-  const { camera, renderer } = viewport;
-  const { placement } = deps;
+  const { camera, controls, renderer } = viewport;
+  const { placement, sceneManager } = deps;
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
+
+  const faceDims = createFaceDimensionController({
+    badges: [dimBadge1, dimBadge2],
+    getModel: () => state.model,
+    isFreeBox: () => state.doc.freeBox,
+    getLidVisualOffset: () => sceneManager.getLidVisualOffset(),
+    getLidTopWorldZ: () => placement.getLidTopWorldZ(),
+    setDimGuideLines: (pts) => placement.setDimGuideLines(pts),
+    positionBadge: (el, pos, text, centered) => placement.positionBadge(el, pos, text, centered),
+    hideGuides: () => placement.hidePlacementGuides(),
+    onCommitDimension: (key, value) => {
+      actions.dispatchProject(patchBoxConfig("Resize enclosure", { [key]: value }));
+      deps.recomputeProposals(true);
+    },
+  });
+  controls?.addEventListener?.("change", () => faceDims.refresh());
+  onToolChange(({ next }) => {
+    if (next.mode !== "idle") faceDims.clear();
+  });
 
   const raycastHorizontalPlane: HorizontalRaycaster = (e, zPlane) => {
     setPointerNdc(e, renderer.domElement, pointerNdc);
@@ -499,6 +631,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      faceDims.clear();
       cancelActiveTool();
       return;
     }
@@ -519,7 +652,20 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         e.preventDefault();
         const id = state.selectedBoxElemId;
         state.selectedBoxElemId = null;
-        actions.dispatchProject(suppressAutoElement(id, "Delete element"));
+        updateSelectionBadge(null, null);
+        if (id === "__tabs__")
+          actions.dispatchProject(patchBoxConfig("Disable mounting tabs", { mountingTabs: false }));
+        else if (id === "__din__")
+          actions.dispatchProject(patchBoxConfig("Disable DIN rail clip", { dinRailClip: false }));
+        else if (id === "__keyhole__")
+          actions.dispatchProject(patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false }));
+        else if (id === "__feet__") actions.dispatchProject(patchBoxConfig("Disable feet", { feet: false }));
+        else if (id === "__handles__") actions.dispatchProject(patchBoxConfig("Disable handles", { handles: false }));
+        else if (id === "__latches__")
+          actions.dispatchProject(patchBoxConfig("Disable snap latches", { snapLatches: false }));
+        else if (id === "__hinges__")
+          actions.dispatchProject(patchBoxConfig("Disable lid hinge", { lidStyle: "open" }));
+        else actions.dispatchProject(suppressAutoElement(id, "Delete element"));
         deps.recomputeProposals(true);
         renderBoxElements();
         return;
@@ -530,6 +676,21 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       e.preventDefault();
       if (state.tool.mode === "movingPcb") rotateMovingPcb();
       else placement.rotateCurrentPlacement();
+    }
+  });
+
+  toggleDimsBtn.addEventListener("click", () => {
+    state.editMode3d = !state.editMode3d;
+    toggleDimsBtn.classList.toggle("active", state.editMode3d);
+    if (!state.editMode3d) {
+      faceDims.clear();
+      deps.placement.setHoverHighlight?.(null);
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = null;
+      updateSelectionBadge(null, null);
+      renderer.domElement.style.cursor = "";
+      renderCustomHoles();
+      renderBoxElements();
     }
   });
 
@@ -546,7 +707,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
-    if (state.tool.mode === "placing") handlePlacementMove(e, raycastEnclosure, deps);
+    if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
+    if (state.tool.mode === "idle" && !state.pointerDownXY)
+      handleIdleHover(e, raycastEnclosure, renderer.domElement, deps);
+  });
+  renderer.domElement.addEventListener("pointerleave", () => {
+    renderer.domElement.style.cursor = "";
+    placement.setHoverHighlight?.(null);
   });
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -582,7 +749,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       return; // User orbited the camera
     }
 
-    if (state.tool.mode === "idle") return handleIdleClick(e, raycastEnclosure, deps);
+    if (state.tool.mode === "idle") return handleIdleClick(e, raycastEnclosure, deps, faceDims);
     if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
     if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);

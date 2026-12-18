@@ -27,13 +27,13 @@
     {
       "id": "lbl-hardware",
       "label": "TEXT",
-      "sizeText": "M2 · M3 · SMD",
+      "sizeText": "M2 · M3 · M4",
       "faceLabel": "Lid",
       "feature": {
         "id": "lbl-hardware",
         "kind": "text",
         "face": "lid",
-        "text": "M2 · M3 · SMD",
+        "text": "M2 · M3 · M4",
         "u": 70,
         "v": 50,
         "fontSize": 8,

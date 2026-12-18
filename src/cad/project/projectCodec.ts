@@ -499,6 +499,11 @@ export function parseProject(rawText: string): ProjectFileData {
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     snapLatches: Boolean(obj.snapLatches),
     hingeCount: obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1,
+    hingeStop: Boolean(obj.hingeStop),
+    hingeStopAngle:
+      isFiniteNum(obj.hingeStopAngle) && obj.hingeStopAngle >= 85 && obj.hingeStopAngle <= 145
+        ? obj.hingeStopAngle
+        : def.hingeStopAngle,
     clamshellScrews: Boolean(obj.clamshellScrews),
     swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
     wallThickness:

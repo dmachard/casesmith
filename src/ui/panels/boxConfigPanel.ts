@@ -78,6 +78,9 @@ import {
   swivelOptsEl,
   hingeOptsRow,
   hingeCountBtns,
+  hingeStopBtn,
+  hingeStopAngleRow,
+  hingeStopAngleInput,
   slopedAngleRow,
   slopedAngleInput,
   reinforcedBtn,
@@ -261,6 +264,9 @@ export function renderConfigSelectors() {
   for (const btn of hingeCountBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.hingecount) === doc.hingeCount);
   }
+  hingeStopBtn.classList.toggle("selected", doc.hingeStop);
+  hingeStopAngleRow.style.display = doc.hingeStop ? "flex" : "none";
+  hingeStopAngleInput.value = String(doc.hingeStopAngle);
   for (const btn of swivelModeBtns) {
     btn.classList.toggle("selected", btn.dataset.swivelMode === doc.swivelMode);
   }
@@ -500,6 +506,20 @@ export function initBoxConfigPanel(): void {
     const hingeCount: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
     dispatchConfig("Change hinge count", { hingeCount });
     actions.recomputeProposals(true);
+  });
+  hingeStopBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle hinge travel stop", { hingeStop: !state.doc.hingeStop });
+    actions.recomputeProposals(true);
+  });
+  hingeStopAngleInput.addEventListener("change", () => {
+    const v = Number(hingeStopAngleInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(85, Math.min(145, v)));
+      dispatchConfig("Change hinge stop angle", { hingeStopAngle: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   wallThickInput.addEventListener("change", () => {
     const v = Number(wallThickInput.value);

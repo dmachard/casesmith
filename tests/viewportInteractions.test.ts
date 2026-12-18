@@ -31,6 +31,8 @@ vi.mock("../src/ui/dom", () => {
     placeBarLabelEl: element(),
     placeCancelBtn: element(),
     placeRotateBtn: element(),
+    selectionBadgeEl: element(),
+    toggleDimsBtn: element(),
     toggleTouchEditBtn: element(),
   };
 });
@@ -180,6 +182,7 @@ describe("viewport interactions", () => {
       rebuild3D: vi.fn(),
     });
 
+    state.editMode3d = true;
     canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
     canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
 
@@ -347,5 +350,85 @@ describe("viewport interactions", () => {
 
     expect(state.selectedCustomId).toBeNull();
     expect(state.doc.customHoles.some((h) => h.id === "hole_del")).toBe(false);
+  });
+
+  it("sets pointer cursor and hover highlight when hovering a selectable feature in idle mode", () => {
+    cancelActiveTool({ restoreBackup: false });
+    projectStore.dispatch(
+      upsertCustomFeature(
+        {
+          id: "hole_hover",
+          label: "Hole",
+          sizeText: "12×6",
+          faceLabel: "Front",
+          feature: {
+            id: "hole_hover",
+            kind: "wall-cutout",
+            wall: "front",
+            shape: "rect",
+            pos: 40,
+            z: 14,
+            width: 12,
+            height: 6,
+          },
+        },
+        "Add hole",
+      ),
+    );
+    const canvasListeners = new Map<string, (e: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: { cursor: "" },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (name: string, fn: (e: unknown) => void) => canvasListeners.set(name, fn),
+    };
+    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 60, 28));
+    boxMesh.position.set(40, 30, 14);
+    boxMesh.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -60, 14);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 14);
+    camera.updateMatrixWorld(true);
+    const setHoverHighlight = vi.fn();
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        setHoverHighlight,
+        getCustomFeatureBox3D: () => ({
+          center: new THREE.Vector3(40, 0, 14),
+          normal: new THREE.Vector3(0, -1, 0),
+          w: 12,
+          h: 6,
+          onLid: false,
+        }),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => boxMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    // When editMode3d is off, hover does not highlight
+    state.editMode3d = false;
+    canvasListeners.get("pointermove")?.({ clientX: 100, clientY: 100 });
+    expect(canvas.style.cursor).toBe("");
+    expect(setHoverHighlight).not.toHaveBeenCalled();
+
+    // When editMode3d is on, hover highlights the element
+    state.editMode3d = true;
+    canvasListeners.get("pointermove")?.({ clientX: 100, clientY: 100 });
+    expect(canvas.style.cursor).toBe("pointer");
+    expect(setHoverHighlight).toHaveBeenCalledWith(expect.objectContaining({ kind: "feature", id: "hole_hover" }));
   });
 });

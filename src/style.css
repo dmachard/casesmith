@@ -447,6 +447,35 @@ select:focus {
   box-shadow: 0 0 0 2px var(--accent);
   transform: scale(1.08);
 }
+.color-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.color-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.color-picker {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.color-picker::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.color-picker::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
 .seg-bar {
   display: grid;
   grid-auto-flow: column;
@@ -1073,6 +1102,48 @@ button.primary .btn-ico {
 .dim-badge.centered {
   background: rgba(5, 150, 105, 0.94);
   box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+}
+.dim-badge.editable {
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(37, 99, 235, 0.94);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+.dim-badge-input {
+  width: 58px;
+  padding: 1px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: #fff;
+  color: #0f172a;
+  text-align: center;
+}
+.selection-badge {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 6;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.selection-badge.hover {
+  border-color: rgba(2, 132, 199, 0.5);
+  color: #0369a1;
+}
+.selection-badge.selected {
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #c2410c;
 }
 .hint {
   font-size: 11.5px;

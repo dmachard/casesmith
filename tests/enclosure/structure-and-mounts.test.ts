@@ -9,6 +9,7 @@ import {
   computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
+  computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
   getLidScrewPositions,
@@ -596,5 +597,64 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(frontRibs[0].box.cx).toBeCloseTo(22, 1);
     expect(frontRibs[1].box.cx).toBeCloseTo(78, 1);
     expect(frontRibs[0].box.z0 + frontRibs[0].box.h).toBeCloseTo(model.height, 2);
+  });
+
+  it("exposes mountingTabs as selectable 3D BoxAutoElements with matching tab bounding boxes", () => {
+    const model: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      mountingTabs: true,
+      mountingTabScrewSize: "M4",
+      mountingTabPlacement: "sides",
+      mountingTabCount: 4,
+      features: [],
+    };
+    const mounts = computeMountAutoElements(model);
+    const tabs = mounts.filter((m) => m.id === "__tabs__");
+    expect(tabs).toHaveLength(4);
+    expect(tabs.some((t) => t.box.cx < 0)).toBe(true);
+    expect(tabs.some((t) => t.box.cx > model.width)).toBe(true);
+  });
+
+  it("computeMountAutoElements returns feet, handles, hinges, and snap latches", () => {
+    const base: EnclosureModel = {
+      width: 100,
+      depth: 70,
+      height: 45,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "hinge",
+      feet: true,
+      feetCount: 4,
+      feetHeight: 5,
+      handles: true,
+      features: [],
+    };
+    const mounts = computeMountAutoElements(base);
+    expect(mounts.filter((m) => m.id === "__feet__")).toHaveLength(4);
+    expect(mounts.filter((m) => m.id === "__handles__")).toHaveLength(2);
+    const hinge = mounts.find((m) => m.id === "__hinges__");
+    expect(hinge).toBeDefined();
+    expect(hinge!.box.z0 + hinge!.box.h / 2).toBeCloseTo(base.height + 1.2, 1);
+
+    const snapModel: EnclosureModel = {
+      ...base,
+      feet: false,
+      handles: false,
+      lidClosure: "snap",
+      snapLatches: true,
+    };
+    const snapMounts = computeMountAutoElements(snapModel);
+    expect(snapMounts.filter((m) => m.id === "__latches__")).toHaveLength(2);
   });
 });

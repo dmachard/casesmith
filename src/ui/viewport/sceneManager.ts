@@ -663,14 +663,37 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     );
   });
 
-  // 3D material color swatches
+  // 3D material color swatches & custom color pickers
+  const applyColorPickers = (kind: "box" | "lid", cssHex: string) => {
+    const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
+    if (!Number.isFinite(parsed)) return;
+    const patch = kind === "box" ? { boxColor: parsed } : { lidColor: parsed };
+    actions.dispatchProject(patchBoxConfig(`Change ${kind} color`, patch));
+    syncColorControls(state.doc.boxColor, state.doc.lidColor);
+    const mesh = kind === "box" ? boxMeshObj : lidMeshObj;
+    if (mesh?.material instanceof THREE.MeshStandardMaterial) {
+      mesh.material.color.setHex(parsed);
+    }
+    if (!boxMeshObj) rebuild3D();
+  };
+
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    document.getElementById(id)?.addEventListener("input", (e) => {
+      applyColorPickers("box", (e.currentTarget as HTMLInputElement).value);
+    });
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    document.getElementById(id)?.addEventListener("input", (e) => {
+      applyColorPickers("lid", (e.currentTarget as HTMLInputElement).value);
+    });
+  }
+
   document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
     btn.addEventListener("click", () => {
       const boxColor = Number(btn.dataset.box);
       const lidColor = Number(btn.dataset.lid);
       actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
-      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
-      btn.classList.add("active");
+      syncColorControls(state.doc.boxColor, state.doc.lidColor);
       if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
         boxMeshObj.material.color.setHex(state.doc.boxColor);
       }
@@ -693,4 +716,28 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     setPcbVisualOffset: (pcbId, x, y) => pcbVisualGroups.get(pcbId)?.position.set(x, y, 0),
     resetPcbVisualOffset: (pcbId) => pcbVisualGroups.get(pcbId)?.position.set(0, 0, 0),
   };
+}
+
+function hexToCss(hex: number): string {
+  return `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
+}
+
+/** Synchronizes the Settings color swatches and Box/Lid `<input type="color">` pickers with project colors. */
+export function syncColorControls(boxColor: number, lidColor: number): void {
+  const boxCss = hexToCss(boxColor);
+  const lidCss = hexToCss(lidColor);
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== boxCss) el.value = boxCss;
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== lidCss) el.value = lidCss;
+  }
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
+    swatch.classList.toggle(
+      "active",
+      Number(swatch.dataset.box) === boxColor && Number(swatch.dataset.lid) === lidColor,
+    );
+  });
 }

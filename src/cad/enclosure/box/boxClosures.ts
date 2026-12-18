@@ -49,6 +49,23 @@ export function addHingeParts(ctx: EnclosureBuildCtx): void {
       bridgeH,
     );
     adds.push(barrel, bridge);
+    if (model.hingeStop) {
+      const stopAngle = Math.max(85, Math.min(145, model.hingeStopAngle ?? 95));
+      const rad = (stopAngle * Math.PI) / 180;
+      const s = yOffset + 2.0;
+      const dY = -s * Math.cos(rad) + pivotZ * Math.sin(rad);
+      const dZ = s * Math.sin(rad) + pivotZ * Math.cos(rad);
+      const stopW = Math.max(6, barrelSpan * 0.5);
+      const stopDepth = 1.6;
+      const stopFrontY = cy + Math.max(pivotZ + 0.35, dY + 0.15);
+      const stopTopZ = barrelZ + Math.max(1.2, dZ + 0.6);
+      const stopH = Math.max(bridgeH + 1.0, stopTopZ - (effectiveHeight - bridgeH));
+      const baseLen = stopFrontY - cy + stopDepth;
+      adds.push(
+        boxAt(cx, cy + baseLen / 2, effectiveHeight - bridgeH, stopW, baseLen, bridgeH),
+        boxAt(cx, stopFrontY + stopDepth / 2, effectiveHeight - bridgeH, stopW, stopDepth, stopH),
+      );
+    }
 
     const xLeft = cx - barrelSpan / 2 - 0.5;
     const xRight = cx + barrelSpan / 2 + 0.5 - socketDepth;

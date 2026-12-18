@@ -249,4 +249,31 @@ describe("3D tool state machine & placement tool", () => {
     expect(highlightGroup).toBeDefined();
     state.model.dividers = false;
   });
+
+  it("resizes buffer and updates drawRange when setDimGuideLines grows (26 -> 52) or shrinks (52 -> 26)", () => {
+    const scene = new THREE.Scene();
+    const tool = createPlacementTool(
+      {
+        scene,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: { domElement: { style: {} }, shadowMap: { needsUpdate: false } },
+      } as never,
+      {
+        rebuild3D: vi.fn(),
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      },
+    );
+    const pts26 = Array.from({ length: 26 }, (_, i) => new THREE.Vector3(i, 1, 0));
+    const pts52 = Array.from({ length: 52 }, (_, i) => new THREE.Vector3(i, 0, 0));
+    const dimLines = scene.children.find((c) => c instanceof THREE.LineSegments) as THREE.LineSegments;
+    expect(dimLines).toBeDefined();
+
+    tool.setDimGuideLines(pts26);
+    tool.setDimGuideLines(pts52);
+    expect(dimLines.geometry.getAttribute("position").count).toBeGreaterThanOrEqual(52);
+    expect(dimLines.geometry.drawRange.count).toBe(52);
+
+    tool.setDimGuideLines(pts26);
+    expect(dimLines.geometry.drawRange.count).toBe(26);
+  });
 });

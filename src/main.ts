@@ -33,7 +33,7 @@ import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { SAMPLES } from "./ui/samples";
 import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
-import { createSceneManager, type SceneManager } from "./ui/viewport/sceneManager";
+import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,
   hasActiveEnclosure,
@@ -156,9 +156,7 @@ function refreshAfterHistoryTravel() {
   state.selectedCustomId = null;
   recomputeProposals(true);
   renderCustomHoles();
-  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
-    swatch.classList.toggle("active", Number(swatch.dataset.box) === state.doc.boxColor);
-  });
+  syncColorControls(state.doc.boxColor, state.doc.lidColor);
 }
 
 // --- Register Cross-Module UI Actions ---
@@ -286,9 +284,7 @@ projectIo = initProjectIo({
     state.hasImportedPcb = state.doc.pcbs.length > 0;
 
     clearLoadedPcb3dCache();
-    document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((s) => {
-      s.classList.toggle("active", Number(s.dataset.box) === state.doc.boxColor);
-    });
+    syncColorControls(state.doc.boxColor, state.doc.lidColor);
     cancelActiveTool({ restoreBackup: false });
     renderCustomHoles();
 

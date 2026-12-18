@@ -35,13 +35,13 @@
     {
       "id": "lbl-media",
       "label": "TEXT",
-      "sizeText": "SD / USB",
+      "sizeText": "CASESMITH",
       "faceLabel": "Lid",
       "feature": {
         "id": "lbl-media",
         "kind": "text",
         "face": "lid",
-        "text": "SD / USB",
+        "text": "CASESMITH",
         "u": 56,
         "v": 37,
         "fontSize": 8,

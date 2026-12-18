@@ -124,6 +124,7 @@ export const state = {
   showLid: true,
   showPcb: true,
   lidExploded: true,
+  editMode3d: false,
   needsCameraFit: true,
 };
 

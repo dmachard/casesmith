@@ -186,6 +186,8 @@ export interface EnclosureModel {
   snapLatches?: boolean;
   /** Number of rear hinge knuckles (1, 2, or 3; defaults to 1) */
   hingeCount?: 1 | 2 | 3;
+  hingeStop?: boolean;
+  hingeStopAngle?: number;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
   pcbCradles?: PcbCornerCradle[];
@@ -281,7 +283,7 @@ export interface SurfaceHit {
 
 export interface BoxAutoElement {
   id: string;
-  kind: "rib" | "vent" | "screw";
+  kind: "rib" | "vent" | "screw" | "mount";
   label: string;
   faceLabel: string;
   sizeText: string;

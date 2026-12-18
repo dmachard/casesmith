@@ -97,6 +97,7 @@ export {
   computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
+  computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
   getPrintWarnings,

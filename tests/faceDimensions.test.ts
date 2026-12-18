@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { computeFaceDimensions, createFaceDimensionController } from "../src/ui/viewport/faceDimensions";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
+
+describe("Face dimensions overlay & inline editing", () => {
+  const model: EnclosureModel = {
+    width: 100,
+    depth: 70,
+    height: 36,
+    hollow: true,
+    wallThickness: 2,
+    floorThickness: 2,
+    cornerRadius: 4,
+    profileShape: "rounded",
+    lidClosure: "snap",
+    features: [],
+  };
+
+  it("computes width & height axes for front/back faces and depth & height for side faces", () => {
+    const front = computeFaceDimensions(
+      { point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false },
+      model,
+      new THREE.Vector3(0, 0, 0),
+      38.4,
+    );
+    expect(front.axes.map((a) => a.key)).toEqual(["customWidth", "customHeight"]);
+    expect(front.axes.map((a) => a.value)).toEqual([100, 36]);
+    expect(front.axes[0].a.z).toBe(0);
+    expect(front.axes[0].a.y).toBeLessThan(0);
+    expect(front.axes[0].segments.length).toBe(26);
+
+    const right = computeFaceDimensions(
+      { point: new THREE.Vector3(100, 35, 18), normal: new THREE.Vector3(1, 0, 0), onLid: false },
+      model,
+      new THREE.Vector3(0, 0, 0),
+      38.4,
+    );
+    expect(right.axes.map((a) => a.key)).toEqual(["customDepth", "customHeight"]);
+    expect(right.axes.map((a) => a.value)).toEqual([70, 36]);
+
+    const lid = computeFaceDimensions(
+      { point: new THREE.Vector3(50, 35, 48), normal: new THREE.Vector3(0, 0, 1), onLid: true },
+      model,
+      new THREE.Vector3(0, 10, 0),
+      48,
+    );
+    expect(lid.axes.map((a) => a.key)).toEqual(["customWidth", "customDepth"]);
+    expect(lid.axes[0].a.y).toBeLessThan(10);
+    expect(lid.axes[0].a.z).toBe(48);
+
+    const cylModel: EnclosureModel = { ...model, width: 80, depth: 80, profileShape: "cylinder" };
+    const cylSide = computeFaceDimensions(
+      { point: new THREE.Vector3(40, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false },
+      cylModel,
+      new THREE.Vector3(0, 0, 0),
+      38.4,
+    );
+    expect(cylSide.axes.map((a) => a.key)).toEqual(["customWidth", "customHeight"]);
+    expect(cylSide.axes[0].segments[2].y).toBe(40);
+    expect(cylSide.axes[1].segments[2].x).toBe(80);
+    expect(cylSide.axes[1].segments[2].y).toBe(40);
+  });
+
+  it("shows editable badges on face click and commits new dimension on double-click + Enter", () => {
+    const badge1 = document.createElement("div");
+    const badge2 = document.createElement("div");
+    const setLines = vi.fn();
+    const hideGuides = vi.fn();
+    const positionBadge = vi.fn((el: HTMLElement, _pos: THREE.Vector3, text: string) => {
+      el.textContent = text;
+      el.style.display = "block";
+    });
+    const onResize = vi.fn();
+
+    const ctrl = createFaceDimensionController({
+      badges: [badge1, badge2],
+      getModel: () => model,
+      isFreeBox: () => true,
+      getLidVisualOffset: () => new THREE.Vector3(0, 0, 0),
+      getLidTopWorldZ: () => 38.4,
+      setDimGuideLines: setLines,
+      positionBadge,
+      hideGuides,
+      onCommitDimension: onResize,
+    });
+
+    ctrl.showForHit({ point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false });
+    expect(badge1.style.display).toBe("block");
+    expect(badge1.classList.contains("editable")).toBe(true);
+    expect(badge1.textContent).toContain("100");
+
+    badge1.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = badge1.querySelector("input");
+    expect(input).not.toBeNull();
+    input!.value = "125";
+    input!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    expect(onResize).toHaveBeenCalledWith("customWidth", 125);
+    ctrl.clear();
+    expect(badge1.classList.contains("editable")).toBe(false);
+    expect(hideGuides).toHaveBeenCalled();
+  });
+});

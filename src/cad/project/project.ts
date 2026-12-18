@@ -59,6 +59,8 @@ export interface ProjectConfig {
   slideThumbNotch: boolean;
   snapLatches: boolean;
   hingeCount: 1 | 2 | 3;
+  hingeStop: boolean;
+  hingeStopAngle: number;
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   wallThickness: number;
@@ -153,6 +155,8 @@ type OptionalSerializeKeys =
   | "slideThumbNotch"
   | "snapLatches"
   | "hingeCount"
+  | "hingeStop"
+  | "hingeStopAngle"
   | "clamshellScrews"
   | "swivelMode"
   | "wallThickness"
@@ -246,6 +250,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideThumbNotch: false,
     snapLatches: false,
     hingeCount: 1,
+    hingeStop: false,
+    hingeStopAngle: 95,
     clamshellScrews: false,
     swivelMode: "screw",
     wallThickness: 2,
@@ -481,6 +487,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       slideThumbNotch: doc.slideThumbNotch,
       snapLatches: doc.lidStyle === "snap" && doc.snapLatches,
       hingeCount: doc.lidStyle === "hinge" ? doc.hingeCount : 1,
+      hingeStop: doc.lidStyle === "hinge" && doc.hingeStop,
+      hingeStopAngle: doc.hingeStopAngle,
       clamshellScrews: doc.clamshellScrews,
       swivelMode: doc.swivelMode,
       screwsInverted: doc.screwsInverted,

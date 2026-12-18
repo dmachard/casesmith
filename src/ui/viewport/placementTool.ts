@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   computeDividerElements,
   computeLidElements,
+  computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
   getConsoleSlopeMetrics,
@@ -90,6 +91,10 @@ export interface PlacementTool {
   getCustomFeatureBox3D: (f: EnclosureFeature) => FeatureBox3D | null;
   setMovingRib: (el: BoxAutoElement | null) => void;
   refreshCustomHighlight: () => void;
+  setHoverHighlight?: (
+    target:
+      { kind: "feature"; id: string; feature: EnclosureFeature } | { kind: "auto"; element: BoxAutoElement } | null,
+  ) => void;
 }
 
 function getLidTopWorldZ(): number {
@@ -268,7 +273,10 @@ function addBoxHighlight(
   group.add(fill, wire);
 }
 
-function buildFeatureHighlightGroup(box: FeatureBox3D): THREE.Group {
+function buildFeatureHighlightGroup(
+  box: FeatureBox3D,
+  colors: { fill: number; wire: number; opacity: number } = { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
+): THREE.Group {
   const pad = 1.8;
   const holder = new THREE.Group();
   if (box.isRound) {
@@ -276,9 +284,9 @@ function buildFeatureHighlightGroup(box: FeatureBox3D): THREE.Group {
     const fill = new THREE.Mesh(
       new THREE.CircleGeometry(r, 32),
       new THREE.MeshBasicMaterial({
-        color: 0xf97316,
+        color: colors.fill,
         transparent: true,
-        opacity: 0.34,
+        opacity: colors.opacity,
         side: THREE.DoubleSide,
         depthWrite: false,
         depthTest: false,
@@ -286,7 +294,7 @@ function buildFeatureHighlightGroup(box: FeatureBox3D): THREE.Group {
     );
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(r, r + 1.1, 32),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, depthTest: false }),
+      new THREE.MeshBasicMaterial({ color: colors.wire, side: THREE.DoubleSide, depthTest: false }),
     );
     fill.renderOrder = 11;
     ring.renderOrder = 12;
@@ -296,9 +304,9 @@ function buildFeatureHighlightGroup(box: FeatureBox3D): THREE.Group {
     const fill = new THREE.Mesh(
       geom,
       new THREE.MeshBasicMaterial({
-        color: 0xf97316,
+        color: colors.fill,
         transparent: true,
-        opacity: 0.34,
+        opacity: colors.opacity,
         side: THREE.DoubleSide,
         depthWrite: false,
         depthTest: false,
@@ -306,7 +314,7 @@ function buildFeatureHighlightGroup(box: FeatureBox3D): THREE.Group {
     );
     const border = new THREE.LineSegments(
       new THREE.EdgesGeometry(geom),
-      new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false }),
+      new THREE.LineBasicMaterial({ color: colors.wire, depthTest: false }),
     );
     const outerBorder = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(box.w + pad + 1.2, box.h + pad + 1.2)),
@@ -342,7 +350,12 @@ function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffset: () =
   }
 
   function setLines(points: THREE.Vector3[]) {
+    const pos = dimLinesGeom.getAttribute("position");
+    if (pos && pos.count < points.length) {
+      dimLinesGeom.deleteAttribute("position");
+    }
     dimLinesGeom.setFromPoints(points);
+    dimLinesGeom.setDrawRange(0, points.length);
     dimLines.visible = true;
   }
 
@@ -472,6 +485,9 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   const customHighlightGroup = new THREE.Group();
   scene.add(customHighlightGroup);
+  const hoverHighlightGroup = new THREE.Group();
+  scene.add(hoverHighlightGroup);
+  let lastHoverKey: string | null = null;
 
   function hidePlacementGuides() {
     ghostGroup.visible = false;
@@ -489,6 +505,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     } else if (restoredBackup?.kind === "custom") {
       renderCustomHoles();
       deps.rebuild3D();
+    }
+
+    if (next.mode !== "idle") {
+      setHoverHighlight(null);
     }
 
     const placing = next.mode === "placing" ? next.item : null;
@@ -674,27 +694,30 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
     if (!state.selectedCustomId && state.selectedBoxElemId) {
-      // Check if the selected item is an auto element (reinforcement, divider, vent, lid screw)
-      const autoEl = [
+      // Check if the selected item is an auto element (reinforcement, divider, vent, mount, lid screw)
+      const autoEls = [
         ...computeReinforcementElements(state.model),
         ...computeDividerElements(state.model),
         ...computeVentElements(state.model),
+        ...computeMountAutoElements(state.model),
         ...computeLidElements(state.model),
-      ].find((e) => e.id === state.selectedBoxElemId);
-      if (autoEl) {
-        if (autoEl.onLid && (!state.showLid || !hasLid(state.model))) return;
-        const { cx, cy, z0, w, d, h } = autoEl.box;
+      ].filter((e) => e.id === state.selectedBoxElemId);
+      if (autoEls.length > 0) {
         const lidOffset = deps.getLidVisualOffset();
-        addBoxHighlight(
-          customHighlightGroup,
-          { w, d, h },
-          {
-            x: autoEl.onLid ? cx + lidOffset.x : cx,
-            y: autoEl.onLid ? cy + lidOffset.y : cy,
-            z: autoEl.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
-          },
-          { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
-        );
+        for (const autoEl of autoEls) {
+          if (autoEl.onLid && (!state.showLid || !hasLid(state.model))) continue;
+          const { cx, cy, z0, w, d, h } = autoEl.box;
+          addBoxHighlight(
+            customHighlightGroup,
+            { w, d, h },
+            {
+              x: autoEl.onLid ? cx + lidOffset.x : cx,
+              y: autoEl.onLid ? cy + lidOffset.y : cy,
+              z: autoEl.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
+            },
+            { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
+          );
+        }
         renderer.shadowMap.needsUpdate = true;
         return;
       }
@@ -722,6 +745,51 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     renderer.shadowMap.needsUpdate = true;
   }
 
+  function setHoverHighlight(
+    target:
+      { kind: "feature"; id: string; feature: EnclosureFeature } | { kind: "auto"; element: BoxAutoElement } | null,
+  ) {
+    const nextKey = target ? (target.kind === "auto" ? `a:${target.element.id}` : `f:${target.id}`) : null;
+    if (nextKey === lastHoverKey) return;
+    lastHoverKey = nextKey;
+    while (hoverHighlightGroup.children.length > 0) {
+      const c = hoverHighlightGroup.children[0];
+      hoverHighlightGroup.remove(c);
+      disposeSceneObject(c);
+    }
+    if (!target) return;
+    if (target.kind === "auto") {
+      const allAuto = [
+        ...computeReinforcementElements(state.model),
+        ...computeDividerElements(state.model),
+        ...computeVentElements(state.model),
+        ...computeMountAutoElements(state.model),
+        ...computeLidElements(state.model),
+      ].filter((e) => e.id === target.element.id);
+      const list = allAuto.length > 0 ? allAuto : [target.element];
+      const lidOffset = deps.getLidVisualOffset();
+      for (const el of list) {
+        if (el.onLid && (!state.showLid || !hasLid(state.model))) continue;
+        const { cx, cy, z0, w, d, h } = el.box;
+        addBoxHighlight(
+          hoverHighlightGroup,
+          { w, d, h },
+          {
+            x: el.onLid ? cx + lidOffset.x : cx,
+            y: el.onLid ? cy + lidOffset.y : cy,
+            z: el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
+          },
+          { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.22 },
+        );
+      }
+      return;
+    }
+    const box = getCustomFeatureBox3D(target.feature);
+    if (!box) return;
+    if (box.onLid && (!state.showLid || !hasLid(state.model))) return;
+    hoverHighlightGroup.add(buildFeatureHighlightGroup(box, { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.26 }));
+  }
+
   return {
     ghostGroup,
     hidePlacementGuides,
@@ -736,5 +804,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     getCustomFeatureBox3D,
     setMovingRib,
     refreshCustomHighlight,
+    setHoverHighlight,
   };
 }
