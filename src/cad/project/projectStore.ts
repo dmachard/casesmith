@@ -1,6 +1,7 @@
 import type { EnclosureFeature } from "../enclosure/enclosure";
 import type { PcbButton } from "../importers/pcbImport";
 import { computeAutoRoundFlat, flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
+import { orientPcbForAppend } from "../pcb/pcbTransform";
 import {
   clonePcbSpec,
   createEmptyAutoElementEdits,
@@ -190,7 +191,9 @@ export function importPcb(pcb: PcbSpec, appendMode: boolean): ProjectCommand {
   return {
     label: appendMode ? "Import PCB" : "Replace imported PCBs",
     reduce: (doc) => {
-      const nextPcbs = appendMode ? [...doc.pcbs, structuredClone(cloned)] : [structuredClone(cloned)];
+      const appended =
+        doc.pcbs.length > 0 ? orientPcbForAppend(structuredClone(cloned), doc.multiLayout) : structuredClone(cloned);
+      const nextPcbs = appendMode ? [...doc.pcbs, appended] : [structuredClone(cloned)];
       const autoFlat =
         doc.boxForm === "round" && doc.cylinderFlatSides.length === 0
           ? computeAutoRoundFlat(nextPcbs.map(clonePcbSpec), doc.multiLayout, doc.lidStyle, doc.wallThickness)

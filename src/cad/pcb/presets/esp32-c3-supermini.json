@@ -1,0 +1,12 @@
+{
+  "id": "esp32-c3-supermini",
+  "name": "ESP32-C3 SuperMini",
+  "summary": "Compact • USB-C",
+  "width": 22.5,
+  "depth": 18,
+  "height": 6,
+  "holes": [],
+  "ports": [
+    { "wall": "left", "pos": 9, "label": "USB-C", "width": 9, "height": 3.5, "centerAbovePcb": 1.8, "shape": "slot" }
+  ]
+}

@@ -1,4 +1,5 @@
 import type { BoxAutoElement } from "../cad/enclosure/enclosure";
+import type { PcbSpec } from "../cad/pcb/pcbTransform";
 import type { ProjectCommand } from "../cad/project/projectStore";
 import type { SavedCustomItem } from "../cad/project/project";
 import type { PlacingItem } from "./state";
@@ -6,6 +7,7 @@ import type { PlacingItem } from "./state";
 /** Coordination actions defined in main.ts and called by UI modules (avoids circular imports). */
 export interface MainActions {
   dispatchProject(command: ProjectCommand): boolean;
+  importPcbSpec(pcb: PcbSpec, appendMode: boolean, statusText: string): void;
   undoProject(): boolean;
   redoProject(): boolean;
   subscribeProjectHistory(listener: (canUndo: boolean, canRedo: boolean) => void): () => void;

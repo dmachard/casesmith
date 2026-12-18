@@ -6,7 +6,7 @@ import type { ObjBoundsInfo } from "../../cad/importers/easyedaObj";
 import type { PcbButton, PcbImportGeometry, PcbPort } from "../../cad/importers/pcbImport";
 import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import type { SavedPcb3dSource } from "../../cad/project/project";
-import { byId, onClickAll, queryAll } from "../dom";
+import { byId } from "../dom";
 import { localizeError, onLangChange, t } from "../i18n";
 import { createPhotoImportEditor } from "./photoImportEditor";
 import { parseAndBuildPcb3d } from "../viewport/sceneHelpers";
@@ -30,17 +30,9 @@ export interface ImportModalCallbacks {
   }) => void;
 }
 
-type ImportType = "pcb" | "photo";
-
-/**
- * Wires the inline PCB Import panel inside the PCB sidebar tab supporting two workflows:
- * 1. EasyEDA Standard JSON, Eagle board, or KiCad PCB + optional 3D OBJ/ZIP model
- * 2. Calibrated breakout photo with interactive crop rectangle and mounting-hole clicks
- */
 export function initImportModal(cb: ImportModalCallbacks): { collapse: () => void } {
   const tabPaneCustom = byId("tab-pane-custom");
   const importOptionsSection = byId("import-options-section");
-  const importPillBtns = queryAll<HTMLButtonElement>("#import-pills [data-import]");
   const importPanePcb = byId("import-pane-pcb");
   const importPanePhoto = byId("import-pane-photo");
   const slotPcb = byId("slot-pcb");
@@ -49,8 +41,6 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const slotObjFileEl = byId("slot-obj-file");
   const pcbInput = byId<HTMLInputElement>("pcb-input");
   const objInput = byId<HTMLInputElement>("obj-input");
-  const slotPhoto = byId("slot-photo");
-  const slotPhotoFileEl = byId("slot-photo-file");
   const runImportBtn = byId<HTMLButtonElement>("run-import");
   const importAppendInput = byId<HTMLInputElement>("import-append");
   const importErrorEl = byId("import-error");
@@ -59,7 +49,6 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   const importPreviewPortsEl = byId("import-preview-ports");
   const importPreviewButtonsEl = byId("import-preview-buttons");
 
-  let importTab: ImportType | null = null;
   let pendingPcbFile: File | null = null;
   let pendingObjFile: File | null = null;
   let previewSeq = 0;
@@ -74,8 +63,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     buttons: { button: PcbButton; enabled: boolean }[];
   } | null = null;
 
-  const isRunDisabled = () =>
-    importTab === null ? true : importTab === "pcb" ? !pendingPcbFile && !pendingObjFile : !photoEditor.hasPhoto();
+  const isRunDisabled = () => !pendingPcbFile && !pendingObjFile && !photoEditor.hasPhoto();
 
   const updatePreviewSummary = () => {
     if (!parsedPreview) return;
@@ -240,50 +228,74 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     pendingPreviewPromise = task;
   };
 
-  const refreshImportModal = () => {
-    slotPcb.classList.toggle("loaded", Boolean(pendingPcbFile));
-    slotPcbFileEl.textContent = pendingPcbFile ? `✓ ${pendingPcbFile.name}` : "";
-    slotObj.classList.toggle("loaded", Boolean(pendingObjFile));
-    slotObjFileEl.textContent = pendingObjFile ? `✓ ${pendingObjFile.name}` : "";
-    slotPhoto.classList.toggle("loaded", photoEditor.hasPhoto());
-    slotPhotoFileEl.textContent = photoEditor.getStatusText();
-    runImportBtn.disabled = isRunDisabled();
-    if (!previewError) importErrorEl.style.display = "none";
-    renderPcbPreview();
-  };
+  const isImageFile = (file: File) =>
+    file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name.toLowerCase());
 
-  const setImportTab = (tab: ImportType | null) => {
-    const wasClosed = importTab === null;
-    importTab = tab;
-    for (const b of importPillBtns) b.classList.toggle("selected", b.dataset.import === tab);
-    if (tab === null) {
-      importOptionsSection.style.display = "none";
-      return;
-    }
-    if (wasClosed) importAppendInput.checked = cb.hasExistingPcbs();
-    importOptionsSection.style.display = "flex";
-    importPanePcb.style.display = tab === "pcb" ? "flex" : "none";
-    importPanePhoto.style.display = tab === "photo" ? "flex" : "none";
-    refreshImportModal();
-  };
-
-  const photoEditor = createPhotoImportEditor({
-    onPhotoLoaded: () => setImportTab("photo"),
-    onStateChange: refreshImportModal,
-  });
-
-  const resetAndCollapse = () => {
+  const clearPendingPcb = () => {
     previewSeq++;
     pendingPcbFile = null;
     pendingObjFile = null;
     parsedPreview = null;
     previewError = null;
     pendingPreviewPromise = null;
-    photoEditor.reset();
     pcbInput.value = "";
     objInput.value = "";
+  };
+
+  const loadUnifiedFile = (file: File) => {
+    if (isImageFile(file)) {
+      clearPendingPcb();
+      photoEditor.loadFile(file);
+      return;
+    }
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".zip") || lower.endsWith(".obj")) {
+      photoEditor.reset();
+      pendingObjFile = file;
+      refreshImportModal();
+      return;
+    }
+    photoEditor.reset();
+    loadPendingPcbFile(file);
+  };
+
+  const refreshImportModal = () => {
+    const hasPhoto = photoEditor.hasPhoto();
+    if (!pendingPcbFile && !pendingObjFile && !hasPhoto) {
+      importAppendInput.checked = cb.hasExistingPcbs();
+    }
+    importOptionsSection.style.display = "flex";
+    importPanePcb.style.display = "flex";
+    importPanePhoto.style.display = hasPhoto ? "flex" : "none";
+    slotObj.style.display = hasPhoto ? "none" : "flex";
+    slotPcb.classList.toggle("loaded", Boolean(pendingPcbFile) || hasPhoto);
+    slotPcbFileEl.textContent = hasPhoto
+      ? photoEditor.getStatusText()
+      : pendingPcbFile
+        ? `✓ ${pendingPcbFile.name}`
+        : "";
+    slotObj.classList.toggle("loaded", Boolean(pendingObjFile));
+    slotObjFileEl.textContent = pendingObjFile ? `✓ ${pendingObjFile.name}` : "";
+    runImportBtn.disabled = isRunDisabled();
+    if (!previewError) importErrorEl.style.display = "none";
+    renderPcbPreview();
+  };
+
+  const photoEditor = createPhotoImportEditor({
+    onPhotoLoaded: () => {
+      const pcbImportPanel = document.getElementById("pcb-import-panel");
+      if (pcbImportPanel && pcbImportPanel.style.display !== "flex") {
+        document.getElementById("custom-pcb-btn")?.click();
+      }
+      refreshImportModal();
+    },
+    onStateChange: refreshImportModal,
+  });
+
+  const resetAndCollapse = () => {
+    clearPendingPcb();
+    photoEditor.reset();
     refreshImportModal();
-    setImportTab(null);
     const pcbImportPanel = document.getElementById("pcb-import-panel");
     if (pcbImportPanel) pcbImportPanel.style.display = "none";
     const customEditorSection = document.getElementById("custom-editor-section");
@@ -293,10 +305,6 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
 
   slotPcb.addEventListener("click", () => pcbInput.click());
   slotObj.addEventListener("click", () => objInput.click());
-  onClickAll(importPillBtns, (btn) => {
-    const target: ImportType = btn.dataset.import === "photo" ? "photo" : "pcb";
-    setImportTab(importTab === target ? null : target);
-  });
 
   window.addEventListener("paste", (e) => {
     if (!tabPaneCustom.classList.contains("active")) return;
@@ -317,11 +325,12 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
 
   pcbInput.addEventListener("change", () => {
     if (pcbInput.files?.[0]) {
-      loadPendingPcbFile(pcbInput.files[0]);
+      loadUnifiedFile(pcbInput.files[0]);
     }
   });
   objInput.addEventListener("change", () => {
     if (objInput.files?.[0]) {
+      photoEditor.reset();
       pendingObjFile = objInput.files[0];
       refreshImportModal();
     }
@@ -330,23 +339,22 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
   tabPaneCustom.addEventListener("dragover", (e) => e.preventDefault());
   tabPaneCustom.addEventListener("drop", (e) => {
     e.preventDefault();
-    let sawPcbFile = false;
     for (const file of Array.from(e.dataTransfer?.files ?? [])) {
       const lower = file.name.toLowerCase();
-      if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(lower)) {
-        photoEditor.loadFile(file);
+      if (isImageFile(file)) {
+        loadUnifiedFile(file);
         return;
       }
-      if (lower.endsWith(".json") || lower.endsWith(".brd") || lower.endsWith(".kicad_pcb")) {
-        loadPendingPcbFile(file);
-        sawPcbFile = true;
-      } else if (lower.endsWith(".zip") || lower.endsWith(".obj")) {
-        pendingObjFile = file;
-        sawPcbFile = true;
+      if (
+        lower.endsWith(".json") ||
+        lower.endsWith(".brd") ||
+        lower.endsWith(".kicad_pcb") ||
+        lower.endsWith(".zip") ||
+        lower.endsWith(".obj")
+      ) {
+        loadUnifiedFile(file);
       }
     }
-    if (sawPcbFile) setImportTab("pcb");
-    else refreshImportModal();
   });
 
   runImportBtn.addEventListener("click", async () => {
@@ -357,7 +365,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     try {
       const appendMode = importAppendInput.checked;
 
-      if (importTab === "photo") {
+      if (photoEditor.hasPhoto()) {
         const photoSpec = photoEditor.buildSpec(cb.nextPcbId("photo"));
         cb.onImportComplete({
           appendMode,
@@ -449,9 +457,9 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
 
   onLangChange(() => {
     photoEditor.refreshLocale();
-    if (importTab !== null) refreshImportModal();
+    refreshImportModal();
   });
 
-  setImportTab(null);
+  refreshImportModal();
   return { collapse: resetAndCollapse };
 }

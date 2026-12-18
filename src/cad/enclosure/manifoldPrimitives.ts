@@ -397,6 +397,69 @@ function getFaceExtrudeMetrics(
   return { mode, t, d, extH };
 }
 
+function makeClipRect(xMin: number, yMin: number, w: number, h: number): CrossSection {
+  const { CrossSection } = getApi();
+  const rect = CrossSection.square([Math.max(0.1, w), Math.max(0.1, h)]);
+  try {
+    return rect.translate([xMin, yMin]);
+  } finally {
+    safeDelete(rect);
+  }
+}
+
+function clipCrossSection(source: CrossSection, clip: CrossSection): CrossSection {
+  try {
+    return source.intersect(clip);
+  } finally {
+    safeDelete(source, clip);
+  }
+}
+
+function polygonSignedArea(poly: readonly (readonly [number, number])[]): number {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i]!;
+    const [x2, y2] = poly[(i + 1) % poly.length]!;
+    area += x1 * y2 - x2 * y1;
+  }
+  return area * 0.5;
+}
+
+/** Subtracts thin vertical stencil bridges across any interior holes so cutout islands stay attached. */
+function addStencilBridgesForCutout(cs: CrossSection): CrossSection {
+  const holes = cs.toPolygons().filter((poly) => poly.length >= 3 && polygonSignedArea(poly) < -1e-6);
+  if (holes.length === 0) return cs;
+  const bounds = cs.bounds();
+  const yMin = bounds.min[1] - 1;
+  const yH = bounds.max[1] - bounds.min[1] + 2;
+  const bridgeCenters: number[] = [];
+  for (const hole of holes) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const [x] of hole) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+    const cx = (minX + maxX) / 2;
+    if (!bridgeCenters.some((existing) => Math.abs(existing - cx) < 0.4)) {
+      bridgeCenters.push(cx);
+    }
+  }
+  let current = cs;
+  const bridgeW = 1.0;
+  for (const cx of bridgeCenters) {
+    const bridge = makeClipRect(cx - bridgeW / 2, yMin, bridgeW, yH);
+    try {
+      const next = current.subtract(bridge);
+      current.delete();
+      current = next;
+    } finally {
+      safeDelete(bridge);
+    }
+  }
+  return current;
+}
+
 function placeFaceCrossSection(
   cs: CrossSection,
   f: {
@@ -410,6 +473,7 @@ function placeFaceCrossSection(
   model: EnclosureModel,
   opts?: { lidThickness?: number; mirrorLidY?: boolean },
 ): Manifold {
+  const { CrossSection } = getApi();
   const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
   const mirrorY = opts?.mirrorLidY ?? true;
   const rotDeg = f.rotation ?? 0;
@@ -419,8 +483,28 @@ function placeFaceCrossSection(
     cs.delete();
   }
   if (f.face === "lid") {
-    const lidCs = mirrorY ? oriented.mirror([0, 1]) : oriented;
-    if (mirrorY) oriented.delete();
+    const margin = 0.5;
+    let lidClip: CrossSection;
+    if (model.profileShape === "cylinder") {
+      const r = Math.max(1, Math.min(model.width, model.depth) / 2 - margin);
+      const circle = CrossSection.circle(r, 48);
+      try {
+        lidClip = circle.translate([model.width / 2 - f.u, model.depth / 2 - f.v]);
+      } finally {
+        safeDelete(circle);
+      }
+    } else {
+      lidClip = makeClipRect(
+        margin - f.u,
+        margin - f.v,
+        Math.max(1, model.width - 2 * margin),
+        Math.max(1, model.depth - 2 * margin),
+      );
+    }
+    const clipped = clipCrossSection(oriented, lidClip);
+    const bridged = mode === "cutout" ? addStencilBridgesForCutout(clipped) : clipped;
+    const lidCs = mirrorY ? bridged.mirror([0, 1]) : bridged;
+    if (mirrorY) bridged.delete();
     const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
     return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
   }
@@ -430,6 +514,8 @@ function placeFaceCrossSection(
   const isFlatSide = Boolean(flat?.sides.includes(f.face));
   const R = Math.min(model.width, model.depth) / 2;
   const du = Math.max(-R + 2, Math.min(R - 2, f.u - R));
+  const marginBottom = model.hollow ? Math.max(0.5, model.floorThickness * 0.5) : 0.5;
+  const wallClipH = Math.max(1, model.height - marginBottom - 0.5);
 
   if (isCyl && !isFlatSide) {
     const ratio = du / R;
@@ -468,22 +554,33 @@ function placeFaceCrossSection(
         : mode === "cutout"
           ? model.wallThickness + cylEdgeSag + 1.5
           : d + cylEdgeSag + 0.3;
-    const raw = extrude2D(oriented, cylExtH, z0, [0, f.v]);
+    const clippedCyl = clipCrossSection(oriented, makeClipRect(-R, marginBottom - f.v, 2 * R, wallClipH));
+    const bridgedCyl = mode === "cutout" ? addStencilBridgesForCutout(clippedCyl) : clippedCyl;
+    const raw = extrude2D(bridgedCyl, cylExtH, z0, [0, f.v]);
     return rotateAndTranslate(raw, [90, 0, rotZ], [sx, sy, 0]);
   }
 
   const sag = !isCyl ? 0 : flat!.depth;
   const wallExtH = extH;
+  const faceW = f.face === "front" || f.face === "back" ? model.width : model.depth;
+  const marginU = Math.max(0.5, model.wallThickness * 0.5);
+  const wallClipW = Math.max(1, faceW - 2 * marginU);
+  const wallClip = makeClipRect(marginU - f.u, marginBottom - f.v, wallClipW, wallClipH);
+
+  const finishWall = (wallCs: CrossSection) => {
+    const clipped = clipCrossSection(wallCs, wallClip);
+    return mode === "cutout" ? addStencilBridgesForCutout(clipped) : clipped;
+  };
 
   if (f.face === "front") {
-    const raw = extrude2D(oriented, wallExtH, 0, [f.u, f.v]);
+    const raw = extrude2D(finishWall(oriented), wallExtH, 0, [f.u, f.v]);
     const yOff = mode === "emboss" ? sag + 0.2 : mode === "cutout" ? sag + model.wallThickness + 1.0 : sag + d;
     return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
   }
   if (f.face === "back") {
     const backCs = oriented.mirror([1, 0]);
     oriented.delete();
-    const raw = extrude2D(backCs, wallExtH, 0, [f.u, f.v]);
+    const raw = extrude2D(finishWall(backCs), wallExtH, 0, [f.u, f.v]);
     const yOff =
       mode === "emboss" ? model.depth - sag + d : mode === "cutout" ? model.depth - sag + 0.5 : model.depth - sag + 0.2;
     return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
@@ -491,11 +588,11 @@ function placeFaceCrossSection(
   if (f.face === "left") {
     const leftCs = oriented.mirror([1, 0]);
     oriented.delete();
-    const raw = extrude2D(leftCs, wallExtH, 0, [f.u, f.v]);
+    const raw = extrude2D(finishWall(leftCs), wallExtH, 0, [f.u, f.v]);
     const xOff = mode === "emboss" ? sag - d : mode === "cutout" ? sag - 0.5 : sag - 0.2;
     return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
   }
-  const raw = extrude2D(oriented, wallExtH, 0, [f.u, f.v]);
+  const raw = extrude2D(finishWall(oriented), wallExtH, 0, [f.u, f.v]);
   const xOff =
     mode === "emboss"
       ? model.width - sag - 0.2

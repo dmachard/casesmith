@@ -1,0 +1,35 @@
+{
+  "id": "rpi-zero",
+  "name": "Raspberry Pi Zero",
+  "summary": "Zero / Zero 2 W • Mini-HDMI + 2× USB",
+  "width": 65,
+  "depth": 30,
+  "height": 10,
+  "holes": [
+    { "x": 3.5, "y": 3.5, "diameter": 2.75 },
+    { "x": 61.5, "y": 3.5, "diameter": 2.75 },
+    { "x": 3.5, "y": 26.5, "diameter": 2.75 },
+    { "x": 61.5, "y": 26.5, "diameter": 2.75 }
+  ],
+  "ports": [
+    {
+      "wall": "front",
+      "pos": 12.4,
+      "label": "Mini-HDMI",
+      "width": 12,
+      "height": 4.5,
+      "centerAbovePcb": 2.5,
+      "shape": "slot"
+    },
+    {
+      "wall": "front",
+      "pos": 41.4,
+      "label": "USB OTG",
+      "width": 9,
+      "height": 4,
+      "centerAbovePcb": 2.5,
+      "shape": "slot"
+    },
+    { "wall": "front", "pos": 54, "label": "USB PWR", "width": 9, "height": 4, "centerAbovePcb": 2.5, "shape": "slot" }
+  ]
+}

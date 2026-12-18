@@ -1194,12 +1194,7 @@
                     <div class="pcb-meta" data-i18n="custom.presetsMeta">USB, SMA, button…</div>
                   </div>
                 </button>
-                <button
-                  id="custom-pcb-btn"
-                  class="pcb-row tool-card"
-                  type="button"
-                  style="text-align: left; grid-column: 1 / -1"
-                >
+                <button id="custom-pcb-btn" class="pcb-row tool-card" type="button" style="text-align: left">
                   <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                     <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
                     <circle cx="5.5" cy="6" r="1" />
@@ -1209,6 +1204,20 @@
                   <div>
                     <div class="pcb-name" data-i18n="custom.pcb">Import PCB / Photo</div>
                     <div class="pcb-meta" data-i18n="custom.pcbMeta">KiCad, EasyEDA, Eagle or photo</div>
+                  </div>
+                </button>
+                <button id="custom-pcb-preset-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="2" y="3.5" width="12" height="9" rx="1.2" />
+                    <circle cx="4.2" cy="5.5" r="0.7" />
+                    <circle cx="11.8" cy="5.5" r="0.7" />
+                    <circle cx="4.2" cy="10.5" r="0.7" />
+                    <circle cx="11.8" cy="10.5" r="0.7" />
+                    <rect x="6" y="6" width="4" height="4" rx="0.5" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.pcbPresets">Board Presets</div>
+                    <div class="pcb-meta" data-i18n="custom.pcbPresetsMeta">ESP32, Nano, Pi</div>
                   </div>
                 </button>
               </div>
@@ -1420,35 +1429,23 @@ TEXT</textarea>
               </div>
 
               <div id="pcb-import-panel" style="display: none; flex-direction: column; gap: 10px; margin-top: 2px">
-                <div id="import-pills" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px">
-                  <button class="pcb-row" data-import="pcb" type="button" style="text-align: left">
-                    <div class="pcb-name" data-i18n="import.type.pcb">PCB File</div>
-                    <div class="pcb-meta" data-i18n="import.type.pcbMeta">.json / .brd / .zip / .obj</div>
-                  </button>
-                  <button class="pcb-row" data-import="photo" type="button" style="text-align: left">
-                    <div class="pcb-name" data-i18n="import.type.photo">Photo</div>
-                    <div class="pcb-meta" data-i18n="import.type.photoMeta">.jpg / .png / Ctrl+V</div>
-                  </button>
-                </div>
-
-                <div id="import-options-section" class="section" style="display: none">
-                  <h2 data-i18n="circuits.importOptionsTitle">Import Options</h2>
+                <div id="import-options-section" class="section" style="display: flex">
                   <div id="import-dropzone" class="pcb-inspector" style="gap: 9px">
                     <div id="import-pane-pcb" style="display: flex; flex-direction: column; gap: 8px">
-                      <div class="hint" data-i18n="import.pcbHint">
-                        Select EasyEDA Standard JSON, an EAGLE .brd file, or a KiCad .kicad_pcb file. Add an OBJ/ZIP for
-                        3D component geometry.
-                      </div>
-
                       <div id="slot-pcb" class="drop-slot">
                         <div class="slot-title" data-i18n="import.slotPcbTitle">
-                          1. PCB file (.json, .brd, or .kicad_pcb)
+                          1. PCB file or Photo (.json, .brd, .kicad_pcb, .jpg, .png, Ctrl+V)
                         </div>
                         <div class="slot-sub" data-i18n="import.slotPcbSub">
-                          EasyEDA Standard, EAGLE, or KiCad board
+                          EasyEDA, EAGLE, KiCad, or breakout photo
                         </div>
                         <div id="slot-pcb-file" class="slot-file"></div>
-                        <input id="pcb-input" type="file" accept=".json,.brd,.kicad_pcb" style="display: none" />
+                        <input
+                          id="pcb-input"
+                          type="file"
+                          accept=".json,.brd,.kicad_pcb,.jpg,.jpeg,.png,.webp,image/*"
+                          style="display: none"
+                        />
                       </div>
 
                       <div id="slot-obj" class="drop-slot">
@@ -1466,13 +1463,7 @@ TEXT</textarea>
                     </div>
 
                     <div id="import-pane-photo" style="display: none; flex-direction: column; gap: 8px">
-                      <div id="slot-photo" class="drop-slot">
-                        <div class="slot-title" data-i18n="import.slotPhotoTitle">
-                          Breakout Photo (.jpg, .png, or Ctrl+V)
-                        </div>
-                        <div class="slot-sub" data-i18n="import.slotPhotoSub">
-                          Click, drag-and-drop, or paste a screenshot
-                        </div>
+                      <div id="slot-photo" class="drop-slot" style="display: none">
                         <div id="slot-photo-file" class="slot-file"></div>
                         <input id="photo-input" type="file" accept="image/*" style="display: none" />
                       </div>
@@ -1575,6 +1566,14 @@ TEXT</textarea>
                     </button>
                   </div>
                 </div>
+              </div>
+
+              <div id="pcb-preset-panel" style="display: none; flex-direction: column; gap: 8px; margin-top: 2px">
+                <label class="inline">
+                  <input id="pcb-preset-append" type="checkbox" />
+                  <span data-i18n="import.append">Add to current enclosure (multi-PCB)</span>
+                </label>
+                <div id="pcb-preset-list" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px"></div>
               </div>
             </div>
 

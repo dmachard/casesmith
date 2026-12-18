@@ -1,0 +1,15 @@
+{
+  "id": "arduino-nano",
+  "name": "Arduino Nano",
+  "summary": "Classic / Every • USB",
+  "width": 45,
+  "depth": 18,
+  "height": 14,
+  "holes": [
+    { "x": 1.9, "y": 1.9, "diameter": 1.7 },
+    { "x": 43.1, "y": 1.9, "diameter": 1.7 },
+    { "x": 1.9, "y": 16.1, "diameter": 1.7 },
+    { "x": 43.1, "y": 16.1, "diameter": 1.7 }
+  ],
+  "ports": [{ "wall": "left", "pos": 9, "label": "USB", "width": 9, "height": 5, "centerAbovePcb": 3, "shape": "slot" }]
+}

@@ -166,6 +166,14 @@ registerActions({
     if (changed) pruneUnreferencedPcb3dCache();
     return changed;
   },
+  importPcbSpec: (pcb, appendMode, statusText) => {
+    actions.dispatchProject(importPcb(pcb, appendMode));
+    state.hasImportedPcb = true;
+    state.showPcb = true;
+    quickPcbBtn.classList.add("active");
+    recomputeProposals(true);
+    status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
+  },
   undoProject: () => {
     const changed = projectStore.undo();
     if (changed) refreshAfterHistoryTravel();
@@ -252,12 +260,7 @@ initImportModal({
       state.loadedPcb3dMap.set(pcb.id, { group: pcb3d.group, info: pcb3d.info, alignedToJson: pcb3d.alignedToJson });
       state.loadedPcb3dSources.set(pcb.id, pcb3d.source);
     }
-    actions.dispatchProject(importPcb(pcb, appendMode));
-    state.hasImportedPcb = true;
-    state.showPcb = true;
-    quickPcbBtn.classList.add("active");
-    recomputeProposals(true);
-    status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
+    actions.importPcbSpec(pcb, appendMode, statusText);
   },
 });
 

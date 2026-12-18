@@ -8,7 +8,7 @@ import {
   extractObjFromZip,
   type ObjBoundsInfo,
 } from "../../cad/importers/easyedaObj";
-import type { PcbHole } from "../../cad/importers/pcbImport";
+import type { PcbHole, PcbPort } from "../../cad/importers/pcbImport";
 import type { PcbSpec } from "../../cad/pcb/pcbLayout";
 import { unrotateHolePoint } from "../../cad/importers/photoPcb";
 import type { SavedPcb3dSource } from "../../cad/project/project";
@@ -172,6 +172,32 @@ function makePcbSlabGroup(
   return { group: g, shape, thickness: pcbThick };
 }
 
+function unrotatePort(port: PcbPort, origW: number, origD: number, rotDeg: number): PcbPort {
+  const steps = ((Math.round(rotDeg / 90) % 4) + 4) % 4;
+  if (steps === 0) return port;
+  let curW = steps % 2 === 1 ? origD : origW;
+  let curD = steps % 2 === 1 ? origW : origD;
+  let wall = port.wall;
+  let pos = port.pos;
+  for (let i = 0; i < steps; i++) {
+    if (wall === "right") {
+      wall = "front";
+    } else if (wall === "back") {
+      wall = "right";
+      pos = curW - pos;
+    } else if (wall === "left") {
+      wall = "back";
+    } else {
+      wall = "left";
+      pos = curW - pos;
+    }
+    const prevW = curW;
+    curW = curD;
+    curD = prevW;
+  }
+  return { ...port, wall, pos };
+}
+
 /** Builds an extruded PCB preview with mounting holes. */
 export function makePcbGroup(
   name: string,
@@ -181,8 +207,28 @@ export function makePcbGroup(
   rotDeg: number,
   pcbMat: THREE.Material,
   edgeMat: THREE.LineBasicMaterial,
+  ports: readonly PcbPort[] = [],
 ): THREE.Group {
   const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
+  if (ports.length > 0) {
+    const portMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.35, metalness: 0.65 });
+    for (const rawPort of ports) {
+      const port = unrotatePort(rawPort, origW, origD, rotDeg);
+      const portDepth = port.shape === "rect" ? 13 : 6;
+      const sx = port.wall === "front" || port.wall === "back" ? port.width : portDepth;
+      const sy = port.wall === "front" || port.wall === "back" ? portDepth : port.width;
+      const portGeo = new THREE.BoxGeometry(sx, sy, port.height);
+      const portMesh = new THREE.Mesh(portGeo, portMat);
+      portMesh.name = "pcb-port";
+      const zBottom = Math.max(thickness, thickness + port.centerAbovePcb - port.height / 2);
+      const px =
+        port.wall === "left" ? portDepth / 2 - 1 : port.wall === "right" ? origW - portDepth / 2 + 1 : port.pos;
+      const py =
+        port.wall === "front" ? portDepth / 2 - 1 : port.wall === "back" ? origD - portDepth / 2 + 1 : port.pos;
+      portMesh.position.set(px, py, zBottom + port.height / 2);
+      group.add(portMesh);
+    }
+  }
   const label = name.replace(/[_-]+/g, " ").trim();
   if (!label) return group;
 

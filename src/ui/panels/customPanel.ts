@@ -11,6 +11,10 @@ import {
   customTextRow,
   customPcbBtn,
   pcbImportPanel,
+  customPcbPresetBtn,
+  pcbPresetPanel,
+  pcbPresetList,
+  pcbPresetAppendInput,
   customPresetBtn,
   customTextInput,
   customTextSize,
@@ -46,6 +50,7 @@ import { type SavedCustomItem } from "../../cad/project/project";
 import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
 import { measureStrokeText, TEXT_FONT_OPTIONS, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
 import { ensureTtfFontLoaded, measureTtfText } from "../../cad/enclosure/ttfFont";
+import { PCB_PRESETS, createPcbFromPreset } from "../../cad/pcb/pcbPresets";
 import { actions } from "../actions";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import { localizeFeatureFace, t } from "../i18n";
@@ -260,12 +265,14 @@ function closeAllCustomEditors() {
   customTextRow.style.display = "none";
   customSvgRow.style.display = "none";
   pcbImportPanel.style.display = "none";
+  pcbPresetPanel.style.display = "none";
   customPresetBtn.classList.remove("selected");
   customHoleBtn.classList.remove("selected");
   customRectBtn.classList.remove("selected");
   customTextBtn.classList.remove("selected");
   customSvgBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
+  customPcbPresetBtn.classList.remove("selected");
 }
 
 function openCustomEditor(
@@ -277,7 +284,8 @@ function openCustomEditor(
     | "custom.editorRect"
     | "custom.editorText"
     | "custom.editorSvg"
-    | "custom.editorPcb",
+    | "custom.editorPcb"
+    | "custom.editorPcbPresets",
   opening: boolean,
 ) {
   closeAllCustomEditors();
@@ -400,6 +408,68 @@ export function initCustomPanel(): void {
     const opening = pcbImportPanel.style.display !== "flex";
     openCustomEditor(customPcbBtn, pcbImportPanel, "custom.editorPcb", opening);
   });
+  customPcbPresetBtn.addEventListener("click", () => {
+    const opening = pcbPresetPanel.style.display !== "flex";
+    if (opening) pcbPresetAppendInput.checked = state.doc.pcbs.length > 0;
+    openCustomEditor(customPcbPresetBtn, pcbPresetPanel, "custom.editorPcbPresets", opening);
+  });
+  const makePresetIcon = (presetId: string): SVGSVGElement => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "btn-ico");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    const addPath = (d: string) => {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    };
+    if (presetId.startsWith("18650")) {
+      addPath("M2 5.5h10.5v5H2zM12.5 7h1.5v2h-1.5M4.5 8h2M9.5 7v2M8.5 8h2");
+    } else if (presetId.startsWith("rpi")) {
+      addPath(
+        "M5.5 4.2L8 2.2l2.5 2M4 6.5C4 4.8 5.8 4 8 4s4 .8 4 2.5c0 3.2-1.8 6.5-4 6.5S4 9.7 4 6.5zM6 7.5h.01M10 7.5h.01M8 9.8h.01",
+      );
+    } else if (presetId.startsWith("esp32")) {
+      addPath("M4 6h8v7H4zM6 8.5h4v2.5H6zM3.5 4.5a6.5 6.5 0 0 1 9 0M5.5 6a3.5 3.5 0 0 1 5 0");
+    } else {
+      addPath(
+        "M3 8c0-1.7 1.3-3 2.8-3 1.4 0 2.2 1.2 2.2 3s.8 3 2.2 3C11.7 11 13 9.7 13 8s-1.3-3-2.8-3C8.8 5 8 6.2 8 8s-.8 3-2.2 3C4.3 11 3 9.7 3 8z",
+      );
+    }
+    return svg;
+  };
+
+  for (const preset of PCB_PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pcb-row tool-card";
+    btn.dataset.presetId = preset.id;
+    btn.title = preset.summary;
+    btn.style.textAlign = "left";
+    const textWrap = document.createElement("div");
+    const nameEl = document.createElement("div");
+    nameEl.className = "pcb-name";
+    nameEl.textContent = preset.name;
+    const metaEl = document.createElement("div");
+    metaEl.className = "pcb-meta";
+    metaEl.textContent = `${preset.width} × ${preset.depth} mm`;
+    textWrap.append(nameEl, metaEl);
+    btn.append(makePresetIcon(preset.id), textWrap);
+    btn.addEventListener("click", () => {
+      const used = new Set(state.doc.pcbs.map((p) => p.id));
+      let idx = 1;
+      while (used.has(`preset_${idx}`)) idx++;
+      const spec = createPcbFromPreset(preset.id, `preset_${idx}`);
+      if (!spec) return;
+      actions.importPcbSpec(
+        spec,
+        pcbPresetAppendInput.checked,
+        t("import.statusPreset", { name: spec.name, w: spec.width, d: spec.depth, h: spec.height }),
+      );
+      closeAllCustomEditors();
+    });
+    pcbPresetList.appendChild(btn);
+  }
   for (const btn of customTextAlignBtns) {
     btn.addEventListener("click", () => {
       state.currentTextAlign = (btn.dataset.align as TextAlign) || "center";

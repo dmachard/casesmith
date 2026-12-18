@@ -1,0 +1,17 @@
+{
+  "id": "esp32-devkit",
+  "name": "ESP32 DevKit",
+  "summary": "30-pin DevKit V1 • USB",
+  "width": 51.5,
+  "depth": 28,
+  "height": 13,
+  "holes": [
+    { "x": 2.5, "y": 2.5, "diameter": 2.2 },
+    { "x": 49, "y": 2.5, "diameter": 2.2 },
+    { "x": 2.5, "y": 25.5, "diameter": 2.2 },
+    { "x": 49, "y": 25.5, "diameter": 2.2 }
+  ],
+  "ports": [
+    { "wall": "left", "pos": 14, "label": "USB", "width": 9, "height": 4.5, "centerAbovePcb": 2.5, "shape": "slot" }
+  ]
+}

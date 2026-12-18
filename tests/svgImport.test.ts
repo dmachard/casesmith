@@ -248,4 +248,81 @@ describe("SVG importer & built-in icon library", () => {
     engravedCyl.solid.delete();
     plainCyl.solid.delete();
   });
+
+  it("clips oversized wall SVG embosses so they never overhang past wall corners into thin air", () => {
+    const icon = SVG_ICON_LIBRARY.find((i) => i.id === "star")!;
+    const parsed = parseSvgPaths(icon.svg);
+    const box = buildEnclosure({
+      width: 30,
+      depth: 30,
+      height: 25,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      cornerRadius: 2,
+      lidClosure: "open",
+      features: [
+        {
+          id: "svg-oversized",
+          kind: "svg",
+          face: "left",
+          name: "star",
+          polygons: parsed.polygons,
+          aspect: parsed.aspect,
+          fillRule: parsed.fillRule,
+          u: 5,
+          v: 12,
+          size: 80,
+          depth: 1.5,
+          mode: "emboss",
+        },
+      ],
+    });
+    expect(box.solid.status()).toBe("NoError");
+    const bb = box.solid.boundingBox();
+    expect(bb.min[1]).toBeGreaterThanOrEqual(0);
+    expect(bb.max[1]).toBeLessThanOrEqual(30);
+    expect(bb.min[2]).toBeGreaterThanOrEqual(0);
+    expect(bb.max[2]).toBeLessThanOrEqual(25);
+    box.solid.delete();
+  });
+
+  it("adds stencil bridges for SVG cutouts with inner islands so no floating pieces are produced", () => {
+    const icon = SVG_ICON_LIBRARY.find((i) => i.id === "warning")!;
+    const parsed = parseSvgPaths(icon.svg);
+    const box = buildEnclosure({
+      width: 40,
+      depth: 40,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      cornerRadius: 2,
+      lidClosure: "open",
+      features: [
+        {
+          id: "svg-info-cutout",
+          kind: "svg",
+          face: "front",
+          name: "info",
+          polygons: parsed.polygons,
+          aspect: parsed.aspect,
+          fillRule: parsed.fillRule,
+          u: 20,
+          v: 15,
+          size: 16,
+          depth: 2,
+          mode: "cutout",
+        },
+      ],
+    });
+    expect(box.solid.status()).toBe("NoError");
+    const parts = box.solid.decompose();
+    try {
+      expect(parts).toHaveLength(1);
+    } finally {
+      for (const p of parts) p.delete();
+      box.solid.delete();
+    }
+  });
 });

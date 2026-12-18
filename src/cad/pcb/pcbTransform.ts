@@ -199,6 +199,30 @@ export function rotatePcbSpec90(pcb: PcbSpec): PcbSpec {
 }
 
 /**
+ * Orients a newly appended PCB (in 90° steps, preferring 0° then 180°) so its ports
+ * face an exposed outer wall rather than an adjacent PCB in row/col layouts.
+ */
+export function orientPcbForAppend(pcb: PcbSpec, layout: MultiLayout): PcbSpec {
+  const ports = pcb.ports ?? [];
+  if (ports.length === 0 || layout === "stack" || pcb.rotationDeg !== undefined || pcb.manualPos) return pcb;
+  const blocked: WallSide = layout === "col" ? "front" : "left";
+  const countOpen = (candidate: PcbSpec) => (candidate.ports ?? []).filter((p) => p.wall !== blocked).length;
+  const r90 = rotatePcbSpec90(pcb);
+  const r180 = rotatePcbSpec90(r90);
+  const r270 = rotatePcbSpec90(r180);
+  let best = pcb;
+  let bestOpen = countOpen(pcb);
+  for (const candidate of [r180, r90, r270]) {
+    const open = countOpen(candidate);
+    if (open > bestOpen) {
+      best = candidate;
+      bestOpen = open;
+    }
+  }
+  return best;
+}
+
+/**
  * Flips a PCB face-over (left <-> right mirror): mirrors hole X coordinates and ports.
  * Preserves canonical form (flipX then rotationDeg) via F ∘ R^k = R^(-k) ∘ F.
  */

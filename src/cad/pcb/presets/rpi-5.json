@@ -1,0 +1,70 @@
+{
+  "id": "rpi-5",
+  "name": "Raspberry Pi 5",
+  "summary": "USB-C + 2× HDMI + RJ45 + 4× USB",
+  "width": 85,
+  "depth": 56,
+  "height": 20,
+  "holes": [
+    { "x": 3.5, "y": 3.5, "diameter": 2.75 },
+    { "x": 61.5, "y": 3.5, "diameter": 2.75 },
+    { "x": 3.5, "y": 52.5, "diameter": 2.75 },
+    { "x": 61.5, "y": 52.5, "diameter": 2.75 }
+  ],
+  "ports": [
+    {
+      "wall": "front",
+      "pos": 11.2,
+      "label": "USB-C",
+      "width": 10,
+      "height": 5,
+      "centerAbovePcb": 2.5,
+      "shape": "slot"
+    },
+    {
+      "wall": "front",
+      "pos": 26,
+      "label": "HDMI 0",
+      "width": 8,
+      "height": 4.5,
+      "centerAbovePcb": 2.5,
+      "shape": "slot"
+    },
+    {
+      "wall": "front",
+      "pos": 39.5,
+      "label": "HDMI 1",
+      "width": 8,
+      "height": 4.5,
+      "centerAbovePcb": 2.5,
+      "shape": "slot"
+    },
+    {
+      "wall": "right",
+      "pos": 10.25,
+      "label": "RJ45",
+      "width": 16,
+      "height": 14,
+      "centerAbovePcb": 7.5,
+      "shape": "rect"
+    },
+    {
+      "wall": "right",
+      "pos": 29.1,
+      "label": "USB 3.0",
+      "width": 15,
+      "height": 16,
+      "centerAbovePcb": 8.5,
+      "shape": "rect"
+    },
+    {
+      "wall": "right",
+      "pos": 47,
+      "label": "USB 2.0",
+      "width": 15,
+      "height": 16,
+      "centerAbovePcb": 8.5,
+      "shape": "rect"
+    }
+  ]
+}

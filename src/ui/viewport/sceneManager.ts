@@ -196,6 +196,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
               rotDeg,
               pcbMat,
               edgeMat,
+              spec?.ports ?? [],
             );
       const rotWrapper = new THREE.Group();
       if (mesh3d && !mesh3d.alignedToJson) {
