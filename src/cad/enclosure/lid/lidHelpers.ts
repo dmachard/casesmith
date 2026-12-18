@@ -18,6 +18,7 @@ import {
   extrudeProfileRing,
   getApi,
   makeProfile2D,
+  makeSvgCutters,
   makeTextCutters,
   safeDelete,
 } from "../manifoldPrimitives";
@@ -84,6 +85,15 @@ export function addLidPatternIfEnabled(
         cy: depth - f.v - cy,
         w,
         h,
+      });
+    } else if (f.kind === "svg" && f.face === "lid") {
+      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+      exclusions.push({
+        cx: f.u - cx,
+        cy: depth - f.v - cy,
+        w: rawW + 2,
+        h: rawH + 2,
       });
     }
   }
@@ -384,6 +394,11 @@ export function collectLidCutouts(
       }
     } else if (!skipText && f.kind === "text" && f.face === "lid") {
       const solids = makeTextCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
+      if (f.mode === "emboss" && adds) adds.push(...solids);
+      else if (f.mode !== "emboss") out.push(...solids);
+      else for (const s of solids) s.delete();
+    } else if (!skipText && f.kind === "svg" && f.face === "lid") {
+      const solids = makeSvgCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
       if (f.mode === "emboss" && adds) adds.push(...solids);
       else if (f.mode !== "emboss") out.push(...solids);
       else for (const s of solids) s.delete();

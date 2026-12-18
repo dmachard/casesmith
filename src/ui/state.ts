@@ -25,6 +25,19 @@ export type PlacingItem =
       align: TextAlign;
       mode: TextMode;
       font: TextFont;
+    }
+  | {
+      kind: "svg";
+      name: string;
+      polygons: readonly (readonly (readonly number[])[])[];
+      aspect: number;
+      fillRule: "EvenOdd" | "NonZero";
+      size: number;
+      depth: number;
+      width: number;
+      height: number;
+      rotation: number;
+      mode: TextMode;
     };
 
 export type PlacingEditSource =
@@ -200,7 +213,7 @@ export function rotateToolPlacement(): PlacingItem | null {
     updatePlacingItem(rotated);
     return rotated;
   }
-  if (cur.kind === "text") {
+  if (cur.kind === "text" || cur.kind === "svg") {
     const rotated: PlacingItem = {
       ...cur,
       width: cur.height,

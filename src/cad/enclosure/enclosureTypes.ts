@@ -79,6 +79,21 @@ export type EnclosureFeature =
       align?: TextAlign;
       mode?: TextMode;
       font?: TextFont;
+    }
+  | {
+      id: string;
+      kind: "svg";
+      face: "lid" | WallSide;
+      name: string;
+      polygons: readonly (readonly (readonly number[])[])[];
+      aspect: number;
+      fillRule?: "EvenOdd" | "NonZero";
+      u: number;
+      v: number;
+      size: number;
+      depth: number;
+      rotation?: number;
+      mode?: TextMode;
     };
 
 export interface VerticalPcbGuide {
@@ -902,6 +917,86 @@ export function textFeatureFromSurfaceHit(
   const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
   return {
     feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
+    faceLabel: face === "front" ? "Front" : "Back",
+  };
+}
+
+/** Projects a 3D surface raycast hit onto a valid SVG icon/logo placement on the lid or side walls. */
+export function svgFeatureFromSurfaceHit(
+  id: string,
+  name: string,
+  polygons: readonly (readonly (readonly number[])[])[],
+  aspect: number,
+  fillRule: "EvenOdd" | "NonZero",
+  size: number,
+  depth: number,
+  hit: SurfaceHit,
+  model: EnclosureModel,
+  rotation = 0,
+  mode: TextMode = "engrave",
+): { feature: Extract<EnclosureFeature, { kind: "svg" }>; faceLabel: string } {
+  const safeAspect = Math.max(0.1, Math.min(10, aspect));
+  const rawW = safeAspect >= 1 ? size : size * safeAspect;
+  const rawH = safeAspect >= 1 ? size / safeAspect : size;
+  const quarterTurn = Math.abs(rotation) % 180 === 90;
+  const halfW = (quarterTurn ? rawH : rawW) / 2;
+  const halfH = (quarterTurn ? rawW : rawH) / 2;
+  const padU = model.wallThickness + halfW + 1;
+  const padV = model.wallThickness + halfH + 1;
+  const minZ = model.floorThickness + halfH + 1;
+  const maxZ = Math.max(minZ, model.height - halfH - 1);
+
+  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
+    const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
+    const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
+    return {
+      feature: {
+        id,
+        kind: "svg",
+        face: "lid",
+        name,
+        polygons,
+        aspect: safeAspect,
+        fillRule,
+        u,
+        v,
+        size,
+        depth,
+        rotation,
+        mode,
+      },
+      faceLabel: "Lid",
+    };
+  }
+
+  const v = r1(clamp(hit.z, minZ, maxZ));
+  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
+    const face: WallSide = hit.x < model.width / 2 ? "left" : "right";
+    const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
+    return {
+      feature: {
+        id,
+        kind: "svg",
+        face,
+        name,
+        polygons,
+        aspect: safeAspect,
+        fillRule,
+        u,
+        v,
+        size,
+        depth,
+        rotation,
+        mode,
+      },
+      faceLabel: face === "left" ? "Left" : "Right",
+    };
+  }
+
+  const face: WallSide = hit.y < model.depth / 2 ? "front" : "back";
+  const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
+  return {
+    feature: { id, kind: "svg", face, name, polygons, aspect: safeAspect, fillRule, u, v, size, depth, rotation, mode },
     faceLabel: face === "front" ? "Front" : "Back",
   };
 }

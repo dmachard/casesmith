@@ -124,6 +124,7 @@ const CAD_ERROR_KEY_MAP: Record<CadErrorCode, I18nKey> = {
   ERR_PROJECT_CUSTOM_HOLE: "err.projectCustomHole",
   ERR_PROJECT_3D_SOURCE: "err.project3dSource",
   ERR_PROJECT_AUTO_ELEMENT_EDITS: "err.projectAutoElementEdits",
+  ERR_SVG_PARSE: "custom.svgImportError",
 };
 
 /** Translates a `CadError` (or structured-cloned worker error code) into the active UI language. */

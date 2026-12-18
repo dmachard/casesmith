@@ -43,7 +43,7 @@ describe("UI boot smoke test", () => {
     const { getById, pendingAnimationFrames, flushAnimationFrames } = mountIndexHtml();
 
     await expect(import("../src/main")).resolves.toBeDefined();
-    const { projectStore, state } = await import("../src/ui/state");
+    const { cancelActiveTool, projectStore, state } = await import("../src/ui/state");
     const dom = await import("../src/ui/dom");
 
     expect(dom.sidebarTabBtns).toHaveLength(3);
@@ -486,6 +486,18 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().dividerScoop).toBe(false);
     dividersScoopBtn.click();
     expect(projectStore.getSnapshot().dividerScoop).toBe(true);
+
+    // Custom tab: built-in SVG icon library + placing mode
+    const customSvgBtn = getById<HTMLButtonElement>("custom-svg-btn");
+    const customSvgGrid = getById("custom-svg-grid");
+    customSvgBtn.click();
+    expect(customSvgGrid.children.length).toBeGreaterThanOrEqual(14);
+    (customSvgGrid.children[0] as HTMLButtonElement).click();
+    expect(state.tool.mode).toBe("placing");
+    if (state.tool.mode === "placing") {
+      expect(state.tool.item.kind).toBe("svg");
+    }
+    cancelActiveTool();
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

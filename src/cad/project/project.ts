@@ -425,7 +425,12 @@ export function hasTopLidEmboss(
   return (
     (doc.lidBorder && doc.lidBorderMode !== "engrave") ||
     (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
-    doc.customHoles.some((c) => c.feature.kind === "text" && c.feature.face === "lid" && c.feature.mode === "emboss")
+    doc.customHoles.some(
+      (c) =>
+        (c.feature.kind === "text" || c.feature.kind === "svg") &&
+        c.feature.face === "lid" &&
+        c.feature.mode === "emboss",
+    )
   );
 }
 

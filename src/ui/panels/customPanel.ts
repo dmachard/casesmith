@@ -29,7 +29,16 @@ import {
   customTextModeBtns,
   customTextFontSelect,
   placeCustomTextBtn,
+  customSvgBtn,
+  customSvgRow,
+  customSvgGrid,
+  customSvgUploadBtn,
+  customSvgFileInput,
+  customSvgSize,
+  customSvgDepth,
+  customSvgModeBtns,
 } from "../dom";
+import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
 import { attachRowHoverActions, CUTOUT_PRESETS } from "../viewport/sceneHelpers";
 import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
@@ -187,6 +196,36 @@ export function renderCustomHoles() {
       applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
     });
     customInspectorEl.appendChild(fontSelect);
+  } else if (f.kind === "svg") {
+    customInspectorEl.appendChild(
+      createScalarMmRow({
+        label: t("custom.size"),
+        value: f.size,
+        min: 4,
+        max: 80,
+        step: 1,
+        onChange: (sz) => applyFeatureUpdate({ ...f, size: sz }, selected.label, `${sz} mm`),
+        onRotate: () => {
+          const nextRot = ((f.rotation ?? 0) + 90) % 360;
+          applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
+        },
+      }),
+    );
+    const modeBar = document.createElement("div");
+    modeBar.className = "seg-bar";
+    for (const [m, key] of [
+      ["engrave", "custom.modeEngrave"],
+      ["emboss", "custom.modeEmboss"],
+      ["cutout", "custom.modeCutout"],
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `seg-btn${(f.mode ?? "engrave") === m ? " selected" : ""}`;
+      btn.textContent = t(key);
+      btn.addEventListener("click", () => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
+      modeBar.appendChild(btn);
+    }
+    customInspectorEl.appendChild(modeBar);
   } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
     customInspectorEl.appendChild(
       createRectDimRow({
@@ -219,11 +258,13 @@ function closeAllCustomEditors() {
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
   customTextRow.style.display = "none";
+  customSvgRow.style.display = "none";
   pcbImportPanel.style.display = "none";
   customPresetBtn.classList.remove("selected");
   customHoleBtn.classList.remove("selected");
   customRectBtn.classList.remove("selected");
   customTextBtn.classList.remove("selected");
+  customSvgBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
 }
 
@@ -231,7 +272,12 @@ function openCustomEditor(
   btn: HTMLButtonElement,
   panel: HTMLElement,
   titleKey:
-    "custom.editorPresets" | "custom.editorHole" | "custom.editorRect" | "custom.editorText" | "custom.editorPcb",
+    | "custom.editorPresets"
+    | "custom.editorHole"
+    | "custom.editorRect"
+    | "custom.editorText"
+    | "custom.editorSvg"
+    | "custom.editorPcb",
   opening: boolean,
 ) {
   closeAllCustomEditors();
@@ -404,4 +450,84 @@ export function initCustomPanel(): void {
       font: state.currentTextFont,
     });
   });
+
+  let activeSvgShape: {
+    name: string;
+    polygons: readonly (readonly (readonly number[])[])[];
+    aspect: number;
+    fillRule: "EvenOdd" | "NonZero";
+  } | null = null;
+  let currentSvgMode: TextMode = "engrave";
+
+  const placeSvgShape = (shape: NonNullable<typeof activeSvgShape>) => {
+    activeSvgShape = shape;
+    const size = Math.max(4, Math.min(80, Number(customSvgSize.value) || 14));
+    const depth = Math.max(0.4, Math.min(2, Number(customSvgDepth.value) || 0.6));
+    const rawW = shape.aspect >= 1 ? size : size * shape.aspect;
+    const rawH = shape.aspect >= 1 ? size / shape.aspect : size;
+    const rot = state.tool.mode === "placing" && state.tool.item.kind === "svg" ? state.tool.item.rotation : 0;
+    const swapped = Math.abs(rot) % 180 === 90;
+    actions.setPlacingHole({
+      kind: "svg",
+      name: shape.name,
+      polygons: shape.polygons,
+      aspect: shape.aspect,
+      fillRule: shape.fillRule,
+      size,
+      depth,
+      width: Math.max(4, swapped ? rawH : rawW),
+      height: Math.max(4, swapped ? rawW : rawH),
+      rotation: rot,
+      mode: currentSvgMode,
+    });
+  };
+
+  for (const icon of SVG_ICON_LIBRARY) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "svg-icon-btn";
+    btn.title = t(icon.labelKey as Parameters<typeof t>[0]);
+    btn.innerHTML = icon.svg;
+    btn.addEventListener("click", () => {
+      for (const b of customSvgGrid.querySelectorAll(".svg-icon-btn")) b.classList.toggle("selected", b === btn);
+      const parsed = parseSvgPaths(icon.svg);
+      placeSvgShape({ name: t(icon.labelKey as Parameters<typeof t>[0]), ...parsed });
+    });
+    customSvgGrid.appendChild(btn);
+  }
+
+  customSvgBtn.addEventListener("click", () => {
+    const opening = customSvgRow.style.display !== "flex";
+    openCustomEditor(customSvgBtn, customSvgRow, "custom.editorSvg", opening);
+    if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "svg") actions.setPlacingHole(null);
+  });
+
+  customSvgUploadBtn.addEventListener("click", () => customSvgFileInput.click());
+  customSvgFileInput.addEventListener("change", async () => {
+    const file = customSvgFileInput.files?.[0];
+    customSvgFileInput.value = "";
+    if (!file) return;
+    try {
+      const parsed = parseSvgPaths(await file.text());
+      for (const b of customSvgGrid.querySelectorAll(".svg-icon-btn")) b.classList.remove("selected");
+      placeSvgShape({ name: file.name.replace(/\.svg$/i, ""), ...parsed });
+    } catch {
+      customEditorTitle.textContent = t("custom.svgImportError");
+    }
+  });
+
+  const syncActiveSvg = () => {
+    if (state.tool.mode === "placing" && state.tool.item.kind === "svg" && activeSvgShape) {
+      placeSvgShape(activeSvgShape);
+    }
+  };
+  customSvgSize.addEventListener("input", syncActiveSvg);
+  customSvgDepth.addEventListener("input", syncActiveSvg);
+  for (const btn of customSvgModeBtns) {
+    btn.addEventListener("click", () => {
+      currentSvgMode = (btn.dataset.mode as TextMode) || "engrave";
+      for (const b of customSvgModeBtns) b.classList.toggle("selected", b === btn);
+      syncActiveSvg();
+    });
+  }
 }

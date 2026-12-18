@@ -6,6 +6,7 @@ import {
   computeReinforcementElements,
   computeVentElements,
   featureFromSurfaceHit,
+  svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
   type BoxAutoElement,
   type EnclosureFeature,
@@ -252,6 +253,31 @@ function handlePlacementCommit(
         id,
         label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
         sizeText: `${placingHole.fontSize} mm${rotSuffix}`,
+        faceLabel: created.faceLabel,
+        feature: created.feature,
+      },
+      isEditingCustom,
+    );
+  } else if (placingHole.kind === "svg") {
+    const created = svgFeatureFromSurfaceHit(
+      id,
+      placingHole.name,
+      placingHole.polygons,
+      placingHole.aspect,
+      placingHole.fillRule,
+      placingHole.size,
+      placingHole.depth,
+      hitData,
+      state.model,
+      placingHole.rotation,
+      placingHole.mode,
+    );
+    const rotSuffix = placingHole.rotation ? ` • ${placingHole.rotation}°` : "";
+    saveCustomItem(
+      {
+        id,
+        label: placingHole.name,
+        sizeText: `${placingHole.size} mm${rotSuffix}`,
         faceLabel: created.faceLabel,
         feature: created.feature,
       },

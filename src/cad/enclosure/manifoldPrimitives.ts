@@ -337,13 +337,11 @@ export function makeWallCutoutSolid(
   }
 }
 
-/** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
-export function makeTextCutters(
-  f: Extract<EnclosureFeature, { kind: "text" }>,
+function getFaceExtrudeMetrics(
+  f: { face: "lid" | "front" | "back" | "left" | "right"; depth: number; mode?: TextMode },
   model: EnclosureModel,
   opts?: { lidThickness?: number; mirrorLidY?: boolean },
-): Manifold[] {
-  const { CrossSection } = getApi();
+) {
   const mode: TextMode = f.mode ?? "engrave";
   const t = opts?.lidThickness ?? 2.4;
   const d =
@@ -353,49 +351,90 @@ export function makeTextCutters(
         ? Math.max(0.4, Math.min(2.0, f.depth))
         : Math.max(0.3, Math.min(1.2, f.depth));
   const extH = mode === "cutout" ? d + 1.0 : d + 0.2;
+  return { mode, t, d, extH };
+}
 
-  const placeTextCrossSection = (cs: CrossSection): Manifold => {
-    const mirrorY = opts?.mirrorLidY ?? true;
-    const rotDeg = f.rotation ?? 0;
-    let oriented = cs;
-    if (rotDeg !== 0) {
-      oriented = cs.rotate(rotDeg);
-      cs.delete();
-    }
-    if (f.face === "lid") {
-      const lidCs = mirrorY ? oriented.mirror([0, 1]) : oriented;
-      if (mirrorY) oriented.delete();
-      const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
-      return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
-    }
-    if (f.face === "front") {
-      const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
-      const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
-      return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
-    }
-    if (f.face === "back") {
-      const backCs = oriented.mirror([1, 0]);
-      oriented.delete();
-      const raw = extrude2D(backCs, extH, 0, [f.u, f.v]);
-      const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
-      return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
-    }
-    if (f.face === "left") {
-      const leftCs = oriented.mirror([1, 0]);
-      oriented.delete();
-      const raw = extrude2D(leftCs, extH, 0, [f.u, f.v]);
-      const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
-      return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
-    }
+function placeFaceCrossSection(
+  cs: CrossSection,
+  f: {
+    face: "lid" | "front" | "back" | "left" | "right";
+    u: number;
+    v: number;
+    depth: number;
+    rotation?: number;
+    mode?: TextMode;
+  },
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold {
+  const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
+  const mirrorY = opts?.mirrorLidY ?? true;
+  const rotDeg = f.rotation ?? 0;
+  let oriented = cs;
+  if (rotDeg !== 0) {
+    oriented = cs.rotate(rotDeg);
+    cs.delete();
+  }
+  if (f.face === "lid") {
+    const lidCs = mirrorY ? oriented.mirror([0, 1]) : oriented;
+    if (mirrorY) oriented.delete();
+    const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+    return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
+  }
+  if (f.face === "front") {
     const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
-    const xOff =
-      mode === "emboss"
-        ? model.width - 0.2
-        : mode === "cutout"
-          ? model.width - model.wallThickness - 1.0
-          : model.width - d;
+    const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
+    return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+  }
+  if (f.face === "back") {
+    const backCs = oriented.mirror([1, 0]);
+    oriented.delete();
+    const raw = extrude2D(backCs, extH, 0, [f.u, f.v]);
+    const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
+    return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+  }
+  if (f.face === "left") {
+    const leftCs = oriented.mirror([1, 0]);
+    oriented.delete();
+    const raw = extrude2D(leftCs, extH, 0, [f.u, f.v]);
+    const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
     return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
-  };
+  }
+  const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
+  const xOff =
+    mode === "emboss"
+      ? model.width - 0.2
+      : mode === "cutout"
+        ? model.width - model.wallThickness - 1.0
+        : model.width - d;
+  return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
+}
+
+/** Generates 3D solids for engraving, embossing, or cutting an SVG icon/logo onto a wall or lid face. */
+export function makeSvgCutters(
+  f: Extract<EnclosureFeature, { kind: "svg" }>,
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold[] {
+  const { CrossSection } = getApi();
+  const scaled = f.polygons.map((poly) => poly.map(([x, y]): [number, number] => [x * f.size, y * f.size]));
+  const cs = CrossSection.ofPolygons(scaled, f.fillRule ?? "EvenOdd");
+  if (cs.isEmpty()) {
+    cs.delete();
+    return [];
+  }
+  return [placeFaceCrossSection(cs, f, model, opts)];
+}
+
+/** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
+export function makeTextCutters(
+  f: Extract<EnclosureFeature, { kind: "text" }>,
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold[] {
+  const { CrossSection } = getApi();
+  const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
+  const placeTextCrossSection = (cs: CrossSection): Manifold => placeFaceCrossSection(cs, f, model, opts);
 
   const ttfGroups = f.font ? buildTtfTextPolygons(f.text, f.fontSize, f.align ?? "center", f.font) : null;
   if (ttfGroups !== null) {

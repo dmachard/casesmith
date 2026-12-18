@@ -476,6 +476,37 @@ select:focus {
   border: none;
   border-radius: 4px;
 }
+.svg-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.svg-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.svg-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.svg-icon-btn.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.svg-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
 .seg-bar {
   display: grid;
   grid-auto-flow: column;

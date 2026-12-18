@@ -255,7 +255,7 @@ export function shiftModelAndPlacements(
         const shift = f.wall === "front" || f.wall === "back" ? dx : dy;
         return { ...f, pos: Math.round((f.pos + shift) * 10) / 10 };
       }
-      if (f.kind === "text") {
+      if (f.kind === "text" || f.kind === "svg") {
         const du = f.face === "left" || f.face === "right" ? dy : dx;
         const dv = f.face === "lid" ? dy : 0;
         return {

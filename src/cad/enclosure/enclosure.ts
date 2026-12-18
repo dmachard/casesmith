@@ -36,6 +36,7 @@ import {
   extrudeProfileRing,
   getApi,
   makeProfile2D,
+  makeSvgCutters,
   makeTextCutters,
   makeWallCutoutSolid,
   rotateAndTranslate,
@@ -62,6 +63,7 @@ export {
   hasLid,
   SCREW_BOSS_RADIUS,
   SCREW_MIN_PCB_MARGIN,
+  svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
   type BoxAutoElement,
   type DividerDirection,
@@ -180,6 +182,10 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
       cuts.push(makeWallCutoutSolid(f, width, depth, effWall));
     } else if (!skipText && f.kind === "text" && f.face !== "lid") {
       const solids = makeTextCutters(f, model);
+      if (f.mode === "emboss") adds.push(...solids);
+      else cuts.push(...solids);
+    } else if (!skipText && f.kind === "svg" && f.face !== "lid") {
+      const solids = makeSvgCutters(f, model);
       if (f.mode === "emboss") adds.push(...solids);
       else cuts.push(...solids);
     }
@@ -446,6 +452,10 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
         if (f.kind === "text" && f.face === wallSide) {
           const { w, h } = getTextExclusionBox(f);
           exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w, h });
+        } else if (f.kind === "svg" && f.face === wallSide) {
+          const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+          const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+          exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w: rawW + 2, h: rawH + 2 });
         }
       }
       const sideLayout = layoutByWall[wallSide];

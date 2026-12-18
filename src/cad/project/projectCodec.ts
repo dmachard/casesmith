@@ -336,6 +336,62 @@ function parseEnclosureFeature(
       }
       return feat;
     }
+    case "svg": {
+      if (
+        (raw.face !== "lid" && !isWallSide(raw.face)) ||
+        typeof raw.name !== "string" ||
+        !Array.isArray(raw.polygons) ||
+        raw.polygons.length === 0 ||
+        !isFiniteNum(raw.u) ||
+        !isFiniteNum(raw.v) ||
+        !isPositiveNum(raw.size) ||
+        !isPositiveNum(raw.depth) ||
+        !isPositiveNum(raw.aspect)
+      ) {
+        break;
+      }
+      const polygons: [number, number][][] = [];
+      let validPolys = true;
+      for (const poly of raw.polygons) {
+        if (!Array.isArray(poly) || poly.length < 3) {
+          validPolys = false;
+          break;
+        }
+        const pts: [number, number][] = [];
+        for (const pt of poly) {
+          if (!Array.isArray(pt) || pt.length < 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
+            validPolys = false;
+            break;
+          }
+          pts.push([pt[0], pt[1]]);
+        }
+        if (!validPolys) break;
+        polygons.push(pts);
+      }
+      if (!validPolys) break;
+      const feat: Extract<EnclosureFeature, { kind: "svg" }> = {
+        id: raw.id,
+        kind: "svg",
+        face: raw.face,
+        name: raw.name,
+        polygons,
+        aspect: raw.aspect,
+        u: raw.u,
+        v: raw.v,
+        size: raw.size,
+        depth: raw.depth,
+      };
+      if (raw.fillRule === "EvenOdd" || raw.fillRule === "NonZero") feat.fillRule = raw.fillRule;
+      if (raw.rotation !== undefined) {
+        if (!isFiniteNum(raw.rotation)) break;
+        feat.rotation = raw.rotation;
+      }
+      if (raw.mode !== undefined) {
+        if (raw.mode !== "engrave" && raw.mode !== "emboss" && raw.mode !== "cutout") break;
+        feat.mode = raw.mode;
+      }
+      return feat;
+    }
   }
   throw new CadError(errorCode, errorMessage);
 }

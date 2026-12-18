@@ -38,6 +38,11 @@ import {
   customTextFontSelect,
   customTextRow,
   customTextSize,
+  customSvgBtn,
+  customSvgDepth,
+  customSvgModeBtns,
+  customSvgRow,
+  customSvgSize,
   dimBadge1,
   dimBadge2,
   dimBadge3,
@@ -154,6 +159,25 @@ function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: num
     const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
     return { center, normal, w, h, isRound: false, onLid: false };
   }
+  if (f.kind === "svg") {
+    const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+    const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+    const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
+    const w = Math.max(4, swapped ? rawH : rawW);
+    const h = Math.max(4, swapped ? rawW : rawH);
+    if (f.face === "lid") {
+      return {
+        center: new THREE.Vector3(f.u + lidOffset.x, f.v + lidOffset.y, getLidTopWorldZ()),
+        normal: new THREE.Vector3(0, 0, 1),
+        w,
+        h,
+        isRound: false,
+        onLid: true,
+      };
+    }
+    const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
+    return { center, normal, w, h, isRound: false, onLid: false };
+  }
   return null;
 }
 
@@ -163,9 +187,9 @@ function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
     ghostGroup.remove(ch);
     if (ch instanceof THREE.Mesh || ch instanceof THREE.LineSegments) ch.geometry.dispose();
   }
-  const shape = item.kind === "text" ? "rect" : item.shape;
+  const shape = item.kind === "hole" ? item.shape : "rect";
   if (shape === "rect" || shape === "slot") {
-    const isText = item.kind === "text";
+    const isText = item.kind === "text" || item.kind === "svg";
     const planeGeom = new THREE.PlaneGeometry(item.width, item.height);
     const fill = new THREE.Mesh(
       planeGeom,
@@ -219,6 +243,36 @@ function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
           segMesh.renderOrder = 12;
           ghostGroup.add(segMesh);
         }
+      }
+    } else if (item.kind === "svg") {
+      const rad = (item.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const linePts: number[] = [];
+      for (const poly of item.polygons) {
+        for (let i = 0; i < poly.length; i++) {
+          const [ax, ay] = poly[i];
+          const [bx, by] = poly[(i + 1) % poly.length];
+          const sx1 = ax * item.size;
+          const sy1 = ay * item.size;
+          const sx2 = bx * item.size;
+          const sy2 = by * item.size;
+          linePts.push(
+            sx1 * cos - sy1 * sin,
+            sx1 * sin + sy1 * cos,
+            0.08,
+            sx2 * cos - sy2 * sin,
+            sx2 * sin + sy2 * cos,
+            0.08,
+          );
+        }
+      }
+      if (linePts.length > 0) {
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
+        const lines = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+        lines.renderOrder = 12;
+        ghostGroup.add(lines);
       }
     }
     return;
@@ -519,19 +573,22 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     );
     customRectBtn.classList.toggle("selected", Boolean(placing && placing.kind === "hole" && placing.shape === "rect"));
     customTextBtn.classList.toggle("selected", Boolean(placing && placing.kind === "text"));
+    customSvgBtn.classList.toggle("selected", Boolean(placing && placing.kind === "svg"));
 
     if (placing) {
       pane3d.style.cursor = "crosshair";
       renderer.domElement.style.cursor = "";
       placeBarEl.style.display = "flex";
-      const canRotate = placing.kind === "text" || placing.shape === "rect" || placing.shape === "slot";
+      const canRotate = placing.kind !== "hole" || placing.shape === "rect" || placing.shape === "slot";
       placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
       placeBarLabelEl.textContent =
         placing.kind === "text"
           ? `"${placing.text.replace(/\s+/g, " ").toUpperCase()}" (${placing.fontSize} mm • ${placing.rotation}°)`
-          : placing.shape === "round"
-            ? `${placing.label} Ø${placing.width} mm`
-            : `${placing.label} ${placing.width}×${placing.height} mm`;
+          : placing.kind === "svg"
+            ? `${placing.name} (${placing.size} mm • ${placing.rotation}°)`
+            : placing.shape === "round"
+              ? `${placing.label} Ø${placing.width} mm`
+              : `${placing.label} ${placing.width}×${placing.height} mm`;
       rebuildGhostGroup(ghostGroup, placing);
     } else if (prev.mode === "placing") {
       hidePlacementGuides();
@@ -571,6 +628,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     customDiamRow.style.display = "none";
     customRectRow.style.display = "none";
     customTextRow.style.display = "none";
+    customSvgRow.style.display = "none";
 
     let placingItem: PlacingItem | null = null;
     if (f.kind === "text") {
@@ -596,6 +654,29 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         align: state.currentTextAlign,
         mode: state.currentTextMode,
         font: state.currentTextFont,
+      };
+    } else if (f.kind === "svg") {
+      customSvgSize.value = String(f.size);
+      customSvgDepth.value = String(f.depth);
+      const mode = f.mode ?? "engrave";
+      for (const b of customSvgModeBtns) b.classList.toggle("selected", b.dataset.mode === mode);
+      customSvgRow.style.display = "flex";
+      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+      const rot = f.rotation ?? 0;
+      const swapped = Math.abs(rot) % 180 === 90;
+      placingItem = {
+        kind: "svg",
+        name: f.name,
+        polygons: f.polygons,
+        aspect: f.aspect,
+        fillRule: f.fillRule ?? "EvenOdd",
+        size: f.size,
+        depth: f.depth,
+        width: Math.max(4, swapped ? rawH : rawW),
+        height: Math.max(4, swapped ? rawW : rawH),
+        rotation: rot,
+        mode,
       };
     } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
       customRectW.value = String(f.width);

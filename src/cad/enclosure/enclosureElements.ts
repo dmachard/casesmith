@@ -146,16 +146,23 @@ export function getWallVentCenterZ(
   return r1(clamp(ov, minZ, maxZ));
 }
 
-function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" }>): {
+function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" | "svg" }>): {
   uMin: number;
   uMax: number;
   vMin: number;
   vMax: number;
 } {
-  const { width, height } = measureTextBox(f.text, f.fontSize, f.font ?? "sans");
-  const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
-  const w = width + strokeW;
-  const h = height + strokeW;
+  let w: number;
+  let h: number;
+  if (f.kind === "svg") {
+    w = (f.aspect >= 1 ? f.size : f.size * f.aspect) + 1;
+    h = (f.aspect >= 1 ? f.size / f.aspect : f.size) + 1;
+  } else {
+    const { width, height } = measureTextBox(f.text, f.fontSize, f.font ?? "sans");
+    const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
+    w = width + strokeW;
+    h = height + strokeW;
+  }
   const rad = ((f.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.abs(Math.cos(rad));
   const sin = Math.abs(Math.sin(rad));
@@ -182,7 +189,10 @@ export function computeWallVentSlotXs(
 ): number[] {
   const wallPorts = features.filter((f) => f.kind === "wall-cutout" && f.wall === wallSide);
   const wallTexts = features
-    .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === wallSide)
+    .filter(
+      (f): f is Extract<EnclosureFeature, { kind: "text" | "svg" }> =>
+        (f.kind === "text" || f.kind === "svg") && f.face === wallSide,
+    )
     .map(getTextBounds2D);
   const textMargin = VENT.textClearanceMm;
   const xs: number[] = [];
@@ -239,7 +249,10 @@ function computeLidVentSlotXs(
       return { x: f.x, y: f.y, width: f.width, height: f.height };
     });
   const lidTexts = model.features
-    .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === "lid")
+    .filter(
+      (f): f is Extract<EnclosureFeature, { kind: "text" | "svg" }> =>
+        (f.kind === "text" || f.kind === "svg") && f.face === "lid",
+    )
     .map(getTextBounds2D);
   const xs: number[] = [];
   for (let i = 0; i < count; i++) {
@@ -551,7 +564,10 @@ export function makeWallVentCutters(
   const centerAlong = startPos + ((count - 1) * pitch) / 2;
   const wallPorts = model.features.filter((f) => f.kind === "wall-cutout" && f.wall === wallSide);
   const wallTexts = model.features
-    .filter((f): f is Extract<EnclosureFeature, { kind: "text" }> => f.kind === "text" && f.face === wallSide)
+    .filter(
+      (f): f is Extract<EnclosureFeature, { kind: "text" | "svg" }> =>
+        (f.kind === "text" || f.kind === "svg") && f.face === wallSide,
+    )
     .map(getTextBounds2D);
   const cs = buildVentPatternCrossSection(pattern, spanW, slotH, (dx, dy, half) => {
     const wx = centerAlong + dx;
@@ -915,7 +931,7 @@ export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
     const hasTopEmboss =
       (Boolean(model.lidBorder) && model.lidBorderMode !== "engrave") ||
       (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||
-      model.features.some((f) => f.kind === "text" && f.face === "lid" && f.mode === "emboss");
+      model.features.some((f) => (f.kind === "text" || f.kind === "svg") && f.face === "lid" && f.mode === "emboss");
     if (hasBottomParts && hasTopEmboss) out.push("lidEmbossOverhang");
   }
   const hasIslandCutout = model.features.some(
