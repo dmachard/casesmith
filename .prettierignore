@@ -1,5 +1,7 @@
 node_modules/
 dist/
+test-results/
+playwright-report/
 .github/context-mode/
 tests/fixtures/pcb/eagle/
 tests/fixtures/pcb/easyeda-standard/
