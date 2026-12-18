@@ -525,6 +525,16 @@ describe("UI boot smoke test", () => {
     const notchBtn = document.querySelector<HTMLButtonElement>('#handle-style-pills [data-handlestyle="frontNotch"]')!;
     notchBtn.click();
     expect(projectStore.getSnapshot().handleStyle).toBe("frontNotch");
+
+    getById<HTMLButtonElement>("stackable-btn").click();
+    expect(projectStore.getSnapshot().stackable).toBe(true);
+    expect(getById("stackable-preview-row").style.display).toBe("flex");
+    const stackPreview2Btn = document.querySelector<HTMLButtonElement>(
+      '#stackable-preview-row [data-stackpreview="2"]',
+    )!;
+    stackPreview2Btn.click();
+    expect(state.stackPreviewCount).toBe(2);
+    expect(stackPreview2Btn.classList.contains("selected")).toBe(true);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

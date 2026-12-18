@@ -126,6 +126,8 @@ import {
   dividersRoundedBtn,
   dividersScoopBtn,
   stackableBtn,
+  stackablePreviewRow,
+  stackablePreviewBtns,
   feetBtn,
   feetHeightRow,
   feetCountInput,
@@ -388,6 +390,10 @@ export function syncBoxInputs() {
   dividersScoopBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
   dividersScoopBtn.classList.toggle("selected", doc.dividerScoop);
   stackableBtn.classList.toggle("selected", doc.stackable);
+  stackablePreviewRow.style.display = doc.stackable ? "flex" : "none";
+  for (const btn of stackablePreviewBtns) {
+    btn.classList.toggle("selected", Number(btn.dataset.stackpreview) === state.stackPreviewCount);
+  }
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
   feetCountInput.value = String(doc.feetCount);
@@ -843,7 +849,18 @@ export function initBoxConfigPanel(): void {
     const next = !state.doc.stackable;
     dispatchConfig("Toggle stackable", { stackable: next, feet: next ? false : state.doc.feet });
     actions.recomputeProposals(true);
+    actions.refreshStackPreview();
   });
+  for (const btn of stackablePreviewBtns) {
+    btn.addEventListener("click", () => {
+      const count = Number(btn.dataset.stackpreview);
+      state.stackPreviewCount = count === 1 || count === 2 ? count : 0;
+      for (const b of stackablePreviewBtns) {
+        b.classList.toggle("selected", Number(b.dataset.stackpreview) === state.stackPreviewCount);
+      }
+      actions.refreshStackPreview();
+    });
+  }
   feetBtn.addEventListener("click", () => {
     const next = !state.doc.feet;
     dispatchConfig("Toggle snap-in feet", { feet: next, stackable: next ? false : state.doc.stackable });

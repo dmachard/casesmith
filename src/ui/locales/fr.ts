@@ -156,6 +156,7 @@ export const fr: Record<I18nKey, string> = {
   "box.opt.divRounded": "Coins arrondis",
   "box.opt.divScoop": "Fond arrondi",
   "box.opt.stackable": "Empilable",
+  "box.opt.stackPreview": "Aperçu pile",
   "box.opt.feet": "Pieds clipsables",
   "box.opt.feetCount": "Nombre",
   "box.opt.feetHeight": "Hauteur",

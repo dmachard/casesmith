@@ -186,6 +186,7 @@ registerActions({
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   hidePlacementGuides: placement.hidePlacementGuides,
   refreshPcbPreviewGroup: () => sceneManager?.refreshPcbPreviewGroup(),
+  refreshStackPreview: () => sceneManager?.refreshStackPreview(),
   evictPcb3dCache: evictLoadedPcb3dCache,
   setOrbitEnabled: (enabled) => {
     controls.enabled = enabled;

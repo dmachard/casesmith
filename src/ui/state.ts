@@ -137,6 +137,7 @@ export const state = {
   showLid: true,
   showPcb: true,
   lidExploded: true,
+  stackPreviewCount: 0 as 0 | 1 | 2,
   editMode3d: false,
   needsCameraFit: true,
 };

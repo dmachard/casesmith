@@ -154,6 +154,7 @@ export const en = {
   "box.opt.divRounded": "Rounded corners",
   "box.opt.divScoop": "Rounded bottom",
   "box.opt.stackable": "Stackable",
+  "box.opt.stackPreview": "Stack preview",
   "box.opt.feet": "Snap-in feet",
   "box.opt.feetCount": "Count",
   "box.opt.feetHeight": "Height",

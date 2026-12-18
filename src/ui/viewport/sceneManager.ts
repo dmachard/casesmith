@@ -12,6 +12,7 @@ import {
   hasLid,
   isSplitSnapLid,
 } from "../../cad/enclosure/enclosure";
+import { isStackableActive, STACKABLE } from "../../cad/enclosure/enclosureTypes";
 import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
@@ -66,6 +67,7 @@ export interface SceneManagerDeps {
 
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
+  refreshStackPreview: () => void;
   rebuild3D: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
@@ -94,6 +96,36 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let screwsGroupObj: THREE.Group | null = null;
+  let stackGhostGroupObj: THREE.Group | null = null;
+
+  function refreshStackPreview() {
+    if (stackGhostGroupObj) {
+      stackGhostGroupObj.parent?.remove(stackGhostGroupObj);
+      stackGhostGroupObj.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose();
+      });
+      stackGhostGroupObj = null;
+    }
+    if (sceneGroup && boxMeshObj && isStackableActive(state.model) && state.stackPreviewCount > 0) {
+      const grp = new THREE.Group();
+      const ghostMat = new THREE.MeshStandardMaterial({
+        color: state.doc.boxColor,
+        transparent: true,
+        opacity: 0.3,
+        roughness: 0.55,
+        metalness: 0.05,
+        depthWrite: false,
+      });
+      for (let k = 1; k <= state.stackPreviewCount; k++) {
+        const boxClone = new THREE.Mesh(boxMeshObj.geometry, ghostMat);
+        boxClone.userData.stackIndex = k;
+        grp.add(boxClone);
+      }
+      sceneGroup.add(grp);
+      stackGhostGroupObj = grp;
+    }
+    syncLidDisplay();
+  }
   let assemblyScrews: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] = [];
   let lidVisualOffset = { x: 0, y: 0 };
   let lidAnimRaf: number | null = null;
@@ -246,6 +278,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
     const f = Math.max(0, Math.min(1, openFactor));
+    const stackActive = isStackableActive(state.model) && state.stackPreviewCount > 0;
+    const stackPitchZ = state.model.height - STACKABLE.stepHeightMm + 12 * f;
+    const stackTopOffset = stackActive ? state.stackPreviewCount * stackPitchZ : 0;
+    if (stackGhostGroupObj) {
+      for (const child of stackGhostGroupObj.children) {
+        const k = Number(child.userData.stackIndex ?? 0);
+        if (k > 0) child.position.z = k * stackPitchZ;
+      }
+    }
     const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
     const hasLidScrews = assemblyScrews.some((s) => s.spec.group === "lid");
     const { lidF, pcbF, screwF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb, hasLidScrews);
@@ -255,7 +296,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
     if (lidLipGroupObj) {
       const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
+      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0) + stackTopOffset;
     }
     if (dinGroupObj) dinGroupObj.position.z = -12 * f;
     if (feetGroupObj) {
@@ -277,7 +318,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
             mesh.rotation.z = screwF * Math.PI * 4;
           } else {
             mesh.visible = state.showLid;
-            mesh.position.z = spec.z + spec.dir * lidScrewLift;
+            mesh.position.z = spec.z + spec.dir * lidScrewLift + stackTopOffset;
             mesh.rotation.z = spec.dir * screwF * Math.PI * 4;
           }
         }
@@ -350,6 +391,9 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     } else {
       lidGroupObj.rotation.set(Math.PI, 0, 0);
       lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + lidLift * lidF);
+    }
+    if (stackTopOffset > 0) {
+      lidGroupObj.position.z += stackTopOffset;
     }
     if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
       lidMeshObj.material.transparent = lidF > 0.01;
@@ -520,7 +564,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     scene.add(root);
     sceneGroup = root;
     refreshPcbPreviewGroup();
-    syncLidDisplay();
+    refreshStackPreview();
     syncSectionBounds(false);
     applySectionClipping();
     renderer.shadowMap.needsUpdate = true;
@@ -827,6 +871,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   return {
     refreshPcbPreviewGroup,
+    refreshStackPreview,
     rebuild3D,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,

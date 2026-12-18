@@ -18,6 +18,7 @@ export interface MainActions {
   setMeasureMode(active: boolean): void;
   hidePlacementGuides(): void;
   refreshPcbPreviewGroup(): void;
+  refreshStackPreview(): void;
   evictPcb3dCache(id: string): void;
   setOrbitEnabled(enabled: boolean): void;
   setCanvasCursor(cursor: string): void;
