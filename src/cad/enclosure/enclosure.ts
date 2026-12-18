@@ -727,6 +727,76 @@ export function buildEnclosure(
             finalDivs = divUnion.intersect(cavProf);
           }
           adds.push(extrude2D(finalDivs, divH, divZ0));
+          if (model.dividerScoop) {
+            const yLinesMap = new Map<number, { cy: number; d: number }>();
+            for (const e of dividerEls) {
+              if (e.id.startsWith("div_y_") && !yLinesMap.has(e.box.cy)) {
+                yLinesMap.set(e.box.cy, { cy: e.box.cy, d: e.box.d });
+              }
+            }
+            const yDivs = [...yLinesMap.values()].sort((a, b) => a.cy - b.cy);
+            const yFronts = [wallThickness, ...yDivs.map((e) => e.cy + e.d / 2)];
+            const yBacks = [...yDivs.map((e) => e.cy - e.d / 2), depth - wallThickness];
+            const minRowD = Math.min(...yFronts.map((yf, i) => (yBacks[i] ?? depth - wallThickness) - yf));
+            const scoopR = Math.min(12, divH * 0.6, minRowD * 0.45);
+            if (scoopR >= 2) {
+              let sq: ReturnType<typeof CrossSection.square> | null = null;
+              let sqBackRaw: ReturnType<typeof CrossSection.square> | null = null;
+              let sqBack: ReturnType<typeof CrossSection.square> | null = null;
+              let circRaw: ReturnType<typeof CrossSection.circle> | null = null;
+              let circ: ReturnType<typeof CrossSection.circle> | null = null;
+              let circBack: ReturnType<typeof CrossSection.circle> | null = null;
+              let scoopSec: ReturnType<typeof CrossSection.square> | null = null;
+              let scoopSecBack: ReturnType<typeof CrossSection.square> | null = null;
+              let innerRaw: ReturnType<typeof makeProfile2D> | null = null;
+              let innerProf: ReturnType<typeof makeProfile2D> | null = null;
+              let cavSolid: ReturnType<typeof extrude2D> | null = null;
+              try {
+                sq = CrossSection.square([scoopR, scoopR], false);
+                sqBackRaw = CrossSection.square([scoopR, scoopR], false);
+                sqBack = sqBackRaw.translate([0, -scoopR]);
+                circRaw = CrossSection.circle(scoopR, 24);
+                circ = circRaw.translate([scoopR, scoopR]);
+                circBack = circRaw.translate([scoopR, -scoopR]);
+                scoopSec = sq.subtract(circ);
+                scoopSecBack = sqBack.subtract(circBack);
+                innerRaw = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
+                innerProf = innerRaw.translate([width / 2, depth / 2]);
+                cavSolid = extrude2D(innerProf, divH, divZ0);
+                const pushScoopAt = (sec: NonNullable<typeof scoopSec>, yPos: number) => {
+                  let rawPrism: ReturnType<typeof extrude2D> | null = null;
+                  let placedPrism: ReturnType<typeof rotateAndTranslate> | null = null;
+                  try {
+                    rawPrism = getApi().Manifold.extrude(sec, ctx.innerW + 0.6);
+                    placedPrism = rotateAndTranslate(
+                      rawPrism,
+                      [0, -90, 0],
+                      [wallThickness + ctx.innerW + 0.3, yPos, divZ0],
+                    );
+                    adds.push(placedPrism.intersect(cavSolid!));
+                  } finally {
+                    safeDelete(placedPrism, rawPrism);
+                  }
+                };
+                for (const yf of yFronts) pushScoopAt(scoopSec, yf);
+                for (const yb of yBacks) pushScoopAt(scoopSecBack, yb);
+              } finally {
+                safeDelete(
+                  cavSolid,
+                  innerProf,
+                  innerRaw,
+                  scoopSecBack,
+                  scoopSec,
+                  circBack,
+                  circ,
+                  circRaw,
+                  sqBack,
+                  sqBackRaw,
+                  sq,
+                );
+              }
+            }
+          }
         } finally {
           safeDelete(finalDivs, roundedPockets, shrunk, pockets, divUnion, cavProf, rawCav, ...divRects);
         }

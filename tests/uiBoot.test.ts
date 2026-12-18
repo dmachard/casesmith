@@ -481,6 +481,11 @@ describe("UI boot smoke test", () => {
     toggleDimsBtn.click();
     expect(state.editMode3d).toBe(false);
     expect(toggleDimsBtn.classList.contains("active")).toBe(false);
+
+    const dividersScoopBtn = getById<HTMLButtonElement>("dividers-scoop-btn");
+    expect(projectStore.getSnapshot().dividerScoop).toBe(false);
+    dividersScoopBtn.click();
+    expect(projectStore.getSnapshot().dividerScoop).toBe(true);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

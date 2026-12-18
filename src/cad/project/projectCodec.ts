@@ -639,6 +639,7 @@ export function parseProject(rawText: string): ProjectFileData {
         ? Math.round(obj.dividerThickness * 10) / 10
         : def.dividerThickness,
     dividerRounded: Boolean(obj.dividerRounded),
+    dividerScoop: Boolean(obj.dividerScoop),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
     slopeAngleDeg:

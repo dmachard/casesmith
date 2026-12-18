@@ -111,6 +111,7 @@ import {
   dividerCountInput,
   dividerThickInput,
   dividersRoundedBtn,
+  dividersScoopBtn,
   stackableBtn,
   feetBtn,
   feetHeightRow,
@@ -362,6 +363,8 @@ export function syncBoxInputs() {
   dividerThickInput.value = String(doc.dividerThickness);
   dividersRoundedBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
+  dividersScoopBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
+  dividersScoopBtn.classList.toggle("selected", doc.dividerScoop);
   stackableBtn.classList.toggle("selected", doc.stackable);
   feetBtn.classList.toggle("selected", doc.feet);
   feetHeightRow.style.display = doc.feet ? "flex" : "none";
@@ -786,6 +789,10 @@ export function initBoxConfigPanel(): void {
   });
   dividersRoundedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
+    actions.recomputeProposals(true);
+  });
+  dividersScoopBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle divider finger scoop", { dividerScoop: !state.doc.dividerScoop });
     actions.recomputeProposals(true);
   });
   stackableBtn.addEventListener("click", () => {

@@ -147,6 +147,7 @@ export const en = {
   "box.opt.divCompartments": "Compartments",
   "box.opt.divThickness": "Thickness",
   "box.opt.divRounded": "Rounded corners",
+  "box.opt.divScoop": "Rounded bottom",
   "box.opt.stackable": "Stackable",
   "box.opt.feet": "Snap-in feet",
   "box.opt.feetCount": "Count",

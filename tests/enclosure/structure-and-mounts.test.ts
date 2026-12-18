@@ -657,4 +657,45 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     const snapMounts = computeMountAutoElements(snapModel);
     expect(snapMounts.filter((m) => m.id === "__latches__")).toHaveLength(2);
   });
+
+  it("adds finger-scoop bottom-front fillets in compartments when dividerScoop is enabled", () => {
+    const base: EnclosureModel = {
+      width: 110,
+      depth: 80,
+      height: 36,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 6,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      dividerScoop: false,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const scooped = buildEnclosure({ ...base, dividerScoop: true });
+    const lid = buildLid(base);
+
+    expect(scooped.solid.status()).toBe("NoError");
+    expect(scooped.volume).toBeGreaterThan(plain.volume + 10000);
+
+    const flipped = lid.solid.rotate([180, 0, 0]).translate([0, base.depth, base.height + 2.4]);
+    const col = scooped.solid.intersect(flipped);
+    expect(col.volume()).toBeLessThan(0.01);
+
+    const bbox = scooped.solid.boundingBox();
+    expect(bbox.min[0]).toBeGreaterThanOrEqual(-0.01);
+    expect(bbox.min[1]).toBeGreaterThanOrEqual(-0.01);
+    expect(bbox.max[0]).toBeLessThanOrEqual(base.width + 0.01);
+    expect(bbox.max[1]).toBeLessThanOrEqual(base.depth + 0.01);
+
+    col.delete();
+    flipped.delete();
+    lid.solid.delete();
+    scooped.solid.delete();
+    plain.solid.delete();
+  });
 });

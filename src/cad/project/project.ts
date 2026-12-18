@@ -122,6 +122,7 @@ export interface ProjectConfig {
   dividerCount: number;
   dividerThickness: number;
   dividerRounded: boolean;
+  dividerScoop: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
   slopeAngleDeg: number;
@@ -212,6 +213,7 @@ type OptionalSerializeKeys =
   | "dividerCount"
   | "dividerThickness"
   | "dividerRounded"
+  | "dividerScoop"
   | "verticalMount"
   | "slopedFace"
   | "slopeAngleDeg"
@@ -312,6 +314,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     dividerCount: 3,
     dividerThickness: 1.5,
     dividerRounded: false,
+    dividerScoop: false,
     verticalMount: false,
     slopedFace: false,
     slopeAngleDeg: 20,
@@ -520,6 +523,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       lidPatternMode: doc.lidPatternMode,
       wallVentCount: doc.wallVentCount,
       dividerRounded: doc.dividerRounded,
+      dividerScoop: doc.dividerScoop,
       wallVentHeight: doc.wallVentHeight,
       wallVentPattern: doc.wallVentPattern,
       lidVentCount: doc.lidVentCount,
