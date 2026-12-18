@@ -1589,6 +1589,15 @@ TEXT</textarea>
           <button id="toggle-measure" class="view-pill">
             <span class="dot"></span><span data-i18n="view.measure">Measure</span>
           </button>
+          <button
+            id="toggle-section"
+            class="view-pill"
+            type="button"
+            title="3D section view (Z / Y / X)"
+            data-i18n-title="view.sectionTitle"
+          >
+            <span class="dot"></span><span data-i18n="view.section">Section</span>
+          </button>
           <button id="toggle-touch-edit" class="view-pill touch-only" type="button">
             <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2" /></svg
@@ -1607,6 +1616,22 @@ TEXT</textarea>
           ></span>
           <button id="place-rotate-btn" class="small" type="button" data-i18n="view.rotate90">Rotate 90° (R)</button>
           <button id="place-cancel-btn" class="small" type="button" data-i18n="view.cancel">Cancel</button>
+        </div>
+        <div id="section-bar" class="view-bar section-bar" style="display: none">
+          <div id="section-axis-pills" class="seg-bar" style="width: auto">
+            <button class="seg-btn selected" data-axis="z" type="button">Z</button>
+            <button class="seg-btn" data-axis="y" type="button">Y</button>
+            <button class="seg-btn" data-axis="x" type="button">X</button>
+          </div>
+          <input id="section-slider" type="range" min="0" max="60" step="0.5" value="30" />
+          <span
+            id="section-val"
+            class="hint"
+            style="min-width: 52px; text-align: right; font-variant-numeric: tabular-nums"
+          >
+            30.0 mm
+          </span>
+          <button id="section-close-btn" class="small" type="button" title="Close" aria-label="Close">×</button>
         </div>
         <div id="dim-badge-1" class="dim-badge"></div>
         <div id="dim-badge-2" class="dim-badge"></div>

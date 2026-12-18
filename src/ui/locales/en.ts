@@ -348,6 +348,8 @@ export const en = {
   "view.dims": "Edit 3D",
   "view.dimsTitle": "Toggle 3D edit mode (hover, select, edit dimensions)",
   "view.measure": "Measure",
+  "view.section": "Section",
+  "view.sectionTitle": "3D section view (Z / Y / X)",
   "view.edit": "Edit",
   "view.rotate90": "Rotate 90° (R)",
   "view.cancel": "Cancel",

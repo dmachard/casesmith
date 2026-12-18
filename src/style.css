@@ -925,6 +925,15 @@ select:focus {
   border: 1px solid var(--border-strong);
   border-radius: 9px;
 }
+.view-bar.section-bar {
+  top: 58px;
+  gap: 8px;
+  padding: 5px 10px;
+}
+.view-bar.section-bar input[type="range"] {
+  width: 130px;
+  accent-color: var(--accent);
+}
 .seg-bar.grid-4 .seg-btn,
 .seg-bar .seg-btn:has(.pat-ico) {
   display: flex;

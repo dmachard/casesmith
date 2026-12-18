@@ -26,8 +26,14 @@ import {
   printWarningEl,
   quickLidBtn,
   quickPcbBtn,
+  sectionAxisBtns,
+  sectionBarEl,
+  sectionCloseBtn,
+  sectionSlider,
+  sectionValEl,
   sidebarEl,
   status3d,
+  toggleSectionBtn,
   toggleExplodedBtn,
   viewBarEl,
 } from "../dom";
@@ -500,6 +506,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     sceneGroup = root;
     refreshPcbPreviewGroup();
     syncLidDisplay();
+    syncSectionBounds(false);
+    applySectionClipping();
     renderer.shadowMap.needsUpdate = true;
     if (state.needsCameraFit) {
       state.needsCameraFit = false;
@@ -661,6 +669,83 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       new Blob([buf], { type: "model/3mf" }),
       t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
     );
+  });
+
+  let sectionEnabled = false;
+  let sectionAxis: "z" | "y" | "x" = "z";
+  const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 20);
+
+  const getAxisSpan = () => {
+    if (sectionAxis === "x") return Math.max(10, state.model.width);
+    if (sectionAxis === "y") return Math.max(10, state.model.depth);
+    return Math.max(10, state.model.height + (state.doc.lidThickness || 2.4) + (state.lidExploded ? 18 : 2));
+  };
+
+  const syncSectionBounds = (resetHalf: boolean) => {
+    const maxVal = Math.round(getAxisSpan() * 2) / 2;
+    sectionSlider.min = "0";
+    sectionSlider.max = String(maxVal);
+    if (resetHalf) {
+      sectionSlider.value = String(Math.round(maxVal) / 2);
+    } else {
+      const clamped = Math.max(0, Math.min(maxVal, Number(sectionSlider.value) || maxVal / 2));
+      sectionSlider.value = String(clamped);
+    }
+    sectionValEl.textContent = `${Number(sectionSlider.value).toFixed(1)} mm`;
+  };
+
+  const applySectionClipping = () => {
+    const pos = Number(sectionSlider.value) || 0;
+    sectionValEl.textContent = `${pos.toFixed(1)} mm`;
+    if (sectionAxis === "x") sectionPlane.set(new THREE.Vector3(-1, 0, 0), pos);
+    else if (sectionAxis === "y") sectionPlane.set(new THREE.Vector3(0, -1, 0), pos);
+    else sectionPlane.set(new THREE.Vector3(0, 0, -1), pos);
+    sceneGroup?.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const mat of mats) {
+        if (mat instanceof THREE.Material) {
+          mat.clippingPlanes = sectionEnabled ? [sectionPlane] : null;
+          mat.clipShadows = true;
+          mat.side = sectionEnabled ? THREE.DoubleSide : THREE.FrontSide;
+          mat.needsUpdate = true;
+        }
+      }
+    });
+  };
+
+  const closeSection = () => {
+    sectionEnabled = false;
+    toggleSectionBtn.classList.remove("active");
+    sectionBarEl.style.display = "none";
+    applySectionClipping();
+  };
+
+  toggleSectionBtn.addEventListener("click", () => {
+    if (sectionEnabled) {
+      closeSection();
+      return;
+    }
+    sectionEnabled = true;
+    toggleSectionBtn.classList.add("active");
+    sectionBarEl.style.display = "flex";
+    syncSectionBounds(true);
+    applySectionClipping();
+  });
+
+  sectionCloseBtn.addEventListener("click", closeSection);
+
+  for (const btn of sectionAxisBtns) {
+    btn.addEventListener("click", () => {
+      sectionAxis = (btn.dataset.axis as "z" | "y" | "x") || "z";
+      for (const b of sectionAxisBtns) b.classList.toggle("selected", b === btn);
+      syncSectionBounds(true);
+      applySectionClipping();
+    });
+  }
+
+  sectionSlider.addEventListener("input", () => {
+    applySectionClipping();
   });
 
   // 3D material color swatches & custom color pickers

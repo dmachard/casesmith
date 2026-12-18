@@ -498,6 +498,21 @@ describe("UI boot smoke test", () => {
       expect(state.tool.item.kind).toBe("svg");
     }
     cancelActiveTool();
+
+    // 3D Section View toggle & axis/slider bar
+    const toggleSectionBtn = getById<HTMLButtonElement>("toggle-section");
+    const sectionBar = getById("section-bar");
+    const sectionSlider = getById<HTMLInputElement>("section-slider");
+    expect(sectionBar.style.display).toBe("none");
+    toggleSectionBtn.click();
+    expect(toggleSectionBtn.classList.contains("active")).toBe(true);
+    expect(sectionBar.style.display).toBe("flex");
+    sectionSlider.value = "12.5";
+    sectionSlider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(getById("section-val").textContent).toBe("12.5 mm");
+    getById<HTMLButtonElement>("section-close-btn").click();
+    expect(toggleSectionBtn.classList.contains("active")).toBe(false);
+    expect(sectionBar.style.display).toBe("none");
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

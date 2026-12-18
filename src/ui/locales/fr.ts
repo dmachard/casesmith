@@ -350,6 +350,8 @@ export const fr: Record<I18nKey, string> = {
   "view.dims": "Édition 3D",
   "view.dimsTitle": "Activer le mode édition 3D (survol, sélection, cotes)",
   "view.measure": "Mesurer",
+  "view.section": "Coupe",
+  "view.sectionTitle": "Vue en coupe 3D (Z / Y / X)",
   "view.edit": "Éditer",
   "view.rotate90": "Pivoter 90° (R)",
   "view.cancel": "Annuler",
