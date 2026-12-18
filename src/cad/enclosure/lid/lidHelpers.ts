@@ -1,11 +1,13 @@
 import type { Manifold } from "manifold-3d";
 import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
 import {
+  getCylinderFlatSpec,
   getLidScrewPositions,
   getThreadMetrics,
   isDomedLidActive,
   isStackableActive,
   STACKABLE,
+  type CylinderFlatSpec,
   type EnclosureModel,
   type ProfileShape,
 } from "../enclosureTypes";
@@ -359,12 +361,14 @@ export function makeLidPlate(
   angleDeg: number,
   cx: number,
   cy: number,
+  mirrorY = true,
 ): Manifold {
+  const flat = getCylinderFlatSpec(model, mirrorY);
   if (model.lidChamfer && h > 1 && w > 4 && d > 4) {
     const c = Math.max(0.2, Math.min(2, h * 0.5, model.lidChamferSize ?? 0.6));
-    return extrudeChamferedBase(w, d, h, r, shape, angleDeg, c, cx, cy);
+    return extrudeChamferedBase(w, d, h, r, shape, angleDeg, c, cx, cy, flat);
   }
-  return extrude2D(makeProfile2D(w, d, r, shape, angleDeg), h, 0, [cx, cy]);
+  return extrude2D(makeProfile2D(w, d, r, shape, angleDeg, flat), h, 0, [cx, cy]);
 }
 
 export function collectLidCutouts(
@@ -426,6 +430,7 @@ export function addInnerLip(
     minSpan?: number;
     shape?: ProfileShape;
     angleDeg?: number;
+    flat?: CylinderFlatSpec;
   },
 ): void {
   if (params.lipHeight <= 0) return;
@@ -449,6 +454,7 @@ export function addInnerLip(
       params.lipHeight,
       params.shape ?? "rounded",
       params.angleDeg ?? 0,
+      params.flat,
     ),
   );
 }

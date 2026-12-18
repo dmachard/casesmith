@@ -510,9 +510,17 @@ describe("UI boot smoke test", () => {
     sectionSlider.value = "12.5";
     sectionSlider.dispatchEvent(new Event("input", { bubbles: true }));
     expect(getById("section-val").textContent).toBe("12.5 mm");
+    flushAnimationFrames();
+    sectionSlider.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }));
+    expect(getById("section-val").textContent).toBe("13.0 mm");
+    expect(pendingAnimationFrames()).toBeGreaterThan(0);
     getById<HTMLButtonElement>("section-close-btn").click();
     expect(toggleSectionBtn.classList.contains("active")).toBe(false);
     expect(sectionBar.style.display).toBe("none");
+
+    const frontFlatBtn = document.querySelector<HTMLButtonElement>('#cyl-flat-pills [data-flatside="front"]')!;
+    frontFlatBtn.click();
+    expect(projectStore.getSnapshot().cylinderFlatSides).toEqual(["front"]);
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

@@ -533,12 +533,21 @@ export function parseProject(rawText: string): ProjectFileData {
     ? (obj.cornerStyle as CornerStyle)
     : def.cornerStyle;
 
+  const cylinderFlatSides: WallSide[] = Array.isArray(obj.cylinderFlatSides)
+    ? (obj.cylinderFlatSides.filter((s): s is WallSide => isWallSide(s)) as WallSide[])
+    : [];
+
   return {
     app: "casesmith",
     version: 1,
     freeBox: Boolean(obj.freeBox) || pcbs.length === 0,
     pcbs,
     boxForm,
+    cylinderFlatSides,
+    cylinderFlatDepth:
+      isFiniteNum(obj.cylinderFlatDepth) && obj.cylinderFlatDepth >= 2 && obj.cylinderFlatDepth <= 40
+        ? obj.cylinderFlatDepth
+        : def.cylinderFlatDepth,
     lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : def.lidStyle,
     splitLid: Boolean(obj.splitLid),
     screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,

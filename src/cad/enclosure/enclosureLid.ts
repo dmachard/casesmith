@@ -4,6 +4,7 @@ import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getCylinderFlatSpec,
   getGasketGrooveMetrics,
   getHingeMetrics,
   getHingePositions,
@@ -602,6 +603,7 @@ function buildStandardLid(
         lipHeight: opts.lipHeight,
         shape,
         angleDeg,
+        flat: getCylinderFlatSpec(model, true),
       });
       if (model.lidClosure === "snap") {
         addSnapLatchesToLip(adds, cuts, {

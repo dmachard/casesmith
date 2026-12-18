@@ -288,6 +288,23 @@
                       <span class="hint">mm</span>
                     </div>
                   </div>
+                  <div id="cyl-flat-row" class="opt-row" style="display: none; flex-wrap: wrap; gap: 6px">
+                    <span class="o-title" data-i18n="box.cylFlat">Flat wall</span>
+                    <div id="cyl-flat-pills" class="seg-bar" style="flex: 1">
+                      <button class="seg-btn" data-flatside="front" type="button" data-i18n="box.cylFlatFront">
+                        F
+                      </button>
+                      <button class="seg-btn" data-flatside="back" type="button" data-i18n="box.cylFlatBack">B</button>
+                      <button class="seg-btn" data-flatside="left" type="button" data-i18n="box.cylFlatLeft">L</button>
+                      <button class="seg-btn" data-flatside="right" type="button" data-i18n="box.cylFlatRight">
+                        R
+                      </button>
+                    </div>
+                    <div class="input-unit">
+                      <input id="cyl-flat-depth-input" type="number" min="2" max="40" step="0.5" value="4" />
+                      <span>mm</span>
+                    </div>
+                  </div>
                   <button id="sloped-face-btn" class="opt-row clickable" type="button">
                     <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
                     <span class="switch"></span>

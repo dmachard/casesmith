@@ -1,6 +1,6 @@
 import type { EnclosureFeature } from "../enclosure/enclosure";
 import type { PcbButton } from "../importers/pcbImport";
-import { flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
+import { computeAutoRoundFlat, flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
 import {
   clonePcbSpec,
   createEmptyAutoElementEdits,
@@ -189,11 +189,19 @@ export function importPcb(pcb: PcbSpec, appendMode: boolean): ProjectCommand {
   const cloned = structuredClone(pcb);
   return {
     label: appendMode ? "Import PCB" : "Replace imported PCBs",
-    reduce: (doc) => ({
-      ...doc,
-      pcbs: appendMode ? [...doc.pcbs, structuredClone(cloned)] : [structuredClone(cloned)],
-      autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
-    }),
+    reduce: (doc) => {
+      const nextPcbs = appendMode ? [...doc.pcbs, structuredClone(cloned)] : [structuredClone(cloned)];
+      const autoFlat =
+        doc.boxForm === "round" && doc.cylinderFlatSides.length === 0
+          ? computeAutoRoundFlat(nextPcbs.map(clonePcbSpec), doc.multiLayout, doc.lidStyle, doc.wallThickness)
+          : null;
+      return {
+        ...doc,
+        pcbs: nextPcbs,
+        autoElementEdits: appendMode ? doc.autoElementEdits : createEmptyAutoElementEdits(),
+        ...(autoFlat ? { cylinderFlatSides: autoFlat.sides, cylinderFlatDepth: autoFlat.depth } : {}),
+      };
+    },
   };
 }
 

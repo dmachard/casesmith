@@ -12,6 +12,7 @@ import {
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
+  getCylinderFlatSpec,
   getEffectiveFloorThickness,
   getSlideGrooveMetrics,
   getThreadMetrics,
@@ -178,7 +179,13 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
         cuts.push(boxAt(f.x, f.y, -1, f.width, f.height, height + 2));
       }
     } else if (f.kind === "wall-cutout" && f.width > 0 && f.height > 0) {
-      const effWall = shape === "rounded" ? wallThickness : Math.min(width, depth) * 0.35;
+      const flat = getCylinderFlatSpec(model);
+      const effWall =
+        shape === "rounded"
+          ? wallThickness
+          : flat?.sides.includes(f.wall)
+            ? wallThickness + flat.depth * 2
+            : Math.min(width, depth) * 0.35;
       cuts.push(makeWallCutoutSolid(f, width, depth, effWall));
     } else if (!skipText && f.kind === "text" && f.face !== "lid") {
       const solids = makeTextCutters(f, model);
@@ -578,11 +585,12 @@ function buildOuterBody(
   if (isStackableActive(model)) {
     return buildStackableOuterBody(width, depth, effectiveHeight, wallThickness, r, shape, angleDeg);
   }
+  const flat = getCylinderFlatSpec(model);
   if (!(baseChamfer && effectiveHeight > 2 && width > 4 && depth > 4)) {
-    return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg), effectiveHeight, 0, [width / 2, depth / 2]);
+    return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg, flat), effectiveHeight, 0, [width / 2, depth / 2]);
   }
   const c = Math.max(0.2, Math.min(2, wallThickness * 0.8, baseChamferSize ?? 0.6));
-  return extrudeChamferedBase(width, depth, effectiveHeight, r, shape, angleDeg, c, width / 2, depth / 2);
+  return extrudeChamferedBase(width, depth, effectiveHeight, r, shape, angleDeg, c, width / 2, depth / 2, flat);
 }
 
 function addLidPryNotch(ctx: EnclosureBuildCtx): void {
@@ -677,7 +685,7 @@ export function buildEnclosure(
     if (hollow) {
       if (ctx.innerW > 0.5 && ctx.innerD > 0.5 && ctx.innerH > 0.5) {
         const innerR = Math.max(0, r - wallThickness);
-        const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
+        const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg, getCylinderFlatSpec(model));
         solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, effectiveFloor, [width / 2, depth / 2])]);
       }
 

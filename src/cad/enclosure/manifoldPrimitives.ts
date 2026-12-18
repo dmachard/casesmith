@@ -1,5 +1,5 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import type { EnclosureFeature, EnclosureModel, ProfileShape, TextMode } from "./enclosureTypes";
+import type { CylinderFlatSpec, EnclosureFeature, EnclosureModel, ProfileShape, TextMode } from "./enclosureTypes";
 import { CadError } from "../errors";
 import { layoutStrokeText } from "./strokeFont";
 import { buildTtfTextPolygons } from "./ttfFont";
@@ -69,10 +69,30 @@ export function makeProfile2D(
   r: number,
   shape: ProfileShape = "rounded",
   _angleDeg = 0,
+  flat?: CylinderFlatSpec,
 ): CrossSection {
   const { CrossSection } = getApi();
   if (shape === "cylinder") {
-    return CrossSection.circle(Math.min(w, d) / 2, 64);
+    let cs = CrossSection.circle(Math.min(w, d) / 2, 64);
+    if (flat && flat.sides.length > 0 && flat.depth > 0) {
+      const R = Math.min(w, d) / 2;
+      const dFlat = Math.min(flat.depth, Math.max(0, R * 0.75));
+      const limit = R - dFlat;
+      if (limit > 2) {
+        const xMin = flat.sides.includes("left") ? -limit : -R - 1;
+        const xMax = flat.sides.includes("right") ? limit : R + 1;
+        const hasFront = flat.mirrorY ? flat.sides.includes("back") : flat.sides.includes("front");
+        const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
+        const yMin = hasFront ? -limit : -R - 1;
+        const yMax = hasBack ? limit : R + 1;
+        const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
+        const clipped = cs.intersect(clip);
+        clip.delete();
+        cs.delete();
+        cs = clipped;
+      }
+    }
+    return cs;
   }
   if (shape === "octagon") {
     return CrossSection.ofPolygons([octagonPolygon(w, d, r > 0 ? r : undefined)]);
@@ -143,11 +163,12 @@ export function extrudeProfileRing(
   height: number,
   shape: ProfileShape = "rounded",
   angleDeg = 0,
+  flat?: CylinderFlatSpec,
 ): Manifold {
-  const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg);
+  const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg, flat);
   let ring: CrossSection;
   try {
-    const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg);
+    const inner = makeProfile2D(innerW, innerD, rIn, shape, angleDeg, flat);
     try {
       ring = outer.subtract(inner);
     } finally {
@@ -224,8 +245,9 @@ export function extrudeChamferedBase(
   c: number,
   cx: number,
   cy: number,
+  flat?: CylinderFlatSpec,
 ): Manifold {
-  const outerProf = makeProfile2D(w, d, r, shape, angleDeg);
+  const outerProf = makeProfile2D(w, d, r, shape, angleDeg, flat);
   const eps = 0.05;
   const { Manifold } = getApi();
   let botSlice: Manifold | null = null;
@@ -233,10 +255,13 @@ export function extrudeChamferedBase(
   let chamferBase: Manifold | null = null;
   let upperBody: Manifold | null = null;
   try {
-    botSlice = extrude2D(makeProfile2D(w - 2 * c, d - 2 * c, Math.max(0, r - c), shape, angleDeg), eps, 0, [cx, cy]);
+    botSlice = extrude2D(makeProfile2D(w - 2 * c, d - 2 * c, Math.max(0, r - c), shape, angleDeg, flat), eps, 0, [
+      cx,
+      cy,
+    ]);
     topSlice = extrude2D(outerProf, eps, c - eps, [cx, cy]);
     chamferBase = Manifold.hull([botSlice, topSlice]);
-    upperBody = extrude2D(makeProfile2D(w, d, r, shape, angleDeg), h - c + eps, c - eps, [cx, cy]);
+    upperBody = extrude2D(makeProfile2D(w, d, r, shape, angleDeg, flat), h - c + eps, c - eps, [cx, cy]);
     return unionAll(chamferBase, [upperBody]);
   } finally {
     safeDelete(botSlice, topSlice, chamferBase, upperBody);

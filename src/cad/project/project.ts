@@ -10,6 +10,7 @@ import type {
   VentilationMode,
   VentPattern,
   WallPattern,
+  WallSide,
 } from "../enclosure/enclosure";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
 import {
@@ -48,6 +49,8 @@ export interface ProjectConfig {
   freeBox: boolean;
   pcbs: PcbSpec[];
   boxForm: BoxForm;
+  cylinderFlatSides: WallSide[];
+  cylinderFlatDepth: number;
   lidStyle: LidStyle;
   splitLid: boolean;
   screwSize: ScrewSize;
@@ -169,6 +172,8 @@ type OptionalSerializeKeys =
   | "splitLid"
   | "cornerStyle"
   | "cornerSize"
+  | "cylinderFlatSides"
+  | "cylinderFlatDepth"
   | "customWidth"
   | "customDepth"
   | "customHeight"
@@ -243,6 +248,8 @@ export function createDefaultProjectConfig(): ProjectConfig {
     freeBox: true,
     pcbs: [],
     boxForm: "box",
+    cylinderFlatSides: [],
+    cylinderFlatDepth: 4,
     lidStyle: "snap",
     splitLid: false,
     screwSize: "M3",
@@ -506,6 +513,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       heatSetInserts: doc.heatSetInserts,
       cornerStyle: doc.cornerStyle,
       cornerSize: doc.cornerSize,
+      cylinderFlatSides: doc.cylinderFlatSides,
+      cylinderFlatDepth: doc.cylinderFlatDepth,
       customWidth: isFreeOnly ? doc.customWidth : undefined,
       customDepth: isFreeOnly ? doc.customDepth : undefined,
       customHeight: doc.customHeight,

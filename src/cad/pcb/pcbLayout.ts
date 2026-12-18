@@ -11,6 +11,7 @@ import {
   type SwivelMode,
   type VentPattern,
   type WallPattern,
+  type WallSide,
 } from "../enclosure/enclosure";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
 import { adjustLayoutForLidClosure, findSmartScrewPositions, makeProposal } from "./pcbMountHelpers";
@@ -95,6 +96,8 @@ interface ResolvedConfigOpts {
   heatSetInserts: boolean;
   cornerStyle: CornerStyle;
   cornerSize?: number;
+  cylinderFlatSides?: readonly WallSide[];
+  cylinderFlatDepth?: number;
   customWidth?: number;
   customDepth?: number;
   customHeight?: number;
@@ -138,6 +141,9 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       height,
       profileShape,
       cornerRadius,
+      cylinderFlatSides:
+        opts.cylinderFlatSides && opts.cylinderFlatSides.length > 0 ? opts.cylinderFlatSides : undefined,
+      cylinderFlatDepth: opts.cylinderFlatDepth,
       floorThickness: opts.floorT ?? p.model.floorThickness,
       lidThickness: opts.lidT,
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
@@ -391,6 +397,52 @@ function applySlideClosure(
   };
 }
 
+/**
+ * Computes the ideal flat-wall cut depth (mm) for a round enclosure so the flat inner wall
+ * meets the PCB edge cleanly (or matches the furthest chord position if `useCurrentPos` is false).
+ */
+export function suggestCylinderFlatDepth(
+  model: { width: number; depth: number; wallThickness: number },
+  pl: { x: number; y: number; width: number; depth: number },
+  side: WallSide,
+  useCurrentPos = false,
+): number {
+  const R = Math.min(model.width, model.depth) / 2;
+  const wall = model.wallThickness;
+  const innerR = Math.max(2, R - wall - 0.4);
+  let rawDepth: number;
+  if (useCurrentPos) {
+    if (side === "left") rawDepth = pl.x - wall - 0.4;
+    else if (side === "right") rawDepth = model.width - (pl.x + pl.width) - wall - 0.4;
+    else if (side === "front") rawDepth = pl.y - wall - 0.4;
+    else rawDepth = model.depth - (pl.y + pl.depth) - wall - 0.4;
+  } else {
+    const isX = side === "left" || side === "right";
+    const halfSpan = isX
+      ? Math.max(Math.abs(pl.y - R), Math.abs(pl.y + pl.depth - R))
+      : Math.max(Math.abs(pl.x - R), Math.abs(pl.x + pl.width - R));
+    const maxHalf = halfSpan < innerR ? Math.sqrt(innerR * innerR - halfSpan * halfSpan) : 0;
+    rawDepth = R - maxHalf - wall - 0.4;
+  }
+  return Math.max(2, Math.min(Math.round(R * 0.75 * 10) / 10, Math.round(rawDepth * 10) / 10));
+}
+
+/** Computes default `cylinderFlatSides` + `cylinderFlatDepth` for PCBs with ports in a round enclosure. */
+export function computeAutoRoundFlat(
+  pcbs: readonly PcbSpec[],
+  multiLayout: MultiLayout,
+  lidStyle: LidStyle,
+  wallThickness: number,
+): { sides: WallSide[]; depth: number } | null {
+  if (lidStyle === "thread" || pcbs.length === 0) return null;
+  const sides = [...new Set(pcbs.flatMap((p) => (p.ports ?? []).map((pt) => pt.wall)))];
+  if (sides.length === 0) return null;
+  const roundProp = buildRoundFlatProposal([...pcbs], multiLayout, lidStyle, undefined, wallThickness);
+  const pl = roundProp.placements[0];
+  const depth = pl ? suggestCylinderFlatDepth(roundProp.model, pl, sides[0]!) : 4;
+  return { sides, depth };
+}
+
 /** Generates an `EnclosureProposal` (3D model + PCB placements) from board specs and user form/lid/wall settings. */
 export function buildEnclosureConfig(
   pcbs: PcbSpec[],
@@ -447,6 +499,8 @@ export function buildEnclosureConfig(
     heatSetInserts?: boolean;
     cornerStyle?: CornerStyle;
     cornerSize?: number;
+    cylinderFlatSides?: readonly WallSide[];
+    cylinderFlatDepth?: number;
     customWidth?: number;
     customDepth?: number;
     customHeight?: number;
@@ -518,6 +572,8 @@ export function buildEnclosureConfig(
     heatSetInserts: Boolean(thicknessOpts?.heatSetInserts),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",
     cornerSize: thicknessOpts?.cornerSize,
+    cylinderFlatSides: thicknessOpts?.cylinderFlatSides,
+    cylinderFlatDepth: thicknessOpts?.cylinderFlatDepth,
     customWidth: thicknessOpts?.customWidth,
     customDepth: thicknessOpts?.customDepth,
     customHeight: thicknessOpts?.customHeight,
@@ -536,8 +592,45 @@ export function buildEnclosureConfig(
   };
 
   if (pcbs.length === 0) return buildFreeBoxConfig(form, lid, screwOpts, opts);
-  if (form === "round")
-    return applyEnclosureModifiers(buildRoundFlatProposal(pcbs, layout, lid, screwOpts, opts.wallT), opts);
+  if (form === "round") {
+    let prop = applyEnclosureModifiers(buildRoundFlatProposal(pcbs, layout, lid, screwOpts, opts.wallT), opts);
+    if (opts.cylinderFlatSides?.length && prop.placements.length === 1 && !pcbs[0]?.manualPos) {
+      const pl = prop.placements[0]!;
+      const R = prop.model.width / 2;
+      const wall = prop.model.wallThickness;
+      const flatD = opts.cylinderFlatDepth ?? 4;
+      const innerR = Math.max(2, R - wall - 0.4);
+      const halfY = Math.max(Math.abs(pl.y - R), Math.abs(pl.y + pl.depth - R));
+      const maxHalfX = halfY < innerR ? Math.sqrt(innerR * innerR - halfY * halfY) : 0;
+      let dx = 0;
+      if (opts.cylinderFlatSides.includes("left")) {
+        dx = Math.max(wall + flatD + 0.4, R - maxHalfX) - pl.x;
+      } else if (opts.cylinderFlatSides.includes("right")) {
+        dx = Math.min(prop.model.width - wall - flatD - 0.4, R + maxHalfX) - pl.width - pl.x;
+      }
+      const nx = pl.x + dx;
+      const halfX = Math.max(Math.abs(nx - R), Math.abs(nx + pl.width - R));
+      const maxHalfY = halfX < innerR ? Math.sqrt(innerR * innerR - halfX * halfX) : 0;
+      let dy = 0;
+      if (opts.cylinderFlatSides.includes("front")) {
+        dy = Math.max(wall + flatD + 0.4, R - maxHalfY) - pl.y;
+      } else if (opts.cylinderFlatSides.includes("back")) {
+        dy = Math.min(prop.model.depth - wall - flatD - 0.4, R + maxHalfY) - pl.depth - pl.y;
+      }
+      if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+        const shifted = shiftModelAndPlacements(
+          prop.model,
+          prop.placements,
+          Math.round(dx * 10) / 10,
+          Math.round(dy * 10) / 10,
+          0,
+          0,
+        );
+        prop = { ...prop, model: shifted.model, placements: shifted.placements };
+      }
+    }
+    return prop;
+  }
 
   if (slopedFace) {
     const consoleLid: LidStyle = lid === "open" ? "open" : "snap";

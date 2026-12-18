@@ -720,13 +720,17 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const mat of mats) {
         if (mat instanceof THREE.Material) {
-          mat.clippingPlanes = sectionEnabled ? [sectionPlane] : null;
-          mat.clipShadows = true;
-          mat.side = sectionEnabled ? THREE.DoubleSide : THREE.FrontSide;
-          mat.needsUpdate = true;
+          const hadClip = Boolean(mat.clippingPlanes?.length);
+          if (hadClip !== sectionEnabled) {
+            mat.clippingPlanes = sectionEnabled ? [sectionPlane] : null;
+            mat.clipShadows = true;
+            mat.side = sectionEnabled ? THREE.DoubleSide : THREE.FrontSide;
+            mat.needsUpdate = true;
+          }
         }
       }
     });
+    viewport.invalidate?.();
   };
 
   const closeSection = () => {
@@ -762,6 +766,23 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   sectionSlider.addEventListener("input", () => {
     applySectionClipping();
   });
+
+  sectionBarEl.addEventListener(
+    "wheel",
+    (e) => {
+      if (!sectionEnabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.shiftKey ? 2 : 0.5;
+      const delta = e.deltaY < 0 ? step : -step;
+      const min = Number(sectionSlider.min) || 0;
+      const max = Number(sectionSlider.max) || 100;
+      const next = Math.max(min, Math.min(max, Math.round(((Number(sectionSlider.value) || 0) + delta) * 10) / 10));
+      sectionSlider.value = String(next);
+      applySectionClipping();
+    },
+    { passive: false },
+  );
 
   // 3D material color swatches & custom color pickers
   const applyColorPickers = (kind: "box" | "lid", cssHex: string) => {

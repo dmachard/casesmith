@@ -177,6 +177,12 @@ export interface PcbCornerCradle {
   z: number;
 }
 
+export interface CylinderFlatSpec {
+  sides: readonly WallSide[];
+  depth: number;
+  mirrorY?: boolean;
+}
+
 export interface EnclosureModel {
   width: number;
   depth: number;
@@ -191,6 +197,10 @@ export interface EnclosureModel {
   profileShape?: ProfileShape;
   /** 2D profile rotation angle in degrees (e.g. 30° to align a hexagon with left/right ports) */
   profileAngleDeg?: number;
+  /** Optional flat chord sides on a cylindrical enclosure (incompatible with threaded lid). */
+  cylinderFlatSides?: readonly WallSide[];
+  /** Depth (mm) of the flat chord cut from the cylinder rim (default 4 mm). */
+  cylinderFlatDepth?: number;
   lidClosure?: LidClosure;
   /** Split snap-fit lid into a flat top plate + separate printable snap lip frame (no supports) */
   splitLid?: boolean;
@@ -509,6 +519,15 @@ export function isStackableActive(model: EnclosureModel): boolean {
 }
 
 /** Returns the effective inner floor Z height, ensuring a solid base when `stackable` is enabled. */
+/** Returns the cylinder flat-side clipping spec if enabled and compatible (non-threaded), else `undefined`. */
+export function getCylinderFlatSpec(model: EnclosureModel, mirrorY = false): CylinderFlatSpec | undefined {
+  if (model.profileShape !== "cylinder" || model.lidClosure === "thread") return undefined;
+  const sides = model.cylinderFlatSides;
+  if (!sides || sides.length === 0) return undefined;
+  const depth = clamp(model.cylinderFlatDepth ?? 4, 2, Math.max(2, Math.min(model.width, model.depth) * 0.375));
+  return { sides, depth, mirrorY };
+}
+
 export function getEffectiveFloorThickness(model: EnclosureModel): number {
   return isStackableActive(model) ? Math.max(model.floorThickness, STACKABLE.stepHeightMm + 1.2) : model.floorThickness;
 }

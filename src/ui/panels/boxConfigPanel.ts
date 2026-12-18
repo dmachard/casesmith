@@ -1,12 +1,20 @@
-import { type BoxForm, type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
+import {
+  computeAutoRoundFlat,
+  suggestCylinderFlatDepth,
+  type BoxForm,
+  type LidStyle,
+  type CornerStyle,
+} from "../../cad/pcb/pcbLayout";
 import {
   getHandleMetrics,
   type DividerDirection,
   type SlideStyle,
   type TextMode,
   type WallPattern,
+  type WallSide,
 } from "../../cad/enclosure/enclosure";
 import {
+  clonePcbSpec,
   getAllowedLids,
   hasActiveLidButtons,
   isAutoSplitLidConfig,
@@ -56,6 +64,9 @@ import {
   cornerStyleBtns,
   cornerSizeWrap,
   cornerSizeInput,
+  cylFlatDepthInput,
+  cylFlatRow,
+  cylFlatSideBtns,
   lidThickSection,
   slideOptsEl,
   slideStyleBtns,
@@ -243,6 +254,12 @@ export function renderConfigSelectors() {
   cornerToggleBtn.disabled = isRound;
   cornerToggleBtn.style.opacity = isRound ? "0.35" : "1";
   cornerToggleBtn.classList.toggle("selected", cornerActive);
+  cylFlatRow.style.display = isRound && doc.lidStyle !== "thread" ? "flex" : "none";
+  for (const btn of cylFlatSideBtns) {
+    const side = btn.dataset.flatside;
+    btn.classList.toggle("selected", Boolean(side && doc.cylinderFlatSides.includes(side as WallSide)));
+  }
+  cylFlatDepthInput.value = String(doc.cylinderFlatDepth);
   cornerOptsRow.style.display = cornerActive ? "flex" : "none";
   for (const btn of cornerStyleBtns) {
     btn.classList.toggle("selected", btn.dataset.corner === doc.cornerStyle);
@@ -464,7 +481,21 @@ function attachPatternPreviews(
 export function initBoxConfigPanel(): void {
   // --- Enclosure controls & view bar ---
   onClickAll(formPillBtns, (btn) => {
-    dispatchConfig("Change enclosure form", { boxForm: (btn.dataset.form as BoxForm) ?? "box" });
+    const boxForm = (btn.dataset.form as BoxForm) ?? "box";
+    const patch: BoxConfigPatch = { boxForm };
+    if (boxForm === "round" && state.doc.cylinderFlatSides.length === 0) {
+      const autoFlat = computeAutoRoundFlat(
+        state.doc.pcbs.map(clonePcbSpec),
+        state.doc.multiLayout,
+        state.doc.lidStyle,
+        state.doc.wallThickness,
+      );
+      if (autoFlat) {
+        patch.cylinderFlatSides = autoFlat.sides;
+        patch.cylinderFlatDepth = autoFlat.depth;
+      }
+    }
+    dispatchConfig("Change enclosure form", patch);
     actions.recomputeProposals(true);
   });
   onClickAll(lidPillBtns, (btn) => {
@@ -956,6 +987,31 @@ export function initBoxConfigPanel(): void {
     if (Number.isFinite(v) && v >= 1) {
       const cornerSize = Math.min(20, Math.max(1, Math.round(v * 10) / 10));
       dispatchConfig("Change corner size", { cornerSize });
+      actions.recomputeProposals(true);
+    }
+  });
+  for (const btn of cylFlatSideBtns) {
+    btn.addEventListener("click", () => {
+      const side = btn.dataset.flatside as WallSide | undefined;
+      if (!side) return;
+      const cur = state.doc.cylinderFlatSides;
+      const adding = !cur.includes(side);
+      const next = adding ? [...cur, side] : cur.filter((s) => s !== side);
+      const patch: BoxConfigPatch = { cylinderFlatSides: next };
+      if (adding && state.activePlacements.length > 0) {
+        const pl = state.activePlacements[0]!;
+        const isManual = Boolean(state.doc.pcbs[0]?.manualPos);
+        patch.cylinderFlatDepth = suggestCylinderFlatDepth(state.model, pl, side, isManual);
+      }
+      dispatchConfig("Toggle round flat wall", patch);
+      actions.recomputeProposals(true);
+    });
+  }
+  cylFlatDepthInput.addEventListener("change", () => {
+    const v = Number(cylFlatDepthInput.value);
+    if (Number.isFinite(v) && v >= 2) {
+      const cylinderFlatDepth = Math.min(40, Math.max(2, Math.round(v * 10) / 10));
+      dispatchConfig("Change flat wall depth", { cylinderFlatDepth });
       actions.recomputeProposals(true);
     }
   });
