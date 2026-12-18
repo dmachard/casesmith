@@ -29,6 +29,7 @@ import {
   screwSizeBtns,
   screwCountBtns,
   screwsInvertedBtn,
+  heatSetInsertsBtn,
   wallThickInput,
   floorThickInput,
   lidThickInput,
@@ -187,6 +188,7 @@ export function renderConfigSelectors() {
     btn.classList.toggle("selected", Number(btn.dataset.count) === doc.screwCount);
   }
   screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
+  heatSetInsertsBtn.classList.toggle("selected", doc.heatSetInserts);
   wallThickInput.value = String(doc.wallThickness);
   floorThickInput.value = String(doc.floorThickness);
   lidThickInput.value = String(doc.lidThickness);
@@ -480,6 +482,10 @@ export function initBoxConfigPanel(): void {
   });
   screwsInvertedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle inverted screws", { screwsInverted: !state.doc.screwsInverted });
+    actions.recomputeProposals(true);
+  });
+  heatSetInsertsBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle heat-set inserts", { heatSetInserts: !state.doc.heatSetInserts });
     actions.recomputeProposals(true);
   });
   onClickAll(slideStyleBtns, (btn) => {

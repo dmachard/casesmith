@@ -96,7 +96,7 @@ export function collectScrewBosses(
   excluded: ReadonlySet<string>,
 ): { x: number; y: number; r: number }[] {
   const bosses: { x: number; y: number; r: number }[] = [];
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   if (model.lidClosure === "screws") {
     for (const [sx, sy] of getLidScrewPositions(model)) {
       bosses.push({ x: sx, y: sy, r: spec.bossRadius });

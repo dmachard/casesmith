@@ -666,3 +666,82 @@ export function makeScrewMesh(
 
   return g;
 }
+
+export interface AssemblyInsertSpec {
+  x: number;
+  y: number;
+  zTop: number;
+  boreR: number;
+  height: number;
+}
+
+/** Collects world-space brass heat-set insert positions for 3D viewport visualization. */
+export function collectAssemblyInserts(model: EnclosureModel): AssemblyInsertSpec[] {
+  if (!model.heatSetInserts || !model.hollow) return [];
+  const out: AssemblyInsertSpec[] = [];
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const floor = model.floorThickness ?? 2;
+  const maxColH = Math.max(2, model.height - floor - 0.5);
+
+  if (
+    (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) &&
+    !model.screwsInverted
+  ) {
+    const spec = getScrewSpec(model.screwSize ?? "M3", true);
+    const h = Math.min(5.7, maxColH);
+    for (const { x, y } of resolveLidScrews(model)) {
+      out.push({ x, y, zTop: model.height, boreR: spec.pilotRadius, height: h });
+    }
+  } else if (model.lidClosure === "slide" && getSlideStyle(model) === "inner" && model.slideLockScrew) {
+    if (!excluded.has("lid_slide_lock")) {
+      const [lx, ly] = getSlideLockScrewPos(model);
+      const groove = getSlideGrooveMetrics(model);
+      const spec = getScrewSpec(model.screwSize ?? "M3", true);
+      out.push({ x: lx, y: ly, zTop: groove.grooveZ, boreR: spec.pilotRadius, height: Math.min(5.0, maxColH) });
+    }
+  } else if (model.lidClosure === "swivel" && (model.swivelMode ?? "screw") === "screw") {
+    const { px, py } = getSwivelMetrics(model);
+    const spec = getScrewSpec("M3", true);
+    out.push({ x: px, y: py, zTop: model.height, boreR: spec.pilotRadius, height: Math.min(5.0, maxColH) });
+  }
+
+  for (const f of model.features) {
+    if (f.kind !== "standoff" || !(f.holeDiameter > 0) || f.height < 3) continue;
+    const size = f.holeDiameter <= 2.3 ? "M2" : f.holeDiameter <= 3.4 ? "M3" : "M4";
+    const spec = getScrewSpec(size, true);
+    out.push({
+      x: f.x,
+      y: f.y,
+      zTop: floor + f.height,
+      boreR: spec.pilotRadius,
+      height: Math.min(5.0, f.height - 0.8),
+    });
+  }
+  return out;
+}
+
+/** Builds a decorative brass heat-set insert sleeve seated flush below Z = 0. */
+export function makeBrassInsertMesh(
+  boreR: number,
+  height: number,
+  brassMat: THREE.Material,
+  darkMat: THREE.Material,
+): THREE.Group {
+  const g = new THREE.Group();
+  const outerR = Math.max(0.8, boreR - 0.03);
+  const innerR = outerR * 0.58;
+  const sleeveGeom = new THREE.CylinderGeometry(outerR, outerR * 0.94, height, 20);
+  sleeveGeom.rotateX(Math.PI / 2);
+  const sleeve = new THREE.Mesh(sleeveGeom, brassMat);
+  sleeve.position.z = -height / 2 - 0.25;
+  sleeve.castShadow = true;
+  g.add(sleeve);
+
+  // Dark inner threaded bore cap so the insert reads as a hollow brass sleeve from above
+  const holeGeom = new THREE.CylinderGeometry(innerR, innerR, 0.4, 16);
+  holeGeom.rotateX(Math.PI / 2);
+  const hole = new THREE.Mesh(holeGeom, darkMat);
+  hole.position.z = -0.25;
+  g.add(hole);
+  return g;
+}

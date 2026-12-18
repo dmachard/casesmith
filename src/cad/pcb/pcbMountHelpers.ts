@@ -459,7 +459,7 @@ export function findSmartScrewPositions(
   placements: PcbPlacement[],
   targetCount: 2 | 4 | 6 = model.screwCount ?? 4,
 ): [number, number][] {
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   const inset = model.wallThickness + spec.bossRadius - 0.4;
   const maxX = model.width - inset;
   const maxY = model.depth - inset;
@@ -553,7 +553,7 @@ export function adjustLayoutForLidClosure(
 ): { model: EnclosureModel; placements: PcbPlacement[]; appliedPad: BoxPadding | null } {
   if (target === "screws") {
     const targetCount = model.screwCount ?? 4;
-    const spec = getScrewSpec(model.screwSize);
+    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
     if (placements.length === 0) {
       return { model: { ...model, lidClosure: "screws", screwPositions: undefined }, placements, appliedPad: prevPad };
     }

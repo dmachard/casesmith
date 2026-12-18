@@ -53,6 +53,7 @@ export interface ProjectConfig {
   screwSize: ScrewSize;
   screwCount: 2 | 4 | 6;
   screwsInverted: boolean;
+  heatSetInserts: boolean;
   slideLockScrew: boolean;
   slideOuter: boolean;
   slideStyle: SlideStyle;
@@ -150,6 +151,7 @@ type OptionalSerializeKeys =
   | "screwSize"
   | "screwCount"
   | "screwsInverted"
+  | "heatSetInserts"
   | "slideLockScrew"
   | "slideOuter"
   | "slideStyle"
@@ -246,6 +248,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     screwSize: "M3",
     screwCount: 4,
     screwsInverted: false,
+    heatSetInserts: false,
     slideLockScrew: false,
     slideOuter: false,
     slideStyle: "inner",
@@ -500,6 +503,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       clamshellScrews: doc.clamshellScrews,
       swivelMode: doc.swivelMode,
       screwsInverted: doc.screwsInverted,
+      heatSetInserts: doc.heatSetInserts,
       cornerStyle: doc.cornerStyle,
       cornerSize: doc.cornerSize,
       customWidth: isFreeOnly ? doc.customWidth : undefined,

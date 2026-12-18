@@ -256,7 +256,7 @@ export function buildSlideLid(
       LID.slideVentMaxLenMm,
     );
     if (model.slideLockScrew && !(model.excludedElementIds ?? []).includes("lid_slide_lock")) {
-      const spec = getScrewSpec(model.screwSize);
+      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
       const [sx, sy] = getSlideLockScrewPos(model);
       cuts.push(cylAt(sx, sy, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
       const cbDepth = Math.min(LID.slideLockMaxCounterboreMm, opts.thickness * LID.slideLockCounterboreFactor);

@@ -92,6 +92,7 @@ interface ResolvedConfigOpts {
   clamshellScrews: boolean;
   swivelMode: SwivelMode;
   screwsInverted: boolean;
+  heatSetInserts: boolean;
   cornerStyle: CornerStyle;
   cornerSize?: number;
   customWidth?: number;
@@ -140,6 +141,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       floorThickness: opts.floorT ?? p.model.floorThickness,
       lidThickness: opts.lidT,
       screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
+      heatSetInserts: opts.heatSetInserts || undefined,
       reinforced: opts.reinforced || undefined,
       reinforcedExterior: opts.reinforced && opts.reinforcedExterior ? true : undefined,
       wallFlutes: opts.wallFlutes || undefined,
@@ -442,6 +444,7 @@ export function buildEnclosureConfig(
     clamshellScrews?: boolean;
     swivelMode?: SwivelMode;
     screwsInverted?: boolean;
+    heatSetInserts?: boolean;
     cornerStyle?: CornerStyle;
     cornerSize?: number;
     customWidth?: number;
@@ -512,6 +515,7 @@ export function buildEnclosureConfig(
     clamshellScrews: Boolean(thicknessOpts?.clamshellScrews),
     swivelMode: thicknessOpts?.swivelMode ?? "screw",
     screwsInverted: Boolean(thicknessOpts?.screwsInverted),
+    heatSetInserts: Boolean(thicknessOpts?.heatSetInserts),
     cornerStyle: thicknessOpts?.cornerStyle ?? "rounded",
     cornerSize: thicknessOpts?.cornerSize,
     customWidth: thicknessOpts?.customWidth,

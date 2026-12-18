@@ -181,6 +181,17 @@ export function cylAt(cx: number, cy: number, z0: number, r: number, h: number, 
   }
 }
 
+/** Cone widening a hole mouth by `size` mm (45° lead-in) so a heat-set insert starts straight. `zTop` is the rim height. */
+export function insertEntryChamfer(cx: number, cy: number, zTop: number, boreR: number, size = 0.6): Manifold {
+  const { Manifold } = getApi();
+  const cone = Manifold.cylinder(size + 0.3, boreR, boreR + size + 0.3, 32, false);
+  try {
+    return cone.translate([cx, cy, zTop - size]);
+  } finally {
+    safeDelete(cone);
+  }
+}
+
 /** Creates a horizontal cylinder/frustum along +X (or -X when `len < 0`) centered at `(cy, cz)` from `x0`. */
 export function xCylAt(
   x0: number,

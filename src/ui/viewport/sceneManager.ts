@@ -38,6 +38,7 @@ import {
   viewBarEl,
 } from "../dom";
 import {
+  collectAssemblyInserts,
   collectAssemblyScrews,
   demoOpenFactorAt,
   disposeSceneObject,
@@ -45,6 +46,7 @@ import {
   getAssemblyAnimationFactors,
   getHingeLidTransform,
   getSwivelLidTransform,
+  makeBrassInsertMesh,
   makePcbGroup,
   resolvePreviewPcbHoles,
   makePhotoPcbGroup,
@@ -500,6 +502,19 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       sGroup.visible = false;
       screwsGroupObj = sGroup;
       root.add(sGroup);
+    }
+
+    const insertSpecs = collectAssemblyInserts(state.model);
+    if (insertSpecs.length > 0) {
+      const iGroup = new THREE.Group();
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.78, roughness: 0.26 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      for (const ins of insertSpecs) {
+        const mesh = makeBrassInsertMesh(ins.boreR, ins.height, brassMat, darkMat);
+        mesh.position.set(ins.x, ins.y, ins.zTop);
+        iGroup.add(mesh);
+      }
+      root.add(iGroup);
     }
 
     scene.add(root);

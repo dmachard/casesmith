@@ -198,6 +198,7 @@ export const en = {
   "lid.diameter": "Diameter",
   "lid.screwCount": "Screw count",
   "lid.screwsInverted": "Invert screws (from bottom)",
+  "lid.heatSetInserts": "Brass heat-set inserts",
   "lid.thickness": "Lid thickness",
   "lid.clearance": "Lid fit clearance",
   "lid.domed": "Domed chest lid",

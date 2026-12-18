@@ -18,6 +18,7 @@ import {
 import {
   boxAt,
   cylAt,
+  insertEntryChamfer,
   diffAll,
   extrudeProfileRing,
   extrudeWallRail,
@@ -109,9 +110,10 @@ export function addSwivelParts(ctx: EnclosureBuildCtx): void {
       adds.push(cylAt(px, py, effectiveHeight + pinH - 0.55, snapHeadR, 0.55, 24));
       cuts.push(boxAt(px, py, effectiveHeight + 0.1, 0.9, snapHeadR * 2 + 0.6, pinH + 0.8));
     } else {
-      const spec = getScrewSpec("M3");
+      const spec = getScrewSpec("M3", model.heatSetInserts);
       const holeDepth = Math.max(1, Math.min(9, bossH - 1));
       cuts.push(cylAt(px, py, effectiveHeight - holeDepth, spec.pilotRadius, holeDepth + 0.5, 20));
+      if (model.heatSetInserts) cuts.push(insertEntryChamfer(px, py, effectiveHeight, spec.pilotRadius));
     }
   }
   // Small closure detent nub on opposite front-right wall rim
@@ -274,13 +276,14 @@ export function addSlideGroove(ctx: EnclosureBuildCtx): void {
     !(model.excludedElementIds ?? []).includes("lid_slide_lock") &&
     grooveZ > floorThickness + 3
   ) {
-    const spec = getScrewSpec(model.screwSize);
+    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
     const [sx, sy] = getSlideLockScrewPos(model);
     const bossH = grooveZ - floorThickness;
     const holeDepth = Math.min(10, bossH - 1);
     adds.push(cylAt(sx, sy, floorThickness, spec.bossRadius, bossH));
     if (holeDepth >= 2) {
       cuts.push(cylAt(sx, sy, grooveZ - holeDepth, spec.pilotRadius, holeDepth + 0.5));
+      if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, sy, grooveZ, spec.pilotRadius));
     }
   }
 }

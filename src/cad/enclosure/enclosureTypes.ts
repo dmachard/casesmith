@@ -124,8 +124,23 @@ export interface ScrewSpec {
   minPcbMargin: number;
 }
 
-/** Returns boss, pilot-hole, clearance-hole, counterbore, and PCB margin radii (in mm) for M2–M5 screws. */
-export function getScrewSpec(size: ScrewSize = "M3"): ScrewSpec {
+/** Heat-set brass insert bore radius (mm) per screw size (M2 Ø3.2, M2.5 Ø3.8, M3 Ø4.0, M4 Ø5.6, M5 Ø6.6). */
+const INSERT_BORE_RADIUS: Record<ScrewSize, number> = { M2: 1.6, "M2.5": 1.9, M3: 2.0, M4: 2.8, M5: 3.3 };
+/** Minimum plastic wall (mm) kept around a heat-set insert bore. */
+const INSERT_MIN_WALL = 1.3;
+
+/**
+ * Returns boss, pilot-hole, clearance-hole, counterbore, and PCB margin radii (in mm) for M2–M5 screws.
+ * With `heatSet`, `pilotRadius` becomes the brass-insert bore and `bossRadius` grows to keep a printable wall.
+ */
+export function getScrewSpec(size: ScrewSize = "M3", heatSet = false): ScrewSpec {
+  const spec = getBaseScrewSpec(size);
+  if (!heatSet) return spec;
+  const pilotRadius = INSERT_BORE_RADIUS[size];
+  return { ...spec, pilotRadius, bossRadius: Math.max(spec.bossRadius, pilotRadius + INSERT_MIN_WALL) };
+}
+
+function getBaseScrewSpec(size: ScrewSize): ScrewSpec {
   if (size === "M2") {
     return { bossRadius: 2.4, pilotRadius: 0.95, throughRadius: 1.2, counterboreRadius: 2.1, minPcbMargin: 7.5 };
   }
@@ -184,6 +199,8 @@ export interface EnclosureModel {
   screwCount?: 2 | 4 | 6;
   /** Invert screw direction (enter from enclosure floor into threaded lid bosses) */
   screwsInverted?: boolean;
+  /** Use calibrated bores for heat-set brass inserts instead of self-tapping pilot holes. */
+  heatSetInserts?: boolean;
   screwPositions?: [number, number][];
   /** Locking screw at the end of the slide rail to secure the sliding lid */
   slideLockScrew?: boolean;
@@ -632,7 +649,7 @@ export function getHingePositions(model: EnclosureModel): { cx: number; barrelSp
 /** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */
 export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {
   const entry = getSlideEntryWall(model);
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   const inset = model.wallThickness + spec.bossRadius - 0.5;
   const ov = model.elementPositionOverrides?.["lid_slide_lock"];
   const minSpan = model.wallThickness + spec.bossRadius + 1;
@@ -710,7 +727,7 @@ export function getBaseLidScrewPositions(model: EnclosureModel): [number, number
   if (model.screwPositions && model.screwPositions.length > 0) {
     return model.screwPositions;
   }
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   const count = model.screwCount ?? 4;
 
   // Cylinder: N posts evenly distributed along the inner inscribed circle
@@ -784,7 +801,7 @@ export function resolveLidScrews(model: EnclosureModel): { id: string; index: nu
   const base = getBaseLidScrewPositions(model);
   const excluded = new Set(model.excludedElementIds ?? []);
   const overrides = model.elementPositionOverrides;
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   const minMargin = model.wallThickness + spec.bossRadius - 0.5;
   const out: { id: string; index: number; x: number; y: number }[] = [];
   for (let i = 0; i < base.length; i++) {

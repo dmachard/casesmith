@@ -544,6 +544,7 @@ export function parseProject(rawText: string): ProjectFileData {
     screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
     screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
     screwsInverted: Boolean(obj.screwsInverted),
+    heatSetInserts: Boolean(obj.heatSetInserts),
     slideLockScrew: Boolean(obj.slideLockScrew),
     slideOuter: obj.slideStyle === "outer" || Boolean(obj.slideOuter),
     slideStyle:

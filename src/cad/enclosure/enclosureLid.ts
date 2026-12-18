@@ -26,6 +26,7 @@ import {
   diffAll,
   extrude2D,
   extrudeProfileRing,
+  insertEntryChamfer,
   makeHelicalThread,
   makeProfile2D,
   makeWallCutoutSolid,
@@ -238,14 +239,17 @@ function buildClamshellLid(
       }
     }
     if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
-      const spec = getScrewSpec(model.screwSize);
+      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
       const bossH = topH - opts.thickness + 0.1;
       for (const [sx, sy] of getLidScrewPositions(model)) {
         const ly = depth - sy;
         adds.push(cylAt(sx, ly, opts.thickness - 0.1, spec.bossRadius, bossH));
         if (model.screwsInverted) {
           const pilotDepth = Math.min(12, topH - 0.6);
-          if (pilotDepth > 0.4) cuts.push(cylAt(sx, ly, topH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+          if (pilotDepth > 0.4) {
+            cuts.push(cylAt(sx, ly, topH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+            if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, ly, topH, spec.pilotRadius));
+          }
         } else {
           cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
           cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
@@ -557,9 +561,9 @@ function buildStandardLid(
     );
 
     if (model.lidClosure === "screws") {
-      const spec = getScrewSpec(model.screwSize);
+      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
       const lidBossH = getInvertedLidBossHeight(model);
-      const lidBossR = Math.max(spec.pilotRadius + 0.8, spec.bossRadius - 0.5);
+      const lidBossR = model.heatSetInserts ? spec.bossRadius : Math.max(spec.pilotRadius + 0.8, spec.bossRadius - 0.5);
       for (const [sx, sy] of getLidScrewPositions(model)) {
         const ly = depth - sy;
         if (model.screwsInverted) {
@@ -567,6 +571,9 @@ function buildStandardLid(
           const pilotDepth = Math.min(10, opts.thickness + lidBossH - 0.6);
           if (pilotDepth > 0.4) {
             cuts.push(cylAt(sx, ly, opts.thickness + lidBossH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+            if (model.heatSetInserts) {
+              cuts.push(insertEntryChamfer(sx, ly, opts.thickness + lidBossH, spec.pilotRadius));
+            }
           }
         } else {
           cuts.push(cylAt(sx, ly, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));

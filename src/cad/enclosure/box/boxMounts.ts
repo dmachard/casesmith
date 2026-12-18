@@ -16,6 +16,7 @@ import {
   extrude2D,
   extrudeProfileRing,
   getApi,
+  insertEntryChamfer,
   makeProfile2D,
   makeWallCutoutSolid,
   safeDelete,
@@ -189,7 +190,7 @@ export function addScrewBosses(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, innerW, innerD, innerH, adds, cuts } = ctx;
   const hasScrews = model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews);
   if (!(hasScrews && innerW > 12 && innerD > 12 && innerH > 3)) return;
-  const spec = getScrewSpec(model.screwSize);
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   if (model.screwsInverted) {
     const lidBossH = getInvertedLidBossHeight(model);
     const boxBossH = Math.max(0, innerH - lidBossH);
@@ -205,6 +206,7 @@ export function addScrewBosses(ctx: EnclosureBuildCtx): void {
   for (const [sx, sy] of getLidScrewPositions(model)) {
     adds.push(cylAt(sx, sy, model.floorThickness, spec.bossRadius, innerH));
     cuts.push(cylAt(sx, sy, effectiveHeight - holeDepth, spec.pilotRadius, holeDepth + 1));
+    if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, sy, effectiveHeight, spec.pilotRadius));
   }
 }
 
@@ -214,6 +216,16 @@ export function addStandoffs(ctx: EnclosureBuildCtx): void {
   for (const f of model.features) {
     if (f.kind !== "standoff") continue;
     if (!(f.outerDiameter > 0 && f.height > 0)) continue;
+    if (model.heatSetInserts && f.holeDiameter > 0 && f.height >= 3) {
+      // Calibrated heat-set bore at the standoff top; PCB screw size inferred from the PCB hole diameter.
+      const size = f.holeDiameter <= 2.3 ? "M2" : f.holeDiameter <= 3.4 ? "M3" : "M4";
+      const spec = getScrewSpec(size, true);
+      const boreDepth = Math.min(8, f.height - 0.8);
+      adds.push(cylAt(f.x, f.y, baseZ, Math.max(f.outerDiameter / 2, spec.bossRadius), f.height));
+      cuts.push(cylAt(f.x, f.y, baseZ + f.height - boreDepth, spec.pilotRadius, boreDepth + 1));
+      cuts.push(insertEntryChamfer(f.x, f.y, baseZ + f.height, spec.pilotRadius));
+      continue;
+    }
     adds.push(cylAt(f.x, f.y, baseZ, f.outerDiameter / 2, f.height));
     if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
       cuts.push(cylAt(f.x, f.y, baseZ, f.holeDiameter / 2, f.height + 1));

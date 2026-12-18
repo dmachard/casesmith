@@ -200,6 +200,7 @@ export const fr: Record<I18nKey, string> = {
   "lid.diameter": "Diamètre",
   "lid.screwCount": "Nombre de vis",
   "lid.screwsInverted": "Inverser les vis (par le fond)",
+  "lid.heatSetInserts": "Inserts laiton (thermo-insert)",
   "lid.thickness": "Épaisseur couvercle",
   "lid.clearance": "Jeu d'ajustement couvercle",
   "lid.domed": "Couvercle bombé",

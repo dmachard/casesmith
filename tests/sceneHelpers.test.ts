@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import {
+  collectAssemblyInserts,
   collectAssemblyScrews,
   computeFitCameraPose,
   demoOpenFactorAt,
@@ -9,6 +10,7 @@ import {
   getAssemblyAnimationFactors,
   getHingeLidTransform,
   getSwivelLidTransform,
+  makeBrassInsertMesh,
   makePcbGroup,
   makePhotoPcbGroup,
   makeScrewMesh,
@@ -306,5 +308,30 @@ describe("assembly animation staging and timing", () => {
         }
       }
     }
+  });
+
+  it("collectAssemblyInserts and makeBrassInsertMesh build brass inserts for lid columns and PCB standoffs", () => {
+    const baseModel = {
+      width: 80,
+      depth: 60,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "screws" as const,
+      screwSize: "M3" as const,
+      features: [{ id: "st1", kind: "standoff" as const, x: 40, y: 30, outerDiameter: 6, holeDiameter: 3, height: 8 }],
+    };
+    expect(collectAssemblyInserts(baseModel)).toEqual([]);
+    const inserts = collectAssemblyInserts({ ...baseModel, heatSetInserts: true });
+    expect(inserts).toHaveLength(5);
+    expect(inserts[0]!.boreR).toBeCloseTo(2.0, 2);
+    expect(inserts[0]!.zTop).toBe(30);
+    expect(inserts[4]!.zTop).toBe(10);
+
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd4a017 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    const mesh = makeBrassInsertMesh(2.0, 5.0, mat, darkMat);
+    expect(mesh.children.length).toBeGreaterThanOrEqual(2);
   });
 });

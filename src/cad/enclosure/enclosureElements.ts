@@ -394,7 +394,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
 
   // 2. Lid mounting screws (Screwed mode or Clamshell with screws)
   if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
-    const spec = getScrewSpec(model.screwSize);
+    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
     const sizeLabel = model.screwSize ?? "M3";
     const d = spec.counterboreRadius * 2;
     const z0 = model.lidClosure === "clamshell" ? model.height - lidT : model.height;
@@ -404,7 +404,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
         kind: "screw",
         label: `Lid screw #${index + 1}`,
         faceLabel: "Lid",
-        sizeText: `${sizeLabel} (${x}×${y})`,
+        sizeText: `${sizeLabel} (${r1(x)}×${r1(y)})`,
         box: { cx: x, cy: y, z0, w: d, d, h: lidT },
         onLid: true,
       });
@@ -413,7 +413,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
 
   // 3. Locking screw (Sliding mode)
   if (model.lidClosure === "slide" && !model.slideOuter && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
-    const spec = getScrewSpec(model.screwSize);
+    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
     const sizeLabel = model.screwSize ?? "M3";
     const [sx, sy] = getSlideLockScrewPos(model);
     const d = spec.counterboreRadius * 2;
@@ -422,7 +422,7 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
       kind: "screw",
       label: "Locking screw",
       faceLabel: "Lid",
-      sizeText: `${sizeLabel} (${sx}×${sy})`,
+      sizeText: `${sizeLabel} (${r1(sx)}×${r1(sy)})`,
       box: { cx: sx, cy: sy, z0: model.height, w: d, d, h: lidT },
       onLid: true,
     });
