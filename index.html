@@ -475,9 +475,29 @@
                     </div>
                   </div>
                   <button id="handles-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.handles">Side handles</span>
+                    <span class="o-title" data-i18n="box.opt.handles">Handles / Pull</span>
                     <span class="switch"></span>
                   </button>
+                  <div id="handle-style-row" class="opt-row" style="display: none; gap: 6px">
+                    <div id="handle-style-pills" class="seg-bar" style="flex: 1">
+                      <button
+                        class="seg-btn selected"
+                        data-handlestyle="side"
+                        type="button"
+                        data-i18n="box.opt.handleSide"
+                      >
+                        Side slots
+                      </button>
+                      <button
+                        class="seg-btn"
+                        data-handlestyle="frontNotch"
+                        type="button"
+                        data-i18n="box.opt.handleNotch"
+                      >
+                        Front U-notch
+                      </button>
+                    </div>
+                  </div>
                   <div
                     id="handles-dims-row"
                     class="opt-row"
@@ -1570,7 +1590,12 @@ TEXT</textarea>
 
       <main id="pane-3d">
         <div class="pane-title" id="status-3d" data-i18n="status.loadingEngine">Loading 3D engine…</div>
-        <div id="selection-badge" class="selection-badge" style="display: none"></div>
+        <div class="hud-top-left">
+          <div id="edit-mode-badge" class="edit-mode-badge" style="display: none" data-i18n="view.editModeHint">
+            Edit mode — Esc to exit
+          </div>
+          <div id="selection-badge" class="selection-badge" style="display: none"></div>
+        </div>
         <div id="view-bar" class="view-bar" style="display: none">
           <button id="quick-lid" class="view-pill active">
             <span class="dot"></span><span data-i18n="view.lid">Lid</span>

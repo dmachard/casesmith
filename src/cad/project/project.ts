@@ -1,6 +1,7 @@
 import type {
   DividerDirection,
   EnclosureFeature,
+  HandleStyle,
   MagnetSize,
   MountingTabPlacement,
   ScrewSize,
@@ -118,6 +119,7 @@ export interface ProjectConfig {
   magnetClosure: boolean;
   magnetSize: MagnetSize;
   handles: boolean;
+  handleStyle: HandleStyle;
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
@@ -212,6 +214,7 @@ type OptionalSerializeKeys =
   | "magnetClosure"
   | "magnetSize"
   | "handles"
+  | "handleStyle"
   | "handleWidth"
   | "handleHeight"
   | "lidPryNotch"
@@ -316,6 +319,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     magnetClosure: false,
     magnetSize: "6x2",
     handles: false,
+    handleStyle: "side",
     handleWidth: undefined,
     handleHeight: undefined,
     lidPryNotch: false,
@@ -492,6 +496,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       magnetClosure: doc.magnetClosure,
       magnetSize: doc.magnetSize,
       handles: doc.handles,
+      handleStyle: doc.handleStyle,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,
       lidPryNotch: doc.lidPryNotch,

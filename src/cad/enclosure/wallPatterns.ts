@@ -7,6 +7,14 @@ export function getWallPatternPeriodX(pattern: WallPattern): number | null {
   switch (pattern) {
     case "diamond":
       return 7.0;
+    case "dots":
+      return 5.4;
+    case "hex":
+      return Math.sqrt(3) * 3.2 + 1.6;
+    case "triangles":
+      return (Math.sqrt(3) * 2.6 + 1.4) * 0.54 * 2;
+    case "grid":
+      return 5.4;
     case "chevron":
       return 15.0;
     case "waves":
@@ -35,6 +43,7 @@ export function buildWallPattern2D(
   exclusions: { cx: number; cy: number; w: number; h: number }[],
   clipProfile?: CrossSection | null,
   wrapCols?: number,
+  wrapX = false,
 ): CrossSection | null {
   const { CrossSection } = getApi();
   const bars: CrossSection[] = [];
@@ -102,12 +111,14 @@ export function buildWallPattern2D(
       const r = 1.65;
       const cols = Math.floor((availW - 2 * r) / dx) + 1;
       const rows = Math.floor((availH - 2 * r) / dy) + 1;
+      const colStart = wrapX ? -1 : 0;
+      const colEnd = wrapX ? cols : cols - 1;
       for (let row = 0; row < rows; row++) {
         const y = -((rows - 1) * dy) / 2 + row * dy;
         const xShift = row % 2 === 1 ? dx / 2 : 0;
-        for (let col = 0; col < cols; col++) {
+        for (let col = colStart; col <= colEnd; col++) {
           const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
           let c: CrossSection | null = null;
           try {
             c = CrossSection.circle(r, 16);
@@ -125,12 +136,14 @@ export function buildWallPattern2D(
       const dy = 1.5 * r + (Math.sqrt(3) / 2) * rib;
       const cols = Math.floor((availW - 2 * r) / dx) + 1;
       const rows = Math.floor((availH - 2 * r) / dy) + 1;
+      const colStart = wrapX ? -1 : 0;
+      const colEnd = wrapX ? cols : cols - 1;
       for (let row = 0; row < rows; row++) {
         const y = -((rows - 1) * dy) / 2 + row * dy;
         const xShift = row % 2 === 1 ? dx / 2 : 0;
-        for (let col = 0; col < cols; col++) {
+        for (let col = colStart; col <= colEnd; col++) {
           const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
           let hex: CrossSection | null = null;
           let rot: CrossSection | null = null;
           try {
@@ -180,7 +193,7 @@ export function buildWallPattern2D(
           const x = -((cols - 1) * dx) / 2 + col * dx;
           const flip = (row + col) % 2 === 1;
           const y = yBase + (flip ? r * 0.25 : -r * 0.25);
-          if (Math.abs(x) + r > availW / 2 || Math.abs(y) + r > availH / 2) continue;
+          if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
           let tri: CrossSection | null = null;
           let rot: CrossSection | null = null;
           try {

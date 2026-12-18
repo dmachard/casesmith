@@ -76,6 +76,7 @@ export {
   type SwivelMode,
   type LidOptions,
   type MagnetSize,
+  type HandleStyle,
   type MountingTabPlacement,
   type PcbCornerCradle,
   type ProfileShape,
@@ -225,7 +226,8 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
   if (!(model.hollow && model.wallFlutes)) return;
 
   const grooveDepth = Math.min(WALL_FLUTES.maxDepthMm, wallThickness * WALL_FLUTES.depthWallRatio);
-  const zMin = floorThickness + WALL_FLUTES.bottomMarginMm;
+  const stackBaseZ = isStackableActive(model) ? STACKABLE.stepHeightMm + wallThickness + STACKABLE.clearanceMm : 0;
+  const zMin = Math.max(floorThickness, stackBaseZ) + WALL_FLUTES.bottomMarginMm;
   const topClear =
     model.lidClosure === "slide"
       ? getSlideGrooveMetrics(model).grooveH + WALL_FLUTES.slideTopExtraMm
@@ -338,6 +340,7 @@ function addWallFlutes(ctx: EnclosureBuildCtx): void {
         [],
         undefined,
         model.wallPattern === "voronoi" ? 2 : undefined,
+        Boolean(periodX),
       );
       if (!pat2d) return;
       if (periodX) {

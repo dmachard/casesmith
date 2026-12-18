@@ -12,6 +12,7 @@ import {
   type EnclosureFeature,
   type WallSide,
 } from "../../cad/enclosure/enclosure";
+import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureTypes";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
@@ -118,11 +119,45 @@ function getLidTopWorldZ(): number {
 }
 
 function wallCenterAndNormal(wall: WallSide, u: number, z: number): { center: THREE.Vector3; normal: THREE.Vector3 } {
+  const m = state.model;
+  if (m.profileShape === "cylinder") {
+    const flat = getCylinderFlatSpec(m);
+    if (flat?.sides.includes(wall)) {
+      const sag = flat.depth;
+      if (wall === "front") return { center: new THREE.Vector3(u, sag, z), normal: new THREE.Vector3(0, -1, 0) };
+      if (wall === "back")
+        return { center: new THREE.Vector3(u, m.depth - sag, z), normal: new THREE.Vector3(0, 1, 0) };
+      if (wall === "left") return { center: new THREE.Vector3(sag, u, z), normal: new THREE.Vector3(-1, 0, 0) };
+      return { center: new THREE.Vector3(m.width - sag, u, z), normal: new THREE.Vector3(1, 0, 0) };
+    }
+    const R = Math.min(m.width, m.depth) / 2;
+    const du = Math.max(-R + 2, Math.min(R - 2, u - R));
+    const ratio = du / R;
+    const ortho = Math.sqrt(Math.max(0, 1 - ratio * ratio));
+    let nx = 0;
+    let ny = 0;
+    if (wall === "front") {
+      nx = ratio;
+      ny = -ortho;
+    } else if (wall === "back") {
+      nx = ratio;
+      ny = ortho;
+    } else if (wall === "left") {
+      nx = -ortho;
+      ny = ratio;
+    } else {
+      nx = ortho;
+      ny = ratio;
+    }
+    return {
+      center: new THREE.Vector3(m.width / 2 + R * nx, m.depth / 2 + R * ny, z),
+      normal: new THREE.Vector3(nx, ny, 0),
+    };
+  }
   if (wall === "front") return { center: new THREE.Vector3(u, 0, z), normal: new THREE.Vector3(0, -1, 0) };
-  if (wall === "back")
-    return { center: new THREE.Vector3(u, state.model.depth, z), normal: new THREE.Vector3(0, 1, 0) };
+  if (wall === "back") return { center: new THREE.Vector3(u, m.depth, z), normal: new THREE.Vector3(0, 1, 0) };
   if (wall === "left") return { center: new THREE.Vector3(0, u, z), normal: new THREE.Vector3(-1, 0, 0) };
-  return { center: new THREE.Vector3(state.model.width, u, z), normal: new THREE.Vector3(1, 0, 0) };
+  return { center: new THREE.Vector3(m.width, u, z), normal: new THREE.Vector3(1, 0, 0) };
 }
 
 function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {

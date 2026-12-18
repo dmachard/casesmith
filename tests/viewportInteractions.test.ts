@@ -19,7 +19,7 @@ vi.mock("../src/ui/actions", () => ({
   },
 }));
 vi.mock("../src/ui/dom", () => {
-  const element = () => ({ style: {}, addEventListener() {}, classList: { toggle() {} } });
+  const element = () => ({ style: {}, dataset: {}, addEventListener() {}, classList: { toggle() {} } });
   return {
     customDiamRow: element(),
     customRectRow: element(),
@@ -32,6 +32,7 @@ vi.mock("../src/ui/dom", () => {
     placeBarLabelEl: element(),
     placeCancelBtn: element(),
     placeRotateBtn: element(),
+    editModeBadgeEl: element(),
     selectionBadgeEl: element(),
     toggleDimsBtn: element(),
     toggleTouchEditBtn: element(),
@@ -421,6 +422,7 @@ describe("viewport interactions", () => {
     });
 
     // When editMode3d is off, hover does not highlight
+    cancelActiveTool({ restoreBackup: false });
     state.editMode3d = false;
     canvasListeners.get("pointermove")?.({ clientX: 100, clientY: 100 });
     expect(canvas.style.cursor).toBe("");
@@ -431,5 +433,60 @@ describe("viewport interactions", () => {
     canvasListeners.get("pointermove")?.({ clientX: 100, clientY: 100 });
     expect(canvas.style.cursor).toBe("pointer");
     expect(setHoverHighlight).toHaveBeenCalledWith(expect.objectContaining({ kind: "feature", id: "hole_hover" }));
+  });
+
+  it("double-clicking an empty face activates editMode3d and shows Esc hint, and Escape exits it", async () => {
+    const { editModeBadgeEl } = await import("../src/ui/dom");
+    const canvasListeners = new Map<string, (e: unknown) => void>();
+    const windowListeners = new Map<string, (e: unknown) => void>();
+    Object.assign(globalThis, {
+      window: { addEventListener: (name: string, fn: (e: unknown) => void) => windowListeners.set(name, fn) },
+    });
+    const canvas = {
+      style: { cursor: "" },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (name: string, fn: (e: unknown) => void) => canvasListeners.set(name, fn),
+    };
+    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 60, 28));
+    boxMesh.position.set(40, 30, 14);
+    boxMesh.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -60, 14);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 14);
+    camera.updateMatrixWorld(true);
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        setHoverHighlight: vi.fn(),
+        getLidTopWorldZ: () => 28,
+        setDimGuideLines: vi.fn(),
+        positionBadge: vi.fn(),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => boxMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = false;
+    canvasListeners.get("dblclick")?.({ clientX: 100, clientY: 100 });
+    expect(state.editMode3d).toBe(true);
+    expect(editModeBadgeEl.style.display).toBe("block");
+
+    windowListeners.get("keydown")?.({ key: "Escape" });
+    expect(state.editMode3d).toBe(false);
+    expect(editModeBadgeEl.style.display).toBe("none");
   });
 });

@@ -115,6 +115,7 @@ export type SwivelMode = "screw" | "snap";
 export type SlideStyle = "inner" | "outer" | "flush";
 export type VentPattern = "slots" | "hex" | "dots" | "grid" | "diagonal";
 export type MountingTabPlacement = "sides" | "frontBack";
+export type HandleStyle = "side" | "frontNotch";
 
 export interface ScrewSpec {
   bossRadius: number;
@@ -288,6 +289,7 @@ export interface EnclosureModel {
   /** Barrel-vaulted chest-style domed lid (snap / hinge enclosures) */
   domedLid?: boolean;
   handles?: boolean;
+  handleStyle?: HandleStyle;
   handleWidth?: number;
   handleHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
@@ -439,7 +441,18 @@ export function getThreadMetrics(model: EnclosureModel) {
 
 /** Computes resolved side-handle slot dimensions & Z center (auto-adapting to enclosure size when unset). */
 export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height) {
-  const { depth, wallThickness, floorThickness } = model;
+  const { width, depth, wallThickness, floorThickness } = model;
+  if (model.handleStyle === "frontNotch") {
+    const maxW = Math.max(12, width - 2 * wallThickness - 10);
+    const autoW = Math.min(36, Math.max(16, Math.round(width * 0.35)));
+    const handleW = clamp(model.handleWidth && model.handleWidth > 0 ? model.handleWidth : autoW, 10, maxW);
+    const maxH = Math.max(6, effectiveHeight - floorThickness - 3);
+    const autoH = Math.min(18, Math.max(8, Math.round(maxH * 0.45)));
+    const handleH = clamp(model.handleHeight && model.handleHeight > 0 ? model.handleHeight : autoH, 5, maxH);
+    const handleZ = effectiveHeight - handleH / 2;
+    const valid = width >= 30 && maxH >= 6 && maxW >= 12;
+    return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ };
+  }
   const topClear =
     model.lidClosure === "slide" && !model.slideOuter
       ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 3

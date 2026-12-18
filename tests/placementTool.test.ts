@@ -281,4 +281,73 @@ describe("3D tool state machine & placement tool", () => {
     tool.setDimGuideLines(pts26);
     expect(dimLines.geometry.drawRange.count).toBe(26);
   });
+
+  it("places getCustomFeatureBox3D on the tangent surface of a cylindrical wall (and flat side)", () => {
+    const scene = new THREE.Scene();
+    const tool = createPlacementTool(
+      {
+        scene,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: { domElement: { style: {} }, shadowMap: { needsUpdate: false } },
+      } as never,
+      {
+        rebuild3D: vi.fn(),
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      },
+    );
+    const prevShape = state.model.profileShape;
+    const prevW = state.model.width;
+    const prevD = state.model.depth;
+    const prevFlats = state.model.cylinderFlatSides;
+    const prevFlatD = state.model.cylinderFlatDepth;
+    try {
+      state.model.profileShape = "cylinder";
+      state.model.width = 80;
+      state.model.depth = 80;
+      state.model.cylinderFlatSides = ["left"];
+      state.model.cylinderFlatDepth = 4;
+
+      const curvedBox = tool.getCustomFeatureBox3D({
+        id: "svg-cyl",
+        kind: "svg",
+        face: "front",
+        name: "wifi",
+        polygons: [],
+        aspect: 1,
+        u: 20,
+        v: 18,
+        size: 14,
+        depth: 0.6,
+        mode: "engrave",
+      });
+      expect(curvedBox).not.toBeNull();
+      expect(curvedBox!.center.x).toBeCloseTo(20, 2);
+      expect(curvedBox!.center.y).toBeCloseTo(40 - Math.sqrt(1200), 2);
+      expect(curvedBox!.normal.x).toBeCloseTo(-0.5, 3);
+      expect(curvedBox!.normal.y).toBeCloseTo(-Math.sqrt(0.75), 3);
+
+      const flatBox = tool.getCustomFeatureBox3D({
+        id: "svg-flat",
+        kind: "svg",
+        face: "left",
+        name: "usb",
+        polygons: [],
+        aspect: 1,
+        u: 40,
+        v: 18,
+        size: 12,
+        depth: 0.6,
+        mode: "engrave",
+      });
+      expect(flatBox).not.toBeNull();
+      expect(flatBox!.center.x).toBeCloseTo(4, 2);
+      expect(flatBox!.normal.x).toBeCloseTo(-1, 3);
+    } finally {
+      state.model.profileShape = prevShape;
+      state.model.width = prevW;
+      state.model.depth = prevD;
+      state.model.cylinderFlatSides = prevFlats;
+      state.model.cylinderFlatDepth = prevFlatD;
+    }
+  });
 });

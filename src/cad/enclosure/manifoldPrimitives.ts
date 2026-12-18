@@ -1,5 +1,12 @@
 import type { CrossSection, Manifold, ManifoldToplevel, Vec2 } from "manifold-3d";
-import type { CylinderFlatSpec, EnclosureFeature, EnclosureModel, ProfileShape, TextMode } from "./enclosureTypes";
+import {
+  getCylinderFlatSpec,
+  type CylinderFlatSpec,
+  type EnclosureFeature,
+  type EnclosureModel,
+  type ProfileShape,
+  type TextMode,
+} from "./enclosureTypes";
 import { CadError } from "../errors";
 import { layoutStrokeText } from "./strokeFont";
 import { buildTtfTextPolygons } from "./ttfFont";
@@ -417,32 +424,84 @@ function placeFaceCrossSection(
     const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
     return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
   }
+
+  const isCyl = model.profileShape === "cylinder";
+  const flat = isCyl ? getCylinderFlatSpec(model) : undefined;
+  const isFlatSide = Boolean(flat?.sides.includes(f.face));
+  const R = Math.min(model.width, model.depth) / 2;
+  const du = Math.max(-R + 2, Math.min(R - 2, f.u - R));
+
+  if (isCyl && !isFlatSide) {
+    const ratio = du / R;
+    const ortho = Math.sqrt(Math.max(0, 1 - ratio * ratio));
+    let nx = 0;
+    let ny = 0;
+    if (f.face === "front") {
+      nx = ratio;
+      ny = -ortho;
+    } else if (f.face === "back") {
+      nx = ratio;
+      ny = ortho;
+    } else if (f.face === "left") {
+      nx = -ortho;
+      ny = ratio;
+    } else {
+      nx = ortho;
+      ny = ratio;
+    }
+    const sx = model.width / 2 + R * nx;
+    const sy = model.depth / 2 + R * ny;
+    const rotZ = (Math.atan2(nx, -ny) * 180) / Math.PI;
+    const cylEdgeSag =
+      mode === "engrave"
+        ? Math.max(0, Math.min(model.wallThickness - d - 0.25, 1.0))
+        : Math.min(model.wallThickness * 0.55, 1.0);
+    const z0 =
+      mode === "emboss"
+        ? -(cylEdgeSag + 0.3)
+        : mode === "cutout"
+          ? -(model.wallThickness + cylEdgeSag + 1.0)
+          : -(d + cylEdgeSag);
+    const cylExtH =
+      mode === "emboss"
+        ? d + cylEdgeSag + 0.3
+        : mode === "cutout"
+          ? model.wallThickness + cylEdgeSag + 1.5
+          : d + cylEdgeSag + 0.3;
+    const raw = extrude2D(oriented, cylExtH, z0, [0, f.v]);
+    return rotateAndTranslate(raw, [90, 0, rotZ], [sx, sy, 0]);
+  }
+
+  const sag = !isCyl ? 0 : flat!.depth;
+  const wallExtH = extH;
+
   if (f.face === "front") {
-    const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
-    const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
+    const raw = extrude2D(oriented, wallExtH, 0, [f.u, f.v]);
+    const yOff = mode === "emboss" ? sag + 0.2 : mode === "cutout" ? sag + model.wallThickness + 1.0 : sag + d;
     return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
   }
   if (f.face === "back") {
     const backCs = oriented.mirror([1, 0]);
     oriented.delete();
-    const raw = extrude2D(backCs, extH, 0, [f.u, f.v]);
-    const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
+    const raw = extrude2D(backCs, wallExtH, 0, [f.u, f.v]);
+    const yOff =
+      mode === "emboss" ? model.depth - sag + d : mode === "cutout" ? model.depth - sag + 0.5 : model.depth - sag + 0.2;
     return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
   }
   if (f.face === "left") {
     const leftCs = oriented.mirror([1, 0]);
     oriented.delete();
-    const raw = extrude2D(leftCs, extH, 0, [f.u, f.v]);
-    const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
+    const raw = extrude2D(leftCs, wallExtH, 0, [f.u, f.v]);
+    const xOff = mode === "emboss" ? sag - d : mode === "cutout" ? sag - 0.5 : sag - 0.2;
     return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
   }
-  const raw = extrude2D(oriented, extH, 0, [f.u, f.v]);
+  const raw = extrude2D(oriented, wallExtH, 0, [f.u, f.v]);
   const xOff =
     mode === "emboss"
-      ? model.width - 0.2
+      ? model.width - sag - 0.2
       : mode === "cutout"
-        ? model.width - model.wallThickness - 1.0
-        : model.width - d;
+        ? model.width - sag - model.wallThickness - 1.0
+        : model.width - sag - d;
   return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
 }
 

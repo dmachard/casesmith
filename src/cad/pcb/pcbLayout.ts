@@ -4,6 +4,7 @@ import {
   getSlideLockScrewPos,
   type DividerDirection,
   type EnclosureModel,
+  type HandleStyle,
   type MagnetSize,
   type MountingTabPlacement,
   type ScrewSize,
@@ -75,6 +76,7 @@ interface ResolvedConfigOpts {
   magnetClosure: boolean;
   magnetSize: MagnetSize;
   handles: boolean;
+  handleStyle: HandleStyle;
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
@@ -172,6 +174,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       magnetClosure: opts.magnetClosure || undefined,
       magnetSize: opts.magnetClosure ? opts.magnetSize : undefined,
       handles: opts.handles || undefined,
+      handleStyle: opts.handles ? opts.handleStyle : undefined,
       handleWidth: opts.handles ? opts.handleWidth : undefined,
       handleHeight: opts.handles ? opts.handleHeight : undefined,
       lidPryNotch: opts.lidPryNotch || undefined,
@@ -478,6 +481,7 @@ export function buildEnclosureConfig(
     magnetClosure?: boolean;
     magnetSize?: MagnetSize;
     handles?: boolean;
+    handleStyle?: HandleStyle;
     handleWidth?: number;
     handleHeight?: number;
     lidPryNotch?: boolean;
@@ -548,6 +552,7 @@ export function buildEnclosureConfig(
     magnetClosure: Boolean(thicknessOpts?.magnetClosure),
     magnetSize: thicknessOpts?.magnetSize === "8x3" ? "8x3" : "6x2",
     handles: Boolean(thicknessOpts?.handles),
+    handleStyle: thicknessOpts?.handleStyle ?? "side",
     handleWidth: thicknessOpts?.handleWidth,
     handleHeight: thicknessOpts?.handleHeight,
     lidPryNotch: Boolean(thicknessOpts?.lidPryNotch),

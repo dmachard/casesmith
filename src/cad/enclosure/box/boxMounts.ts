@@ -19,6 +19,7 @@ import {
   insertEntryChamfer,
   makeProfile2D,
   makeWallCutoutSolid,
+  rotateAndTranslate,
   safeDelete,
   unionAll,
 } from "../manifoldPrimitives";
@@ -29,6 +30,57 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
   if (!(model.hollow && model.handles && !isSloped && shape !== "cylinder")) return;
   const { valid, handleW, handleH, handleZ } = getHandleMetrics(model, effectiveHeight);
   if (!valid) return;
+
+  if (model.handleStyle === "frontNotch") {
+    const { CrossSection } = getApi();
+    const halfW = handleW / 2;
+    const flare = Math.min(8, handleH * 0.45);
+    const rBot = Math.min(halfW * 0.65, handleH * 0.45);
+    const zBot = effectiveHeight - handleH;
+    const pts: [number, number][] = [];
+    const sampleCubic = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]) => {
+      for (let i = 1; i <= 8; i++) {
+        const t = i / 8;
+        const u = 1 - t;
+        pts.push([
+          u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+          u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+        ]);
+      }
+    };
+    pts.push([width / 2 - halfW - flare, effectiveHeight + 1]);
+    pts.push([width / 2 - halfW - flare, effectiveHeight]);
+    sampleCubic(
+      [width / 2 - halfW - flare, effectiveHeight],
+      [width / 2 - halfW - flare * 0.25, effectiveHeight],
+      [width / 2 - halfW, effectiveHeight - handleH * 0.25],
+      [width / 2 - halfW, zBot + rBot],
+    );
+    sampleCubic(
+      [width / 2 - halfW, zBot + rBot],
+      [width / 2 - halfW, zBot],
+      [width / 2 - halfW + rBot * 0.35, zBot],
+      [width / 2 - halfW + rBot, zBot],
+    );
+    pts.push([width / 2 + halfW - rBot, zBot]);
+    sampleCubic(
+      [width / 2 + halfW - rBot, zBot],
+      [width / 2 + halfW - rBot * 0.35, zBot],
+      [width / 2 + halfW, zBot],
+      [width / 2 + halfW, zBot + rBot],
+    );
+    sampleCubic(
+      [width / 2 + halfW, zBot + rBot],
+      [width / 2 + halfW, effectiveHeight - handleH * 0.25],
+      [width / 2 + halfW + flare * 0.25, effectiveHeight],
+      [width / 2 + halfW + flare, effectiveHeight],
+    );
+    pts.push([width / 2 + halfW + flare, effectiveHeight + 1]);
+    const cs = CrossSection.ofPolygons([pts]);
+    const raw = extrude2D(cs, wallThickness + 2, 0);
+    cuts.push(rotateAndTranslate(raw, [90, 0, 0], [0, wallThickness + 1, 0]));
+    return;
+  }
 
   for (const wall of ["left", "right"] as const) {
     // Raised outer bezel (+0.5 mm proud) + clean through-slot

@@ -8,6 +8,7 @@ import {
 import {
   getHandleMetrics,
   type DividerDirection,
+  type HandleStyle,
   type SlideStyle,
   type TextMode,
   type WallPattern,
@@ -131,6 +132,8 @@ import {
   feetDiameterInput,
   feetHeightInput,
   handlesBtn,
+  handleStyleRow,
+  handleStyleBtns,
   handlesDimsRow,
   handleWInput,
   handleHInput,
@@ -394,6 +397,10 @@ export function syncBoxInputs() {
   handlesBtn.disabled = !handlesOk;
   handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
   handlesBtn.classList.toggle("selected", doc.handles);
+  handleStyleRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  for (const btn of handleStyleBtns) {
+    btn.classList.toggle("selected", btn.dataset.handlestyle === doc.handleStyle);
+  }
   handlesDimsRow.style.display = handlesOk && doc.handles ? "flex" : "none";
   const hm = getHandleMetrics(state.model);
   handleWInput.value = String(doc.handleWidth ?? hm.handleW);
@@ -875,6 +882,11 @@ export function initBoxConfigPanel(): void {
   handlesBtn.addEventListener("click", () => {
     if (handlesBtn.disabled) return;
     dispatchConfig("Toggle side handles", { handles: !state.doc.handles });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(handleStyleBtns, (btn) => {
+    const handleStyle = (btn.dataset.handlestyle as HandleStyle) || "side";
+    dispatchConfig("Change handle style", { handleStyle });
     actions.recomputeProposals(true);
   });
   handleWInput.addEventListener("change", () => {

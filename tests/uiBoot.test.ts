@@ -521,6 +521,10 @@ describe("UI boot smoke test", () => {
     const frontFlatBtn = document.querySelector<HTMLButtonElement>('#cyl-flat-pills [data-flatside="front"]')!;
     frontFlatBtn.click();
     expect(projectStore.getSnapshot().cylinderFlatSides).toEqual(["front"]);
+
+    const notchBtn = document.querySelector<HTMLButtonElement>('#handle-style-pills [data-handlestyle="frontNotch"]')!;
+    notchBtn.click();
+    expect(projectStore.getSnapshot().handleStyle).toBe("frontNotch");
   });
 
   it("cadWorkerClient coalesces rapid rebuilds and drops stale responses", async () => {

@@ -844,26 +844,44 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
   if (model.hollow && model.handles && !isSloped && shape !== "cylinder") {
     const { valid, handleW, handleH, handleZ } = getHandleMetrics(model, effectiveHeight);
     if (valid) {
-      const sideFaces: { faceLabel: string; cx: number }[] = [
-        { faceLabel: "Left", cx: model.wallThickness / 2 },
-        { faceLabel: "Right", cx: model.width - model.wallThickness / 2 },
-      ];
-      for (const side of sideFaces) {
+      if (model.handleStyle === "frontNotch") {
         out.push({
           id: "__handles__",
           kind: "mount",
-          label: "Side handles",
-          faceLabel: side.faceLabel,
+          label: "Front notch pull",
+          faceLabel: "Front",
           sizeText: `${r1(handleW)}×${r1(handleH)}`,
           box: {
-            cx: side.cx,
-            cy: model.depth / 2,
-            z0: handleZ - handleH / 2,
-            w: model.wallThickness + 1,
-            d: handleW + 3,
-            h: handleH + 3,
+            cx: model.width / 2,
+            cy: model.wallThickness / 2,
+            z0: effectiveHeight - handleH,
+            w: handleW,
+            d: model.wallThickness + 1,
+            h: handleH,
           },
         });
+      } else {
+        const sideFaces: { faceLabel: string; cx: number }[] = [
+          { faceLabel: "Left", cx: model.wallThickness / 2 },
+          { faceLabel: "Right", cx: model.width - model.wallThickness / 2 },
+        ];
+        for (const side of sideFaces) {
+          out.push({
+            id: "__handles__",
+            kind: "mount",
+            label: "Side handles",
+            faceLabel: side.faceLabel,
+            sizeText: `${r1(handleW)}×${r1(handleH)}`,
+            box: {
+              cx: side.cx,
+              cy: model.depth / 2,
+              z0: handleZ - handleH / 2,
+              w: model.wallThickness + 1,
+              d: handleW + 3,
+              h: handleH + 3,
+            },
+          });
+        }
       }
     }
   }

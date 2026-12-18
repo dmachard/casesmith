@@ -26,6 +26,7 @@ import {
   customTextRow,
   dimBadge1,
   dimBadge2,
+  editModeBadgeEl,
   placeCancelBtn,
   placeRotateBtn,
   selectionBadgeEl,
@@ -514,6 +515,7 @@ function handleDoubleClick(
   raycastEnclosure: EnclosureRaycaster,
   findPcbAtPointer: (e: MouseEvent) => string | null,
   deps: ViewportInteractionsDeps,
+  onEmptyFace?: (hit: SurfaceHit) => void,
 ): void {
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
 
@@ -553,6 +555,12 @@ function handleDoubleClick(
   if (pcbId) {
     deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
+    return;
+  }
+
+  // 3. Double-click on an empty enclosure face -> activate 3D edit mode & show face dimensions
+  if (hit && onEmptyFace) {
+    onEmptyFace(hit);
   }
 }
 
@@ -655,10 +663,33 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     cancelActiveTool();
   });
 
+  const setEditMode3d = (active: boolean) => {
+    state.editMode3d = active;
+    toggleDimsBtn.classList.toggle("active", active);
+    editModeBadgeEl.textContent = t("view.editModeHint");
+    editModeBadgeEl.style.display = active ? "block" : "none";
+    if (!active) {
+      faceDims.clear();
+      deps.placement.setHoverHighlight?.(null);
+      state.selectedCustomId = null;
+      state.selectedBoxElemId = null;
+      updateSelectionBadge(null, null);
+      renderer.domElement.style.cursor = "";
+      renderCustomHoles();
+      renderBoxElements();
+    }
+  };
+
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      faceDims.clear();
-      cancelActiveTool();
+      if (state.tool.mode !== "idle") {
+        faceDims.clear();
+        cancelActiveTool();
+      } else if (state.editMode3d) {
+        setEditMode3d(false);
+      } else {
+        faceDims.clear();
+      }
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -706,18 +737,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   toggleDimsBtn.addEventListener("click", () => {
-    state.editMode3d = !state.editMode3d;
-    toggleDimsBtn.classList.toggle("active", state.editMode3d);
-    if (!state.editMode3d) {
-      faceDims.clear();
-      deps.placement.setHoverHighlight?.(null);
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = null;
-      updateSelectionBadge(null, null);
-      renderer.domElement.style.cursor = "";
-      renderCustomHoles();
-      renderBoxElements();
-    }
+    setEditMode3d(!state.editMode3d);
   });
 
   let touchEditMode = false;
@@ -763,7 +783,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   renderer.domElement.addEventListener("dblclick", (e) =>
-    handleDoubleClick(e, raycastEnclosure, findPcbAtPointer, deps),
+    handleDoubleClick(e, raycastEnclosure, findPcbAtPointer, deps, (hit) => {
+      if (!state.editMode3d) setEditMode3d(true);
+      faceDims.showForHit(hit);
+    }),
   );
 
   renderer.domElement.addEventListener("pointerup", (e) => {

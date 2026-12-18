@@ -7,6 +7,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
+import { getWallPatternPeriodX } from "../../src/cad/enclosure/wallPatterns";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -779,6 +780,84 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       neckProbe.delete();
       plain.solid.delete();
       patterned.solid.delete();
+    }
+  });
+
+  it("keeps stackable stepped/chamfered base untouched by wall flutes and patterns", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 60,
+      height: 36,
+      wallThickness: 2,
+      floorThickness: 2,
+      profileShape: "rounded",
+      hollow: true,
+      lidClosure: "open",
+      stackable: true,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const fluted = buildEnclosure({
+      ...base,
+      wallFlutes: true,
+      wallPattern: "flutes",
+    });
+    const baseProbe = probeBox(90, 70, 40, 30, 0, 4.5);
+    try {
+      const plainBase = plain.solid.intersect(baseProbe);
+      const flutedBase = fluted.solid.intersect(baseProbe);
+      try {
+        expect(flutedBase.volume()).toBeCloseTo(plainBase.volume(), 1);
+      } finally {
+        plainBase.delete();
+        flutedBase.delete();
+      }
+    } finally {
+      baseProbe.delete();
+      plain.solid.delete();
+      fluted.solid.delete();
+    }
+  });
+
+  it("wraps hex, dots, triangles, and grid seamlessly around cylindrical walls without gaps", () => {
+    for (const p of ["hex", "dots", "triangles", "grid"] as const) {
+      expect(getWallPatternPeriodX(p)).toBeGreaterThan(0);
+    }
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 36,
+      wallThickness: 2.2,
+      floorThickness: 2,
+      profileShape: "cylinder",
+      hollow: true,
+      lidClosure: "open",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const hexCyl = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex" });
+    expect(hexCyl.solid.status()).toBe("NoError");
+
+    const periodX = getWallPatternPeriodX("hex")!;
+    const count = Math.max(8, Math.round((2 * Math.PI * 40) / periodX));
+    const seamAngle = Math.PI / count;
+    const sx = 40 + 40 * Math.cos(seamAngle);
+    const sy = 40 + 40 * Math.sin(seamAngle);
+    // Probe a tall thin band right along the seam between tile 0 and tile 1: odd-row hexagons must cross the seam
+    const seamProbe = probeBox(2.5, 2.5, sx, sy, 6, 24);
+    try {
+      const plainSeam = plain.solid.intersect(seamProbe);
+      const hexSeam = hexCyl.solid.intersect(seamProbe);
+      try {
+        expect(plainSeam.volume() - hexSeam.volume()).toBeGreaterThan(1.5);
+      } finally {
+        plainSeam.delete();
+        hexSeam.delete();
+      }
+    } finally {
+      seamProbe.delete();
+      plain.solid.delete();
+      hexCyl.solid.delete();
     }
   });
 });

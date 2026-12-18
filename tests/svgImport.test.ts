@@ -144,4 +144,108 @@ describe("SVG importer & built-in icon library", () => {
     plainLid.solid.delete();
     plainBox.solid.delete();
   });
+
+  it("engraves and embosses an SVG icon on a cylindrical wall (both curved and flat side)", () => {
+    const icon = parseSvgPaths(SVG_ICON_LIBRARY[0].svg);
+    const cyl: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 36,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 40,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [],
+    };
+    const plainCyl = buildEnclosure(cyl);
+    const engravedCyl = buildEnclosure({
+      ...cyl,
+      features: [
+        {
+          id: "svg-cyl-front",
+          kind: "svg",
+          face: "front",
+          name: "power",
+          polygons: icon.polygons,
+          aspect: icon.aspect,
+          fillRule: icon.fillRule,
+          u: 24,
+          v: 18,
+          size: 12,
+          depth: 0.6,
+          mode: "engrave",
+        },
+      ],
+    });
+    expect(engravedCyl.solid.status()).toBe("NoError");
+    expect(engravedCyl.volume).toBeLessThan(plainCyl.volume - 2);
+
+    // Off-center icon on curved cylinder wall (u = 22, du = -18 mm) must engrave both left & right halves
+    const rectSvg = parseSvgPaths(`<svg viewBox="0 0 20 10"><rect x="0" y="0" width="20" height="10"/></svg>`);
+    const offCenterEngrave = buildEnclosure({
+      ...cyl,
+      features: [
+        {
+          id: "svg-cyl-offcenter",
+          kind: "svg",
+          face: "front",
+          name: "bar",
+          polygons: rectSvg.polygons,
+          aspect: rectSvg.aspect,
+          fillRule: rectSvg.fillRule,
+          u: 22,
+          v: 18,
+          size: 16,
+          depth: 0.6,
+          mode: "engrave",
+        },
+      ],
+    });
+    expect(offCenterEngrave.solid.status()).toBe("NoError");
+    // Volume removed for 16×8×0.6 mm rect should be close to ~76 mm³ (both sides cut, not clipped on one side)
+    expect(plainCyl.volume - offCenterEngrave.volume).toBeGreaterThan(50);
+    // Probe both left (x = 16) and right (x = 28) ends just inside the cylinder surface
+    const { Manifold } = getApi();
+    for (const px of [16, 28]) {
+      const du = px - 40;
+      const ySurf = 40 - Math.sqrt(40 * 40 - du * du);
+      const probe = Manifold.cube([0.6, 0.3, 1], true).translate([px, ySurf + 0.15, 18]);
+      const hit = offCenterEngrave.solid.intersect(probe);
+      expect(hit.volume()).toBeLessThan(0.01);
+      hit.delete();
+      probe.delete();
+    }
+    offCenterEngrave.solid.delete();
+
+    const flatCylModel: EnclosureModel = { ...cyl, cylinderFlatSides: ["front"], cylinderFlatDepth: 5 };
+    const plainFlat = buildEnclosure(flatCylModel);
+    const embossedFlat = buildEnclosure({
+      ...flatCylModel,
+      features: [
+        {
+          id: "svg-flat-front",
+          kind: "svg",
+          face: "front",
+          name: "power",
+          polygons: icon.polygons,
+          aspect: icon.aspect,
+          fillRule: icon.fillRule,
+          u: 40,
+          v: 18,
+          size: 12,
+          depth: 0.8,
+          mode: "emboss",
+        },
+      ],
+    });
+    expect(embossedFlat.solid.status()).toBe("NoError");
+    expect(embossedFlat.volume).toBeGreaterThan(plainFlat.volume + 5);
+
+    embossedFlat.solid.delete();
+    plainFlat.solid.delete();
+    engravedCyl.solid.delete();
+    plainCyl.solid.delete();
+  });
 });

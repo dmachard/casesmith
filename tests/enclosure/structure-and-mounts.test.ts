@@ -698,4 +698,41 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     scooped.solid.delete();
     plain.solid.delete();
   });
+
+  it("cuts a smooth top-edge front U-notch pull when handleStyle is frontNotch", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 40,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "open",
+      handles: false,
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const notchModel: EnclosureModel = { ...base, handles: true, handleStyle: "frontNotch" };
+    const notched = buildEnclosure(notchModel);
+
+    expect(notched.solid.status()).toBe("NoError");
+    expect(notched.volume).toBeLessThan(plain.volume - 200);
+
+    // Top-center of front wall is cut open by the U-notch
+    const probe = probeBox(4, 4, 45, 1, 37, 4);
+    const hit = notched.solid.intersect(probe);
+    expect(hit.volume()).toBeLessThan(0.01);
+
+    const mounts = computeMountAutoElements(notchModel);
+    const handleMounts = mounts.filter((m) => m.id === "__handles__");
+    expect(handleMounts).toHaveLength(1);
+    expect(handleMounts[0]!.faceLabel).toBe("Front");
+
+    hit.delete();
+    probe.delete();
+    notched.solid.delete();
+    plain.solid.delete();
+  });
 });
