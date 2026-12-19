@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
 import { buildEnclosure, setManifold } from "../../src/cad/enclosure/enclosure";
+import { computeMountAutoElements } from "../../src/cad/enclosure/enclosureElements";
+import { getHingeMetrics, getHingePositions } from "../../src/cad/enclosure/enclosureTypes";
 import { buildEnclosureConfig, type PcbSpec } from "../../src/cad/pcb/pcbLayout";
 
 let manifoldApi: ManifoldToplevel;
@@ -95,5 +97,39 @@ describe("Stacked layout with customHeight & multi-PCB standoffs (lora_sensor-v1
       for (const p of parts) p.delete();
       box.solid.delete();
     }
+  });
+
+  it("clamps shelfLedges below effectiveHeight - lidThickness and sizes __hinges__ to full outer span", () => {
+    const model = {
+      width: 80,
+      depth: 60,
+      height: 24,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidThickness: 2.4,
+      cornerRadius: 4,
+      profileShape: "rounded" as const,
+      lidClosure: "hinge" as const,
+      hingeStyle: "pin" as const,
+      hingeCount: 2 as const,
+      shelfLedges: [{ wall: "left" as const, spanStart: 10, spanEnd: 30, zTop: 40, depth: 3.2 }],
+      features: [],
+    };
+    const box = buildEnclosure(model);
+    const parts = box.solid.decompose();
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(parts.length).toBe(1);
+    } finally {
+      for (const p of parts) p.delete();
+      box.solid.delete();
+    }
+
+    const { armGap, pinKnuckleW } = getHingeMetrics(model);
+    const [{ barrelSpan }] = getHingePositions(model);
+    const hingeEl = computeMountAutoElements(model).find((m) => m.id === "__hinges__");
+    expect(hingeEl).toBeDefined();
+    expect(hingeEl!.box.w).toBeCloseTo(barrelSpan + 2 * (armGap + pinKnuckleW), 2);
   });
 });

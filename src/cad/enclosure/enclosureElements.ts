@@ -887,21 +887,23 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
   }
 
   if (model.hollow && model.lidClosure === "hinge" && !isSloped && model.width >= 24) {
-    const { barrelR, yOffset, pivotZ } = getHingeMetrics(model);
+    const { hingeStyle, barrelR, yOffset, pivotZ, armGap, armThick, pinKnuckleW, clipArmW } = getHingeMetrics(model);
+    const outerPad = hingeStyle === "pin" ? pinKnuckleW : hingeStyle === "clip" ? clipArmW : armThick;
     const hinges = getHingePositions(model);
     const bridgeH = barrelR * 2;
     for (const hPos of hinges) {
+      const totalSpan = hPos.barrelSpan + 2 * (armGap + outerPad);
       out.push({
         id: "__hinges__",
         kind: "mount",
         label: "Hinge",
         faceLabel: "Back",
-        sizeText: `${r1(hPos.barrelSpan)} mm`,
+        sizeText: `${r1(totalSpan)} mm`,
         box: {
           cx: hPos.cx,
           cy: model.depth + yOffset,
           z0: effectiveHeight + pivotZ - barrelR,
-          w: hPos.barrelSpan,
+          w: totalSpan,
           d: barrelR * 2,
           h: bridgeH,
         },

@@ -297,12 +297,18 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
     if (lidLipGroupObj) {
       const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0) + stackTopOffset;
+      // lidLipGroupObj is a child of lidGroupObj, which already receives stackTopOffset
+      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
     }
-    if (dinGroupObj) dinGroupObj.position.z = -12 * f;
+    const explodeF = liftPcb ? f : 0;
+    if (dinGroupObj) dinGroupObj.position.z = -12 * explodeF;
     if (feetGroupObj) {
-      feetGroupObj.position.z = -6 * f;
-      viewport.setGroundZ(-getFeetMetrics(state.model).footH - 6 * f, state.model.width / 2, state.model.depth / 2);
+      feetGroupObj.position.z = -6 * explodeF;
+      viewport.setGroundZ(
+        -getFeetMetrics(state.model).footH - 6 * explodeF,
+        state.model.width / 2,
+        state.model.depth / 2,
+      );
     } else {
       viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
     }

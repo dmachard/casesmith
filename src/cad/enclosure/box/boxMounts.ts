@@ -178,21 +178,23 @@ export function buildFeetPreview(model: EnclosureModel): { solid: Manifold; volu
 }
 
 export function addShelfLedges(ctx: EnclosureBuildCtx): void {
-  const { model, shape, adds } = ctx;
+  const { model, shape, effectiveHeight, adds } = ctx;
   const { width, depth, wallThickness, floorThickness } = model;
   if (!model.shelfLedges || model.shelfLedges.length === 0 || shape === "cylinder") return;
 
   const ledgeH = 2.4;
+  const maxZTop = effectiveHeight - Math.max(1.2, model.lidThickness ?? 2.4);
   for (const s of model.shelfLedges) {
     const len = s.spanEnd - s.spanStart;
-    if (len < 4 || s.zTop - ledgeH < floorThickness + 2) continue;
+    const zTop = Math.min(s.zTop, maxZTop);
+    if (len < 4 || zTop - ledgeH < floorThickness + 2) continue;
     const mid = (s.spanStart + s.spanEnd) / 2;
     const d = s.depth + 0.5;
-    if (s.wall === "left") adds.push(boxAt(wallThickness - 0.5 + d / 2, mid, s.zTop - ledgeH, d, len, ledgeH));
+    if (s.wall === "left") adds.push(boxAt(wallThickness - 0.5 + d / 2, mid, zTop - ledgeH, d, len, ledgeH));
     else if (s.wall === "right")
-      adds.push(boxAt(width - wallThickness + 0.5 - d / 2, mid, s.zTop - ledgeH, d, len, ledgeH));
-    else if (s.wall === "front") adds.push(boxAt(mid, wallThickness - 0.5 + d / 2, s.zTop - ledgeH, len, d, ledgeH));
-    else adds.push(boxAt(mid, depth - wallThickness + 0.5 - d / 2, s.zTop - ledgeH, len, d, ledgeH));
+      adds.push(boxAt(width - wallThickness + 0.5 - d / 2, mid, zTop - ledgeH, d, len, ledgeH));
+    else if (s.wall === "front") adds.push(boxAt(mid, wallThickness - 0.5 + d / 2, zTop - ledgeH, len, d, ledgeH));
+    else adds.push(boxAt(mid, depth - wallThickness + 0.5 - d / 2, zTop - ledgeH, len, d, ledgeH));
   }
 }
 
