@@ -16,17 +16,65 @@
       </div>
       <div class="header-actions">
         <div class="header-group">
-          <button id="open-project" class="hdr-btn" data-i18n="hdr.open">Open</button>
+          <button id="open-project" class="hdr-btn" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7z"
+              />
+            </svg>
+            <span data-i18n="hdr.open">Open</span>
+          </button>
           <div class="hdr-sep"></div>
-          <button id="samples-btn" class="hdr-btn" type="button" data-i18n="hdr.samples">Samples</button>
-          <div class="hdr-sep"></div>
-          <button id="save-project" class="hdr-btn" disabled data-i18n="hdr.save">Save</button>
+          <button id="save-project" class="hdr-btn" type="button" disabled>
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 2.5h8l2.5 2.5v8a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1v-9.5a1 1 0 0 1 1-1z" />
+              <path d="M5.5 2.5v3.5h5V2.5M5 13.5v-4h6v4" />
+            </svg>
+            <span data-i18n="hdr.save">Save</span>
+          </button>
+        </div>
+        <div class="header-group">
+          <button id="samples-btn" class="hdr-btn" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+              <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+              <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+              <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+            </svg>
+            <span data-i18n="hdr.samples">Samples</span>
+          </button>
         </div>
         <div id="samples-popover" class="settings-popover samples-popover" role="menu"></div>
         <div class="header-group">
-          <button id="undo-project" class="hdr-btn" type="button" disabled data-i18n="hdr.undo">Undo</button>
+          <button
+            id="undo-project"
+            class="hdr-btn"
+            type="button"
+            disabled
+            data-i18n-title="hdr.undo"
+            title="Undo"
+            aria-label="Undo"
+          >
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5.5 3.5L2.5 6.5l3 3" />
+              <path d="M2.5 6.5h6.75a4.25 4.25 0 0 1 0 8.5H7.5" />
+            </svg>
+          </button>
           <div class="hdr-sep"></div>
-          <button id="redo-project" class="hdr-btn" type="button" disabled data-i18n="hdr.redo">Redo</button>
+          <button
+            id="redo-project"
+            class="hdr-btn"
+            type="button"
+            disabled
+            data-i18n-title="hdr.redo"
+            title="Redo"
+            aria-label="Redo"
+          >
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10.5 3.5l3 3-3 3" />
+              <path d="M13.5 6.5H6.75a4.25 4.25 0 0 0 0 8.5H8.5" />
+            </svg>
+          </button>
         </div>
         <a
           id="github-link"
@@ -122,12 +170,24 @@
       <aside id="sidebar">
         <nav class="sidebar-tabs" role="tablist">
           <button class="tab-btn active" data-tab="box" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5L13.5 4.5v7L8 14.5 2.5 11.5v-7L8 1.5z" />
+              <path d="M2.5 4.5L8 7.5l5.5-3M8 7.5v7" />
+            </svg>
             <span data-i18n="tab.box">Enclosure</span> <span id="tab-count-box" class="tab-badge">1</span>
           </button>
           <button class="tab-btn" data-tab="lid" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 5.5L8 2.5l5.5 3L8 8.5l-5.5-3z" />
+              <path d="M3 8.5v3l5 2.5 5-2.5v-3" />
+            </svg>
             <span data-i18n="tab.lid">Lid</span> <span id="tab-count-lid" class="tab-badge">0</span>
           </button>
           <button class="tab-btn" data-tab="custom" type="button">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="11" height="11" rx="2.5" />
+              <path d="M8 5.25v5.5M5.25 8h5.5" />
+            </svg>
             <span data-i18n="tab.custom">Add</span> <span id="tab-count-custom" class="tab-badge">0</span>
           </button>
         </nav>

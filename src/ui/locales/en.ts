@@ -197,6 +197,8 @@ export const en = {
   "lid.hingeLatchEdgeRounded": "Round",
   "lid.hingeLatchEdgeChamfer": "Bevel",
   "lid.hingeStop": "Travel stop",
+  "lid.hingeStopUnavailable": "Unavailable with C-clip hinge",
+  "handle.frontNotchBlockedByLatch": "Disabled: conflicts with front snap-latch",
   "lid.hingeStopAngle": "Opening angle",
   "lid.swivel": "Swivel",
   "lid.swivelMeta": "Corner pivot, rotates open flat",

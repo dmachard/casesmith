@@ -257,4 +257,22 @@ describe("C-clip snap-bar hinge (hingeStyle: 'clip') and front snap-latch (hinge
       }
     }
   });
+
+  it("never leaves a floating front latch catch when handleStyle is 'frontNotch'", () => {
+    const model = baseClipModel({
+      hingeLatch: true,
+      hingeLatchStyle: "tab",
+      handles: true,
+      handleStyle: "frontNotch",
+    });
+    const box = buildEnclosure(model);
+    const parts = box.solid.decompose();
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(parts.length).toBe(1);
+    } finally {
+      for (const p of parts) p.delete();
+      box.solid.delete();
+    }
+  });
 });

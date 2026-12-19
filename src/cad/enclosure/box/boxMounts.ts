@@ -32,6 +32,8 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
   if (!valid) return;
 
   if (model.handleStyle === "frontNotch") {
+    // Skip front wall notch when a hinged enclosure uses the center front snap-latch (prevents floating catch)
+    if (model.lidClosure === "hinge" && model.hingeLatch) return;
     const { CrossSection } = getApi();
     const halfW = handleW / 2;
     const flare = Math.min(8, handleH * 0.45);

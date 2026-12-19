@@ -311,8 +311,12 @@ export function renderConfigSelectors() {
   for (const btn of hingeCountBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.hingecount) === doc.hingeCount);
   }
+  const hingeStopOk = doc.hingeStyle !== "clip";
+  hingeStopBtn.disabled = !hingeStopOk;
+  hingeStopBtn.style.opacity = hingeStopOk ? "1" : "0.35";
+  hingeStopBtn.title = hingeStopOk ? "" : t("lid.hingeStopUnavailable");
   hingeStopBtn.classList.toggle("selected", doc.hingeStop);
-  hingeStopAngleRow.style.display = doc.hingeStop ? "flex" : "none";
+  hingeStopAngleRow.style.display = hingeStopOk && doc.hingeStop ? "flex" : "none";
   hingeStopAngleInput.value = String(doc.hingeStopAngle);
   for (const btn of swivelModeBtns) {
     btn.classList.toggle("selected", btn.dataset.swivelMode === doc.swivelMode);
@@ -426,7 +430,12 @@ export function syncBoxInputs() {
   handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
   handlesBtn.classList.toggle("selected", doc.handles);
   handleStyleRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  const hingeLatchBlocksFrontNotch = doc.lidStyle === "hinge" && doc.hingeLatch;
   for (const btn of handleStyleBtns) {
+    const blocked = btn.dataset.handlestyle === "frontNotch" && hingeLatchBlocksFrontNotch;
+    btn.disabled = blocked;
+    btn.style.opacity = blocked ? "0.35" : "1";
+    btn.title = blocked ? t("handle.frontNotchBlockedByLatch") : "";
     btn.classList.toggle("selected", btn.dataset.handlestyle === doc.handleStyle);
   }
   handlesDimsRow.style.display = handlesOk && doc.handles ? "flex" : "none";
@@ -617,6 +626,7 @@ export function initBoxConfigPanel(): void {
     actions.recomputeProposals(true);
   });
   hingeStopBtn.addEventListener("click", () => {
+    if (hingeStopBtn.disabled) return;
     dispatchConfig("Toggle hinge travel stop", { hingeStop: !state.doc.hingeStop });
     actions.recomputeProposals(true);
   });
@@ -958,6 +968,7 @@ export function initBoxConfigPanel(): void {
     actions.recomputeProposals(true);
   });
   onClickAll(handleStyleBtns, (btn) => {
+    if (btn.disabled) return;
     const handleStyle = (btn.dataset.handlestyle as HandleStyle) || "side";
     dispatchConfig("Change handle style", { handleStyle });
     actions.recomputeProposals(true);

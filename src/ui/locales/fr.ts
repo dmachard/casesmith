@@ -199,6 +199,8 @@ export const fr: Record<I18nKey, string> = {
   "lid.hingeLatchEdgeRounded": "Arrondi",
   "lid.hingeLatchEdgeChamfer": "Chanfrein",
   "lid.hingeStop": "Butée fin de course",
+  "lid.hingeStopUnavailable": "Indisponible avec la charnière Clip C",
+  "handle.frontNotchBlockedByLatch": "Désactivé : incompatible avec le fermoir à clip avant",
   "lid.hingeStopAngle": "Angle d'ouverture",
   "lid.swivel": "Pivotant",
   "lid.swivelMeta": "Axe dans un coin, pivote à plat",

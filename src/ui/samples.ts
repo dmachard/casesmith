@@ -3,7 +3,7 @@ import verticalPcbTowerRaw from "../../samples/vertical-pcb-tower.casesmith.json
 import clamshellControllerRaw from "../../samples/clamshell-controller.casesmith.json?raw";
 import deskOrganizerJarRaw from "../../samples/desk-organizer-jar.casesmith.json?raw";
 import hardwareSorterTrayRaw from "../../samples/hardware-sorter-tray.casesmith.json?raw";
-import sdUsbOrganizerRaw from "../../samples/sd-usb-organizer.casesmith.json?raw";
+import organizerBoxRaw from "../../samples/organizer-box.casesmith.json?raw";
 import batteryStorageBoxRaw from "../../samples/battery-storage-box.casesmith.json?raw";
 import underdeskCableBinRaw from "../../samples/underdesk-cable-bin.casesmith.json?raw";
 import type { I18nKey } from "./locales/en";
@@ -54,11 +54,11 @@ export const SAMPLES: readonly SampleProject[] = [
     raw: hardwareSorterTrayRaw,
   },
   {
-    id: "sd-usb-organizer",
-    fileName: "sd-usb-organizer.casesmith.json",
+    id: "organizer-box",
+    fileName: "organizer-box.casesmith.json",
     titleKey: "sample.media.title",
     descKey: "sample.media.desc",
-    raw: sdUsbOrganizerRaw,
+    raw: organizerBoxRaw,
   },
   {
     id: "battery-storage-box",
