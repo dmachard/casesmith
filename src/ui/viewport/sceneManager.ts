@@ -315,7 +315,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         for (const { mesh, spec } of assemblyScrews) {
           if (spec.group === "pcb") {
             mesh.visible = state.showPcb && Boolean(pcbGroupObj);
-            mesh.position.z = spec.z + pcbLift * pcbF + 10 * screwF;
+            // Only lift PCB screws when the PCB itself actually lifts out (not on sliding-lid open)
+            mesh.position.z = spec.z + pcbLift * pcbF + (hasVisiblePcb ? 10 * screwF : 0);
             mesh.rotation.z = screwF * Math.PI * 4;
           } else {
             mesh.visible = state.showLid;

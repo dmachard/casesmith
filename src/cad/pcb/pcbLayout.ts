@@ -141,8 +141,11 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       cornerRadius = opts.cornerSize && opts.cornerSize > 0 ? opts.cornerSize : 3;
     }
   }
-  const height =
+  const isStacked = p.placements.length > 1 && new Set(p.placements.map((pl) => Math.round((pl.z ?? 0) * 10))).size > 1;
+  const rawHeight =
     opts.customHeight && opts.customHeight > 0 ? Math.max(12, Math.round(opts.customHeight * 10) / 10) : p.model.height;
+  // Never let a saved customHeight shrink a multi-tier stacked enclosure below its PCBs, shelf ledges, or slide groove
+  const height = isStacked ? Math.max(rawHeight, p.model.height) : rawHeight;
   const hasScrews = p.model.lidClosure === "screws" || (p.model.lidClosure === "clamshell" && p.model.clamshellScrews);
   return {
     ...p,
