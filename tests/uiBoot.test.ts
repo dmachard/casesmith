@@ -775,4 +775,84 @@ describe("UI boot smoke test", () => {
       (globalThis as { Worker?: unknown }).Worker = prevWorker;
     }
   });
+
+  it("distinguishes grouped option headers and nested sub-options visually", () => {
+    mountIndexHtml();
+    expect(document.getElementById("reinforced-exterior-btn")?.classList.contains("opt-sub")).toBe(true);
+
+    const css = fs.readFileSync(path.resolve(process.cwd(), "src/style.css"), "utf8");
+    const summaryBlock = css.match(/\.opt-group\s*>\s*summary\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(summaryBlock).toContain("background: var(--bg);");
+    const optGroupBlock = css.match(/\.opt-group\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(optGroupBlock).toContain("background: var(--card);");
+    const optStackBlock = css.match(/(?<!>\s)\.opt-stack\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(optStackBlock).toContain("background: var(--card);");
+
+    const optSubBlocks = Array.from(css.matchAll(/\.opt-row\.opt-sub[^,{]*\{[^}]*\}/g)).map((m) => m[0]);
+    expect(optSubBlocks.some((b) => b.includes("background: var(--opt-sub-bg);"))).toBe(true);
+    expect(css).toContain("--opt-sub-bg:");
+    expect(optSubBlocks.some((b) => b.includes("padding-left: 16px;"))).toBe(false);
+  });
+
+  it("renders inline SVG icons on all top-level Box and Lid toggle rows", () => {
+    mountIndexHtml();
+    const btns = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        "#tab-pane-box button.opt-row.clickable:not(.opt-sub), #tab-pane-lid button.opt-row.clickable:not(.opt-sub)",
+      ),
+    );
+    expect(btns.length).toBeGreaterThanOrEqual(30);
+    for (const btn of btns) {
+      const ico = btn.querySelector(".o-label > svg.btn-ico[aria-hidden='true']");
+      expect(ico, `${btn.id} should have .o-label > svg.btn-ico`).not.toBeNull();
+    }
+
+    const css = fs.readFileSync(path.resolve(process.cwd(), "src/style.css"), "utf8");
+    expect(css).toMatch(/\.opt-row\s+\.o-label\s*\{[^}]*display:\s*inline-flex/);
+    expect(css).toMatch(/\.opt-row\.clickable\.selected\s+\.btn-ico\s*\{[^}]*color:\s*var\(--accent\)/);
+  });
+
+  it("has no duplicate element IDs in index.html", () => {
+    mountIndexHtml();
+    const seen = new Set<string>();
+    const dupes: string[] = [];
+    for (const el of document.querySelectorAll("[id]")) {
+      if (seen.has(el.id)) dupes.push(el.id);
+      seen.add(el.id);
+    }
+    expect(dupes).toEqual([]);
+  });
+
+  it("places lid pry notch in Lid tab and labels handles concisely", async () => {
+    mountIndexHtml();
+    const lidPane = document.getElementById("tab-pane-lid");
+    const boxPane = document.getElementById("tab-pane-box");
+    expect(lidPane?.querySelector("#lid-pry-notch-btn")).not.toBeNull();
+    expect(boxPane?.querySelector("#lid-pry-notch-btn")).toBeNull();
+
+    const { fr } = await import("../src/ui/locales/fr");
+    const { en } = await import("../src/ui/locales/en");
+    expect(fr["box.opt.handles"]).toBe("Poignées");
+    expect(en["box.opt.handles"]).toBe("Handles");
+  });
+
+  it("renders inline SVG icons on Box dimension input rows", () => {
+    mountIndexHtml();
+    const keys = ["box.wallThick", "box.floorThick", "box.width", "box.depth", "box.height"];
+    for (const key of keys) {
+      const label = document.querySelector(`[data-i18n="${key}"]`);
+      const ico = label?.closest(".o-label")?.querySelector("svg.btn-ico[aria-hidden='true']");
+      expect(ico, `${key} should have .o-label > svg.btn-ico`).toBeTruthy();
+    }
+  });
+
+  it("renders inline SVG icons on Enclosure Form and Lid Type cards", () => {
+    mountIndexHtml();
+    const cards = Array.from(document.querySelectorAll<HTMLButtonElement>("#form-pills button, #lid-pills button"));
+    expect(cards.length).toBe(10);
+    for (const card of cards) {
+      const ico = card.querySelector(".pcb-name > svg.btn-ico[aria-hidden='true']");
+      expect(ico, `${card.dataset.form ?? card.dataset.lid} should have .pcb-name > svg.btn-ico`).toBeTruthy();
+    }
+  });
 });

@@ -13,7 +13,12 @@ import type {
   WallPattern,
   WallSide,
 } from "../enclosure/enclosure";
-import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureTypes";
+import {
+  DEFAULT_LID_CLEARANCE,
+  type HingeLatchEdge,
+  type HingeLatchStyle,
+  type HingeStyle,
+} from "../enclosure/enclosureTypes";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -64,6 +69,11 @@ export interface ProjectConfig {
   slideThumbNotch: boolean;
   snapLatches: boolean;
   hingeCount: 1 | 2 | 3;
+  hingeStyle: HingeStyle;
+  hingePinDiameter: number;
+  hingeLatch: boolean;
+  hingeLatchStyle: HingeLatchStyle;
+  hingeLatchEdge: HingeLatchEdge;
   hingeStop: boolean;
   hingeStopAngle: number;
   clamshellScrews: boolean;
@@ -163,6 +173,11 @@ type OptionalSerializeKeys =
   | "slideThumbNotch"
   | "snapLatches"
   | "hingeCount"
+  | "hingeStyle"
+  | "hingePinDiameter"
+  | "hingeLatch"
+  | "hingeLatchStyle"
+  | "hingeLatchEdge"
   | "hingeStop"
   | "hingeStopAngle"
   | "clamshellScrews"
@@ -265,6 +280,11 @@ export function createDefaultProjectConfig(): ProjectConfig {
     slideThumbNotch: false,
     snapLatches: false,
     hingeCount: 1,
+    hingeStyle: "snap",
+    hingePinDiameter: 1.75,
+    hingeLatch: false,
+    hingeLatchStyle: "tab",
+    hingeLatchEdge: "rounded",
     hingeStop: false,
     hingeStopAngle: 95,
     clamshellScrews: false,
@@ -510,6 +530,11 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       slideThumbNotch: doc.slideThumbNotch,
       snapLatches: doc.lidStyle === "snap" && doc.snapLatches,
       hingeCount: doc.lidStyle === "hinge" ? doc.hingeCount : 1,
+      hingeStyle: doc.lidStyle === "hinge" ? doc.hingeStyle : "snap",
+      hingePinDiameter: doc.hingePinDiameter,
+      hingeLatch: doc.lidStyle === "hinge" && doc.hingeLatch,
+      hingeLatchStyle: doc.hingeLatchStyle,
+      hingeLatchEdge: doc.hingeLatchEdge,
       hingeStop: doc.lidStyle === "hinge" && doc.hingeStop,
       hingeStopAngle: doc.hingeStopAngle,
       clamshellScrews: doc.clamshellScrews,

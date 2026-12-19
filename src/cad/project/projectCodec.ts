@@ -565,6 +565,15 @@ export function parseProject(rawText: string): ProjectFileData {
     slideThumbNotch: Boolean(obj.slideThumbNotch),
     snapLatches: Boolean(obj.snapLatches),
     hingeCount: obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1,
+    hingeStyle: obj.hingeStyle === "pin" ? "pin" : obj.hingeStyle === "clip" ? "clip" : "snap",
+    hingePinDiameter:
+      isFiniteNum(obj.hingePinDiameter) && obj.hingePinDiameter >= 1.0 && obj.hingePinDiameter <= 4.0
+        ? obj.hingePinDiameter
+        : def.hingePinDiameter,
+    hingeLatch: Boolean(obj.hingeLatch),
+    hingeLatchStyle: obj.hingeLatchStyle === "pocket" ? "pocket" : "tab",
+    hingeLatchEdge:
+      obj.hingeLatchEdge === "square" ? "square" : obj.hingeLatchEdge === "chamfer" ? "chamfer" : "rounded",
     hingeStop: Boolean(obj.hingeStop),
     hingeStopAngle:
       isFiniteNum(obj.hingeStopAngle) && obj.hingeStopAngle >= 85 && obj.hingeStopAngle <= 145

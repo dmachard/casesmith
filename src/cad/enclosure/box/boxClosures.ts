@@ -28,16 +28,227 @@ import {
   xCylAt,
 } from "../manifoldPrimitives";
 
+function addHingeFrontLatchBox(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, adds, cuts } = ctx;
+  const {
+    hingeLatchStyle,
+    latchW,
+    latchCatchW,
+    latchCatchD,
+    latchCatchH,
+    latchTopOffsetZ,
+    latchPocketW,
+    latchPocketD,
+    latchPocketWall,
+    latchPocketH,
+    latchPocketCavityD,
+  } = getHingeMetrics(model);
+  const cx = model.width / 2;
+  if (!model.hingeLatch) {
+    cuts.push(boxAt(cx, 0.35, effectiveHeight - 1.4, latchW + 1.6, 1.0, 1.4));
+    return;
+  }
+  const topZ = effectiveHeight - latchTopOffsetZ;
+  if (hingeLatchStyle === "pocket") {
+    const botFrontZ = topZ - latchPocketH;
+    const botSlopeZ = botFrontZ - latchPocketD; // 45° support-free slope back into wall
+    const api = getApi();
+    // CCW winding in (u = -z, v = y) rotated [0, 90, 0] -> (x, y, z)
+    const cs = new api.CrossSection([
+      [-topZ, 0.4],
+      [-topZ, -latchPocketD],
+      [-botFrontZ, -latchPocketD],
+      [-botSlopeZ, 0.4],
+    ]);
+    const rawHousing = cs.extrude(latchPocketW);
+    cs.delete();
+    const housing = rawHousing.rotate([0, 90, 0]).translate([cx - latchPocketW / 2, 0, 0]);
+    rawHousing.delete();
+    adds.push(housing);
+    // Open-top hollow rectangular socket cavity receiving the lid's spring tongue
+    const cavityW = Math.max(2, latchPocketW - 2 * latchPocketWall);
+    const cavityD = Math.max(1.2, latchPocketD - latchPocketWall);
+    cuts.push(boxAt(cx, -cavityD / 2 - 0.05, topZ - latchPocketCavityD, cavityW, cavityD, latchPocketCavityD + 0.6));
+    return;
+  }
+  const botFlatZ = topZ - latchCatchH;
+  const botSlopeZ = botFlatZ - latchCatchD; // 45° ramp facing downward for support-free printing
+  const api = getApi();
+  // Under rotate([0, 90, 0]): (u, v, w) -> (w, v, -u), so pick u = -z, v = y, w in [0, latchCatchW]
+  // CCW winding required by Manifold CrossSection
+  const cs = new api.CrossSection([
+    [-topZ, 0.4],
+    [-topZ, -latchCatchD],
+    [-botFlatZ, -latchCatchD],
+    [-botSlopeZ, 0.4],
+  ]);
+  const rawCatch = cs.extrude(latchCatchW);
+  cs.delete();
+  const catchSolid = rawCatch.rotate([0, 90, 0]).translate([cx - latchCatchW / 2, 0, 0]);
+  rawCatch.delete();
+  adds.push(catchSolid);
+}
+
+/**
+ * Builds a sleek 45° tapered support-free mounting gusset connecting a rear hinge
+ * knuckle/cradle to the outer back wall (`y = depth`).
+ * Above `effectiveHeight` it stays strictly at `y >= depth` so the closed lid
+ * never collides with the gusset.
+ */
+function makeWallKnuckleGusset(
+  cx: number,
+  spanX: number,
+  depth: number,
+  yOffset: number,
+  effectiveHeight: number,
+  pivotZ: number,
+  barrelR: number,
+) {
+  const cy = depth + yOffset;
+  const barrelZ = effectiveHeight + pivotZ;
+  const topZ = effectiveHeight + pivotZ;
+  const botTangZ = barrelZ - barrelR;
+  const wallBotZ = botTangZ - yOffset; // exact 45° ramp to cylinder bottom tangent
+  const api = getApi();
+  // Under rotate([0, 90, 0]): (u, v, w) -> (w, v, -u); CCW winding in (u, v)
+  const cs = new api.CrossSection([
+    [-topZ, depth],
+    [-effectiveHeight, depth],
+    [-effectiveHeight, depth - 0.5],
+    [-wallBotZ, depth - 0.5],
+    [-botTangZ, cy],
+    [-topZ, cy],
+  ]);
+  const raw = cs.extrude(spanX);
+  cs.delete();
+  const solid = raw.rotate([0, 90, 0]).translate([cx - spanX / 2, 0, 0]);
+  raw.delete();
+  return solid;
+}
+
+/**
+ * Builds an angled travel-stop bumper behind a rear hinge barrel.
+ * Its contact face is oriented at the exact `hingeStopAngle` (85°–145°) and
+ * rooted inside the barrel cylinder so it stays solidly fused at every angle.
+ */
+function makeHingeTravelStop(
+  cx: number,
+  barrelSpan: number,
+  stopAngleRaw: number | undefined,
+  cy: number,
+  effectiveHeight: number,
+  _bridgeH: number,
+  yOffset: number,
+  pivotZ: number,
+  barrelR: number,
+) {
+  const barrelZ = effectiveHeight + pivotZ;
+  const stopAngle = Math.max(85, Math.min(145, stopAngleRaw ?? 95));
+  const rad = (stopAngle * Math.PI) / 180;
+  // Direction along the opened lid plane from pivot, and outward normal toward the stop side
+  const uy = -Math.cos(rad);
+  const uz = Math.sin(rad);
+  const ny = Math.sin(rad);
+  const nz = Math.cos(rad);
+
+  const stopW = Math.min(barrelSpan, Math.max(5.0, Math.min(14, barrelSpan * 0.48)));
+  const gap = 0.25;
+  const thick = 2.0;
+  const innerN = pivotZ + gap;
+  const outerN = innerN + thick;
+  const reachU = barrelR + yOffset * 0.65 + 1.2;
+  const rootU = 0;
+
+  // Convex 4-corner stop arm in (y, z) transformed to (u = -z, v = y) for rotate([0, 90, 0])
+  const pt = (uDist: number, nDist: number): [number, number] => {
+    const py = cy + uDist * uy + nDist * ny;
+    const pz = barrelZ + uDist * uz + nDist * nz;
+    return [-pz, py];
+  };
+  // Root deeply inside the barrel cylinder on the pivot side (n = 0) so stop never detaches
+  const rawPts: [number, number][] = [
+    pt(rootU, 0),
+    pt(rootU, outerN),
+    pt(reachU, outerN - 0.35), // slight chamfered taper toward the tip
+    pt(reachU, innerN),
+    pt(barrelR * 0.55, innerN),
+    pt(barrelR * 0.55, 0),
+  ];
+  // Compute signed area in (u, v) and ensure CCW winding for Manifold CrossSection
+  let area2 = 0;
+  for (let i = 0; i < rawPts.length; i++) {
+    const [x1, y1] = rawPts[i]!;
+    const [x2, y2] = rawPts[(i + 1) % rawPts.length]!;
+    area2 += x1 * y2 - x2 * y1;
+  }
+  const poly = area2 < 0 ? rawPts.reverse() : rawPts;
+  const api = getApi();
+  const cs = new api.CrossSection(poly);
+  const raw = cs.extrude(stopW);
+  cs.delete();
+  const solid = raw.rotate([0, 90, 0]).translate([cx - stopW / 2, 0, 0]);
+  raw.delete();
+  return solid;
+}
+
 export function addHingeParts(ctx: EnclosureBuildCtx): void {
   const { model, isSloped, effectiveHeight, adds, cuts } = ctx;
   if (!(model.hollow && model.lidClosure === "hinge" && !isSloped && model.width >= 24)) return;
-  const { width, depth, wallThickness } = model;
-  const { barrelR, pinR, yOffset, latchW, pivotZ } = getHingeMetrics(model);
+  const { depth, wallThickness } = model;
+  const { hingeStyle, barrelR, pinR, pinHoleR, pinKnuckleW, clipHoleR, clipSlotH, armGap, yOffset, pivotZ } =
+    getHingeMetrics(model);
   const cy = depth + yOffset;
   const barrelZ = effectiveHeight + pivotZ;
   const bridgeD = yOffset + wallThickness * 0.5;
   const bridgeH = Math.max(1.0, barrelR - pivotZ);
   const socketDepth = 4.5;
+
+  if (hingeStyle === "clip") {
+    for (const { cx, barrelSpan } of getHingePositions(model)) {
+      adds.push(
+        xCylAt(cx - barrelSpan / 2, cy, barrelZ, barrelR, barrelR, barrelSpan, 32),
+        makeWallKnuckleGusset(cx, barrelSpan, depth, yOffset, effectiveHeight, pivotZ, barrelR),
+      );
+      cuts.push(
+        xCylAt(cx - barrelSpan / 2 - 0.2, cy, barrelZ, clipHoleR, clipHoleR, barrelSpan + 0.4, 28),
+        // Outward (+Y) snap-in slot narrower than integral lid bar for retention
+        boxAt(cx, cy + barrelR * 0.65, barrelZ - clipSlotH / 2, barrelSpan + 0.4, barrelR * 1.4, clipSlotH),
+      );
+    }
+    addHingeFrontLatchBox(ctx);
+    return;
+  }
+
+  if (hingeStyle === "pin") {
+    for (const { cx, barrelSpan } of getHingePositions(model)) {
+      const knuckleOffset = barrelSpan / 2 + armGap + pinKnuckleW / 2;
+      for (const sign of [-1, 1] as const) {
+        const kx = cx + sign * knuckleOffset;
+        adds.push(
+          xCylAt(kx - pinKnuckleW / 2, cy, barrelZ, barrelR, barrelR, pinKnuckleW, 32),
+          makeWallKnuckleGusset(kx, pinKnuckleW, depth, yOffset, effectiveHeight, pivotZ, barrelR),
+        );
+        if (model.hingeStop) {
+          adds.push(
+            makeHingeTravelStop(
+              kx,
+              pinKnuckleW,
+              model.hingeStopAngle,
+              cy,
+              effectiveHeight,
+              bridgeH,
+              yOffset,
+              pivotZ,
+              barrelR,
+            ),
+          );
+        }
+        cuts.push(xCylAt(kx - pinKnuckleW / 2 - 0.2, cy, barrelZ, pinHoleR, pinHoleR, pinKnuckleW + 0.4, 28));
+      }
+    }
+    addHingeFrontLatchBox(ctx);
+    return;
+  }
 
   for (const { cx, barrelSpan } of getHingePositions(model)) {
     const barrel = xCylAt(cx - barrelSpan / 2, cy, barrelZ, barrelR, barrelR, barrelSpan, 24);
@@ -51,20 +262,18 @@ export function addHingeParts(ctx: EnclosureBuildCtx): void {
     );
     adds.push(barrel, bridge);
     if (model.hingeStop) {
-      const stopAngle = Math.max(85, Math.min(145, model.hingeStopAngle ?? 95));
-      const rad = (stopAngle * Math.PI) / 180;
-      const s = yOffset + 2.0;
-      const dY = -s * Math.cos(rad) + pivotZ * Math.sin(rad);
-      const dZ = s * Math.sin(rad) + pivotZ * Math.cos(rad);
-      const stopW = Math.max(6, barrelSpan * 0.5);
-      const stopDepth = 1.6;
-      const stopFrontY = cy + Math.max(pivotZ + 0.35, dY + 0.15);
-      const stopTopZ = barrelZ + Math.max(1.2, dZ + 0.6);
-      const stopH = Math.max(bridgeH + 1.0, stopTopZ - (effectiveHeight - bridgeH));
-      const baseLen = stopFrontY - cy + stopDepth;
       adds.push(
-        boxAt(cx, cy + baseLen / 2, effectiveHeight - bridgeH, stopW, baseLen, bridgeH),
-        boxAt(cx, stopFrontY + stopDepth / 2, effectiveHeight - bridgeH, stopW, stopDepth, stopH),
+        makeHingeTravelStop(
+          cx,
+          barrelSpan,
+          model.hingeStopAngle,
+          cy,
+          effectiveHeight,
+          bridgeH,
+          yOffset,
+          pivotZ,
+          barrelR,
+        ),
       );
     }
 
@@ -78,7 +287,7 @@ export function addHingeParts(ctx: EnclosureBuildCtx): void {
       xCylAt(cx + barrelSpan / 2 - 1.1, cy, barrelZ, pinR, pinR + 0.6, 1.2, 20),
     );
   }
-  cuts.push(boxAt(width / 2, 0.35, effectiveHeight - 1.4, latchW + 1.6, 1.0, 1.4));
+  addHingeFrontLatchBox(ctx);
 }
 
 export function addSwivelParts(ctx: EnclosureBuildCtx): void {

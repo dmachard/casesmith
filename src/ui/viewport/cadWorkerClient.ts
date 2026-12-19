@@ -9,6 +9,7 @@ export interface CadBuildResult {
   din: MeshTransfer | null;
   buttons: MeshTransfer | null;
   feet: MeshTransfer | null;
+  hingePin: MeshTransfer | null;
   totalVol: number;
   elapsedMs: number;
 }
@@ -97,6 +98,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
               din: msg.din,
               buttons: msg.buttons ?? null,
               feet: msg.feet ?? null,
+              hingePin: msg.hingePin ?? null,
               totalVol: msg.totalVol,
               elapsedMs: msg.elapsedMs,
             });
@@ -194,7 +196,9 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
     });
   }
 
-  function exportStl(part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet"): Promise<ArrayBuffer | null> {
+  function exportStl(
+    part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin",
+  ): Promise<ArrayBuffer | null> {
     return requestBinaryExport((reqId) => ({ type: "exportStl", reqId, part }));
   }
 

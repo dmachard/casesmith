@@ -145,8 +145,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, lidLip, din, buttons, feet, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, lidLip, din, buttons, feet, totalVol, elapsedMs);
+    onBuilt: ({ box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs }) => {
+      applyBuiltScene(box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -440,6 +440,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+    hingePinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
     totalVol: number,
     elapsedMs: number,
   ) {
@@ -617,6 +618,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     setOpt("din", Boolean(dinMeshData));
     setOpt("buttons", Boolean(buttonsMeshData));
     setOpt("feet", Boolean(feetMeshData));
+    setOpt("hingePin", Boolean(hingePinMeshData));
     viewport.invalidate();
   }
 
@@ -699,12 +701,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   // Binary STL exports
   exportStlSelect.addEventListener("change", async () => {
-    const part = exportStlSelect.value as "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "";
+    const part = exportStlSelect.value as "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "";
     exportStlSelect.value = "";
     if (!part || !hasActiveEnclosure()) return;
-    if ((part === "lid" || part === "lidLip" || part === "buttons") && !hasLid(state.model)) return;
+    if ((part === "lid" || part === "lidLip" || part === "buttons" || part === "hingePin") && !hasLid(state.model))
+      return;
     if (part === "lidLip" && !isSplitSnapLid(state.model)) return;
     if (part === "feet" && !state.doc.feet) return;
+    if (part === "hingePin" && !(state.model.lidClosure === "hinge" && state.model.hingeStyle === "pin")) return;
     const buf = await cadWorker.exportStl(part);
     if (!buf) return;
     const filename =
@@ -718,7 +722,9 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
               ? t("export.dinFile")
               : part === "buttons"
                 ? t("export.buttonsFile", { w: state.model.width, d: state.model.depth })
-                : t("export.feetFile", { w: state.model.width, d: state.model.depth });
+                : part === "hingePin"
+                  ? t("export.hingePinFile", { w: state.model.width, d: state.model.depth })
+                  : t("export.feetFile", { w: state.model.width, d: state.model.depth });
     downloadBlob(new Blob([buf], { type: "application/octet-stream" }), filename);
   });
   export3mfBtn.addEventListener("click", async () => {

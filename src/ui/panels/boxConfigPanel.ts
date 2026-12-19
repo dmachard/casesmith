@@ -90,6 +90,14 @@ import {
   swivelModeBtns,
   swivelOptsEl,
   hingeOptsRow,
+  hingeStyleBtns,
+  hingePinRow,
+  hingePinDiameterInput,
+  hingeLatchBtn,
+  hingeLatchStyleRow,
+  hingeLatchStyleBtns,
+  hingeLatchEdgeRow,
+  hingeLatchEdgeBtns,
   hingeCountBtns,
   hingeStopBtn,
   hingeStopAngleRow,
@@ -286,6 +294,20 @@ export function renderConfigSelectors() {
   clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
   swivelOptsEl.style.display = doc.lidStyle === "swivel" && allowed.includes("swivel") ? "block" : "none";
   hingeOptsRow.style.display = doc.lidStyle === "hinge" && allowed.includes("hinge") ? "flex" : "none";
+  for (const btn of hingeStyleBtns) {
+    btn.classList.toggle("selected", btn.dataset.hingestyle === doc.hingeStyle);
+  }
+  hingePinRow.style.display = doc.hingeStyle === "pin" ? "flex" : "none";
+  hingePinDiameterInput.value = String(doc.hingePinDiameter);
+  hingeLatchBtn.classList.toggle("selected", doc.hingeLatch);
+  hingeLatchStyleRow.style.display = doc.hingeLatch ? "flex" : "none";
+  for (const btn of hingeLatchStyleBtns) {
+    btn.classList.toggle("selected", btn.dataset.hingelatchstyle === doc.hingeLatchStyle);
+  }
+  hingeLatchEdgeRow.style.display = doc.hingeLatch ? "flex" : "none";
+  for (const btn of hingeLatchEdgeBtns) {
+    btn.classList.toggle("selected", btn.dataset.hingelatchedge === doc.hingeLatchEdge);
+  }
   for (const btn of hingeCountBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.hingecount) === doc.hingeCount);
   }
@@ -553,6 +575,40 @@ export function initBoxConfigPanel(): void {
     const swivelMode = btn.dataset.swivelMode === "snap" ? "snap" : "screw";
     dispatchConfig("Change swivel pivot mode", { swivelMode });
     actions.recomputeProposals(true);
+  });
+  onClickAll(hingeStyleBtns, (btn) => {
+    const hingeStyle = btn.dataset.hingestyle === "pin" ? "pin" : btn.dataset.hingestyle === "clip" ? "clip" : "snap";
+    dispatchConfig("Change hinge style", { hingeStyle });
+    actions.recomputeProposals(true);
+  });
+  hingeLatchBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle front snap-latch", { hingeLatch: !state.doc.hingeLatch });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(hingeLatchStyleBtns, (btn) => {
+    const hingeLatchStyle = btn.dataset.hingelatchstyle === "pocket" ? "pocket" : "tab";
+    dispatchConfig("Change front latch style", { hingeLatchStyle });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(hingeLatchEdgeBtns, (btn) => {
+    const hingeLatchEdge =
+      btn.dataset.hingelatchedge === "square"
+        ? "square"
+        : btn.dataset.hingelatchedge === "chamfer"
+          ? "chamfer"
+          : "rounded";
+    dispatchConfig("Change front latch edges", { hingeLatchEdge });
+    actions.recomputeProposals(true);
+  });
+  hingePinDiameterInput.addEventListener("change", () => {
+    const v = Number(hingePinDiameterInput.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.round(Math.max(1.0, Math.min(4.0, v)) * 100) / 100;
+      dispatchConfig("Change hinge pin diameter", { hingePinDiameter: clamped });
+      actions.recomputeProposals(true);
+    } else {
+      renderConfigSelectors();
+    }
   });
   onClickAll(hingeCountBtns, (btn) => {
     const raw = Number(btn.dataset.hingecount);

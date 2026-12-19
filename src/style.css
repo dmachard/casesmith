@@ -2,6 +2,7 @@
   --bg: #f1f5f9;
   --panel: #ffffff;
   --card: #f8fafc;
+  --opt-sub-bg: #eef4fb;
   --input: #ffffff;
   --border: rgba(15, 23, 42, 0.1);
   --border-strong: rgba(15, 23, 42, 0.18);
@@ -17,6 +18,7 @@ body.dark {
   --bg: #0f1217;
   --panel: #161a22;
   --card: #1d222c;
+  --opt-sub-bg: #252e3f;
   --input: #12161d;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
@@ -564,7 +566,7 @@ select:focus {
 .opt-group {
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--panel);
+  background: var(--card);
   overflow: hidden;
 }
 .opt-group + .opt-group {
@@ -579,7 +581,7 @@ select:focus {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
-  background: var(--card);
+  background: var(--bg);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -604,7 +606,7 @@ select:focus {
   border-radius: 0;
 }
 .opt-stack {
-  background: var(--panel);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 9px;
   overflow: hidden;
@@ -630,7 +632,24 @@ select:focus {
   border-color: transparent;
 }
 .opt-row.opt-sub {
-  padding-left: 22px;
+  position: relative;
+  background: var(--opt-sub-bg);
+  padding-left: 20px;
+}
+.opt-row .o-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.opt-row .btn-ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+.opt-row.clickable.selected .btn-ico {
+  color: var(--accent);
 }
 .opt-row .o-title {
   font-size: 12px;
@@ -639,16 +658,15 @@ select:focus {
 }
 .opt-row.clickable.selected {
   position: relative;
-  background: var(--card);
+  background: var(--opt-sub-bg);
 }
 .opt-row.clickable.selected .o-title {
   font-weight: 600;
 }
-.opt-row.opt-sub,
 .opt-row.clickable.selected + .opt-row:not(.clickable),
 .opt-row.clickable.selected + .opt-row:not(.clickable) + .opt-row:not(.clickable) {
   position: relative;
-  background: var(--card);
+  background: var(--opt-sub-bg);
   padding-left: 16px;
 }
 .opt-row.clickable.selected + .opt-row:not(.clickable),
@@ -681,7 +699,7 @@ select:focus {
 }
 .opt-row.opt-sub .seg-bar,
 .opt-row.clickable.selected + .opt-row:not(.clickable) .seg-bar {
-  background: var(--bg);
+  background: var(--panel);
 }
 .switch {
   width: 32px;
@@ -781,6 +799,11 @@ select:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.pcb-name:has(> .btn-ico) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .pcb-row.selected .pcb-name {
   color: var(--accent);

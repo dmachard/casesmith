@@ -108,4 +108,35 @@ describe("Hinge travel stop (hingeStop)", () => {
       box.solid.delete();
     }
   });
+
+  it("keeps the travel stop fused to the enclosure (single solid, zero floating fin) across 85..145 deg", () => {
+    for (const angle of [85, 95, 110, 120, 135, 145]) {
+      const model: EnclosureModel = {
+        width: 80,
+        depth: 60,
+        height: 30,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        lidThickness: 2.4,
+        cornerRadius: 4,
+        profileShape: "rounded",
+        lidClosure: "hinge",
+        hingeStyle: "pin",
+        hingeCount: 2,
+        hingeStop: true,
+        hingeStopAngle: angle,
+        features: [],
+      };
+      const box = buildEnclosure(model);
+      const parts = box.solid.decompose();
+      try {
+        expect(box.solid.status()).toBe("NoError");
+        expect(parts.length).toBe(1);
+      } finally {
+        for (const p of parts) p.delete();
+        box.solid.delete();
+      }
+    }
+  });
 });

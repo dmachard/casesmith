@@ -52,6 +52,7 @@ export {
   getFeetMetrics,
   getHandleMetrics,
   getHingeMetrics,
+  hasPinHinge,
   getLidScrewPositions,
   getOuterSlideMetrics,
   getScrewSpec,
@@ -77,6 +78,9 @@ export {
   type LidOptions,
   type MagnetSize,
   type HandleStyle,
+  type HingeLatchEdge,
+  type HingeLatchStyle,
+  type HingeStyle,
   type MountingTabPlacement,
   type PcbCornerCradle,
   type ProfileShape,
@@ -109,7 +113,7 @@ export {
   isSplitSnapLid,
   type PrintWarningKey,
 } from "./enclosureElements";
-export { buildLid, buildLidLipExport } from "./enclosureLid";
+export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
 
 export interface EnclosureBuildCtx {
   model: EnclosureModel;

@@ -140,11 +140,21 @@
                 <h2 data-i18n="box.formTitle">Enclosure Form</h2>
                 <div id="form-pills" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px">
                   <button class="pcb-row selected" data-form="box" type="button" style="text-align: left">
-                    <div class="pcb-name" data-i18n="box.form.box">Rectangular</div>
+                    <div class="pcb-name">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="4" width="11" height="8" rx="1.5" />
+                      </svg>
+                      <span data-i18n="box.form.box">Rectangular</span>
+                    </div>
                     <div class="pcb-meta" data-i18n="box.form.boxMeta">Classic flat</div>
                   </button>
                   <button class="pcb-row" data-form="round" type="button" style="text-align: left">
-                    <div class="pcb-name" data-i18n="box.form.round">Round</div>
+                    <div class="pcb-name">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="8" r="5" />
+                      </svg>
+                      <span data-i18n="box.form.round">Round</span>
+                    </div>
                     <div class="pcb-meta" data-i18n="box.form.roundMeta">Circular puck</div>
                   </button>
                 </div>
@@ -180,14 +190,26 @@
                 <summary data-i18n="box.groupDimensions">Dimensions &amp; Shape</summary>
                 <div class="opt-stack">
                   <div class="opt-row">
-                    <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="6" y="2.5" width="4" height="11" rx="0.5" />
+                        <path d="M2 8h2.5M11.5 8H14" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
+                    </span>
                     <div class="input-unit">
                       <input id="wall-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
                       <span>mm</span>
                     </div>
                   </div>
                   <div class="opt-row">
-                    <span class="o-title" data-i18n="box.floorThick">Bottom thickness</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="6" width="11" height="4" rx="0.5" />
+                        <path d="M8 2v2.5M8 11.5V14" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.floorThick">Bottom thickness</span>
+                    </span>
                     <div class="input-unit">
                       <input id="floor-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
                       <span>mm</span>
@@ -195,7 +217,12 @@
                   </div>
 
                   <div id="free-width-row" class="opt-row" style="display: none">
-                    <span id="free-width-label" class="o-title" data-i18n="box.width">Box width</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2 3v10M14 3v10M4.5 8h7M6.5 6L4.5 8l2 2M9.5 6l2 2-2 2" />
+                      </svg>
+                      <span id="free-width-label" class="o-title" data-i18n="box.width">Box width</span>
+                    </span>
                     <div class="input-unit">
                       <input
                         id="box-width-input"
@@ -212,7 +239,12 @@
                   </div>
 
                   <div id="free-depth-row" class="opt-row" style="display: none">
-                    <span class="o-title" data-i18n="box.depth">Box depth</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3.5 12.5l9-9M3.5 9.5v3h3M9.5 3.5h3v3" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.depth">Box depth</span>
+                    </span>
                     <div class="input-unit">
                       <input
                         id="box-depth-input"
@@ -229,7 +261,12 @@
                   </div>
 
                   <div class="opt-row">
-                    <span class="o-title" data-i18n="box.height">Box height</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 2h10M3 14h10M8 4.5v7M6 6.5l2-2 2 2M6 9.5l2 2 2-2" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.height">Box height</span>
+                    </span>
                     <div style="display: flex; align-items: center; gap: 5px">
                       <div class="input-unit">
                         <input
@@ -256,7 +293,12 @@
                     </div>
                   </div>
                   <button id="corner-toggle-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.corners">Corners</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 13V7a4 4 0 0 1 4-4h6" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.corners">Corners</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="corner-opts-row" class="opt-row" style="display: flex; gap: 6px">
@@ -306,7 +348,12 @@
                     </div>
                   </div>
                   <button id="sloped-face-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2.5 12.5h11V4.5l-11 4z" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="sloped-angle-row" class="opt-row" style="display: none">
@@ -317,7 +364,12 @@
                     </div>
                   </div>
                   <button id="base-chamfer-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 3h10v7l-3 3H6l-3-3z" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="base-chamfer-size-row" class="opt-row" style="display: none">
@@ -334,7 +386,13 @@
                 <summary data-i18n="box.groupMounting">Mounting &amp; Hardware</summary>
                 <div class="opt-stack">
                   <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="4" y="4" width="8" height="8" rx="1.5" />
+                        <path d="M4 6H2v4h2M12 6h2v4h-2" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -380,41 +438,25 @@
                         <button class="seg-btn" data-tabcount="4" type="button">4</button>
                       </div>
                     </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-                      <span class="hint" data-i18n="box.opt.tabsPlacement">Side</span>
-                      <div id="mounting-tabs-place-pills" class="seg-bar" style="width: 140px">
-                        <button
-                          class="seg-btn selected"
-                          data-tabplace="sides"
-                          type="button"
-                          data-i18n="box.opt.tabsSides"
-                        >
-                          Sides
-                        </button>
-                        <button
-                          class="seg-btn"
-                          data-tabplace="frontBack"
-                          type="button"
-                          data-i18n="box.opt.tabsFrontBack"
-                        >
-                          Front/Back
-                        </button>
-                      </div>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-                      <span class="hint" data-i18n="box.opt.tabsCount">Tabs</span>
-                      <div id="mounting-tabs-count-pills" class="seg-bar" style="width: 140px">
-                        <button class="seg-btn selected" data-tabcount="2" type="button">2</button>
-                        <button class="seg-btn" data-tabcount="4" type="button">4</button>
-                      </div>
-                    </div>
                   </div>
                   <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="6" r="2.2" />
+                        <path d="M6.7 7.8L6 12.5h4l-.7-4.7" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <button id="din-clip-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M1.5 10.5h3v-5h7v5h3" />
+                        <path d="M5 12.5h6" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -435,7 +477,14 @@
                     </div>
                   </div>
                   <button id="stackable-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.stackable">Stackable</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2.5 5.5L8 2.5l5.5 3L8 8.5z" />
+                        <path d="M2.5 8.5L8 11.5l5.5-3" />
+                        <path d="M2.5 11.5L8 14.5l5.5-3" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.stackable">Stackable</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -451,7 +500,13 @@
                     </div>
                   </div>
                   <button id="feet-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="11" height="7" rx="1.5" />
+                        <path d="M5 10.5v2.5M11 10.5v2.5M3.5 13h3M9.5 13h3" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -487,7 +542,15 @@
                     </div>
                   </div>
                   <button id="handles-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.handles">Handles / Pull</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="4" y="4.5" width="8" height="7.5" rx="1.5" />
+                        <path
+                          d="M4 6.5H2.5a1 1 0 0 0-1 1v1.5a1 1 0 0 0 1 1H4M12 6.5h1.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1H12"
+                        />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.handles">Handles</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="handle-style-row" class="opt-row" style="display: none; gap: 6px">
@@ -541,7 +604,12 @@
                     <input id="box-color-input" class="color-picker" type="color" value="#4a6fa5" />
                   </div>
                   <button id="vent-toggle-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -587,7 +655,12 @@
                     </div>
                   </div>
                   <button id="wall-flutes-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3.5 3v10M6.5 3v10M9.5 3v10M12.5 3v10" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -650,23 +723,42 @@
                     </div>
                   </div>
                   <button id="reinforced-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+                        <path d="M2.5 8h11M8 3v10" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
-                  <button id="reinforced-exterior-btn" class="opt-row clickable" type="button" style="display: none">
+                  <button
+                    id="reinforced-exterior-btn"
+                    class="opt-row clickable opt-sub"
+                    type="button"
+                    style="display: none"
+                  >
                     <span class="o-title" data-i18n="box.opt.reinforcedExterior">Exterior ribs</span>
                     <span class="switch"></span>
                   </button>
                   <button id="gasket-groove-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
-                    <span class="switch"></span>
-                  </button>
-                  <button id="lid-pry-notch-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="11" height="9" rx="2.5" />
+                        <rect x="5" y="6" width="6" height="4" rx="1" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <button id="dividers-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+                        <path d="M6.2 3.5v9M9.8 3.5v9" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="dividers-opts-row" class="opt-row" style="display: none">
@@ -723,10 +815,6 @@
                     <span class="hint" data-i18n="box.opt.divScoop">Rounded bottom</span>
                     <span class="switch"></span>
                   </button>
-                  <button id="dividers-scoop-btn" class="opt-row clickable opt-sub" type="button" style="display: none">
-                    <span class="hint" data-i18n="box.opt.divScoop">Rounded bottom</span>
-                    <span class="switch"></span>
-                  </button>
                 </div>
               </details>
             </div>
@@ -759,31 +847,71 @@
               <h2 data-i18n="lid.typeTitle">Lid Type</h2>
               <div id="lid-pills" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px">
                 <button class="pcb-row selected" data-lid="open" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.open">Open (no lid)</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2.5 5.5v7h11v-7" />
+                      <path d="M2.5 9.5h11" stroke-dasharray="2 2" />
+                    </svg>
+                    <span data-i18n="lid.open">Open (no lid)</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.openMeta">Open enclosure, direct access</div>
                 </button>
                 <button class="pcb-row" data-lid="snap" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.snap">Snap-fit</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2.5 6.5h11v6h-11zM4 4h8v2.5H4z" />
+                    </svg>
+                    <span data-i18n="lid.snap">Snap-fit</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.snapMeta">Inner lip, zero screws</div>
                 </button>
                 <button class="pcb-row" data-lid="slide" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.slide">Sliding</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2.5 6.5h11v6h-11zM5 4h8.5M11.5 2l2 2-2 2" />
+                    </svg>
+                    <span data-i18n="lid.slide">Sliding</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.slideMeta">Slide-in rail, support-free</div>
                 </button>
                 <button class="pcb-row" data-lid="screws" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.screws">Screwed</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <circle cx="8" cy="8" r="5" />
+                      <path d="M5.5 8h5M8 5.5v5" />
+                    </svg>
+                    <span data-i18n="lid.screws">Screwed</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.screwsMeta">Mounted on threaded posts</div>
                 </button>
                 <button class="pcb-row" data-lid="clamshell" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.clamshell">2-Part Shell</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+                      <path d="M2.5 8h11" />
+                    </svg>
+                    <span data-i18n="lid.clamshell">2-Part Shell</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.clamshellMeta">Top and bottom half-shells</div>
                 </button>
                 <button class="pcb-row" data-lid="hinge" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.hinge">Hinged</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3 12.5h10v-4H3zM3 8.5l8-5" />
+                      <circle cx="3.5" cy="8.5" r="1.2" />
+                    </svg>
+                    <span data-i18n="lid.hinge">Hinged</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.hingeMeta">Snap-in rear hinge + front clip</div>
                 </button>
                 <button class="pcb-row" data-lid="swivel" type="button" style="text-align: left">
-                  <div class="pcb-name" data-i18n="lid.swivel">Swivel</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="2.5" y="6.5" width="8" height="6" rx="1" />
+                      <path d="M9.5 6.5L13 3.5M10.5 3.5H13v2.5" />
+                    </svg>
+                    <span data-i18n="lid.swivel">Swivel</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.swivelMeta">Corner pivot, rotates open flat</div>
                 </button>
                 <button
@@ -794,7 +922,13 @@
                   title="Available in Round enclosure form"
                   data-i18n-title="lid.threadDisabledTitle"
                 >
-                  <div class="pcb-name" data-i18n="lid.thread">Threaded</div>
+                  <div class="pcb-name">
+                    <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="3" y="3" width="10" height="3" rx="1" />
+                      <path d="M4 6v6.5h8V6M4 8.5l8 1M4 11l8 1" />
+                    </svg>
+                    <span data-i18n="lid.thread">Threaded</span>
+                  </div>
                   <div class="pcb-meta" data-i18n="lid.threadMeta">Screw-on jar lid (round)</div>
                 </button>
               </div>
@@ -826,7 +960,13 @@
                       </div>
                     </div>
                     <button id="slide-lock-btn" class="opt-row clickable" type="button">
-                      <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <rect x="3.5" y="7.5" width="9" height="5.5" rx="1.5" />
+                          <path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.slideLock">End locking screw</span>
+                      </span>
                       <span class="switch"></span>
                     </button>
                     <div id="slide-screw-size-row" class="opt-row" style="display: none">
@@ -840,14 +980,25 @@
                       </div>
                     </div>
                     <button id="slide-thumb-btn" class="opt-row clickable" type="button">
-                      <span class="o-title" data-i18n="lid.slideThumb">Thumb grip notch</span>
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M2.5 5.5h3a2.5 2.5 0 0 0 5 0h3v6.5h-11z" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.slideThumb">Thumb grip notch</span>
+                      </span>
                       <span class="switch"></span>
                     </button>
                   </div>
 
                   <div id="clamshell-opts" style="display: none; flex-direction: column">
                     <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
-                      <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+                          <path d="M2.5 8h11M8 5.5v5" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.clamshellScrews">Screw half-shells</span>
+                      </span>
                       <span class="switch"></span>
                     </button>
                   </div>
@@ -873,6 +1024,39 @@
 
                   <div id="hinge-opts" style="display: none; flex-direction: column">
                     <div class="opt-row">
+                      <span class="hint" data-i18n="lid.hingeStyle">Type</span>
+                      <div id="hinge-style-pills" class="seg-bar" style="width: 170px">
+                        <button
+                          class="seg-btn selected"
+                          data-hingestyle="snap"
+                          type="button"
+                          data-i18n="lid.hingeStyleSnap"
+                        >
+                          Snap
+                        </button>
+                        <button class="seg-btn" data-hingestyle="pin" type="button" data-i18n="lid.hingeStylePin">
+                          Pin
+                        </button>
+                        <button class="seg-btn" data-hingestyle="clip" type="button" data-i18n="lid.hingeStyleClip">
+                          C-clip
+                        </button>
+                      </div>
+                    </div>
+                    <div id="hinge-pin-row" class="opt-row" style="display: none">
+                      <span class="hint" data-i18n="lid.hingePinDiameter">Pin Ø</span>
+                      <div class="input-unit">
+                        <input
+                          id="hinge-pin-diameter-input"
+                          type="number"
+                          min="1.0"
+                          max="4.0"
+                          step="0.05"
+                          value="1.75"
+                        />
+                        <span>mm</span>
+                      </div>
+                    </div>
+                    <div class="opt-row">
                       <span class="hint" data-i18n="lid.hingeCount">Hinges</span>
                       <div id="hinge-count-pills" class="seg-bar" style="width: 140px">
                         <button class="seg-btn selected" data-hingecount="1" type="button">1</button>
@@ -880,8 +1064,74 @@
                         <button class="seg-btn" data-hingecount="3" type="button">3</button>
                       </div>
                     </div>
+                    <button id="hinge-latch-btn" class="opt-row clickable" type="button">
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M4.5 3.5h7v3.5l-1.5 1.5H6L4.5 7z" />
+                          <path d="M6 8.5v4h4v-4" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.hingeLatch">Front snap-latch</span>
+                      </span>
+                      <span class="switch"></span>
+                    </button>
+                    <div id="hinge-latch-style-row" class="opt-row" style="display: none">
+                      <span class="hint" data-i18n="lid.hingeLatchStyle">Latch style</span>
+                      <div id="hinge-latch-style-pills" class="seg-bar" style="width: 140px">
+                        <button
+                          class="seg-btn selected"
+                          data-hingelatchstyle="tab"
+                          type="button"
+                          data-i18n="lid.hingeLatchTab"
+                        >
+                          Tab
+                        </button>
+                        <button
+                          class="seg-btn"
+                          data-hingelatchstyle="pocket"
+                          type="button"
+                          data-i18n="lid.hingeLatchPocket"
+                        >
+                          Pocket
+                        </button>
+                      </div>
+                    </div>
+                    <div id="hinge-latch-edge-row" class="opt-row" style="display: none">
+                      <span class="hint" data-i18n="lid.hingeLatchEdge">Edges</span>
+                      <div id="hinge-latch-edge-pills" class="seg-bar" style="width: 170px">
+                        <button
+                          class="seg-btn"
+                          data-hingelatchedge="square"
+                          type="button"
+                          data-i18n="lid.hingeLatchEdgeSquare"
+                        >
+                          Square
+                        </button>
+                        <button
+                          class="seg-btn selected"
+                          data-hingelatchedge="rounded"
+                          type="button"
+                          data-i18n="lid.hingeLatchEdgeRounded"
+                        >
+                          Round
+                        </button>
+                        <button
+                          class="seg-btn"
+                          data-hingelatchedge="chamfer"
+                          type="button"
+                          data-i18n="lid.hingeLatchEdgeChamfer"
+                        >
+                          Bevel
+                        </button>
+                      </div>
+                    </div>
                     <button id="hinge-stop-btn" class="opt-row clickable" type="button">
-                      <span class="o-title" data-i18n="lid.hingeStop">Travel stop</span>
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M3 12.5h10M4 12.5L9.5 3.5" />
+                          <path d="M7.5 12.5a4.5 4.5 0 0 0-1.5-3.2" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.hingeStop">Travel stop</span>
+                      </span>
                       <span class="switch"></span>
                     </button>
                     <div id="hinge-stop-angle-row" class="opt-row" style="display: none">
@@ -913,18 +1163,46 @@
                       </div>
                     </div>
                     <button id="screws-inverted-btn" class="opt-row clickable" type="button">
-                      <span class="o-title" data-i18n="lid.screwsInverted">Invert screws (from bottom)</span>
+                      <span class="o-label">
+                        <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M8 13V4.5M5 7.5l3-3 3 3M4 13h8" />
+                        </svg>
+                        <span class="o-title" data-i18n="lid.screwsInverted">Invert screws (from bottom)</span>
+                      </span>
                       <span class="switch"></span>
                     </button>
                   </div>
 
                   <button id="heat-set-inserts-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.heatSetInserts">Brass heat-set inserts</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="8" cy="8" r="4.5" />
+                        <circle cx="8" cy="8" r="1.8" />
+                        <path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.heatSetInserts">Brass heat-set inserts</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
 
                   <button id="lid-snap-latches-btn" class="opt-row clickable" type="button" style="display: none">
-                    <span class="o-title" data-i18n="lid.snapLatches">Snap latches</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M4.5 3.5h7v3.5l-1.5 1.5H6L4.5 7z" />
+                        <path d="M6 8.5v4h4v-4" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.snapLatches">Snap latches</span>
+                    </span>
+                    <span class="switch"></span>
+                  </button>
+
+                  <button id="lid-pry-notch-btn" class="opt-row clickable" type="button">
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2 10.5h4.5l1.5-2 1.5 2H14M2 6h12" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.opt.lidPryNotch">Lid pry notch</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
 
@@ -944,11 +1222,21 @@
                     </div>
                   </div>
                   <button id="domed-lid-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.domed">Domed chest lid</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2.5 11.5h11V9a5.5 5.5 0 0 0-11 0z" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.domed">Domed chest lid</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <button id="magnet-closure-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.magnet">Magnetic closure</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M4 3v5.5a4 4 0 0 0 8 0V3M2.5 3h3M10.5 3h3" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.magnet">Magnetic closure</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="magnet-size-row" class="opt-row" style="display: none">
@@ -969,7 +1257,12 @@
                     <input id="lid-color-input" class="color-picker" type="color" value="#7c9bc9" />
                   </div>
                   <button id="lid-vent-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+                      </svg>
+                      <span class="o-title" data-i18n="box.vent">Ventilation</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -1016,7 +1309,12 @@
                   </div>
 
                   <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 13V6l3-3h4l3 3v7z" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.chamfer">Top chamfer</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="lid-chamfer-size-row" class="opt-row" style="display: none">
@@ -1028,7 +1326,12 @@
                   </div>
 
                   <button id="lid-flutes-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3.5 3v10M6.5 3v10M9.5 3v10M12.5 3v10" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.pattern">Top pattern</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div
@@ -1091,7 +1394,13 @@
                     </div>
                   </div>
                   <button id="lid-border-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.border">Border</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+                        <rect x="4.8" y="5.8" width="6.4" height="4.4" rx="0.8" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.border">Border</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <div id="lid-border-mode-row" class="opt-row opt-sub" style="display: none">
@@ -1110,11 +1419,23 @@
                     </div>
                   </div>
                   <button id="lid-ribs-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.ribs">Stiffening ribs</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+                        <path d="M2.5 8h11M8 3v10" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.ribs">Stiffening ribs</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                   <button id="split-lid-btn" class="opt-row clickable" type="button">
-                    <span class="o-title" data-i18n="lid.split">2-part lid (no supports)</span>
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="4.5" height="9" rx="1" />
+                        <rect x="9" y="3.5" width="4.5" height="9" rx="1" />
+                      </svg>
+                      <span class="o-title" data-i18n="lid.split">2-part lid (no supports)</span>
+                    </span>
                     <span class="switch"></span>
                   </button>
                 </div>
@@ -1720,6 +2041,7 @@ TEXT</textarea>
             <option value="din" data-i18n="export.din" hidden>35 mm DIN Clip STL</option>
             <option value="buttons" data-i18n="export.buttons" hidden>Push-Buttons STL</option>
             <option value="feet" data-i18n="export.feet" hidden>Feet STL</option>
+            <option value="hingePin" data-i18n="export.hingePin" hidden>Hinge Pins STL</option>
           </select>
         </div>
         <div id="loading-overlay">

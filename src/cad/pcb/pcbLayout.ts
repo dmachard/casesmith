@@ -5,6 +5,9 @@ import {
   type DividerDirection,
   type EnclosureModel,
   type HandleStyle,
+  type HingeLatchEdge,
+  type HingeLatchStyle,
+  type HingeStyle,
   type MagnetSize,
   type MountingTabPlacement,
   type ScrewSize,
@@ -90,6 +93,11 @@ interface ResolvedConfigOpts {
   slideThumbNotch: boolean;
   snapLatches: boolean;
   hingeCount: 1 | 2 | 3;
+  hingeStyle: HingeStyle;
+  hingePinDiameter: number;
+  hingeLatch: boolean;
+  hingeLatchStyle: HingeLatchStyle;
+  hingeLatchEdge: HingeLatchEdge;
   hingeStop: boolean;
   hingeStopAngle: number;
   clamshellScrews: boolean;
@@ -183,6 +191,15 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       slideThumbNotch: p.model.lidClosure === "slide" && opts.slideThumbNotch ? true : undefined,
       snapLatches: p.model.lidClosure === "snap" && opts.snapLatches ? true : undefined,
       hingeCount: p.model.lidClosure === "hinge" ? opts.hingeCount : undefined,
+      hingeStyle: p.model.lidClosure === "hinge" && opts.hingeStyle !== "snap" ? opts.hingeStyle : undefined,
+      hingePinDiameter: p.model.lidClosure === "hinge" && opts.hingeStyle === "pin" ? opts.hingePinDiameter : undefined,
+      hingeLatch: p.model.lidClosure === "hinge" && opts.hingeLatch ? true : undefined,
+      hingeLatchStyle:
+        p.model.lidClosure === "hinge" && opts.hingeLatch && opts.hingeLatchStyle === "pocket" ? "pocket" : undefined,
+      hingeLatchEdge:
+        p.model.lidClosure === "hinge" && opts.hingeLatch && opts.hingeLatchEdge !== "rounded"
+          ? opts.hingeLatchEdge
+          : undefined,
       hingeStop: p.model.lidClosure === "hinge" && opts.hingeStop ? true : undefined,
       hingeStopAngle: p.model.lidClosure === "hinge" && opts.hingeStop ? opts.hingeStopAngle : undefined,
       swivelMode: p.model.lidClosure === "swivel" ? opts.swivelMode : undefined,
@@ -495,6 +512,11 @@ export function buildEnclosureConfig(
     slideThumbNotch?: boolean;
     snapLatches?: boolean;
     hingeCount?: 1 | 2 | 3;
+    hingeStyle?: HingeStyle;
+    hingePinDiameter?: number;
+    hingeLatch?: boolean;
+    hingeLatchStyle?: HingeLatchStyle;
+    hingeLatchEdge?: HingeLatchEdge;
     hingeStop?: boolean;
     hingeStopAngle?: number;
     clamshellScrews?: boolean;
@@ -566,6 +588,19 @@ export function buildEnclosureConfig(
     slideThumbNotch: Boolean(thicknessOpts?.slideThumbNotch),
     snapLatches: Boolean(thicknessOpts?.snapLatches),
     hingeCount: thicknessOpts?.hingeCount === 2 ? 2 : thicknessOpts?.hingeCount === 3 ? 3 : 1,
+    hingeStyle: thicknessOpts?.hingeStyle === "pin" ? "pin" : thicknessOpts?.hingeStyle === "clip" ? "clip" : "snap",
+    hingePinDiameter:
+      typeof thicknessOpts?.hingePinDiameter === "number" && Number.isFinite(thicknessOpts.hingePinDiameter)
+        ? Math.max(1.0, Math.min(4.0, thicknessOpts.hingePinDiameter))
+        : 1.75,
+    hingeLatch: Boolean(thicknessOpts?.hingeLatch),
+    hingeLatchStyle: thicknessOpts?.hingeLatchStyle === "pocket" ? "pocket" : "tab",
+    hingeLatchEdge:
+      thicknessOpts?.hingeLatchEdge === "square"
+        ? "square"
+        : thicknessOpts?.hingeLatchEdge === "chamfer"
+          ? "chamfer"
+          : "rounded",
     hingeStop: Boolean(thicknessOpts?.hingeStop),
     hingeStopAngle:
       typeof thicknessOpts?.hingeStopAngle === "number" && Number.isFinite(thicknessOpts.hingeStopAngle)
