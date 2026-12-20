@@ -208,6 +208,15 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
           : el.faceLabel === "Right"
             ? t("elem.wall.right")
             : t("elem.wall.left");
+  } else if (el.id === "__tabs__" || el.id.startsWith("__tab_")) {
+    label = t("elem.tabs");
+    faceLabel = el.faceLabel;
+  } else if (el.id === "__feet__" || el.id.startsWith("__foot_")) {
+    label = t("elem.feet");
+    faceLabel = t("elem.wall.floor");
+  } else if (el.id === "__hinges__") {
+    label = t("elem.hinges");
+    faceLabel = t("elem.wall.back");
   }
 
   return { label, sizeText, faceLabel };

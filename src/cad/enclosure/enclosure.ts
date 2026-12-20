@@ -109,10 +109,14 @@ export {
   computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
+  getMountingTabMetrics,
   getPrintWarnings,
   getWallEffectiveHeight,
+  getWallElementMoveBounds,
   isSplitSnapLid,
+  type MountingTabMetrics,
   type PrintWarningKey,
+  type WallElementMoveBounds,
 } from "./enclosureElements";
 export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
 

@@ -644,6 +644,7 @@ export function parseProject(rawText: string): ProjectFileData {
         ? ("frontBack" as MountingTabPlacement)
         : ("sides" as MountingTabPlacement),
     mountingTabCount: obj.mountingTabCount === 4 ? 4 : 2,
+    mountingTabLinked: obj.mountingTabLinked === undefined ? true : Boolean(obj.mountingTabLinked),
     keyholeMounts: Boolean(obj.keyholeMounts),
     dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
     dinRailSize: obj.dinRailSize === 15 ? 15 : 35,
@@ -690,6 +691,7 @@ export function parseProject(rawText: string): ProjectFileData {
       isFiniteNum(obj.feetDiameter) && obj.feetDiameter >= 6 && obj.feetDiameter <= 25
         ? Math.round(obj.feetDiameter * 10) / 10
         : def.feetDiameter,
+    feetLinked: obj.feetLinked === undefined ? true : Boolean(obj.feetLinked),
     handles: Boolean(obj.handles),
     handleStyle: obj.handleStyle === "frontNotch" ? "frontNotch" : "side",
     handlePlacement:

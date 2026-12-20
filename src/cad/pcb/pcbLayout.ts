@@ -75,6 +75,7 @@ interface ResolvedConfigOpts {
   feetHeight: number;
   feetCount?: number;
   feetDiameter?: number;
+  feetLinked?: boolean;
   stackable: boolean;
   domedLid: boolean;
   magnetClosure: boolean;
@@ -122,6 +123,7 @@ interface ResolvedConfigOpts {
   mountingTabScrewSize: ScrewSize;
   mountingTabPlacement: MountingTabPlacement;
   mountingTabCount: 2 | 4;
+  mountingTabLinked: boolean;
   gasketGroove: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
@@ -183,6 +185,7 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       feetHeight: opts.feet ? opts.feetHeight : undefined,
       feetCount: opts.feet ? opts.feetCount : undefined,
       feetDiameter: opts.feet ? opts.feetDiameter : undefined,
+      feetLinked: opts.feet && opts.feetLinked === false ? false : undefined,
       stackable: opts.stackable || undefined,
       domedLid: opts.domedLid || undefined,
       magnetClosure: opts.magnetClosure || undefined,
@@ -218,6 +221,8 @@ function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts)
       mountingTabScrewSize: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabScrewSize : undefined,
       mountingTabPlacement: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabPlacement : undefined,
       mountingTabCount: p.model.mountingTabs || opts.mountingTabs ? opts.mountingTabCount : undefined,
+      mountingTabLinked:
+        (p.model.mountingTabs || opts.mountingTabs) && opts.mountingTabLinked === false ? false : undefined,
       slopeAngleDeg: p.model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
       keyholeMounts: opts.keyholeMounts || undefined,
       gasketGroove: opts.gasketGroove || undefined,
@@ -501,6 +506,7 @@ export function buildEnclosureConfig(
     feetHeight?: number;
     feetCount?: number;
     feetDiameter?: number;
+    feetLinked?: boolean;
     stackable?: boolean;
     domedLid?: boolean;
     magnetClosure?: boolean;
@@ -548,6 +554,7 @@ export function buildEnclosureConfig(
     mountingTabScrewSize?: ScrewSize;
     mountingTabPlacement?: MountingTabPlacement;
     mountingTabCount?: 2 | 4;
+    mountingTabLinked?: boolean;
     gasketGroove?: boolean;
     verticalMount?: boolean;
     slopedFace?: boolean;
@@ -579,6 +586,7 @@ export function buildEnclosureConfig(
     feetHeight: thicknessOpts?.feetHeight ?? 4,
     feetCount: thicknessOpts?.feetCount ?? 4,
     feetDiameter: thicknessOpts?.feetDiameter ?? 10,
+    feetLinked: thicknessOpts?.feetLinked === undefined ? true : Boolean(thicknessOpts.feetLinked),
     stackable: Boolean(thicknessOpts?.stackable),
     domedLid: Boolean(thicknessOpts?.domedLid),
     magnetClosure: Boolean(thicknessOpts?.magnetClosure),
@@ -637,6 +645,7 @@ export function buildEnclosureConfig(
     mountingTabScrewSize: thicknessOpts?.mountingTabScrewSize ?? "M4",
     mountingTabPlacement: thicknessOpts?.mountingTabPlacement ?? "sides",
     mountingTabCount: thicknessOpts?.mountingTabCount ?? 2,
+    mountingTabLinked: thicknessOpts?.mountingTabLinked === undefined ? true : Boolean(thicknessOpts.mountingTabLinked),
     gasketGroove,
     verticalMount: Boolean(thicknessOpts?.verticalMount) && !slopedFace,
     slopedFace,
