@@ -1,0 +1,74 @@
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.import-preview-summary {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+.import-preview-ports {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.import-port-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.import-port-row label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.import-port-row input[type="number"] {
+  width: 48px;
+  text-align: center;
+}
+
+.input-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.input-unit input {
+  width: 56px;
+  text-align: center;
+}
+.input-unit span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.print-warning {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 6;
+  max-width: 340px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-line;
+  color: #92400e;
+  background: rgba(254, 243, 199, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 10px;
+  padding: 6px 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+.print-warning button {
+  pointer-events: auto;
+  cursor: pointer;
+}

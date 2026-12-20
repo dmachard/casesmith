@@ -2,18 +2,12 @@ import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
-  getHingeMetrics,
   getLidScrewPositions,
   getPrintWarnings,
-  getSlideEntryWall,
-  getSlideGrooveMetrics,
-  getSlideStyle,
-  getSwivelMetrics,
   hasLid,
   isSplitSnapLid,
 } from "../../cad/enclosure/enclosure";
-import { isStackableActive, STACKABLE } from "../../cad/enclosure/enclosureTypes";
-import { clonePcbSpec } from "../../cad/project/project";
+import { isStackableActive } from "../../cad/enclosure/enclosureTypes";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
 import {
@@ -27,14 +21,8 @@ import {
   printWarningEl,
   quickLidBtn,
   quickPcbBtn,
-  sectionAxisBtns,
-  sectionBarEl,
-  sectionCloseBtn,
-  sectionSlider,
-  sectionValEl,
   sidebarEl,
   status3d,
-  toggleSectionBtn,
   toggleExplodedBtn,
   viewBarEl,
 } from "../dom";
@@ -44,18 +32,15 @@ import {
   demoOpenFactorAt,
   disposeSceneObject,
   downloadBlob,
-  getAssemblyAnimationFactors,
-  getHingeLidTransform,
-  getSwivelLidTransform,
   makeBrassInsertMesh,
-  makePcbGroup,
-  resolvePreviewPcbHoles,
-  makePhotoPcbGroup,
   makeScrewMesh,
   meshDataToThreeGroup,
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
+import { buildPcbPreviewGroup } from "./pcbPreview";
+import { applyLidDisplay } from "./lidDisplay";
+import { createSectionController } from "./sceneSection";
 import { actions } from "../actions";
 import type { ThreeViewport } from "./threeViewport";
 import { t } from "../i18n";
@@ -160,264 +145,35 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       disposeSceneObject(pcbGroupObj);
       pcbGroupObj = null;
     }
-    pcbVisualGroups.clear();
-    if (state.activePlacements.length === 0) return;
-
-    const pcbRoot = new THREE.Group();
-    pcbRoot.visible = state.showPcb;
+    const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
+    if (!pcbRoot) return;
     pcbGroupObj = pcbRoot;
-    const firstStandoff = state.model.features.find((f) => f.kind === "standoff");
-    const standoffH = firstStandoff && firstStandoff.kind === "standoff" ? firstStandoff.height : 4;
-    const pcbZ = (state.model.hollow ? state.model.floorThickness : state.model.height) + standoffH;
-    const pcbThick = 1.6;
-    const pcbMat = new THREE.MeshStandardMaterial({ color: 0x24724b, roughness: 0.45, metalness: 0.1 });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0x0d3d2a });
-
-    for (const pl of state.activePlacements) {
-      const perPcbGroup = new THREE.Group();
-      pcbVisualGroups.set(pl.pcbId, perPcbGroup);
-      pcbRoot.add(perPcbGroup);
-
-      const zBase = pl.z ?? pcbZ;
-      const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
-      const rotDeg = (((spec?.rotationDeg ?? 0) % 360) + 360) % 360;
-      const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
-      const origW = rotDeg === 90 || rotDeg === 270 ? pl.depth : pl.width;
-      const origD = rotDeg === 90 || rotDeg === 270 ? pl.width : pl.depth;
-      const innerClone = mesh3d
-        ? mesh3d.group.clone(true)
-        : spec?.photoDataUrl
-          ? makePhotoPcbGroup(clonePcbSpec(spec), origW, origD, rotDeg, pcbMat, edgeMat)
-          : makePcbGroup(
-              spec?.name ?? pl.name,
-              resolvePreviewPcbHoles(spec, pl.width, pl.depth),
-              origW,
-              origD,
-              rotDeg,
-              pcbMat,
-              edgeMat,
-              spec?.ports ?? [],
-            );
-      const rotWrapper = new THREE.Group();
-      if (mesh3d && !mesh3d.alignedToJson) {
-        innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
-      }
-      if (mesh3d && spec?.flippedFace) {
-        innerClone.scale.x = -1;
-        innerClone.position.x = origW - innerClone.position.x;
-      }
-      if (rotDeg === 90) {
-        innerClone.rotation.z = Math.PI / 2;
-        innerClone.position.x += origD;
-      } else if (rotDeg === 180) {
-        innerClone.rotation.z = Math.PI;
-        innerClone.position.x += origW;
-        innerClone.position.y += origD;
-      } else if (rotDeg === 270) {
-        innerClone.rotation.z = -Math.PI / 2;
-        innerClone.position.y += origW;
-      }
-      rotWrapper.add(innerClone);
-
-      if (pl.vertical) {
-        if (pl.flipped) {
-          rotWrapper.rotation.x = -Math.PI / 2;
-          rotWrapper.position.set(pl.x, pl.y, zBase + pl.depth);
-        } else {
-          rotWrapper.rotation.x = Math.PI / 2;
-          rotWrapper.position.set(pl.x, pl.y, zBase);
-        }
-      } else {
-        rotWrapper.position.set(pl.x, pl.y, zBase);
-      }
-      perPcbGroup.add(rotWrapper);
-
-      if (state.selectedPcbId && pl.pcbId === state.selectedPcbId) {
-        const pad = 0.8;
-        const hMm = Math.max(pcbThick, spec?.height ?? 4);
-        let bx: number, by: number, bz: number, cx: number, cy: number, cz: number;
-        if (pl.vertical) {
-          bx = pl.width;
-          by = hMm;
-          bz = pl.depth;
-          cx = pl.x + pl.width / 2;
-          cy = pl.flipped ? pl.y + by / 2 : pl.y - by / 2;
-          cz = zBase + pl.depth / 2;
-        } else {
-          bx = pl.width;
-          by = pl.depth;
-          bz = hMm;
-          cx = pl.x + pl.width / 2;
-          cy = pl.y + pl.depth / 2;
-          cz = zBase + bz / 2;
-        }
-        const isMoveTarget = state.tool.mode === "movingPcb" && state.tool.pcbId === pl.pcbId;
-        const hlFillColor = isMoveTarget ? 0x22c55e : 0xf97316;
-        const hlEdgeColor = isMoveTarget ? 0x4ade80 : 0xfacc15;
-        const hlGeom = new THREE.BoxGeometry(bx + pad, by + pad, bz + pad);
-        const hlMesh = new THREE.Mesh(
-          hlGeom,
-          new THREE.MeshBasicMaterial({ color: hlFillColor, transparent: true, opacity: 0.28, depthWrite: false }),
-        );
-        hlMesh.position.set(cx, cy, cz);
-        hlMesh.renderOrder = 9;
-        perPcbGroup.add(hlMesh);
-
-        const hlWire = new THREE.LineSegments(
-          new THREE.EdgesGeometry(hlGeom),
-          new THREE.LineBasicMaterial({ color: hlEdgeColor, depthTest: false }),
-        );
-        hlWire.position.set(cx, cy, cz);
-        hlWire.renderOrder = 10;
-        perPcbGroup.add(hlWire);
-      }
-    }
     sceneGroup.add(pcbRoot);
     renderer.shadowMap.needsUpdate = true;
     viewport.invalidate();
   }
 
   function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
-    const f = Math.max(0, Math.min(1, openFactor));
-    const stackActive = isStackableActive(state.model) && state.stackPreviewCount > 0;
-    const stackPitchZ = state.model.height - STACKABLE.stepHeightMm + 12 * f;
-    const stackTopOffset = stackActive ? state.stackPreviewCount * stackPitchZ : 0;
-    if (stackGhostGroupObj) {
-      for (const child of stackGhostGroupObj.children) {
-        const k = Number(child.userData.stackIndex ?? 0);
-        if (k > 0) child.position.z = k * stackPitchZ;
-      }
-    }
-    const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
-    const hasLidScrews = assemblyScrews.some((s) => s.spec.group === "lid");
-    const { lidF, pcbF, screwF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb, hasLidScrews);
-    const pcbLift = hasVisiblePcb ? state.model.height + 6 : 0;
-    const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
-    if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * pcbF;
-    if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
-    if (lidLipGroupObj) {
-      const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-      // lidLipGroupObj is a child of lidGroupObj, which already receives stackTopOffset
-      lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
-    }
-    const explodeF = liftPcb ? f : 0;
-    if (dinGroupObj) dinGroupObj.position.z = -12 * explodeF;
-    if (feetGroupObj) {
-      feetGroupObj.position.z = -6 * explodeF;
-      viewport.setGroundZ(
-        -getFeetMetrics(state.model).footH - 6 * explodeF,
-        state.model.width / 2,
-        state.model.depth / 2,
-      );
-    } else {
-      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
-    }
-    if (screwsGroupObj) {
-      const showScrews = liftPcb || f > 0.001;
-      screwsGroupObj.visible = showScrews;
-      if (showScrews) {
-        const isSlide = state.model.lidClosure === "slide";
-        const lidScrewLift = (isSlide ? 12 : liftPcb ? lidLift + 10 : lidLift + 8) * screwF;
-        for (const { mesh, spec } of assemblyScrews) {
-          if (spec.group === "pcb") {
-            mesh.visible = state.showPcb && Boolean(pcbGroupObj);
-            // Only lift PCB screws when the PCB itself actually lifts out (not on sliding-lid open)
-            mesh.position.z = spec.z + pcbLift * pcbF + (hasVisiblePcb ? 10 * screwF : 0);
-            mesh.rotation.z = screwF * Math.PI * 4;
-          } else {
-            mesh.visible = state.showLid;
-            mesh.position.z = spec.z + spec.dir * lidScrewLift + stackTopOffset;
-            mesh.rotation.z = spec.dir * screwF * Math.PI * 4;
-          }
-        }
-      }
-    }
-    if (!lidGroupObj) return;
-    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    lidGroupObj.visible = state.showLid;
-    lidGroupObj.position.set(0, 0, 0);
-    lidGroupObj.rotation.set(0, 0, 0);
-    lidVisualOffset = { x: 0, y: 0 };
-
-    const slope = getConsoleSlopeMetrics(state.model);
-    if (slope.angleDeg > 0.1) {
-      const rad = (slope.angleDeg * Math.PI) / 180;
-      lidGroupObj.rotation.x = Math.PI + rad;
-      lidGroupObj.position.y = state.model.depth - lidT * Math.sin(rad);
-      lidGroupObj.position.z = slope.backH + lidT * Math.cos(rad) + lidLift * lidF;
-    } else if (state.model.lidClosure === "slide") {
-      const entry = getSlideEntryWall(state.model);
-      const slideSpan = entry === "left" || entry === "right" ? state.model.width : state.model.depth;
-      const slideOut = (hasVisiblePcb ? Math.max(24, slideSpan + 8) : 24) * lidF;
-      const slideStyle = getSlideStyle(state.model);
-      const isTopSlide = slideStyle !== "inner";
-      if (isTopSlide) {
-        lidGroupObj.rotation.x = Math.PI;
-        lidGroupObj.position.y = state.model.depth;
-        lidGroupObj.position.z = state.model.height + lidT;
-      } else {
-        lidGroupObj.position.z = getSlideGrooveMetrics(state.model).grooveZ + 0.15;
-      }
-      if (entry === "right") lidGroupObj.position.x = slideOut;
-      else if (entry === "left") lidGroupObj.position.x = -slideOut;
-      else if (entry === "back") lidGroupObj.position.y += slideOut;
-      else lidGroupObj.position.y -= slideOut;
-      lidVisualOffset = {
-        x: lidGroupObj.position.x,
-        y: isTopSlide ? lidGroupObj.position.y - state.model.depth : lidGroupObj.position.y,
-      };
-    } else if (state.model.lidClosure === "swivel") {
-      const { socketX, socketY, px, py } = getSwivelMetrics(state.model);
-      const theta = (hasVisiblePcb ? -Math.PI * 0.65 : -Math.PI / 4) * lidF;
-      const { position, rotation } = getSwivelLidTransform(socketX, px, py, state.model.height + lidT, theta, socketY);
-      lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
-      lidGroupObj.position.set(position[0], position[1], position[2]);
-    } else if (state.model.lidClosure === "hinge") {
-      const { yOffset, pivotZ } = getHingeMetrics(state.model);
-      const angle = (hasVisiblePcb ? Math.PI * 0.6 : Math.PI / 4) * lidF;
-      const { position, rotation } = getHingeLidTransform(
-        state.model.depth,
-        state.model.height,
-        lidT,
-        yOffset,
-        pivotZ,
-        angle,
-      );
-      lidGroupObj.rotation.set(rotation[0], rotation[1], rotation[2]);
-      lidGroupObj.position.set(position[0], position[1], position[2]);
-    } else if (state.model.lidClosure === "clamshell") {
-      lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidLift * lidF);
-    } else if (state.model.lidClosure === "thread") {
-      const spin = lidF * Math.PI * 2;
-      const cx = state.model.width / 2;
-      const cy = state.model.depth / 2;
-      const posX = cx - (cx * Math.cos(spin) - cy * Math.sin(spin));
-      const posY = cy + (cx * Math.sin(spin) + cy * Math.cos(spin));
-      lidGroupObj.rotation.set(Math.PI, 0, spin);
-      lidGroupObj.position.set(posX, posY, state.model.height + lidT + lidLift * lidF);
-    } else {
-      lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(0, state.model.depth, state.model.height + lidT + lidLift * lidF);
-    }
-    if (stackTopOffset > 0) {
-      lidGroupObj.position.z += stackTopOffset;
-    }
-    if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-      lidMeshObj.material.transparent = lidF > 0.01;
-      lidMeshObj.material.opacity = lidF > 0.01 ? 1 - 0.28 * lidF : 1;
-      lidMeshObj.material.needsUpdate = true;
-    }
-    const lidLipMesh = lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined;
-    if (lidLipMesh?.material instanceof THREE.MeshStandardMaterial) {
-      lidLipMesh.material.transparent = lidF > 0.01;
-      lidLipMesh.material.opacity = lidF > 0.01 ? 1 - 0.28 * lidF : 1;
-      lidLipMesh.material.needsUpdate = true;
-    }
-    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && lidF > 0.5;
-    deps.refreshCustomHighlight();
-    renderer.shadowMap.needsUpdate = true;
-    viewport.invalidate();
+    const nextOffset = applyLidDisplay(
+      {
+        lidGroupObj,
+        lidMeshObj,
+        lidLipGroupObj,
+        dinGroupObj,
+        feetGroupObj,
+        buttonsGroupObj,
+        lidGuidesGroupObj,
+        pcbGroupObj,
+        screwsGroupObj,
+        stackGhostGroupObj,
+        assemblyScrews,
+      },
+      viewport,
+      openFactor,
+      liftPcb,
+      deps.refreshCustomHighlight,
+    );
+    if (nextOffset) lidVisualOffset = nextOffset;
   }
 
   function toggleLidAnimation() {
@@ -574,8 +330,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     sceneGroup = root;
     refreshPcbPreviewGroup();
     refreshStackPreview();
-    syncSectionBounds(false);
-    applySectionClipping();
+    section.syncBounds(false);
+    section.applyClipping();
     renderer.shadowMap.needsUpdate = true;
     if (state.needsCameraFit) {
       state.needsCameraFit = false;
@@ -744,103 +500,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     );
   });
 
-  let sectionEnabled = false;
-  let sectionAxis: "z" | "y" | "x" = "z";
-  const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 20);
-
-  const getAxisSpan = () => {
-    if (sectionAxis === "x") return Math.max(10, state.model.width);
-    if (sectionAxis === "y") return Math.max(10, state.model.depth);
-    return Math.max(10, state.model.height + (state.doc.lidThickness || 2.4) + (state.lidExploded ? 18 : 2));
-  };
-
-  const syncSectionBounds = (resetHalf: boolean) => {
-    const maxVal = Math.round(getAxisSpan() * 2) / 2;
-    sectionSlider.min = "0";
-    sectionSlider.max = String(maxVal);
-    if (resetHalf) {
-      sectionSlider.value = String(Math.round(maxVal) / 2);
-    } else {
-      const clamped = Math.max(0, Math.min(maxVal, Number(sectionSlider.value) || maxVal / 2));
-      sectionSlider.value = String(clamped);
-    }
-    sectionValEl.textContent = `${Number(sectionSlider.value).toFixed(1)} mm`;
-  };
-
-  const applySectionClipping = () => {
-    const pos = Number(sectionSlider.value) || 0;
-    sectionValEl.textContent = `${pos.toFixed(1)} mm`;
-    if (sectionAxis === "x") sectionPlane.set(new THREE.Vector3(-1, 0, 0), pos);
-    else if (sectionAxis === "y") sectionPlane.set(new THREE.Vector3(0, -1, 0), pos);
-    else sectionPlane.set(new THREE.Vector3(0, 0, -1), pos);
-    sceneGroup?.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const mat of mats) {
-        if (mat instanceof THREE.Material) {
-          const hadClip = Boolean(mat.clippingPlanes?.length);
-          if (hadClip !== sectionEnabled) {
-            mat.clippingPlanes = sectionEnabled ? [sectionPlane] : null;
-            mat.clipShadows = true;
-            mat.side = sectionEnabled ? THREE.DoubleSide : THREE.FrontSide;
-            mat.needsUpdate = true;
-          }
-        }
-      }
-    });
-    viewport.invalidate?.();
-  };
-
-  const closeSection = () => {
-    sectionEnabled = false;
-    toggleSectionBtn.classList.remove("active");
-    sectionBarEl.style.display = "none";
-    applySectionClipping();
-  };
-
-  toggleSectionBtn.addEventListener("click", () => {
-    if (sectionEnabled) {
-      closeSection();
-      return;
-    }
-    sectionEnabled = true;
-    toggleSectionBtn.classList.add("active");
-    sectionBarEl.style.display = "flex";
-    syncSectionBounds(true);
-    applySectionClipping();
-  });
-
-  sectionCloseBtn.addEventListener("click", closeSection);
-
-  for (const btn of sectionAxisBtns) {
-    btn.addEventListener("click", () => {
-      sectionAxis = (btn.dataset.axis as "z" | "y" | "x") || "z";
-      for (const b of sectionAxisBtns) b.classList.toggle("selected", b === btn);
-      syncSectionBounds(true);
-      applySectionClipping();
-    });
-  }
-
-  sectionSlider.addEventListener("input", () => {
-    applySectionClipping();
-  });
-
-  sectionBarEl.addEventListener(
-    "wheel",
-    (e) => {
-      if (!sectionEnabled) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const step = e.shiftKey ? 2 : 0.5;
-      const delta = e.deltaY < 0 ? step : -step;
-      const min = Number(sectionSlider.min) || 0;
-      const max = Number(sectionSlider.max) || 100;
-      const next = Math.max(min, Math.min(max, Math.round(((Number(sectionSlider.value) || 0) + delta) * 10) / 10));
-      sectionSlider.value = String(next);
-      applySectionClipping();
-    },
-    { passive: false },
-  );
+  const section = createSectionController(viewport, () => sceneGroup);
 
   // 3D material color swatches & custom color pickers
   const applyColorPickers = (kind: "box" | "lid", cssHex: string) => {

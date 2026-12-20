@@ -167,26 +167,21 @@ function collectPrintableLidButtons(model: EnclosureModel): LidButtonFeature[] {
   return model.features.filter((f): f is LidButtonFeature => f.kind === "lid-button" && f.width > 0 && f.height > 0);
 }
 
-/** Builds the separate printable STL solid with all active lid push-buttons arranged flat (head on Z = 0) in a grid. */
-export function buildButtonsExport(model: EnclosureModel): { solid: Manifold; volume: number } | null {
-  const buttons = collectPrintableLidButtons(model);
+function mergeButtonSolids(
+  buttons: LidButtonFeature[],
+  model: EnclosureModel,
+  getOffset: (btn: LidButtonFeature, index: number) => [number, number, number],
+): { solid: Manifold; volume: number } | null {
   if (buttons.length === 0) return null;
-
-  const metrics = buttons.map((b) => getLidButtonMetrics(b, model));
-  const cols = Math.ceil(Math.sqrt(buttons.length));
-  const cellW = Math.max(...metrics.map((m) => m.collarW)) + BUTTON.gridGapMm;
-  const cellD = Math.max(...metrics.map((m) => m.collarH)) + BUTTON.gridGapMm;
-
   const solids: Manifold[] = [];
   let first: Manifold | null = null;
   try {
     for (let i = 0; i < buttons.length; i++) {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const raw = buildSingleButtonSolid(buttons[i], model);
+      const btn = buttons[i];
+      const raw = buildSingleButtonSolid(btn, model);
       let placed: Manifold;
       try {
-        placed = raw.translate([col * cellW, row * cellD, 0]);
+        placed = raw.translate(getOffset(btn, i));
       } finally {
         safeDelete(raw);
       }
@@ -202,30 +197,22 @@ export function buildButtonsExport(model: EnclosureModel): { solid: Manifold; vo
   }
 }
 
-/** Builds assembled push-buttons in lid-local coordinates (`lidGroupObj` space) for the 3D viewport preview. */
-export function buildLidButtonsPreview(model: EnclosureModel): { solid: Manifold; volume: number } | null {
+/** Builds the separate printable STL solid with all active lid push-buttons arranged flat (head on Z = 0) in a grid. */
+export function buildButtonsExport(model: EnclosureModel): { solid: Manifold; volume: number } | null {
   const buttons = collectPrintableLidButtons(model);
   if (buttons.length === 0) return null;
+  const metrics = buttons.map((b) => getLidButtonMetrics(b, model));
+  const cols = Math.ceil(Math.sqrt(buttons.length));
+  const cellW = Math.max(...metrics.map((m) => m.collarW)) + BUTTON.gridGapMm;
+  const cellD = Math.max(...metrics.map((m) => m.collarH)) + BUTTON.gridGapMm;
+  return mergeButtonSolids(buttons, model, (_btn, i) => [(i % cols) * cellW, Math.floor(i / cols) * cellD, 0]);
+}
 
-  const solids: Manifold[] = [];
-  let first: Manifold | null = null;
-  try {
-    for (const btn of buttons) {
-      const raw = buildSingleButtonSolid(btn, model);
-      let placed: Manifold;
-      try {
-        placed = raw.translate([btn.x, model.depth - btn.y, -BUTTON.protrusionMm]);
-      } finally {
-        safeDelete(raw);
-      }
-      if (!first) first = placed;
-      else solids.push(placed);
-    }
-    const merged = solids.length > 0 ? unionAll(first!, solids) : first!;
-    first = null;
-    solids.length = 0;
-    return { solid: merged, volume: merged.volume() };
-  } finally {
-    safeDelete(first, ...solids);
-  }
+/** Builds assembled push-buttons in lid-local coordinates (`lidGroupObj` space) for the 3D viewport preview. */
+export function buildLidButtonsPreview(model: EnclosureModel): { solid: Manifold; volume: number } | null {
+  return mergeButtonSolids(collectPrintableLidButtons(model), model, (btn) => [
+    btn.x,
+    model.depth - btn.y,
+    -BUTTON.protrusionMm,
+  ]);
 }

@@ -1,4 +1,5 @@
 import type { Manifold } from "manifold-3d";
+import { collectLidButtonParts } from "../enclosureButtons";
 import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
 import {
   getCylinderFlatSpec,
@@ -15,6 +16,7 @@ import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionBox } from "../ttfFont";
 import {
   boxAt,
+  diffAll,
   extrude2D,
   extrudeChamferedBase,
   extrudeProfileRing,
@@ -23,6 +25,7 @@ import {
   makeSvgCutters,
   makeTextCutters,
   safeDelete,
+  unionAll,
 } from "../manifoldPrimitives";
 
 export const LID = {
@@ -599,4 +602,59 @@ export function addSnapLatchGrooves(
     extrudeBevelTrap(model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, -1),
     extrudeBevelTrap(model.width - model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, 1),
   );
+}
+
+/**
+ * Shared try/catch CSG finalizer for lid builders: unions `adds`, subtracts `cuts`,
+ * returns `{ solid, volume }`, and frees all intermediates on error.
+ */
+export function finalizeLid(lid: Manifold, adds: Manifold[], cuts: Manifold[]): { solid: Manifold; volume: number } {
+  let result = lid;
+  try {
+    result = unionAll(result, adds);
+    result = diffAll(result, cuts);
+    return { solid: result, volume: result.volume() };
+  } catch (err) {
+    safeDelete(result, ...adds, ...cuts);
+    throw err;
+  }
+}
+
+/** Applies the standard mirrored-Y lid vent cutout centered on the plate. */
+export function addCenteredLidVent(model: EnclosureModel, cuts: Manifold[], thickness: number): void {
+  addLidVentIfEnabled(
+    model,
+    cuts,
+    model.width / 2,
+    model.depth / 2,
+    model.width - LID_VENT_DEFAULTS.widthMarginMm,
+    Math.max(0, model.depth - LID_VENT_DEFAULTS.depthMarginMm),
+    thickness,
+    true,
+  );
+}
+
+/**
+ * Applies the common lid surface finishes (cutouts, optional buttons, pattern, border, optional ribs).
+ * Preserves the exact CSG order used across slide, swivel, hinge, and standard lids.
+ */
+export function addLidSurfaceFinish(
+  model: EnclosureModel,
+  adds: Manifold[],
+  cuts: Manifold[],
+  thickness: number,
+  skipText: boolean,
+  options: { cutDepth?: number; buttons?: boolean; ribs?: boolean } = {},
+): void {
+  const { width, depth } = model;
+  const cutDepth = options.cutDepth ?? thickness + LID.cutOvertravelMm;
+  cuts.push(...collectLidCutouts(model, thickness, cutDepth, true, skipText, adds));
+  if (options.buttons) {
+    collectLidButtonParts(model, thickness, thickness + LID.cutOvertravelMm, true, adds, cuts);
+  }
+  addLidPatternIfEnabled(model, adds, cuts, thickness, true);
+  addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, thickness, true);
+  if (options.ribs) {
+    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, thickness, true);
+  }
 }

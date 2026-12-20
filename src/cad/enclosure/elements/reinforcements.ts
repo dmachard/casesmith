@@ -163,6 +163,203 @@ export function collectFloorObstacles(
   return { circles, rects };
 }
 
+interface ReinforcementContext {
+  model: EnclosureModel;
+  innerW: number;
+  innerD: number;
+  floorRibH: number;
+  ribW: number;
+  vertH: number;
+  exterior: boolean;
+  posOverrides: Record<string, number>;
+  wallCutouts: Extract<EnclosureFeature, { kind: "wall-cutout" }>[];
+  pushIf: (el: BoxAutoElement) => void;
+  hitsPcb: (cx: number, cy: number, bw: number, bd: number, clear?: number) => boolean;
+  hitsBoss: (cx: number, cy: number, bw: number, bd: number, clear?: number) => boolean;
+}
+
+function addFloorRibGrid(ctx: ReinforcementContext): void {
+  const { model, innerW, innerD, floorRibH, ribW, exterior, posOverrides, pushIf } = ctx;
+  if (exterior || floorRibH < REINFORCEMENT.minFloorRibHeightMm) return;
+  const { width, depth, wallThickness, floorThickness } = model;
+  const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
+  yFracs.forEach((yf, i) => {
+    const id = `rib_floor_x_${i}`;
+    const rawCy = posOverrides[id] ?? wallThickness + innerD * yf;
+    const cy = r1(
+      clamp(
+        rawCy,
+        wallThickness + REINFORCEMENT.floorRibWallMarginMm,
+        depth - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
+      ),
+    );
+    pushIf({
+      id,
+      kind: "rib",
+      label: `Floor rib X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
+      faceLabel: "Floor",
+      sizeText: `${Math.round(innerW)}×${floorRibH.toFixed(1)} mm`,
+      box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 2 * REINFORCEMENT.wallFuseMm, d: ribW, h: floorRibH },
+    });
+  });
+  const xFracs = innerW >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
+  xFracs.forEach((xf, i) => {
+    const id = `rib_floor_y_${i}`;
+    const rawCx = posOverrides[id] ?? wallThickness + innerW * xf;
+    const cx = r1(
+      clamp(
+        rawCx,
+        wallThickness + REINFORCEMENT.floorRibWallMarginMm,
+        width - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
+      ),
+    );
+    pushIf({
+      id,
+      kind: "rib",
+      label: `Floor rib Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
+      faceLabel: "Floor",
+      sizeText: `${Math.round(innerD)}×${floorRibH.toFixed(1)} mm`,
+      box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 2 * REINFORCEMENT.wallFuseMm, h: floorRibH },
+    });
+  });
+}
+
+function addCornerGussets(ctx: ReinforcementContext): void {
+  const { model, vertH, exterior, wallCutouts, pushIf, hitsPcb, hitsBoss } = ctx;
+  if (exterior || vertH < 4 || model.lidClosure === "screws") return;
+  const { width, depth, wallThickness, floorThickness } = model;
+  const gSize = 3.0;
+  const corners: [string, string, number, number][] = [
+    ["gusset_fl", "Front-Left", wallThickness - 0.3 + gSize / 2, wallThickness - 0.3 + gSize / 2],
+    ["gusset_fr", "Front-Right", width - wallThickness + 0.3 - gSize / 2, wallThickness - 0.3 + gSize / 2],
+    ["gusset_bl", "Back-Left", wallThickness - 0.3 + gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
+    ["gusset_br", "Back-Right", width - wallThickness + 0.3 - gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
+  ];
+  for (const [id, cornerName, cx, cy] of corners) {
+    const hitsPort =
+      wallCutouts.some(
+        (p) =>
+          ((p.wall === "front" && cy < depth / 2) || (p.wall === "back" && cy > depth / 2)) &&
+          Math.abs(cx - p.pos) < p.width / 2 + gSize / 2 + 1.5,
+      ) ||
+      wallCutouts.some(
+        (p) =>
+          ((p.wall === "left" && cx < width / 2) || (p.wall === "right" && cx > width / 2)) &&
+          Math.abs(cy - p.pos) < p.width / 2 + gSize / 2 + 1.5,
+      );
+    if (!hitsPort && !hitsPcb(cx, cy, gSize, gSize) && !hitsBoss(cx, cy, gSize, gSize)) {
+      pushIf({
+        id,
+        kind: "rib",
+        label: "Corner gusset",
+        faceLabel: cornerName,
+        sizeText: `${gSize}×${Math.round(vertH)} mm`,
+        box: { cx, cy, z0: floorThickness, w: gSize, d: gSize, h: vertH },
+      });
+    }
+  }
+}
+
+function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number): void {
+  const { model, ribW, vertH, exterior, posOverrides, wallCutouts, pushIf, hitsPcb, hitsBoss } = ctx;
+  const { width, depth, wallThickness, floorThickness } = model;
+  const ribZ0 = exterior
+    ? isStackableActive(model)
+      ? STACKABLE.stepHeightMm + wallThickness + STACKABLE.clearanceMm
+      : model.baseChamfer
+        ? Math.min(2, model.baseChamferSize ?? 0.6)
+        : 0
+    : floorThickness;
+  const domed = isDomedLidActive(model);
+  const ribH = exterior ? Math.max(0, effectiveHeight - ribZ0) : vertH;
+  if (ribH < 4) return;
+
+  const ribD = 2.0;
+  const wallLabels: Record<WallSide, string> = { front: "Front", back: "Back", left: "Left", right: "Right" };
+  const wallCoord = (wallSide: WallSide, pos: number, w: number, d: number) =>
+    wallSide === "front"
+      ? { cx: pos, cy: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2, z0: ribZ0, w, d, h: ribH }
+      : wallSide === "back"
+        ? {
+            cx: pos,
+            cy: exterior ? depth - 0.3 + ribD / 2 : depth - wallThickness + 0.3 - ribD / 2,
+            z0: ribZ0,
+            w,
+            d,
+            h: ribH,
+          }
+        : wallSide === "left"
+          ? { cx: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2, cy: pos, z0: ribZ0, w: d, d: w, h: ribH }
+          : {
+              cx: exterior ? width - 0.3 + ribD / 2 : width - wallThickness + 0.3 - ribD / 2,
+              cy: pos,
+              z0: ribZ0,
+              w: d,
+              d: w,
+              h: ribH,
+            };
+
+  const placeWallRibs = (wallSide: WallSide, spanLen: number) => {
+    if (spanLen < 40) return;
+    const isHoriz = wallSide === "front" || wallSide === "back";
+    const domedStrap = exterior && domed && isHoriz;
+    const inset = Math.min(3, Math.max(0.6, (model.cornerRadius ?? 0) * 0.4));
+    const effRibW = domedStrap ? Math.max(4, Math.min(8, (width - 2 * inset) * 0.08)) : ribW;
+    const maxRibs = domedStrap ? 2 : spanLen >= 110 ? 3 : 2;
+    const minSpacing = 18;
+    const candidates: number[] = [];
+    for (let pos = wallThickness + 5; pos <= spanLen - wallThickness - 5; pos += 2) {
+      const box = wallCoord(wallSide, pos, effRibW, ribD);
+      const blockedPort = wallCutouts.some(
+        (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + effRibW / 2 + 3.5,
+      );
+      if (
+        !blockedPort &&
+        (exterior || (!hitsPcb(box.cx, box.cy, box.w, box.d) && !hitsBoss(box.cx, box.cy, box.w, box.d)))
+      ) {
+        candidates.push(pos);
+      }
+    }
+    if (candidates.length === 0) return;
+    const chosen: number[] = [];
+    if (exterior) {
+      const targets = maxRibs === 2 ? [spanLen * 0.22, spanLen * 0.78] : [spanLen * 0.2, spanLen * 0.5, spanLen * 0.8];
+      for (const t of targets) {
+        const nearest = [...candidates].sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+        if (nearest !== undefined && chosen.every((c) => Math.abs(c - nearest) >= minSpacing)) {
+          chosen.push(domedStrap && Math.abs(nearest - t) <= 2 ? r1(t) : nearest);
+        }
+      }
+    } else {
+      const center = spanLen / 2;
+      candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      for (const pos of candidates) {
+        if (chosen.length >= maxRibs) break;
+        if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) {
+          chosen.push(pos);
+        }
+      }
+    }
+    chosen.sort((a, b) => a - b);
+    chosen.forEach((rawPos, idx) => {
+      const id = `rib_${wallSide}_${idx}`;
+      const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
+      pushIf({
+        id,
+        kind: "rib",
+        label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
+        faceLabel: wallLabels[wallSide],
+        sizeText: `${r1(effRibW)}×${Math.round(ribH)} mm`,
+        box: wallCoord(wallSide, pos, effRibW, ribD),
+      });
+    });
+  };
+  placeWallRibs("front", width);
+  placeWallRibs("back", width);
+  placeWallRibs("left", depth);
+  placeWallRibs("right", depth);
+}
+
 export function computeReinforcementElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.reinforced) return [];
   const { width, depth, height, wallThickness, floorThickness, features } = model;
@@ -190,17 +387,6 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     Math.max(0, innerH - REINFORCEMENT.floorRibTopClearanceMm),
   );
   const ribW = REINFORCEMENT.ribWidthMm;
-  const topClear =
-    model.lidClosure === "slide" && !model.slideOuter
-      ? getSlideGrooveMetrics(model).grooveH +
-        getSlideGrooveMetrics(model).topRail +
-        REINFORCEMENT.slideTopExtraClearanceMm
-      : REINFORCEMENT.standardTopClearanceMm;
-  const vertH = Math.max(0, effectiveHeight - topClear - floorThickness);
-  const wallCutouts = features.filter(
-    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
-  );
-
   const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
   if (!exterior && shape !== "rounded") {
     if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
@@ -226,235 +412,46 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     return out;
   }
 
-  // 1. Floor rib grid
-  if (!exterior && floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
-    const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
-    yFracs.forEach((yf, i) => {
-      const id = `rib_floor_x_${i}`;
-      const rawCy = posOverrides[id] ?? wallThickness + innerD * yf;
-      const cy = r1(
-        clamp(
-          rawCy,
-          wallThickness + REINFORCEMENT.floorRibWallMarginMm,
-          depth - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
-        ),
-      );
-      pushIf({
-        id,
-        kind: "rib",
-        label: `Floor rib X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
-        faceLabel: "Floor",
-        sizeText: `${Math.round(innerW)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 2 * REINFORCEMENT.wallFuseMm, d: ribW, h: floorRibH },
-      });
-    });
-    const xFracs = innerW >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
-    xFracs.forEach((xf, i) => {
-      const id = `rib_floor_y_${i}`;
-      const rawCx = posOverrides[id] ?? wallThickness + innerW * xf;
-      const cx = r1(
-        clamp(
-          rawCx,
-          wallThickness + REINFORCEMENT.floorRibWallMarginMm,
-          width - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
-        ),
-      );
-      pushIf({
-        id,
-        kind: "rib",
-        label: `Floor rib Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
-        faceLabel: "Floor",
-        sizeText: `${Math.round(innerD)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 2 * REINFORCEMENT.wallFuseMm, h: floorRibH },
-      });
-    });
-  }
-
+  const topClear =
+    model.lidClosure === "slide" && !model.slideOuter
+      ? getSlideGrooveMetrics(model).grooveH +
+        getSlideGrooveMetrics(model).topRail +
+        REINFORCEMENT.slideTopExtraClearanceMm
+      : REINFORCEMENT.standardTopClearanceMm;
   const zones = model.pcbZones ?? [];
-  const hitsPcb = (
-    cx: number,
-    cy: number,
-    bw: number,
-    bd: number,
-    clear: number = REINFORCEMENT.pcbClearanceMm,
-  ): boolean =>
-    zones.some(
-      (z) =>
-        cx - bw / 2 < z.x + z.width + clear &&
-        cx + bw / 2 > z.x - clear &&
-        cy - bd / 2 < z.y + z.depth + clear &&
-        cy + bd / 2 > z.y - clear,
-    );
-
-  // Existing screw posts (screw mode or slide locking screw) that must never be overlapped
   const screwBosses = collectScrewBosses(model, excluded);
-  const hitsBoss = (cx: number, cy: number, bw: number, bd: number, clear = 1.5): boolean =>
-    screwBosses.some((b) => {
-      const nearX = Math.max(cx - bw / 2, Math.min(b.x, cx + bw / 2));
-      const nearY = Math.max(cy - bd / 2, Math.min(b.y, cy + bd / 2));
-      return Math.hypot(b.x - nearX, b.y - nearY) < b.r + clear;
-    });
+  const ctx: ReinforcementContext = {
+    model,
+    innerW,
+    innerD,
+    floorRibH,
+    ribW,
+    vertH: Math.max(0, effectiveHeight - topClear - floorThickness),
+    exterior,
+    posOverrides,
+    wallCutouts: features.filter(
+      (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
+    ),
+    pushIf,
+    hitsPcb: (cx, cy, bw, bd, clear = REINFORCEMENT.pcbClearanceMm) =>
+      zones.some(
+        (z) =>
+          cx - bw / 2 < z.x + z.width + clear &&
+          cx + bw / 2 > z.x - clear &&
+          cy - bd / 2 < z.y + z.depth + clear &&
+          cy + bd / 2 > z.y - clear,
+      ),
+    hitsBoss: (cx, cy, bw, bd, clear = 1.5) =>
+      screwBosses.some((b) => {
+        const nearX = Math.max(cx - bw / 2, Math.min(b.x, cx + bw / 2));
+        const nearY = Math.max(cy - bd / 2, Math.min(b.y, cy + bd / 2));
+        return Math.hypot(b.x - nearX, b.y - nearY) < b.r + clear;
+      }),
+  };
 
-  // 2. 4 vertical corner gussets
-  if (!exterior && vertH >= 4 && model.lidClosure !== "screws") {
-    const gSize = 3.0;
-    const corners: [string, string, number, number][] = [
-      ["gusset_fl", "Front-Left", wallThickness - 0.3 + gSize / 2, wallThickness - 0.3 + gSize / 2],
-      ["gusset_fr", "Front-Right", width - wallThickness + 0.3 - gSize / 2, wallThickness - 0.3 + gSize / 2],
-      ["gusset_bl", "Back-Left", wallThickness - 0.3 + gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
-      ["gusset_br", "Back-Right", width - wallThickness + 0.3 - gSize / 2, depth - wallThickness + 0.3 - gSize / 2],
-    ];
-    for (const [id, cornerName, cx, cy] of corners) {
-      const hitsPort =
-        wallCutouts.some(
-          (p) =>
-            ((p.wall === "front" && cy < depth / 2) || (p.wall === "back" && cy > depth / 2)) &&
-            Math.abs(cx - p.pos) < p.width / 2 + gSize / 2 + 1.5,
-        ) ||
-        wallCutouts.some(
-          (p) =>
-            ((p.wall === "left" && cx < width / 2) || (p.wall === "right" && cx > width / 2)) &&
-            Math.abs(cy - p.pos) < p.width / 2 + gSize / 2 + 1.5,
-        );
-      if (!hitsPort && !hitsPcb(cx, cy, gSize, gSize) && !hitsBoss(cx, cy, gSize, gSize)) {
-        pushIf({
-          id,
-          kind: "rib",
-          label: "Corner gusset",
-          faceLabel: cornerName,
-          sizeText: `${gSize}×${Math.round(vertH)} mm`,
-          box: { cx, cy, z0: floorThickness, w: gSize, d: gSize, h: vertH },
-        });
-      }
-    }
-  }
-
-  // 3. Vertical ribs on unobstructed walls (interior or exterior)
-  const ribZ0 = exterior
-    ? isStackableActive(model)
-      ? STACKABLE.stepHeightMm + wallThickness + STACKABLE.clearanceMm
-      : model.baseChamfer
-        ? Math.min(2, model.baseChamferSize ?? 0.6)
-        : 0
-    : floorThickness;
-  const domed = isDomedLidActive(model);
-  const ribH = exterior ? Math.max(0, effectiveHeight - ribZ0) : vertH;
-  if (ribH >= 4) {
-    const ribD = 2.0;
-    const wallLabels: Record<WallSide, string> = { front: "Front", back: "Back", left: "Left", right: "Right" };
-    const placeWallRibs = (wallSide: WallSide, spanLen: number) => {
-      if (spanLen < 40) return;
-      const isHoriz = wallSide === "front" || wallSide === "back";
-      const domedStrap = exterior && domed && isHoriz;
-      const inset = Math.min(3, Math.max(0.6, (model.cornerRadius ?? 0) * 0.4));
-      const effRibW = domedStrap ? Math.max(4, Math.min(8, (width - 2 * inset) * 0.08)) : ribW;
-      const maxRibs = domedStrap ? 2 : spanLen >= 110 ? 3 : 2;
-      const minSpacing = 18;
-      const candidates: number[] = [];
-      for (let pos = wallThickness + 5; pos <= spanLen - wallThickness - 5; pos += 2) {
-        const cx = isHoriz
-          ? pos
-          : wallSide === "left"
-            ? exterior
-              ? 0.3 - ribD / 2
-              : wallThickness - 0.3 + ribD / 2
-            : exterior
-              ? width - 0.3 + ribD / 2
-              : width - wallThickness + 0.3 - ribD / 2;
-        const cy = isHoriz
-          ? wallSide === "front"
-            ? exterior
-              ? 0.3 - ribD / 2
-              : wallThickness - 0.3 + ribD / 2
-            : exterior
-              ? depth - 0.3 + ribD / 2
-              : depth - wallThickness + 0.3 - ribD / 2
-          : pos;
-        const bw = isHoriz ? effRibW : ribD;
-        const bd = isHoriz ? ribD : effRibW;
-        const blockedPort = wallCutouts.some(
-          (p) => p.wall === wallSide && Math.abs(pos - p.pos) < p.width / 2 + effRibW / 2 + 3.5,
-        );
-        if (!blockedPort && (exterior || (!hitsPcb(cx, cy, bw, bd) && !hitsBoss(cx, cy, bw, bd)))) {
-          candidates.push(pos);
-        }
-      }
-      if (candidates.length === 0) return;
-      const chosen: number[] = [];
-      if (exterior) {
-        const targets =
-          maxRibs === 2 ? [spanLen * 0.22, spanLen * 0.78] : [spanLen * 0.2, spanLen * 0.5, spanLen * 0.8];
-        for (const t of targets) {
-          const nearest = [...candidates].sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-          if (nearest !== undefined && chosen.every((c) => Math.abs(c - nearest) >= minSpacing)) {
-            chosen.push(domedStrap && Math.abs(nearest - t) <= 2 ? r1(t) : nearest);
-          }
-        }
-      } else {
-        const center = spanLen / 2;
-        candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
-        for (const pos of candidates) {
-          if (chosen.length >= maxRibs) break;
-          if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) {
-            chosen.push(pos);
-          }
-        }
-      }
-      chosen.sort((a, b) => a - b);
-      chosen.forEach((rawPos, idx) => {
-        const id = `rib_${wallSide}_${idx}`;
-        const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
-        const box =
-          wallSide === "front"
-            ? {
-                cx: pos,
-                cy: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2,
-                z0: ribZ0,
-                w: effRibW,
-                d: ribD,
-                h: ribH,
-              }
-            : wallSide === "back"
-              ? {
-                  cx: pos,
-                  cy: exterior ? depth - 0.3 + ribD / 2 : depth - wallThickness + 0.3 - ribD / 2,
-                  z0: ribZ0,
-                  w: effRibW,
-                  d: ribD,
-                  h: ribH,
-                }
-              : wallSide === "left"
-                ? {
-                    cx: exterior ? 0.3 - ribD / 2 : wallThickness - 0.3 + ribD / 2,
-                    cy: pos,
-                    z0: ribZ0,
-                    w: ribD,
-                    d: effRibW,
-                    h: ribH,
-                  }
-                : {
-                    cx: exterior ? width - 0.3 + ribD / 2 : width - wallThickness + 0.3 - ribD / 2,
-                    cy: pos,
-                    z0: ribZ0,
-                    w: ribD,
-                    d: effRibW,
-                    h: ribH,
-                  };
-        pushIf({
-          id,
-          kind: "rib",
-          label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
-          faceLabel: wallLabels[wallSide],
-          sizeText: `${r1(effRibW)}×${Math.round(ribH)} mm`,
-          box,
-        });
-      });
-    };
-    placeWallRibs("front", width);
-    placeWallRibs("back", width);
-    placeWallRibs("left", depth);
-    placeWallRibs("right", depth);
-  }
+  addFloorRibGrid(ctx);
+  addCornerGussets(ctx);
+  addWallVerticalRibs(ctx, effectiveHeight);
   return out;
 }
 

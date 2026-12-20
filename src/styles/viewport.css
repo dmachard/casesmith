@@ -1,0 +1,306 @@
+.pane-title {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 5;
+  font-variant-numeric: tabular-nums;
+}
+.view-bar {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+}
+.view-bar.section-bar {
+  top: 58px;
+  gap: 8px;
+  padding: 5px 10px;
+}
+.view-bar.section-bar input[type="range"] {
+  width: 130px;
+  accent-color: var(--accent);
+}
+.seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 3px;
+  font-size: 10.5px;
+}
+.pat-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+}
+.seg-btn.selected .pat-ico {
+  opacity: 1;
+}
+.btn-ico {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pcb-row.tool-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+.pcb-row.tool-card .seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 3px;
+  font-size: 10.5px;
+}
+.pat-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+}
+.seg-btn.selected .pat-ico {
+  opacity: 1;
+}
+.btn-ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+.pcb-row.tool-card.selected .seg-bar.grid-4 .seg-btn,
+.seg-bar .seg-btn:has(.pat-ico) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 3px;
+  font-size: 10.5px;
+}
+.pat-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+}
+.seg-btn.selected .pat-ico {
+  opacity: 1;
+}
+.btn-ico {
+  color: var(--accent);
+}
+button.primary .btn-ico {
+  color: currentColor;
+}
+.export-dock button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.export-label {
+  padding-left: 4px;
+  font-weight: 500;
+}
+.export-select {
+  width: 68px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.export-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.view-bar .touch-only {
+  display: none;
+}
+.orbit-hint {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.export-dock {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+.export-dock button {
+  padding: 6px 11px;
+  font-size: 11.5px;
+  border-radius: 7px;
+}
+.view-pill {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.view-pill:hover {
+  background: var(--pill-active);
+  color: var(--text);
+}
+.view-pill.active {
+  background: var(--pill-active);
+  color: var(--text);
+}
+.view-pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.view-pill.active .dot {
+  background: var(--accent);
+}
+.dim-badge {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 9;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 23, 42, 0.86);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.dim-badge.centered {
+  background: rgba(5, 150, 105, 0.94);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+}
+.dim-badge.editable {
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(37, 99, 235, 0.94);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+.dim-badge-input {
+  width: 58px;
+  padding: 1px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: #fff;
+  color: #0f172a;
+  text-align: center;
+}
+.hud-top-left {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.edit-mode-badge,
+.selection-badge {
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.edit-mode-badge {
+  border-color: rgba(37, 99, 235, 0.45);
+  color: #1d4ed8;
+}
+.selection-badge.hover {
+  border-color: rgba(2, 132, 199, 0.5);
+  color: #0369a1;
+}
+.selection-badge.selected {
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #c2410c;
+}
+.hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}

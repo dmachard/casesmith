@@ -136,6 +136,24 @@ export function renderCustomHoles() {
     renderCustomHoles();
   };
 
+  const appendModeBar = (curMode: TextMode, onSelect: (m: TextMode) => void) => {
+    const modeBar = document.createElement("div");
+    modeBar.className = "seg-bar";
+    for (const [m, key] of [
+      ["engrave", "custom.modeEngrave"],
+      ["emboss", "custom.modeEmboss"],
+      ["cutout", "custom.modeCutout"],
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `seg-btn${curMode === m ? " selected" : ""}`;
+      btn.textContent = t(key);
+      btn.addEventListener("click", () => onSelect(m));
+      modeBar.appendChild(btn);
+    }
+    customInspectorEl.appendChild(modeBar);
+  };
+
   if (f.kind === "text") {
     const ta = document.createElement("textarea");
     ta.rows = 2;
@@ -168,23 +186,7 @@ export function renderCustomHoles() {
       }),
     );
 
-    const modeBar = document.createElement("div");
-    modeBar.className = "seg-bar";
-    for (const [m, key] of [
-      ["engrave", "custom.modeEngrave"],
-      ["emboss", "custom.modeEmboss"],
-      ["cutout", "custom.modeCutout"],
-    ] as const) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `seg-btn${(f.mode ?? "engrave") === m ? " selected" : ""}`;
-      btn.textContent = t(key);
-      btn.addEventListener("click", () => {
-        applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText);
-      });
-      modeBar.appendChild(btn);
-    }
-    customInspectorEl.appendChild(modeBar);
+    appendModeBar(f.mode ?? "engrave", (m) => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
 
     const fontSelect = document.createElement("select");
     fontSelect.className = "text-input";
@@ -218,21 +220,7 @@ export function renderCustomHoles() {
         },
       }),
     );
-    const modeBar = document.createElement("div");
-    modeBar.className = "seg-bar";
-    for (const [m, key] of [
-      ["engrave", "custom.modeEngrave"],
-      ["emboss", "custom.modeEmboss"],
-      ["cutout", "custom.modeCutout"],
-    ] as const) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `seg-btn${(f.mode ?? "engrave") === m ? " selected" : ""}`;
-      btn.textContent = t(key);
-      btn.addEventListener("click", () => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
-      modeBar.appendChild(btn);
-    }
-    customInspectorEl.appendChild(modeBar);
+    appendModeBar(f.mode ?? "engrave", (m) => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
   } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
     customInspectorEl.appendChild(
       createRectDimRow({
@@ -299,17 +287,12 @@ function openCustomEditor(
   btn.classList.add("selected");
 }
 
-function syncActiveTextPlacement() {
-  if (state.tool.mode !== "placing" || state.tool.item.kind !== "text") return;
-  const txt = customTextInput.value.trim();
-  if (!txt) return;
-  const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
+function buildTextPlacingItem(txt: string, fontSize: number, rot: number) {
   const dims =
     measureTtfText(txt, fontSize, state.currentTextFont) ?? measureStrokeText(txt, fontSize, state.currentTextFont);
-  const rot = state.tool.item.rotation;
   const swapped = Math.abs(rot) % 180 === 90;
-  updatePlacingItem({
-    kind: "text",
+  return {
+    kind: "text" as const,
     text: txt,
     fontSize,
     width: Math.max(4, swapped ? dims.height : dims.width),
@@ -318,7 +301,15 @@ function syncActiveTextPlacement() {
     align: state.currentTextAlign,
     mode: state.currentTextMode,
     font: state.currentTextFont,
-  });
+  };
+}
+
+function syncActiveTextPlacement() {
+  if (state.tool.mode !== "placing" || state.tool.item.kind !== "text") return;
+  const txt = customTextInput.value.trim();
+  if (!txt) return;
+  const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
+  updatePlacingItem(buildTextPlacingItem(txt, fontSize, state.tool.item.rotation));
 }
 
 /** Populates cutout preset buttons and wires custom hole, rectangle, and engraved text placement editors. */
@@ -505,22 +496,9 @@ export function initCustomPanel(): void {
     const txt = customTextInput.value.trim();
     if (!txt) return;
     const fontSize = Math.max(2, Math.min(30, Number(customTextSize.value) || 6));
-    const dims =
-      measureTtfText(txt, fontSize, state.currentTextFont) ?? measureStrokeText(txt, fontSize, state.currentTextFont);
     const rot = state.tool.mode === "placing" && state.tool.item.kind === "text" ? state.tool.item.rotation : 0;
-    const swapped = Math.abs(rot) % 180 === 90;
     (document.activeElement as HTMLElement | null)?.blur();
-    actions.setPlacingHole({
-      kind: "text",
-      text: txt,
-      fontSize,
-      width: Math.max(4, swapped ? dims.height : dims.width),
-      height: Math.max(4, swapped ? dims.width : dims.height),
-      rotation: rot,
-      align: state.currentTextAlign,
-      mode: state.currentTextMode,
-      font: state.currentTextFont,
-    });
+    actions.setPlacingHole(buildTextPlacingItem(txt, fontSize, rot));
   });
 
   let activeSvgShape: {

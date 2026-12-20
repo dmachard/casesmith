@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { mountIndexHtml } from "./helpers/domTestEnv";
+import { readBundledCss } from "./helpers/readCss";
 
 // UI boot smoke test: loads src/main.ts against real index.html IDs
 // under happy-dom with a mocked WebGLRenderer.
@@ -780,7 +781,7 @@ describe("UI boot smoke test", () => {
     mountIndexHtml();
     expect(document.getElementById("reinforced-exterior-btn")?.classList.contains("opt-sub")).toBe(true);
 
-    const css = fs.readFileSync(path.resolve(process.cwd(), "src/style.css"), "utf8");
+    const css = readBundledCss();
     const summaryBlock = css.match(/\.opt-group\s*>\s*summary\s*\{[^}]*\}/)?.[0] ?? "";
     expect(summaryBlock).toContain("background: var(--bg);");
     const optGroupBlock = css.match(/\.opt-group\s*\{[^}]*\}/)?.[0] ?? "";
@@ -807,7 +808,7 @@ describe("UI boot smoke test", () => {
       expect(ico, `${btn.id} should have .o-label > svg.btn-ico`).not.toBeNull();
     }
 
-    const css = fs.readFileSync(path.resolve(process.cwd(), "src/style.css"), "utf8");
+    const css = readBundledCss();
     expect(css).toMatch(/\.opt-row\s+\.o-label\s*\{[^}]*display:\s*inline-flex/);
     expect(css).toMatch(/\.opt-row\.clickable\.selected\s+\.btn-ico\s*\{[^}]*color:\s*var\(--accent\)/);
   });
