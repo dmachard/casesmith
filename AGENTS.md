@@ -43,7 +43,7 @@ Rules without numbers get ignored, so these are measurable and enforced by `npm 
 
 - **Soft limits**: 400 lines per file, 50 lines per function, cyclomatic complexity <= 10.
 - **Hard limit**: 800 lines per file. Above it you MUST NOT add code to the file: extract first (separate step), then add the feature.
-- **Frozen monoliths**: a file already above the hard limit (`enclosure.ts`, `enclosureLid.ts`, `enclosureElements.ts`, `project.ts`, `viewportInteractions.ts`) may not grow. Net line count must not increase. New behavior goes into a new focused module; the original file only gets a re-export or a call site.
+- **Near-limit modules**: no `src/*.ts` file currently exceeds the 800-line hard limit, but modules close to it (`enclosureElements.ts` 796 L, `sceneHelpers.ts` 793 L, `enclosureMetrics.ts` 754 L, `projectCodec.ts` 741 L) must not cross it. New behavior goes into a new focused module; the original file only gets a re-export or a call site.
 - Before finishing, run `wc -l` on every touched file and report any that crossed a limit.
 
 ## Anti-Accretion Rules
@@ -84,9 +84,10 @@ docker compose run --rm test-integration
 
 Architecture rules are enforced by tools, not only by discipline:
 
-- ESLint `max-lines`, `max-lines-per-function`, `complexity` matching the budgets above (with a shrink-only allowlist for the frozen monoliths: their ceiling can only go down).
-- `no-restricted-imports` / `dependency-cruiser`: `src/cad/` must never import `src/ui/` or browser globals.
-- A Vitest guard that fails on inline `{ label, reduce }` objects in `src/ui/` (commands must be named builders in `projectStore.ts`).
+- ESLint `no-restricted-imports` (`error`) on `src/cad/**/*.ts`: `src/cad/` must never import `src/ui/`.
+- ESLint `@typescript-eslint/no-floating-promises` (`error`) on `src/**/*.ts` (via `projectService: true`).
+- ESLint `max-lines` (`warn`, 400) and `complexity` (`warn`, 10) on `src/**/*.ts` matching the soft limits above.
+- Keep `src/cad/` DOM-free and never write inline `{ label, reduce }` objects in `src/ui/` (commands must be named builders in `projectStore.ts`).
 
 If a guard fails, fix the code. Never loosen a guard or grow an allowlist to make a change pass; raise it with the user instead.
 
@@ -135,5 +136,5 @@ Do not silently leave a smell: either fix it now or list it. Record unresolved i
 
 ### 5. Incremental Splitting of Large Modules
 
-- When modifying a large monolithic module (`enclosure.ts`, `enclosureLid.ts`, `enclosureElements.ts`, `project.ts`, `viewportInteractions.ts`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing the monolith or doing a risky global rewrite.
+- When modifying a large module (`enclosureElements.ts`, `sceneHelpers.ts`, `enclosureMetrics.ts`, `projectCodec.ts`, `enclosureLid.ts`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing it or doing a risky global rewrite.
 - This is governed by the Size & Complexity Budgets above: extraction happens **before** adding the new behavior, never after.
