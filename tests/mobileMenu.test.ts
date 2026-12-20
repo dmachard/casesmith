@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readBundledCss } from "./helpers/readCss";
 
 function extractMediaBlock(css: string, query: string): string {
   const idx = css.indexOf(query);
@@ -26,7 +25,7 @@ function extractRule(block: string, selector: string): string {
 }
 
 describe("mobile view-bar CSS", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/style.css"), "utf8");
+  const css = readBundledCss();
   const mobileBlock = extractMediaBlock(css, "@media (max-width: 768px) {");
 
   it("keeps .view-bar on one scrollable line constrained within the viewport", () => {

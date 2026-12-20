@@ -1,0 +1,545 @@
+@media (max-width: 860px) {
+  .brand-tagline {
+    display: none;
+  }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .view-bar .touch-only {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    height: 100dvh;
+    touch-action: manipulation;
+  }
+  header {
+    height: 46px;
+    padding: 0 10px;
+  }
+  .brand {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .github-link {
+    padding: 5px;
+  }
+  .github-label {
+    display: none;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .hdr-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+  .workspace {
+    flex-direction: column-reverse;
+  }
+  #pane-3d {
+    flex: none;
+    height: 44dvh;
+    min-height: 210px;
+  }
+  aside {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+  .pane-title {
+    top: 8px;
+    bottom: auto;
+    left: 8px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+  .view-bar {
+    top: 8px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 3px;
+    gap: 2px;
+  }
+  .view-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .view-bar .sep {
+    flex-shrink: 0;
+  }
+  .view-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 4px 7px;
+    font-size: 10.5px;
+    gap: 4px;
+  }
+  .print-warning {
+    top: 42px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    font-size: 10.5px;
+  }
+  .export-dock {
+    bottom: 8px;
+    right: 8px;
+    left: auto;
+    max-width: calc(100% - 16px);
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 4px 6px;
+    gap: 5px;
+  }
+  .export-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .export-dock button {
+    flex-direction: row;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .export-dock .export-select {
+    flex-shrink: 0;
+  }
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--muted);
+  }
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    color: var(--accent);
+  }
+  .export-dock button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--muted);
+  }
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    color: var(--accent);
+  }
+  .export-dock button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .export-label {
+    padding-left: 4px;
+    font-weight: 500;
+  }
+  .export-select {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  #metrics {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--muted);
+  }
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    color: var(--accent);
+  }
+  .export-dock button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-card .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--muted);
+  }
+  .tool-card.selected .seg-bar.grid-4 .seg-btn,
+  .seg-bar .seg-btn:has(.pat-ico) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 10.5px;
+  }
+  .pat-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.78;
+  }
+  .seg-btn.selected .pat-ico {
+    opacity: 1;
+  }
+  .btn-ico {
+    color: var(--accent);
+  }
+  .export-dock button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .export-label {
+    padding-left: 4px;
+    font-weight: 500;
+  }
+  .export-select {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .export-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .touch-only {
+    display: none;
+  }
+  .orbit-hint {
+    display: none;
+  }
+}

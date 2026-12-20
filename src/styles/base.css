@@ -1,0 +1,200 @@
+:root {
+  --bg: #f1f5f9;
+  --panel: #ffffff;
+  --card: #f8fafc;
+  --opt-sub-bg: #eef4fb;
+  --input: #ffffff;
+  --border: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --stage-bg: radial-gradient(circle at 50% 42%, #ffffff 0%, #edf1f7 68%, #dde4ee 100%);
+  --glass: rgba(255, 255, 255, 0.82);
+  --pill-active: rgba(15, 23, 42, 0.08);
+}
+body.dark {
+  --bg: #0f1217;
+  --panel: #161a22;
+  --card: #1d222c;
+  --opt-sub-bg: #252e3f;
+  --input: #12161d;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #eef2f6;
+  --muted: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --stage-bg: radial-gradient(circle at 50% 42%, #242b38 0%, #141820 70%, #0e1117 100%);
+  --glass: rgba(15, 18, 23, 0.78);
+  --pill-active: rgba(255, 255, 255, 0.12);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+header {
+  height: 52px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  z-index: 20;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 650;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.brand-tagline {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.brand-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+}
+.sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-strong);
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+.github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.github-icon {
+  width: 15px;
+  height: 15px;
+}
+.github-link:hover {
+  color: var(--text);
+  background: var(--pill-active);
+}
+.header-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.hdr-btn .btn-ico {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  flex-shrink: 0;
+  display: block;
+  opacity: 0.78;
+}
+.hdr-btn:hover:not(:disabled) .btn-ico {
+  opacity: 1;
+}
+.hdr-btn:hover:not(:disabled) {
+  background: var(--pill-active);
+  border-color: transparent;
+}
+.hdr-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.hdr-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  margin: 0 2px;
+}
+button {
+  padding: 7px 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+button:hover:not(:disabled) {
+  background: var(--pill-active);
+  border-color: var(--border-strong);
+}
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+button.small {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
