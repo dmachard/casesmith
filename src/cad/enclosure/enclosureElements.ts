@@ -1059,6 +1059,11 @@ export interface WallElementMoveBounds {
  * Shared by both pointer drag clamping (`viewportDrag.ts`) and the red
  * forbidden-margin overlay (`placementTool.ts`) so visual limits match CSG exactly.
  */
+/** Shared element-ID predicates used by CAD bounds, UI panels, drag clamping, and badges. */
+export const isHandleElementId = (id: string): boolean => id === "__handles__" || id.startsWith("__handle_");
+export const isTabElementId = (id: string): boolean => id === "__tabs__" || id.startsWith("__tab_");
+export const isFootElementId = (id: string): boolean => id === "__feet__" || id.startsWith("__foot_");
+
 export function getWallElementMoveBounds(
   model: EnclosureModel,
   el: BoxAutoElement,
@@ -1066,7 +1071,7 @@ export function getWallElementMoveBounds(
 ): WallElementMoveBounds {
   const isXz = axis === "xz";
   const wall = model.wallThickness;
-  const isHandle = el.id === "__handles__" || el.id.startsWith("__handle_");
+  const isHandle = isHandleElementId(el.id);
   const wallSide = (
     el.id === "__handles__"
       ? isXz

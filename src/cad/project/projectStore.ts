@@ -177,6 +177,19 @@ export function setGasketGroove(enabled: boolean, label = "Toggle gasket groove"
   };
 }
 
+/** Removes or disables an automatic enclosure element uniformly across UI panel actions and keyboard Delete. */
+export function removeAutoElement(id: string, label = "Delete element"): ProjectCommand {
+  if (id === "__handles__") return patchBoxConfig("Disable handles", { handles: false });
+  if (id === "__tabs__") return patchBoxConfig("Disable mounting tabs", { mountingTabs: false });
+  if (id === "__feet__") return patchBoxConfig("Disable snap-in feet", { feet: false });
+  if (id === "__hinges__") return patchBoxConfig("Disable lid hinge", { lidStyle: "open" });
+  if (id === "__din__") return patchBoxConfig("Disable DIN rail clip", { dinRailClip: false });
+  if (id === "__keyhole__") return patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false });
+  if (id === "__latches__") return patchBoxConfig("Disable snap latches", { snapLatches: false });
+  if (id === "__gasket__") return setGasketGroove(false, "Disable gasket groove");
+  return suppressAutoElement(id, label);
+}
+
 /** Changes the enclosure corner profile and resets `cornerSize` to the new profile's geometric default. */
 export function setCornerStyle(cornerStyle: CornerStyle): ProjectCommand {
   return {

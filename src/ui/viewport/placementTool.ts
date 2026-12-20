@@ -9,6 +9,7 @@ import {
   getSlideGrooveMetrics,
   getWallElementMoveBounds,
   hasLid,
+  isFootElementId,
   type BoxAutoElement,
   type EnclosureFeature,
   type WallSide,
@@ -776,6 +777,41 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     return computeFeatureBox3D(f, deps.getLidVisualOffset());
   }
 
+  function createForbiddenFrameMesh(
+    spanW: number,
+    spanH: number,
+    holeX0: number,
+    holeX1: number,
+    holeY0: number,
+    holeY1: number,
+  ): THREE.Mesh {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(spanW, 0);
+    shape.lineTo(spanW, spanH);
+    shape.lineTo(0, spanH);
+    shape.closePath();
+    if (holeX1 > holeX0 + 0.5 && holeY1 > holeY0 + 0.5) {
+      const hole = new THREE.Path();
+      hole.moveTo(holeX0, holeY0);
+      hole.lineTo(holeX0, holeY1);
+      hole.lineTo(holeX1, holeY1);
+      hole.lineTo(holeX1, holeY0);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+    return new THREE.Mesh(
+      new THREE.ShapeGeometry(shape),
+      new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+  }
+
   function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
     if (el.id !== "__tabs__" && el.id !== "__feet__") return el;
     const isFrontBack = (state.model.mountingTabPlacement ?? "sides") === "frontBack";
@@ -836,37 +872,14 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           movingRib.axis,
         );
         // Match the hole exactly to the outer edge of the green highlight box so green never enters red
-        const holeX0 = Math.max(0, minCenterH - slotSpan / 2);
-        const holeX1 = Math.min(span, maxCenterH + slotSpan / 2);
-        const holeZ0 = Math.max(0, minCenterZ - h / 2);
-        const holeZ1 = Math.min(wallH, maxCenterZ + h / 2);
-
-        const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.lineTo(span, 0);
-        shape.lineTo(span, wallH);
-        shape.lineTo(0, wallH);
-        shape.closePath();
-
-        if (holeX1 > holeX0 + 0.5 && holeZ1 > holeZ0 + 0.5) {
-          const hole = new THREE.Path();
-          hole.moveTo(holeX0, holeZ0);
-          hole.lineTo(holeX0, holeZ1);
-          hole.lineTo(holeX1, holeZ1);
-          hole.lineTo(holeX1, holeZ0);
-          hole.closePath();
-          shape.holes.push(hole);
-        }
-
-        const geom = new THREE.ShapeGeometry(shape);
-        const mat = new THREE.MeshBasicMaterial({
-          color: 0xef4444,
-          transparent: true,
-          opacity: 0.24,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        const frame = new THREE.Mesh(geom, mat);
+        const frame = createForbiddenFrameMesh(
+          span,
+          wallH,
+          Math.max(0, minCenterH - slotSpan / 2),
+          Math.min(span, maxCenterH + slotSpan / 2),
+          Math.max(0, minCenterZ - h / 2),
+          Math.min(wallH, maxCenterZ + h / 2),
+        );
         if (isXz) {
           const isBack = cy > state.model.depth / 2;
           frame.rotation.x = Math.PI / 2;
@@ -879,40 +892,15 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           frame.position.set(isRight ? state.model.width + 0.08 : -0.08, 0, 0);
         }
         customHighlightGroup.add(frame);
-      } else if (
-        movingRib.axis === "xy" &&
-        (movingRib.id === "__feet__" || movingRib.id.startsWith("__foot_")) &&
-        !movingRib.el.onLid
-      ) {
+      } else if (movingRib.axis === "xy" && isFootElementId(movingRib.id) && !movingRib.el.onLid) {
         const margin = state.model.wallThickness + 1;
-        const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.lineTo(state.model.width, 0);
-        shape.lineTo(state.model.width, state.model.depth);
-        shape.lineTo(0, state.model.depth);
-        shape.closePath();
-        const x0 = margin;
-        const x1 = state.model.width - margin;
-        const y0 = margin;
-        const y1 = state.model.depth - margin;
-        if (x1 > x0 + 0.5 && y1 > y0 + 0.5) {
-          const hole = new THREE.Path();
-          hole.moveTo(x0, y0);
-          hole.lineTo(x0, y1);
-          hole.lineTo(x1, y1);
-          hole.lineTo(x1, y0);
-          hole.closePath();
-          shape.holes.push(hole);
-        }
-        const frame = new THREE.Mesh(
-          new THREE.ShapeGeometry(shape),
-          new THREE.MeshBasicMaterial({
-            color: 0xef4444,
-            transparent: true,
-            opacity: 0.24,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          }),
+        const frame = createForbiddenFrameMesh(
+          state.model.width,
+          state.model.depth,
+          margin,
+          state.model.width - margin,
+          margin,
+          state.model.depth - margin,
         );
         frame.position.set(0, 0, -0.08);
         customHighlightGroup.add(frame);

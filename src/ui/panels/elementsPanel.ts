@@ -8,6 +8,9 @@ import {
   computeVentElements,
   computeReinforcementElements,
   computeLidElements,
+  isFootElementId,
+  isHandleElementId,
+  isTabElementId,
   type ScrewSize,
   hasLid,
 } from "../../cad/enclosure/enclosure";
@@ -15,10 +18,10 @@ import {
   isLidAutoElementId,
   moveAutoElement,
   patchBoxConfig,
+  removeAutoElement,
   resetAllAutoElements,
   resetLidAutoElements,
   setAutoPortOverride,
-  setGasketGroove,
   suppressAutoElement,
 } from "../../cad/project/projectStore";
 import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
@@ -48,15 +51,7 @@ import {
 export function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
-  if (
-    el.id === "__handles__" ||
-    el.id.startsWith("__handle_") ||
-    el.id === "__tabs__" ||
-    el.id.startsWith("__tab_") ||
-    el.id === "__feet__" ||
-    el.id.startsWith("__foot_")
-  )
-    return true;
+  if (isHandleElementId(el.id) || isTabElementId(el.id) || isFootElementId(el.id)) return true;
   if (
     el.id === "vent_lid" ||
     el.id === "vent_front" ||
@@ -76,9 +71,8 @@ export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" | "yz" {
   }
   if (id === "__handle_front__" || id === "__handle_back__") return "xz";
   if (id === "__handle_left__" || id === "__handle_right__") return "yz";
-  if (id === "__tabs__" || id.startsWith("__tab_"))
-    return (state.model.mountingTabPlacement ?? "sides") === "frontBack" ? "x" : "y";
-  if (id === "__feet__" || id.startsWith("__foot_")) return "xy";
+  if (isTabElementId(id)) return (state.model.mountingTabPlacement ?? "sides") === "frontBack" ? "x" : "y";
+  if (isFootElementId(id)) return "xy";
   if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
   if (id === "vent_front" || id === "vent_back") return "xz";
   if (id === "vent_left" || id === "vent_right") return "yz";
@@ -155,30 +149,14 @@ function deleteAutoPort(id: string): void {
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  if (id === "__handles__") {
-    actions.dispatchProject(patchBoxConfig("Disable handles", { handles: false }));
-  } else if (id === "__tabs__") {
-    actions.dispatchProject(patchBoxConfig("Disable mounting tabs", { mountingTabs: false }));
-  } else if (id === "__feet__") {
-    actions.dispatchProject(patchBoxConfig("Disable snap-in feet", { feet: false }));
-  } else if (id === "__hinges__") {
-    actions.dispatchProject(patchBoxConfig("Disable lid hinge", { lidStyle: "open" }));
-  } else {
-    actions.dispatchProject(suppressAutoElement(id, label));
-  }
+  actions.dispatchProject(removeAutoElement(id, label));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.recomputeProposals(true);
 }
 
 function disableBoxOption(id: BoxOptionId): void {
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  if (id === "__keyhole__") {
-    actions.dispatchProject(patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false }));
-  } else if (id === "__gasket__") {
-    actions.dispatchProject(setGasketGroove(false, "Disable gasket groove"));
-  } else if (id === "__din__") {
-    actions.dispatchProject(patchBoxConfig("Disable DIN rail clip", { dinRailClip: false }));
-  }
+  actions.dispatchProject(removeAutoElement(id));
   actions.recomputeProposals(true);
 }
 
@@ -293,12 +271,9 @@ export function renderBoxElements() {
   for (const mountEl of mountEls) {
     // Only surface handles, mounting tabs, snap-in feet, and hinges here (din/keyhole/gasket keep opt rows below)
     if (
-      mountEl.id !== "__handles__" &&
-      !mountEl.id.startsWith("__handle_") &&
-      mountEl.id !== "__tabs__" &&
-      !mountEl.id.startsWith("__tab_") &&
-      mountEl.id !== "__feet__" &&
-      !mountEl.id.startsWith("__foot_") &&
+      !isHandleElementId(mountEl.id) &&
+      !isTabElementId(mountEl.id) &&
+      !isFootElementId(mountEl.id) &&
       mountEl.id !== "__hinges__"
     ) {
       continue;
@@ -519,7 +494,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
     return;
   }
 
-  if (el.id === "__tabs__" || el.id.startsWith("__tab_")) {
+  if (isTabElementId(el.id)) {
     appendMoveTogetherSwitch(container, state.doc.mountingTabLinked !== false, (next) => {
       actions.dispatchProject(patchBoxConfig("Toggle mounting tab link", { mountingTabLinked: next }));
       actions.recomputeProposals(true);
@@ -527,7 +502,7 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
     return;
   }
 
-  if (el.id === "__feet__" || el.id.startsWith("__foot_")) {
+  if (isFootElementId(el.id)) {
     appendMoveTogetherSwitch(container, state.doc.feetLinked !== false, (next) => {
       actions.dispatchProject(patchBoxConfig("Toggle feet link", { feetLinked: next }));
       actions.recomputeProposals(true);

@@ -40,6 +40,9 @@ vi.mock("../src/cad/enclosure/enclosure", () => ({
   getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
   getSlideEntryWall: () => "front",
   hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
+  isHandleElementId: (id: string) => id === "__handles__" || id.startsWith("__handle_"),
+  isTabElementId: (id: string) => id === "__tabs__" || id.startsWith("__tab_"),
+  isFootElementId: (id: string) => id === "__feet__" || id.startsWith("__foot_"),
 }));
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,

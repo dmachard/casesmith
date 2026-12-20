@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import { getMountingTabMetrics, getWallElementMoveBounds } from "../../cad/enclosure/enclosure";
+import {
+  getMountingTabMetrics,
+  getWallElementMoveBounds,
+  isFootElementId,
+  isTabElementId,
+} from "../../cad/enclosure/enclosure";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
 import { actions } from "../actions";
@@ -86,7 +91,7 @@ export function handleRibDragMove(
   let maxX = Math.max(minX, state.model.width - wall - 4);
   let minY = wall + 4;
   let maxY = Math.max(minY, state.model.depth - wall - 4);
-  if (movingRib.id === "__tabs__" || movingRib.id.startsWith("__tab_")) {
+  if (isTabElementId(movingRib.id)) {
     const tabMetrics = getMountingTabMetrics(state.model);
     const minT = movingRib.id === "__tabs__" ? tabMetrics.minCenter : tabMetrics.minSingleCenter;
     const maxT = movingRib.id === "__tabs__" ? tabMetrics.maxCenter : tabMetrics.maxSingleCenter;
@@ -97,7 +102,7 @@ export function handleRibDragMove(
       minY = minT;
       maxY = maxT;
     }
-  } else if (movingRib.id === "__feet__" || movingRib.id.startsWith("__foot_")) {
+  } else if (isFootElementId(movingRib.id)) {
     const halfW = movingRib.el.box.w / 2;
     const halfD = movingRib.el.box.d / 2;
     minX = wall + halfW + 1;
