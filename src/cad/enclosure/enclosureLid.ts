@@ -38,13 +38,16 @@ import {
 } from "./manifoldPrimitives";
 
 import {
+  addCenteredLidVent,
   addInnerLip,
   addLidBorderIfEnabled,
   addLidPatternIfEnabled,
   addLidRibsIfEnabled,
+  addLidSurfaceFinish,
   addLidVentIfEnabled,
   addSnapLatchesToLip,
   collectLidCutouts,
+  finalizeLid,
   getSplitRibPinPositions,
   LID,
   makeLidPlate,
@@ -304,20 +307,11 @@ function buildSwivelLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { socketX, socketY, socketR } = getSwivelMetrics({ ...model, lidThickness: opts.thickness });
 
-  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addLidVentIfEnabled(
-      model,
-      cuts,
-      width / 2,
-      depth / 2,
-      width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
-      opts.thickness,
-      true,
-    );
+    addCenteredLidVent(model, cuts, opts.thickness);
     const { mode, snapHeadR, detentX, detentY, detentR, detentH } = getSwivelMetrics({
       ...model,
       lidThickness: opts.thickness,
@@ -341,16 +335,10 @@ function buildSwivelLid(
     cuts.push(
       cylAt(detentX, depth - detentY, opts.thickness - (detentH + 0.2), detentR + clearance, detentH + 0.7, 16),
     );
-    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, { buttons: true, ribs: true });
     addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
 
-    lid = unionAll(lid, adds);
-    lid = diffAll(lid, cuts);
-    return { solid: lid, volume: lid.volume() };
+    return finalizeLid(lid, adds, cuts);
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
@@ -395,20 +383,11 @@ function buildHingeLid(
     earR,
   } = getHingeMetrics(model);
 
-  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addLidVentIfEnabled(
-      model,
-      cuts,
-      width / 2,
-      depth / 2,
-      width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
-      opts.thickness,
-      true,
-    );
+    addCenteredLidVent(model, cuts, opts.thickness);
     const bridgeLen = 2 + yOffset;
     if (hingeStyle === "clip") {
       // Match outer ear radius to C-cradle barrelR for a continuous, uniform cylinder silhouette
@@ -531,10 +510,7 @@ function buildHingeLid(
     addMagnetLidPockets(model, adds, cuts, opts.thickness);
 
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
-    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, { ribs: true });
     if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
       for (const [px, py] of getSplitLidPinPositions(
         width,
@@ -549,9 +525,7 @@ function buildHingeLid(
     }
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
-    lid = unionAll(lid, adds);
-    lid = diffAll(lid, cuts);
-    return { solid: lid, volume: lid.volume() };
+    return finalizeLid(lid, adds, cuts);
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
@@ -651,7 +625,7 @@ function buildStandardLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -773,25 +747,14 @@ function buildStandardLid(
       }
     }
     if (model.lidClosure !== "screws") {
-      cuts.push(
-        ...collectLidCutouts(
-          model,
-          opts.thickness,
-          opts.thickness + opts.lipHeight + LID.cutOvertravelMm,
-          true,
-          skipText,
-          adds,
-        ),
-      );
-      collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-      addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-      addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-      addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
+      addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, {
+        cutDepth: opts.thickness + opts.lipHeight + LID.cutOvertravelMm,
+        buttons: true,
+        ribs: true,
+      });
     }
 
-    lid = unionAll(lid, adds);
-    lid = diffAll(lid, cuts);
-    return { solid: lid, volume: lid.volume() };
+    return finalizeLid(lid, adds, cuts);
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;

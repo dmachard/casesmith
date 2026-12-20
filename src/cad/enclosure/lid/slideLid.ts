@@ -1,6 +1,4 @@
 import type { Manifold } from "manifold-3d";
-import { collectLidButtonParts } from "../enclosureButtons";
-import { LID_VENT_DEFAULTS } from "../enclosureElements";
 import {
   getFlushSlideMetrics,
   getOuterSlideMetrics,
@@ -23,10 +21,13 @@ import {
   unionAll,
 } from "../manifoldPrimitives";
 import {
+  addCenteredLidVent,
   addLidBorderIfEnabled,
   addLidPatternIfEnabled,
+  addLidSurfaceFinish,
   addLidVentIfEnabled,
   collectLidCutouts,
+  finalizeLid,
   LID,
   makeLidPlate,
 } from "./lidHelpers";
@@ -73,20 +74,11 @@ function buildFlushSlideLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen } = getFlushSlideMetrics(model);
 
-  let lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addLidVentIfEnabled(
-      model,
-      cuts,
-      width / 2,
-      depth / 2,
-      width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
-      opts.thickness,
-      true,
-    );
+    addCenteredLidVent(model, cuts, opts.thickness);
     if (horiz) {
       const cx = entry === "right" ? width - entryInset - skirtLen / 2 : entryInset + skirtLen / 2;
       for (const wallY of [0, depth]) {
@@ -106,14 +98,8 @@ function buildFlushSlideLid(
       }
     }
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
-    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-    collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-
-    lid = unionAll(lid, adds);
-    lid = diffAll(lid, cuts);
-    return { solid: lid, volume: lid.volume() };
+    addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, { buttons: true });
+    return finalizeLid(lid, adds, cuts);
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
@@ -131,7 +117,7 @@ function buildOuterSlideLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { railOut, railH, railTopLand, clear, capPad, skirtDrop, horiz, railSpan } = getOuterSlideMetrics(model);
 
-  let lid = makeLidPlate(
+  const lid = makeLidPlate(
     model,
     width + 2 * capPad,
     depth + 2 * capPad,
@@ -145,16 +131,7 @@ function buildOuterSlideLid(
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addLidVentIfEnabled(
-      model,
-      cuts,
-      width / 2,
-      depth / 2,
-      width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
-      opts.thickness,
-      true,
-    );
+    addCenteredLidVent(model, cuts, opts.thickness);
     // In lid local coords (flipped around X when closed): Y_lid = depth - Y_box
     // For horiz ("left"|"right"), rail walls are box Y=0 (lid Y=depth) and box Y=depth (lid Y=0)
     // For !horiz ("front"|"back"), rail walls are box X=0 and box X=width
@@ -195,12 +172,8 @@ function buildOuterSlideLid(
       ),
     );
     addSlideThumbNotchIfEnabled(model, cuts, width, depth, opts.thickness, true);
-    cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds));
-    addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
-    lid = unionAll(lid, adds);
-    lid = diffAll(lid, cuts);
-    return { solid: lid, volume: lid.volume() };
+    addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText);
+    return finalizeLid(lid, adds, cuts);
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;

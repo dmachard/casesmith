@@ -172,8 +172,29 @@ import { renderBoxElements } from "./elementsPanel";
 import { actions } from "../actions";
 import { t } from "../i18n";
 
-function dispatchConfig(label: string, patch: BoxConfigPatch): void {
+function dispatchConfig(label: string, patch: BoxConfigPatch, recompute = true): void {
   actions.dispatchProject(patchBoxConfig(label, patch));
+  if (recompute) actions.recomputeProposals(true);
+}
+
+function bindClampedInput(
+  input: HTMLInputElement,
+  field: keyof BoxConfigPatch,
+  label: string,
+  min: number,
+  max: number,
+  roundFactor = 10,
+  onInvalid: (() => void) | null = renderConfigSelectors,
+): void {
+  input.addEventListener("change", () => {
+    const v = Number(input.value);
+    if (Number.isFinite(v)) {
+      const clamped = Math.max(min, Math.min(max, Math.round(v * roundFactor) / roundFactor));
+      dispatchConfig(label, { [field]: clamped } as BoxConfigPatch);
+    } else if (onInvalid) {
+      onInvalid();
+    }
+  });
 }
 
 let lastCornerStyle: Exclude<CornerStyle, "square"> = "rounded";
@@ -494,7 +515,6 @@ function bindDimInput(
     if (Number.isFinite(v) && v >= min) {
       const clamped = Math.min(max, Math.max(min, Math.round(v * 10) / 10));
       dispatchConfig(label, { [field]: clamped });
-      actions.recomputeProposals(true);
     } else {
       syncBoxInputs();
     }
@@ -570,64 +590,50 @@ export function initBoxConfigPanel(): void {
       }
     }
     dispatchConfig("Change enclosure form", patch);
-    actions.recomputeProposals(true);
   });
   onClickAll(lidPillBtns, (btn) => {
     if (btn.disabled) return;
     dispatchConfig("Change lid style", { lidStyle: (btn.dataset.lid as LidStyle) ?? "snap" });
-    actions.recomputeProposals(true);
   });
   onClickAll(screwSizeBtns, (btn) => {
     dispatchConfig("Change screw size", { screwSize: (btn.dataset.size as ScrewSize) ?? "M3" });
-    actions.recomputeProposals(true);
   });
   onClickAll(screwCountBtns, (btn) => {
     dispatchConfig("Change screw count", { screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4 });
-    actions.recomputeProposals(true);
   });
   screwsInvertedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle inverted screws", { screwsInverted: !state.doc.screwsInverted });
-    actions.recomputeProposals(true);
   });
   heatSetInsertsBtn.addEventListener("click", () => {
     dispatchConfig("Toggle heat-set inserts", { heatSetInserts: !state.doc.heatSetInserts });
-    actions.recomputeProposals(true);
   });
   onClickAll(slideStyleBtns, (btn) => {
     const slideStyle = (btn.dataset.slideStyle as SlideStyle) ?? "inner";
     dispatchConfig("Change slide rail style", { slideStyle, slideOuter: slideStyle === "outer" });
-    actions.recomputeProposals(true);
   });
   slideLockBtn.addEventListener("click", () => {
     dispatchConfig("Toggle slide lock screw", { slideLockScrew: !state.doc.slideLockScrew });
-    actions.recomputeProposals(true);
   });
   slideThumbBtn.addEventListener("click", () => {
     dispatchConfig("Toggle slide thumb notch", { slideThumbNotch: !state.doc.slideThumbNotch });
-    actions.recomputeProposals(true);
   });
   clamshellScrewsBtn.addEventListener("click", () => {
     dispatchConfig("Toggle clamshell screws", { clamshellScrews: !state.doc.clamshellScrews });
-    actions.recomputeProposals(true);
   });
   onClickAll(swivelModeBtns, (btn) => {
     const swivelMode = btn.dataset.swivelMode === "snap" ? "snap" : "screw";
     dispatchConfig("Change swivel pivot mode", { swivelMode });
-    actions.recomputeProposals(true);
   });
   onClickAll(hingeStyleBtns, (btn) => {
     const hingeStyle = btn.dataset.hingestyle === "pin" ? "pin" : btn.dataset.hingestyle === "clip" ? "clip" : "snap";
     dispatchConfig("Change hinge style", { hingeStyle });
-    actions.recomputeProposals(true);
   });
   hingeLatchBtn.addEventListener("click", () => {
     dispatchConfig("Toggle front snap-latch", { hingeLatch: !state.doc.hingeLatch });
-    actions.recomputeProposals(true);
   });
   onClickAll(hingeLatchStyleBtns, (btn) => {
     const hingeLatchStyle = btn.dataset.hingelatchstyle === "pocket" ? "pocket" : "tab";
     dispatchConfig("Change front latch style", { hingeLatchStyle });
-    actions.recomputeProposals(true);
   });
   onClickAll(hingeLatchEdgeBtns, (btn) => {
     const hingeLatchEdge =
@@ -637,137 +643,60 @@ export function initBoxConfigPanel(): void {
           ? "chamfer"
           : "rounded";
     dispatchConfig("Change front latch edges", { hingeLatchEdge });
-    actions.recomputeProposals(true);
   });
-  hingePinDiameterInput.addEventListener("change", () => {
-    const v = Number(hingePinDiameterInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(1.0, Math.min(4.0, v)) * 100) / 100;
-      dispatchConfig("Change hinge pin diameter", { hingePinDiameter: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(hingePinDiameterInput, "hingePinDiameter", "Change hinge pin diameter", 1.0, 4.0, 100);
   onClickAll(hingeCountBtns, (btn) => {
     const raw = Number(btn.dataset.hingecount);
     const hingeCount: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
     dispatchConfig("Change hinge count", { hingeCount });
-    actions.recomputeProposals(true);
   });
   hingeStopBtn.addEventListener("click", () => {
     if (hingeStopBtn.disabled) return;
     dispatchConfig("Toggle hinge travel stop", { hingeStop: !state.doc.hingeStop });
-    actions.recomputeProposals(true);
   });
-  hingeStopAngleInput.addEventListener("change", () => {
-    const v = Number(hingeStopAngleInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(85, Math.min(145, v)));
-      dispatchConfig("Change hinge stop angle", { hingeStopAngle: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  wallThickInput.addEventListener("change", () => {
-    const v = Number(wallThickInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
-      dispatchConfig("Change wall thickness", { wallThickness: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  floorThickInput.addEventListener("change", () => {
-    const v = Number(floorThickInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
-      dispatchConfig("Change bottom thickness", { floorThickness: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  lidThickInput.addEventListener("change", () => {
-    const v = Number(lidThickInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(1.2, Math.min(6, Math.round(v * 10) / 10));
-      dispatchConfig("Change lid thickness", { lidThickness: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  lidClearanceInput.addEventListener("change", () => {
-    const v = Number(lidClearanceInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(0.05, Math.min(1, Math.round(v * 100) / 100));
-      dispatchConfig("Change lid fit clearance", { lidClearance: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(hingeStopAngleInput, "hingeStopAngle", "Change hinge stop angle", 85, 145, 1);
+  bindClampedInput(wallThickInput, "wallThickness", "Change wall thickness", 1.2, 6, 10);
+  bindClampedInput(floorThickInput, "floorThickness", "Change bottom thickness", 1.2, 6, 10);
+  bindClampedInput(lidThickInput, "lidThickness", "Change lid thickness", 1.2, 6, 10);
+  bindClampedInput(lidClearanceInput, "lidClearance", "Change lid fit clearance", 0.05, 1, 100);
   domedLidBtn.addEventListener("click", () => {
     dispatchConfig("Toggle domed chest lid", { domedLid: !state.doc.domedLid });
-    actions.recomputeProposals(true);
   });
   magnetClosureBtn.addEventListener("click", () => {
     dispatchConfig("Toggle magnetic closure", { magnetClosure: !state.doc.magnetClosure });
-    actions.recomputeProposals(true);
   });
   for (const btn of magnetSizeBtns) {
     btn.addEventListener("click", () => {
       const magnetSize = btn.dataset.magsize === "8x3" ? "8x3" : "6x2";
       dispatchConfig("Change magnet size", { magnetSize });
-      actions.recomputeProposals(true);
     });
   }
   lidChamferBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
-    actions.recomputeProposals(true);
   });
-  lidChamferSizeInput.addEventListener("change", () => {
-    const v = Number(lidChamferSizeInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(0.2, Math.min(2, v)) * 10) / 10;
-      dispatchConfig("Change lid chamfer size", { lidChamferSize: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(lidChamferSizeInput, "lidChamferSize", "Change lid chamfer size", 0.2, 2, 10);
   lidFlutesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid pattern", { lidFlutes: !state.doc.lidFlutes });
-    actions.recomputeProposals(true);
   });
   lidBorderBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
-    actions.recomputeProposals(true);
   });
   lidRibsBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid stiffening ribs", { lidRibs: !state.doc.lidRibs });
-    actions.recomputeProposals(true);
   });
   splitLidBtn.addEventListener("click", () => {
     dispatchConfig("Toggle 2-part snap lid", { splitLid: !state.doc.splitLid });
-    actions.recomputeProposals(true);
   });
   lidSnapLatchesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle snap latches", { snapLatches: !state.doc.snapLatches });
-    actions.recomputeProposals(true);
   });
   onClickAll(lidBorderModeBtns, (btn) => {
     const next = btn.dataset.bordermode === "engrave" ? "engrave" : "emboss";
     dispatchConfig("Change lid border mode", { lidBorderMode: next });
-    actions.recomputeProposals(true);
   });
   onClickAll(lidPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change lid pattern", { lidPattern: next });
-    actions.recomputeProposals(true);
   });
   attachPatternPreviews(wallPatternBtns);
   attachPatternPreviews(lidPatternBtns);
@@ -776,30 +705,24 @@ export function initBoxConfigPanel(): void {
   onClickAll(lidPatternModeBtns, (btn) => {
     const next = (btn.dataset.mode as TextMode) ?? "engrave";
     dispatchConfig("Change lid pattern mode", { lidPatternMode: next });
-    actions.recomputeProposals(true);
   });
   mountFlatBtn.addEventListener("click", () => {
     dispatchConfig("Set flat PCB mounting", { verticalMount: false });
-    actions.recomputeProposals(true);
   });
   mountVerticalBtn.addEventListener("click", () => {
     dispatchConfig("Set vertical PCB mounting", { verticalMount: true });
-    actions.recomputeProposals(true);
   });
   layoutColBtn.addEventListener("click", () => {
     dispatchConfig("Set column layout", { multiLayout: "col" });
-    actions.recomputeProposals(true);
   });
   layoutRowBtn.addEventListener("click", () => {
     dispatchConfig("Set row layout", { multiLayout: "row" });
-    actions.recomputeProposals(true);
   });
   layoutStackBtn.addEventListener("click", () => {
     dispatchConfig("Set stacked layout", { multiLayout: "stack" });
-    actions.recomputeProposals(true);
   });
   const setVent = (next: VentilationMode) => {
-    dispatchConfig("Change ventilation", { ventilation: next });
+    dispatchConfig("Change ventilation", { ventilation: next }, false);
     state.model.ventilation = next;
     syncBoxInputs();
     renderBoxElements();
@@ -830,121 +753,68 @@ export function initBoxConfigPanel(): void {
   wallVentCountInput.addEventListener("change", () => {
     const v = Math.max(1, Math.min(30, Math.round(Number(wallVentCountInput.value) || 10)));
     dispatchConfig("Change wall vent count", { wallVentCount: v });
-    actions.recomputeProposals(true);
   });
   wallVentHeightInput.addEventListener("change", () => {
     const v = Math.max(4, Math.min(80, Math.round((Number(wallVentHeightInput.value) || 8) * 10) / 10));
     dispatchConfig("Change wall vent height", { wallVentHeight: v });
-    actions.recomputeProposals(true);
   });
   lidVentCountInput.addEventListener("change", () => {
     const v = Math.max(1, Math.min(24, Math.round(Number(lidVentCountInput.value) || 8)));
     dispatchConfig("Change lid vent count", { lidVentCount: v });
-    actions.recomputeProposals(true);
   });
   lidVentLengthInput.addEventListener("change", () => {
     const v = Math.max(6, Math.min(120, Math.round((Number(lidVentLengthInput.value) || 34) * 10) / 10));
     dispatchConfig("Change lid vent length", { lidVentLength: v });
-    actions.recomputeProposals(true);
   });
   slopedFaceBtn.addEventListener("click", () => {
     if (slopedFaceBtn.disabled) return;
     dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
-    actions.recomputeProposals(true);
   });
-  slopedAngleInput.addEventListener("change", () => {
-    const v = Number(slopedAngleInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(5, Math.min(35, Math.round(v)));
-      dispatchConfig("Change slope angle", { slopeAngleDeg: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      syncBoxInputs();
-    }
-  });
+  bindClampedInput(slopedAngleInput, "slopeAngleDeg", "Change slope angle", 5, 35, 1, syncBoxInputs);
   reinforcedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
-    actions.recomputeProposals(true);
   });
   reinforcedExteriorBtn.addEventListener("click", () => {
     dispatchConfig("Toggle exterior reinforcement", { reinforcedExterior: !state.doc.reinforcedExterior });
-    actions.recomputeProposals(true);
   });
   wallFlutesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle wall pattern", { wallFlutes: !state.doc.wallFlutes });
-    actions.recomputeProposals(true);
   });
   onClickAll(wallPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change wall pattern", { wallPattern: next });
-    actions.recomputeProposals(true);
   });
   onClickAll(wallPatternModeBtns, (btn) => {
     const next = (btn.dataset.mode as TextMode) ?? "engrave";
     dispatchConfig("Change wall pattern mode", { wallPatternMode: next });
-    actions.recomputeProposals(true);
   });
   baseChamferBtn.addEventListener("click", () => {
     dispatchConfig("Toggle base chamfer", { baseChamfer: !state.doc.baseChamfer });
-    actions.recomputeProposals(true);
   });
-  baseChamferSizeInput.addEventListener("change", () => {
-    const v = Number(baseChamferSizeInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(0.2, Math.min(2, Math.round(v * 10) / 10));
-      dispatchConfig("Change base chamfer size", { baseChamferSize: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      syncBoxInputs();
-    }
-  });
+  bindClampedInput(baseChamferSizeInput, "baseChamferSize", "Change base chamfer size", 0.2, 2, 10, syncBoxInputs);
   lidPryNotchBtn.addEventListener("click", () => {
     if (lidPryNotchBtn.disabled) return;
     dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
-    actions.recomputeProposals(true);
   });
   dividersBtn.addEventListener("click", () => {
     if (dividersBtn.disabled) return;
     dispatchConfig("Toggle dividers", { dividers: !state.doc.dividers });
-    actions.recomputeProposals(true);
   });
   onClickAll(dividerDirBtns, (btn) => {
     const next = (btn.dataset.divdir as DividerDirection) ?? "vertical";
     dispatchConfig("Change divider direction", { dividerDir: next });
-    actions.recomputeProposals(true);
   });
-  dividerCountInput.addEventListener("change", () => {
-    const v = Number(dividerCountInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.max(2, Math.min(10, Math.round(v)));
-      dispatchConfig("Change divider count", { dividerCount: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  dividerThickInput.addEventListener("change", () => {
-    const v = Number(dividerThickInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(0.8, Math.min(4, v)) * 10) / 10;
-      dispatchConfig("Change divider thickness", { dividerThickness: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(dividerCountInput, "dividerCount", "Change divider count", 2, 10, 1);
+  bindClampedInput(dividerThickInput, "dividerThickness", "Change divider thickness", 0.8, 4, 10);
   dividersRoundedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
-    actions.recomputeProposals(true);
   });
   dividersScoopBtn.addEventListener("click", () => {
     dispatchConfig("Toggle divider finger scoop", { dividerScoop: !state.doc.dividerScoop });
-    actions.recomputeProposals(true);
   });
   stackableBtn.addEventListener("click", () => {
     const next = !state.doc.stackable;
     dispatchConfig("Toggle stackable", { stackable: next, feet: next ? false : state.doc.feet });
-    actions.recomputeProposals(true);
     actions.refreshStackPreview();
   });
   for (const btn of stackablePreviewBtns) {
@@ -960,90 +830,38 @@ export function initBoxConfigPanel(): void {
   feetBtn.addEventListener("click", () => {
     const next = !state.doc.feet;
     dispatchConfig("Toggle snap-in feet", { feet: next, stackable: next ? false : state.doc.stackable });
-    actions.recomputeProposals(true);
   });
-  feetCountInput.addEventListener("change", () => {
-    const v = Number(feetCountInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(2, Math.min(8, v)));
-      dispatchConfig("Change feet count", { feetCount: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  feetDiameterInput.addEventListener("change", () => {
-    const v = Number(feetDiameterInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(6, Math.min(25, v)) * 10) / 10;
-      dispatchConfig("Change feet diameter", { feetDiameter: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  feetHeightInput.addEventListener("change", () => {
-    const v = Number(feetHeightInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(2, Math.min(12, v)) * 10) / 10;
-      dispatchConfig("Change feet height", { feetHeight: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(feetCountInput, "feetCount", "Change feet count", 2, 8, 1);
+  bindClampedInput(feetDiameterInput, "feetDiameter", "Change feet diameter", 6, 25, 10);
+  bindClampedInput(feetHeightInput, "feetHeight", "Change feet height", 2, 12, 10);
   handlesBtn.addEventListener("click", () => {
     if (handlesBtn.disabled) return;
     dispatchConfig("Toggle side handles", { handles: !state.doc.handles });
-    actions.recomputeProposals(true);
   });
   onClickAll(handleStyleBtns, (btn) => {
     if (btn.disabled) return;
     const handleStyle = (btn.dataset.handlestyle as HandleStyle) || "side";
     dispatchConfig("Change handle style", { handleStyle, handlePlacement: undefined });
-    actions.recomputeProposals(true);
   });
   onClickAll(handlePlacementBtns, (btn) => {
     const val = btn.dataset.handleplacement as "sides" | "frontBack" | "front" | "back" | undefined;
     if (!val) return;
     dispatchConfig("Change handle wall placement", { handlePlacement: val });
-    actions.recomputeProposals(true);
   });
   handleLinkedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle handle mirror link", { handleLinked: state.doc.handleLinked === false });
-    actions.recomputeProposals(true);
   });
   mountingTabsLinkedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle mounting tab link", { mountingTabLinked: state.doc.mountingTabLinked === false });
-    actions.recomputeProposals(true);
   });
   feetLinkedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle feet link", { feetLinked: state.doc.feetLinked === false });
-    actions.recomputeProposals(true);
   });
-  handleWInput.addEventListener("change", () => {
-    const v = Number(handleWInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(10, Math.min(80, v)) * 10) / 10;
-      dispatchConfig("Change handle width", { handleWidth: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
-  handleHInput.addEventListener("change", () => {
-    const v = Number(handleHInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(5, Math.min(25, v)) * 10) / 10;
-      dispatchConfig("Change handle height", { handleHeight: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(handleWInput, "handleWidth", "Change handle width", 10, 80, 10);
+  bindClampedInput(handleHInput, "handleHeight", "Change handle height", 5, 25, 10);
   mountingTabsBtn.addEventListener("click", () => {
     const next = !state.doc.mountingTabs;
-    dispatchConfig("Toggle mounting tabs", { mountingTabs: next });
+    dispatchConfig("Toggle mounting tabs", { mountingTabs: next }, false);
     state.model.mountingTabs = next;
     syncBoxInputs();
     renderBoxElements();
@@ -1051,7 +869,7 @@ export function initBoxConfigPanel(): void {
   });
   onClickAll(mountingTabsSizeBtns, (btn) => {
     const sz = (btn.dataset.size as ScrewSize) ?? "M4";
-    dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz });
+    dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz }, false);
     state.model.mountingTabScrewSize = sz;
     syncBoxInputs();
     renderBoxElements();
@@ -1059,7 +877,7 @@ export function initBoxConfigPanel(): void {
   });
   onClickAll(mountingTabsPlaceBtns, (btn) => {
     const pl: MountingTabPlacement = btn.dataset.tabplace === "frontBack" ? "frontBack" : "sides";
-    dispatchConfig("Change mounting tab placement", { mountingTabPlacement: pl });
+    dispatchConfig("Change mounting tab placement", { mountingTabPlacement: pl }, false);
     state.model.mountingTabPlacement = pl;
     syncBoxInputs();
     renderBoxElements();
@@ -1067,7 +885,7 @@ export function initBoxConfigPanel(): void {
   });
   onClickAll(mountingTabsCountBtns, (btn) => {
     const cnt: 2 | 4 = Number(btn.dataset.tabcount) === 4 ? 4 : 2;
-    dispatchConfig("Change mounting tab count", { mountingTabCount: cnt });
+    dispatchConfig("Change mounting tab count", { mountingTabCount: cnt }, false);
     state.model.mountingTabCount = cnt;
     syncBoxInputs();
     renderBoxElements();
@@ -1075,7 +893,7 @@ export function initBoxConfigPanel(): void {
   });
   keyholeMountsBtn.addEventListener("click", () => {
     const next = !state.doc.keyholeMounts;
-    dispatchConfig("Toggle keyhole mounts", { keyholeMounts: next });
+    dispatchConfig("Toggle keyhole mounts", { keyholeMounts: next }, false);
     state.model.keyholeMounts = next || undefined;
     syncBoxInputs();
     renderBoxElements();
@@ -1084,23 +902,12 @@ export function initBoxConfigPanel(): void {
   dinClipBtn.addEventListener("click", () => {
     if (dinClipBtn.disabled) return;
     dispatchConfig("Toggle DIN rail clip", { dinRailClip: !state.doc.dinRailClip });
-    actions.recomputeProposals(true);
   });
   onClickAll(dinSizeBtns, (btn) => {
     const size = Number(btn.dataset.dinsize) === 15 ? 15 : 35;
     dispatchConfig("Change DIN rail size", { dinRailSize: size });
-    actions.recomputeProposals(true);
   });
-  dinWidthInput.addEventListener("change", () => {
-    const v = Number(dinWidthInput.value);
-    if (Number.isFinite(v)) {
-      const clamped = Math.round(Math.max(10, Math.min(40, v)));
-      dispatchConfig("Change DIN clip width", { dinClipWidth: clamped });
-      actions.recomputeProposals(true);
-    } else {
-      renderConfigSelectors();
-    }
-  });
+  bindClampedInput(dinWidthInput, "dinClipWidth", "Change DIN clip width", 10, 40, 1);
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;
     actions.dispatchProject(setGasketGroove(!state.doc.gasketGroove));
@@ -1111,7 +918,6 @@ export function initBoxConfigPanel(): void {
   bindDimInput(boxHeightInput, 12, 250, "Change enclosure height", "customHeight");
   resetBoxHeightBtn.addEventListener("click", () => {
     dispatchConfig("Reset enclosure height", { customHeight: undefined });
-    actions.recomputeProposals(true);
   });
   cornerToggleBtn.addEventListener("click", () => {
     if (cornerToggleBtn.disabled) return;
@@ -1126,14 +932,7 @@ export function initBoxConfigPanel(): void {
     actions.dispatchProject(setCornerStyle(next));
     actions.recomputeProposals(true);
   });
-  cornerSizeInput.addEventListener("change", () => {
-    const v = Number(cornerSizeInput.value);
-    if (Number.isFinite(v) && v >= 1) {
-      const cornerSize = Math.min(20, Math.max(1, Math.round(v * 10) / 10));
-      dispatchConfig("Change corner size", { cornerSize });
-      actions.recomputeProposals(true);
-    }
-  });
+  bindClampedInput(cornerSizeInput, "cornerSize", "Change corner size", 1, 20, 10, null);
   for (const btn of cylFlatSideBtns) {
     btn.addEventListener("click", () => {
       const side = btn.dataset.flatside as WallSide | undefined;
@@ -1148,15 +947,7 @@ export function initBoxConfigPanel(): void {
         patch.cylinderFlatDepth = suggestCylinderFlatDepth(state.model, pl, side, isManual);
       }
       dispatchConfig("Toggle round flat wall", patch);
-      actions.recomputeProposals(true);
     });
   }
-  cylFlatDepthInput.addEventListener("change", () => {
-    const v = Number(cylFlatDepthInput.value);
-    if (Number.isFinite(v) && v >= 2) {
-      const cylinderFlatDepth = Math.min(40, Math.max(2, Math.round(v * 10) / 10));
-      dispatchConfig("Change flat wall depth", { cylinderFlatDepth });
-      actions.recomputeProposals(true);
-    }
-  });
+  bindClampedInput(cylFlatDepthInput, "cylinderFlatDepth", "Change flat wall depth", 2, 40, 10, null);
 }

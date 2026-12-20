@@ -2,6 +2,31 @@ import type { CrossSection } from "manifold-3d";
 import type { WallPattern } from "./enclosureTypes";
 import { getApi, safeDelete } from "./manifoldPrimitives";
 
+function pushStaggeredGrid(
+  bars: CrossSection[],
+  availW: number,
+  availH: number,
+  wrapX: boolean,
+  r: number,
+  dx: number,
+  dy: number,
+  makeShape: (x: number, y: number) => CrossSection,
+): void {
+  const cols = Math.floor((availW - 2 * r) / dx) + 1;
+  const rows = Math.floor((availH - 2 * r) / dy) + 1;
+  const colStart = wrapX ? -1 : 0;
+  const colEnd = wrapX ? cols : cols - 1;
+  for (let row = 0; row < rows; row++) {
+    const y = -((rows - 1) * dy) / 2 + row * dy;
+    const xShift = row % 2 === 1 ? dx / 2 : 0;
+    for (let col = colStart; col <= colEnd; col++) {
+      const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
+      if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      bars.push(makeShape(x, y));
+    }
+  }
+}
+
 /** Returns the horizontal repeat period (mm) for seamless cylindrical wrapping, or `null` if non-periodic. */
 export function getWallPatternPeriodX(pattern: WallPattern): number | null {
   switch (pattern) {
@@ -106,55 +131,39 @@ export function buildWallPattern2D(
       }
     } else if (pattern === "dots") {
       // Staggered hexagonal dimple grid
-      const dx = 5.4;
-      const dy = 4.7;
-      const r = 1.65;
-      const cols = Math.floor((availW - 2 * r) / dx) + 1;
-      const rows = Math.floor((availH - 2 * r) / dy) + 1;
-      const colStart = wrapX ? -1 : 0;
-      const colEnd = wrapX ? cols : cols - 1;
-      for (let row = 0; row < rows; row++) {
-        const y = -((rows - 1) * dy) / 2 + row * dy;
-        const xShift = row % 2 === 1 ? dx / 2 : 0;
-        for (let col = colStart; col <= colEnd; col++) {
-          const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-          if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
-          let c: CrossSection | null = null;
-          try {
-            c = CrossSection.circle(r, 16);
-            bars.push(c.translate([x, y]));
-          } finally {
-            safeDelete(c);
-          }
+      pushStaggeredGrid(bars, availW, availH, wrapX, 1.65, 5.4, 4.7, (x, y) => {
+        let c: CrossSection | null = null;
+        try {
+          c = CrossSection.circle(1.65, 16);
+          return c.translate([x, y]);
+        } finally {
+          safeDelete(c);
         }
-      }
+      });
     } else if (pattern === "hex") {
       // Staggered honeycomb hexagonal grid with uniform 1.6 mm ribs
       const r = 3.2;
       const rib = 1.6;
-      const dx = Math.sqrt(3) * r + rib;
-      const dy = 1.5 * r + (Math.sqrt(3) / 2) * rib;
-      const cols = Math.floor((availW - 2 * r) / dx) + 1;
-      const rows = Math.floor((availH - 2 * r) / dy) + 1;
-      const colStart = wrapX ? -1 : 0;
-      const colEnd = wrapX ? cols : cols - 1;
-      for (let row = 0; row < rows; row++) {
-        const y = -((rows - 1) * dy) / 2 + row * dy;
-        const xShift = row % 2 === 1 ? dx / 2 : 0;
-        for (let col = colStart; col <= colEnd; col++) {
-          const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-          if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      pushStaggeredGrid(
+        bars,
+        availW,
+        availH,
+        wrapX,
+        r,
+        Math.sqrt(3) * r + rib,
+        1.5 * r + (Math.sqrt(3) / 2) * rib,
+        (x, y) => {
           let hex: CrossSection | null = null;
           let rot: CrossSection | null = null;
           try {
             hex = CrossSection.circle(r, 6);
             rot = hex.rotate(30);
-            bars.push(rot.translate([x, y]));
+            return rot.translate([x, y]);
           } finally {
             safeDelete(rot, hex);
           }
-        }
-      }
+        },
+      );
     } else if (pattern === "waves") {
       const pitch = 5.2;
       const amp = 1.75;

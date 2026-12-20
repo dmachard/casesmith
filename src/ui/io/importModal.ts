@@ -103,6 +103,26 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     importPreviewSection.style.display = "flex";
     updatePreviewSummary();
 
+    const createToggleLabel = (
+      titleText: string,
+      tagText: string,
+      checked: boolean,
+      onToggle: (v: boolean) => void,
+    ) => {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = checked;
+      checkbox.addEventListener("change", () => onToggle(checkbox.checked));
+      const title = document.createElement("span");
+      title.textContent = titleText;
+      const tag = document.createElement("span");
+      tag.className = "pcb-tag";
+      tag.textContent = tagText;
+      label.append(checkbox, title, tag);
+      return label;
+    };
+
     if (parsedPreview.ports.length === 0) {
       const hint = document.createElement("span");
       hint.className = "hint";
@@ -112,23 +132,15 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       for (const entry of parsedPreview.ports) {
         const row = document.createElement("div");
         row.className = "import-port-row";
-
-        const label = document.createElement("label");
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = entry.enabled;
-        checkbox.addEventListener("change", () => {
-          entry.enabled = checkbox.checked;
-          updatePreviewSummary();
-        });
-
-        const title = document.createElement("span");
-        title.textContent = entry.port.label;
-        const wallTag = document.createElement("span");
-        wallTag.className = "pcb-tag";
-        wallTag.textContent = t(`elem.wall.${entry.port.wall}`);
-        label.append(checkbox, title, wallTag);
-
+        const label = createToggleLabel(
+          entry.port.label,
+          t(`elem.wall.${entry.port.wall}`),
+          entry.enabled,
+          (checked) => {
+            entry.enabled = checked;
+            updatePreviewSummary();
+          },
+        );
         const wInp = makeDimInput(entry.port.width, 1, 120, (v) => {
           entry.port.width = v;
         });
@@ -138,7 +150,6 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
         const hInp = makeDimInput(entry.port.height, 1, 120, (v) => {
           entry.port.height = v;
         });
-
         row.append(label, wInp, sep, hInp);
         importPreviewPortsEl.appendChild(row);
       }
@@ -147,21 +158,9 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     for (const entry of parsedPreview.buttons) {
       const row = document.createElement("div");
       row.className = "import-port-row";
-
-      const label = document.createElement("label");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = entry.enabled;
-      checkbox.addEventListener("change", () => {
-        entry.enabled = checkbox.checked;
+      const label = createToggleLabel(entry.button.label, t("elem.wall.lid"), entry.enabled, (checked) => {
+        entry.enabled = checked;
       });
-
-      const title = document.createElement("span");
-      title.textContent = entry.button.label;
-      const lidTag = document.createElement("span");
-      lidTag.className = "pcb-tag";
-      lidTag.textContent = t("elem.wall.lid");
-      label.append(checkbox, title, lidTag);
 
       const diamInp = makeDimInput(entry.button.capDiameter, 2, 25, (v) => {
         entry.button.capDiameter = v;

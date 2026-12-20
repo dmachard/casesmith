@@ -59,15 +59,12 @@ function normalizeTtfLines(text: string): string[] {
   return text.replace(/\r\n/g, "\n").split("\n");
 }
 
-/** Measures multi-line text using a loaded TrueType font, or returns `null` if not loaded. */
-export function measureTtfText(
-  text: string,
-  fontSize: number,
-  fontId: TextFont,
-): { width: number; height: number } | null {
-  const groups = buildTtfTextPolygons(text, fontSize, "center", fontId);
-  if (groups === null) return null;
-  if (groups.length === 0) return { width: 0, height: fontSize };
+function getPolygonGroupsBounds(groups: number[][][][]): {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+} {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -82,6 +79,19 @@ export function measureTtfText(
       }
     }
   }
+  return { minX, maxX, minY, maxY };
+}
+
+/** Measures multi-line text using a loaded TrueType font, or returns `null` if not loaded. */
+export function measureTtfText(
+  text: string,
+  fontSize: number,
+  fontId: TextFont,
+): { width: number; height: number } | null {
+  const groups = buildTtfTextPolygons(text, fontSize, "center", fontId);
+  if (groups === null) return null;
+  if (groups.length === 0) return { width: 0, height: fontSize };
+  const { minX, maxX, minY, maxY } = getPolygonGroupsBounds(groups);
   if (!Number.isFinite(minX)) return { width: 0, height: fontSize };
   return { width: maxX - minX, height: maxY - minY };
 }
@@ -224,20 +234,7 @@ export function buildTtfTextPolygons(
     if (rings.length > 0) groups.push(rings);
   }
   if (groups.length > 0) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const rings of groups) {
-      for (const ring of rings) {
-        for (const [x, y] of ring) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
+    const { minX, maxX, minY, maxY } = getPolygonGroupsBounds(groups);
     const ox = (minX + maxX) / 2;
     const oy = (minY + maxY) / 2;
     for (const rings of groups) {

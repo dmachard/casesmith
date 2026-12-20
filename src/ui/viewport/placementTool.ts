@@ -177,31 +177,17 @@ function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: num
     const { center, normal } = wallCenterAndNormal(f.wall, f.pos, f.z);
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
   }
-  if (f.kind === "text") {
-    const font = f.font ?? "sans";
-    const measured = measureTextBox(f.text, f.fontSize, font);
+  if (f.kind === "text" || f.kind === "svg") {
+    const raw =
+      f.kind === "text"
+        ? measureTextBox(f.text, f.fontSize, f.font ?? "sans")
+        : {
+            width: f.aspect >= 1 ? f.size : f.size * f.aspect,
+            height: f.aspect >= 1 ? f.size / f.aspect : f.size,
+          };
     const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
-    const w = Math.max(4, swapped ? measured.height : measured.width);
-    const h = Math.max(4, swapped ? measured.width : measured.height);
-    if (f.face === "lid") {
-      return {
-        center: new THREE.Vector3(f.u + lidOffset.x, f.v + lidOffset.y, getLidTopWorldZ()),
-        normal: new THREE.Vector3(0, 0, 1),
-        w,
-        h,
-        isRound: false,
-        onLid: true,
-      };
-    }
-    const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
-    return { center, normal, w, h, isRound: false, onLid: false };
-  }
-  if (f.kind === "svg") {
-    const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-    const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-    const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
-    const w = Math.max(4, swapped ? rawH : rawW);
-    const h = Math.max(4, swapped ? rawW : rawH);
+    const w = Math.max(4, swapped ? raw.height : raw.width);
+    const h = Math.max(4, swapped ? raw.width : raw.height);
     if (f.face === "lid") {
       return {
         center: new THREE.Vector3(f.u + lidOffset.x, f.v + lidOffset.y, getLidTopWorldZ()),
