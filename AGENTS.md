@@ -6,7 +6,7 @@ Follow Test-Driven Development for every new feature, behavior change, or bug fi
 
 1. **Red**: Write a failing unit or integration test first that specifies the expected behavior (or reproduces the bug). Run the test and confirm it fails for the expected reason.
 2. **Green**: Write the minimum production code needed to make the test pass.
-3. **Refactor**: Clean up duplication or structure while keeping all tests green.
+3. **Refactor** (mandatory, see below): Clean up duplication or structure while keeping all tests green.
 
 Never write production logic for a new behavior or bug fix without a failing test first (pure refactors or comments/docs changes exempt, though existing tests must still pass before and after).
 
@@ -18,9 +18,55 @@ Never write production logic for a new behavior or bug fix without a failing tes
 - **Project command (`ProjectStore`)**: test both `undo` and `redo`.
 - **WASM / Manifold path**: wrap temporaries in `try/finally` with `safeDelete()` (and verify with `tests/wasm-soak.test.ts` on heavy CSG paths).
 
+### Refactor Step Is Mandatory
+
+After Green, answer these explicitly before moving on:
+
+1. Did I add a branch, flag, or parameter to existing code? Could it be a new unit instead?
+2. Did a touched function or file cross a size/complexity budget?
+3. Is there now duplication with another module?
+
+If any answer is yes, refactor now (tests green) before finishing.
+
+## Prepare, Then Change
+
+Make the change easy, then make the easy change. For any feature that touches existing code, work in two phases:
+
+1. **Prepare (refactor only)**: reshape the existing code so the new behavior fits naturally (extract a function, introduce a parameter object, split a module). No behavior change, tests stay green.
+2. **Implement**: add the feature on top of the cleaned structure (TDD as above).
+
+If the new code would be an `if` or special case bolted onto an existing function, stop: go back to phase 1.
+
+## Size & Complexity Budgets
+
+Rules without numbers get ignored, so these are measurable and enforced by `npm run verify`:
+
+- **Soft limits**: 400 lines per file, 50 lines per function, cyclomatic complexity <= 10.
+- **Hard limit**: 800 lines per file. Above it you MUST NOT add code to the file: extract first (separate step), then add the feature.
+- **Frozen monoliths**: a file already above the hard limit (`enclosure.ts`, `enclosureLid.ts`, `enclosureElements.ts`, `project.ts`, `viewportInteractions.ts`) may not grow. Net line count must not increase. New behavior goes into a new focused module; the original file only gets a re-export or a call site.
+- Before finishing, run `wc -l` on every touched file and report any that crossed a limit.
+
+## Anti-Accretion Rules
+
+Code that "grew in successive layers" comes from the same few reflexes. Do not do these:
+
+- No new boolean parameter on an existing function to switch behavior: extract a second function or use a discriminated union.
+- No third optional parameter: introduce an options object or split the function.
+- No special-case branch (`if (kind === "x")`) inside a generic function: use a lookup table or strategy keyed by the discriminant.
+- No copy-paste of a block "with small differences": extract and parameterize.
+- No dead code, commented-out code, or compatibility shims without a caller. Delete what you replace.
+- No new `utils.ts` / `helpers.ts` grab-bag: name modules after their domain.
+- No workaround stacked on a workaround. If a fix needs a second fix, revisit the first.
+
+### Duplication & Scope
+
+- Second occurrence: tolerate. Third occurrence: extract before continuing.
+- Before writing a new helper, search for an existing one (`rg` on the concept) and reuse or generalize it. Mention what you reused in the summary.
+- Keep diffs minimal and on-topic: no drive-by reformatting or unrelated renames. Unrelated cleanups go in a separate step.
+
 ## Mandatory Verification After Every Code Change
 
-Before finishing any task that modifies code (`src/`, `tests/`, `index.html`, config files, docs), **always** run lint, formatting check, type-checking, and the full unit + integration test suite (matching `.github/workflows/ci.yml`):
+Before finishing any task that modifies code (`src/`, `tests/`, `index.html`, config files, docs), **always** run lint, formatting check, type-checking, structure guards, and the full unit + integration test suite (matching `.github/workflows/ci.yml`):
 
 ```bash
 # Preferred when the dev container is already running (fast)
@@ -32,7 +78,27 @@ docker compose run --rm test-integration
 ```
 
 - `npm test` runs all Vitest unit tests and `tests/integration/` tests together.
-- Do not consider a code change complete if `tsc --noEmit` or any unit/integration test fails.
+- Do not consider a code change complete if `tsc --noEmit`, a structure guard, or any unit/integration test fails.
+
+### Automated Structure Guards (part of `npm run verify`)
+
+Architecture rules are enforced by tools, not only by discipline:
+
+- ESLint `max-lines`, `max-lines-per-function`, `complexity` matching the budgets above (with a shrink-only allowlist for the frozen monoliths: their ceiling can only go down).
+- `no-restricted-imports` / `dependency-cruiser`: `src/cad/` must never import `src/ui/` or browser globals.
+- A Vitest guard that fails on inline `{ label, reduce }` objects in `src/ui/` (commands must be named builders in `projectStore.ts`).
+
+If a guard fails, fix the code. Never loosen a guard or grow an allowlist to make a change pass; raise it with the user instead.
+
+## Structure Check (end of every task)
+
+Finish each code task with a short "Structure check":
+
+- Touched files that exceed the soft/hard limits (with line counts).
+- Any workaround, special case, or duplication you introduced, and why.
+- Suggested follow-up extraction (file + subsystem), if any.
+
+Do not silently leave a smell: either fix it now or list it. Record unresolved items in `docs/tech-debt.md` and read that file at the start of any task touching the listed files.
 
 ## Codebase Conventions
 
@@ -70,3 +136,4 @@ docker compose run --rm test-integration
 ### 5. Incremental Splitting of Large Modules
 
 - When modifying a large monolithic module (`enclosure.ts`, `enclosureLid.ts`, `enclosureElements.ts`, `project.ts`, `viewportInteractions.ts`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing the monolith or doing a risky global rewrite.
+- This is governed by the Size & Complexity Budgets above: extraction happens **before** adding the new behavior, never after.

@@ -1,0 +1,343 @@
+import type { CrossSection, Manifold } from "manifold-3d";
+import { getCylinderFlatSpec, type EnclosureFeature, type EnclosureModel, type TextMode } from "./enclosureTypes";
+import { extrude2D, getApi, rotateAndTranslate, roundedRectPolygon, safeDelete } from "./manifoldPrimitives";
+import { layoutStrokeText } from "./strokeFont";
+import { buildTtfTextPolygons } from "./ttfFont";
+
+function getFaceExtrudeMetrics(
+  f: { face: "lid" | "front" | "back" | "left" | "right"; depth: number; mode?: TextMode },
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+) {
+  const mode: TextMode = f.mode ?? "engrave";
+  const t = opts?.lidThickness ?? 2.4;
+  const d =
+    mode === "cutout"
+      ? (f.face === "lid" ? t : model.wallThickness) + 1.0
+      : mode === "emboss"
+        ? Math.max(0.4, Math.min(2.0, f.depth))
+        : Math.max(0.3, Math.min(1.2, f.depth));
+  const extH = mode === "cutout" ? d + 1.0 : d + 0.2;
+  return { mode, t, d, extH };
+}
+
+function makeClipRect(xMin: number, yMin: number, w: number, h: number): CrossSection {
+  const { CrossSection } = getApi();
+  const rect = CrossSection.square([Math.max(0.1, w), Math.max(0.1, h)]);
+  try {
+    return rect.translate([xMin, yMin]);
+  } finally {
+    safeDelete(rect);
+  }
+}
+
+function clipCrossSection(source: CrossSection, clip: CrossSection): CrossSection {
+  try {
+    return source.intersect(clip);
+  } finally {
+    safeDelete(source, clip);
+  }
+}
+
+function polygonSignedArea(poly: readonly (readonly [number, number])[]): number {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i]!;
+    const [x2, y2] = poly[(i + 1) % poly.length]!;
+    area += x1 * y2 - x2 * y1;
+  }
+  return area * 0.5;
+}
+
+/** Subtracts thin vertical stencil bridges across any interior holes so cutout islands stay attached. */
+function addStencilBridgesForCutout(cs: CrossSection): CrossSection {
+  const holes = cs.toPolygons().filter((poly) => poly.length >= 3 && polygonSignedArea(poly) < -1e-6);
+  if (holes.length === 0) return cs;
+  const bounds = cs.bounds();
+  const yMin = bounds.min[1] - 1;
+  const yH = bounds.max[1] - bounds.min[1] + 2;
+  const bridgeCenters: number[] = [];
+  for (const hole of holes) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const [x] of hole) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+    const cx = (minX + maxX) / 2;
+    if (!bridgeCenters.some((existing) => Math.abs(existing - cx) < 0.4)) {
+      bridgeCenters.push(cx);
+    }
+  }
+  let current = cs;
+  const bridgeW = 1.0;
+  for (const cx of bridgeCenters) {
+    const bridge = makeClipRect(cx - bridgeW / 2, yMin, bridgeW, yH);
+    try {
+      const next = current.subtract(bridge);
+      current.delete();
+      current = next;
+    } finally {
+      safeDelete(bridge);
+    }
+  }
+  return current;
+}
+
+function placeFaceCrossSection(
+  cs: CrossSection,
+  f: {
+    face: "lid" | "front" | "back" | "left" | "right";
+    u: number;
+    v: number;
+    depth: number;
+    rotation?: number;
+    mode?: TextMode;
+  },
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold {
+  const { CrossSection } = getApi();
+  const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
+  const mirrorY = opts?.mirrorLidY ?? true;
+  const rotDeg = f.rotation ?? 0;
+  let oriented = cs;
+  if (rotDeg !== 0) {
+    oriented = cs.rotate(rotDeg);
+    cs.delete();
+  }
+  if (f.face === "lid") {
+    const margin = 0.5;
+    let lidClip: CrossSection;
+    if (model.profileShape === "cylinder") {
+      const r = Math.max(1, Math.min(model.width, model.depth) / 2 - margin);
+      const circle = CrossSection.circle(r, 48);
+      try {
+        lidClip = circle.translate([model.width / 2 - f.u, model.depth / 2 - f.v]);
+      } finally {
+        safeDelete(circle);
+      }
+    } else {
+      lidClip = makeClipRect(
+        margin - f.u,
+        margin - f.v,
+        Math.max(1, model.width - 2 * margin),
+        Math.max(1, model.depth - 2 * margin),
+      );
+    }
+    const clipped = clipCrossSection(oriented, lidClip);
+    const bridged = mode === "cutout" ? addStencilBridgesForCutout(clipped) : clipped;
+    const lidCs = mirrorY ? bridged.mirror([0, 1]) : bridged;
+    if (mirrorY) bridged.delete();
+    const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+    return extrude2D(lidCs, extH, zStart, [f.u, mirrorY ? model.depth - f.v : f.v]);
+  }
+
+  const isCyl = model.profileShape === "cylinder";
+  const flat = isCyl ? getCylinderFlatSpec(model) : undefined;
+  const isFlatSide = Boolean(flat?.sides.includes(f.face));
+  const R = Math.min(model.width, model.depth) / 2;
+  const du = Math.max(-R + 2, Math.min(R - 2, f.u - R));
+  const marginBottom = model.hollow ? Math.max(0.5, model.floorThickness * 0.5) : 0.5;
+  const wallClipH = Math.max(1, model.height - marginBottom - 0.5);
+
+  if (isCyl && !isFlatSide) {
+    const ratio = du / R;
+    const ortho = Math.sqrt(Math.max(0, 1 - ratio * ratio));
+    let nx = 0;
+    let ny = 0;
+    if (f.face === "front") {
+      nx = ratio;
+      ny = -ortho;
+    } else if (f.face === "back") {
+      nx = ratio;
+      ny = ortho;
+    } else if (f.face === "left") {
+      nx = -ortho;
+      ny = ratio;
+    } else {
+      nx = ortho;
+      ny = ratio;
+    }
+    const sx = model.width / 2 + R * nx;
+    const sy = model.depth / 2 + R * ny;
+    const rotZ = (Math.atan2(nx, -ny) * 180) / Math.PI;
+    const cylEdgeSag =
+      mode === "engrave"
+        ? Math.max(0, Math.min(model.wallThickness - d - 0.25, 1.0))
+        : Math.min(model.wallThickness * 0.55, 1.0);
+    const z0 =
+      mode === "emboss"
+        ? -(cylEdgeSag + 0.3)
+        : mode === "cutout"
+          ? -(model.wallThickness + cylEdgeSag + 1.0)
+          : -(d + cylEdgeSag);
+    const cylExtH =
+      mode === "emboss"
+        ? d + cylEdgeSag + 0.3
+        : mode === "cutout"
+          ? model.wallThickness + cylEdgeSag + 1.5
+          : d + cylEdgeSag + 0.3;
+    const clippedCyl = clipCrossSection(oriented, makeClipRect(-R, marginBottom - f.v, 2 * R, wallClipH));
+    const bridgedCyl = mode === "cutout" ? addStencilBridgesForCutout(clippedCyl) : clippedCyl;
+    const raw = extrude2D(bridgedCyl, cylExtH, z0, [0, f.v]);
+    return rotateAndTranslate(raw, [90, 0, rotZ], [sx, sy, 0]);
+  }
+
+  const sag = !isCyl ? 0 : flat!.depth;
+  const wallExtH = extH;
+  const faceW = f.face === "front" || f.face === "back" ? model.width : model.depth;
+  const marginU = Math.max(0.5, model.wallThickness * 0.5);
+  const wallClipW = Math.max(1, faceW - 2 * marginU);
+  const wallClip = makeClipRect(marginU - f.u, marginBottom - f.v, wallClipW, wallClipH);
+
+  const finishWall = (wallCs: CrossSection) => {
+    const clipped = clipCrossSection(wallCs, wallClip);
+    return mode === "cutout" ? addStencilBridgesForCutout(clipped) : clipped;
+  };
+
+  if (f.face === "front") {
+    const raw = extrude2D(finishWall(oriented), wallExtH, 0, [f.u, f.v]);
+    const yOff = mode === "emboss" ? sag + 0.2 : mode === "cutout" ? sag + model.wallThickness + 1.0 : sag + d;
+    return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+  }
+  if (f.face === "back") {
+    const backCs = oriented.mirror([1, 0]);
+    oriented.delete();
+    const raw = extrude2D(finishWall(backCs), wallExtH, 0, [f.u, f.v]);
+    const yOff =
+      mode === "emboss" ? model.depth - sag + d : mode === "cutout" ? model.depth - sag + 0.5 : model.depth - sag + 0.2;
+    return rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]);
+  }
+  if (f.face === "left") {
+    const leftCs = oriented.mirror([1, 0]);
+    oriented.delete();
+    const raw = extrude2D(finishWall(leftCs), wallExtH, 0, [f.u, f.v]);
+    const xOff = mode === "emboss" ? sag - d : mode === "cutout" ? sag - 0.5 : sag - 0.2;
+    return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
+  }
+  const raw = extrude2D(finishWall(oriented), wallExtH, 0, [f.u, f.v]);
+  const xOff =
+    mode === "emboss"
+      ? model.width - sag - 0.2
+      : mode === "cutout"
+        ? model.width - sag - model.wallThickness - 1.0
+        : model.width - sag - d;
+  return rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]);
+}
+
+/** Generates 3D solids for engraving, embossing, or cutting an SVG icon/logo onto a wall or lid face. */
+export function makeSvgCutters(
+  f: Extract<EnclosureFeature, { kind: "svg" }>,
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold[] {
+  const { CrossSection } = getApi();
+  const scaled = f.polygons.map((poly) => poly.map(([x, y]): [number, number] => [x * f.size, y * f.size]));
+  const cs = CrossSection.ofPolygons(scaled, f.fillRule ?? "EvenOdd");
+  if (cs.isEmpty()) {
+    cs.delete();
+    return [];
+  }
+  return [placeFaceCrossSection(cs, f, model, opts)];
+}
+
+/** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
+export function makeTextCutters(
+  f: Extract<EnclosureFeature, { kind: "text" }>,
+  model: EnclosureModel,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold[] {
+  const { CrossSection } = getApi();
+  const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
+  const placeTextCrossSection = (cs: CrossSection): Manifold => placeFaceCrossSection(cs, f, model, opts);
+
+  const ttfGroups = f.font ? buildTtfTextPolygons(f.text, f.fontSize, f.align ?? "center", f.font) : null;
+  if (ttfGroups !== null) {
+    const cutters: Manifold[] = [];
+    try {
+      for (const rings of ttfGroups) {
+        const cs = CrossSection.ofPolygons(rings, "NonZero");
+        cutters.push(placeTextCrossSection(cs));
+      }
+      return cutters;
+    } catch (error) {
+      safeDelete(...cutters);
+      throw error;
+    }
+  }
+
+  const { segments, strokeWidth } = layoutStrokeText(f.text, f.fontSize, f.align ?? "center", f.font ?? "sans");
+  if (segments.length === 0) return [];
+  const rad = ((f.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const cutters: Manifold[] = [];
+  try {
+    for (const [ox1, oy1, ox2, oy2] of segments) {
+      const x1 = ox1 * cos - oy1 * sin;
+      const y1 = ox1 * sin + oy1 * cos;
+      const x2 = ox2 * cos - oy2 * sin;
+      const y2 = ox2 * sin + oy2 * cos;
+
+      const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection => {
+        const len = Math.hypot(bx - ax, by - ay);
+        const mx = (ax + bx) / 2;
+        const my = (ay + by) / 2;
+        if (len < 0.05) {
+          const c = CrossSection.circle(strokeWidth / 2, 12);
+          try {
+            return c.translate([mx, my]);
+          } finally {
+            safeDelete(c);
+          }
+        }
+        const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+        const base = CrossSection.ofPolygons([
+          roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4),
+        ]);
+        let rot: CrossSection | null = null;
+        try {
+          rot = base.rotate(angleDeg);
+          return rot.translate([mx, my]);
+        } finally {
+          safeDelete(base, rot);
+        }
+      };
+
+      if (f.face === "lid") {
+        const mirrorY = opts?.mirrorLidY ?? true;
+        const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
+        const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
+        const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+        cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart));
+      } else if (f.face === "front") {
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
+        const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
+      } else if (f.face === "back") {
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
+        const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
+      } else if (f.face === "left") {
+        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
+        const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
+      } else {
+        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
+        const xOff =
+          mode === "emboss"
+            ? model.width - 0.2
+            : mode === "cutout"
+              ? model.width - model.wallThickness - 1.0
+              : model.width - d;
+        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
+      }
+    }
+    return cutters;
+  } catch (error) {
+    safeDelete(...cutters);
+    throw error;
+  }
+}
