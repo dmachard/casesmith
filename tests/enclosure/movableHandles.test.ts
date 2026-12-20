@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
 import { buildEnclosure, setManifold } from "../../src/cad/enclosure/enclosure";
-import { computeMountAutoElements } from "../../src/cad/enclosure/enclosureElements";
+import { computeMountAutoElements, getWallElementMoveBounds } from "../../src/cad/enclosure/enclosureElements";
 import { getHandleMetrics, type EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
 import { createDefaultProjectConfig, serializeProjectConfig } from "../../src/cad/project/project";
 import { parseProject } from "../../src/cad/project/projectCodec";
@@ -238,5 +238,39 @@ describe("Movable handles (issue #4)", () => {
     expect(store.getSnapshot().handleLinked).toBe(true);
     store.redo();
     expect(store.getSnapshot().handleLinked).toBe(false);
+  });
+
+  it("computes unified wall drag bounds for handles and vents across lid closures", () => {
+    const snapModel = baseHandleModel({ lidClosure: "snap", handleStyle: "side" });
+    const snapHandleEl = computeMountAutoElements(snapModel).find((m) => m.id === "__handles__")!;
+    const snapBounds = getWallElementMoveBounds(snapModel, snapHandleEl, "yz");
+    expect(snapBounds.topMargin).toBe(4.5);
+    expect(snapBounds.sideMargin).toBe(snapModel.wallThickness + 6);
+    expect(snapBounds.botMargin).toBe(snapModel.floorThickness + 2);
+    expect(snapBounds.minCenterH).toBeCloseTo(snapBounds.sideMargin + Math.max(0, snapHandleEl.box.d - 3) / 2, 3);
+    expect(snapBounds.maxCenterZ).toBeCloseTo(snapBounds.wallH - snapHandleEl.box.h / 2 - 4.5, 3);
+
+    const slideInnerModel = baseHandleModel({ lidClosure: "slide", slideOuter: false, handleStyle: "side" });
+    const slideInnerEl = computeMountAutoElements(slideInnerModel).find((m) => m.id === "__handles__")!;
+    expect(getWallElementMoveBounds(slideInnerModel, slideInnerEl, "yz").topMargin).toBe(8.5);
+
+    const slideOuterModel = baseHandleModel({ lidClosure: "slide", slideOuter: true, handleStyle: "side" });
+    const slideOuterEl = computeMountAutoElements(slideOuterModel).find((m) => m.id === "__handles__")!;
+    expect(getWallElementMoveBounds(slideOuterModel, slideOuterEl, "yz").topMargin).toBe(5.5);
+
+    const ventEl = {
+      id: "vent_front",
+      kind: "vent" as const,
+      label: "Wall vent",
+      faceLabel: "Front",
+      sizeText: "6 slots",
+      box: { cx: 40, cy: 1, z0: 14, w: 30, d: 2, h: 8 },
+    };
+    const ventBounds = getWallElementMoveBounds(snapModel, ventEl, "xz");
+    expect(ventBounds.wallSide).toBe("front");
+    expect(ventBounds.topMargin).toBe(2);
+    expect(ventBounds.sideMargin).toBe(snapModel.wallThickness + 4);
+    expect(ventBounds.minCenterH).toBe(ventBounds.sideMargin);
+    expect(ventBounds.maxCenterH).toBe(snapModel.width - ventBounds.sideMargin);
   });
 });

@@ -40,6 +40,9 @@ vi.mock("../src/cad/enclosure/enclosure", () => ({
   getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
   getSlideEntryWall: () => "front",
   hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
+  isHandleElementId: (id: string) => id === "__handles__" || id.startsWith("__handle_"),
+  isTabElementId: (id: string) => id === "__tabs__" || id.startsWith("__tab_"),
+  isFootElementId: (id: string) => id === "__feet__" || id.startsWith("__foot_"),
 }));
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
@@ -214,5 +217,55 @@ describe("elements panel model helpers", () => {
 
     expect(state.doc.wallVentCount).toBe(14);
     expect(state.doc.wallVentHeight).toBe(12);
+  });
+
+  it("lists deduplicated __feet__ and __hinges__ in Box Elements and disables them on delete", () => {
+    mocks.computeMountAutoElements.mockReturnValueOnce([
+      {
+        id: "__feet__",
+        kind: "mount",
+        label: "Snap-in feet",
+        faceLabel: "Floor",
+        sizeText: "4×",
+        box: { cx: 40, cy: 30, z0: -4, w: 80, d: 60, h: 4 },
+      },
+      {
+        id: "__feet__",
+        kind: "mount",
+        label: "Snap-in feet",
+        faceLabel: "Floor",
+        sizeText: "4×",
+        box: { cx: 40, cy: 30, z0: -4, w: 80, d: 60, h: 4 },
+      },
+      {
+        id: "__hinges__",
+        kind: "mount",
+        label: "Hinge",
+        faceLabel: "Back",
+        sizeText: "Pin",
+        box: { cx: 40, cy: 62, z0: 32, w: 60, d: 6, h: 6 },
+      },
+    ]);
+
+    projectStore.replace({ ...createDefaultProjectConfig(), feet: true, lidStyle: "hinge" });
+    renderBoxElements();
+    const listEl = document.getElementById("box-elements-list")!;
+    expect(listEl.textContent?.match(/__feet__/g)).toHaveLength(1);
+    expect(listEl.textContent?.match(/__hinges__/g)).toHaveLength(1);
+
+    // Deleting the last rendered mount element (__hinges__) switches lidStyle to open
+    mocks.hoverActions.find((action) => action.del)?.onClick();
+    expect(state.doc.lidStyle).toBe("open");
+  });
+
+  it("treats __tabs__ and __feet__ (linked or individual) as movable elements with matching drag axes", () => {
+    state.model.mountingTabPlacement = "sides";
+    expect(getRibMoveAxis("__tabs__")).toBe("y");
+    expect(getRibMoveAxis("__tab_0__")).toBe("y");
+    state.model.mountingTabPlacement = "frontBack";
+    expect(getRibMoveAxis("__tabs__")).toBe("x");
+    expect(getRibMoveAxis("__tab_1__")).toBe("x");
+    expect(getRibMoveAxis("__feet__")).toBe("xy");
+    expect(getRibMoveAxis("__foot_0__")).toBe("xy");
   });
 });

@@ -7,7 +7,9 @@ import {
   computeVentElements,
   getConsoleSlopeMetrics,
   getSlideGrooveMetrics,
+  getWallElementMoveBounds,
   hasLid,
+  isFootElementId,
   type BoxAutoElement,
   type EnclosureFeature,
   type WallSide,
@@ -775,9 +777,77 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     return computeFeatureBox3D(f, deps.getLidVisualOffset());
   }
 
+  function createForbiddenFrameMesh(
+    spanW: number,
+    spanH: number,
+    holeX0: number,
+    holeX1: number,
+    holeY0: number,
+    holeY1: number,
+  ): THREE.Mesh {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(spanW, 0);
+    shape.lineTo(spanW, spanH);
+    shape.lineTo(0, spanH);
+    shape.closePath();
+    if (holeX1 > holeX0 + 0.5 && holeY1 > holeY0 + 0.5) {
+      const hole = new THREE.Path();
+      hole.moveTo(holeX0, holeY0);
+      hole.lineTo(holeX0, holeY1);
+      hole.lineTo(holeX1, holeY1);
+      hole.lineTo(holeX1, holeY0);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+    return new THREE.Mesh(
+      new THREE.ShapeGeometry(shape),
+      new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+  }
+
+  function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
+    if (el.id !== "__tabs__" && el.id !== "__feet__") return el;
+    const isFrontBack = (state.model.mountingTabPlacement ?? "sides") === "frontBack";
+    const groupEls = computeMountAutoElements(state.model).filter((m) =>
+      el.id === "__tabs__"
+        ? m.id === "__tabs__" && (isFrontBack ? Math.abs(m.box.cy - el.box.cy) < 1 : Math.abs(m.box.cx - el.box.cx) < 1)
+        : m.id === "__feet__",
+    );
+    if (groupEls.length <= 1) return el;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const ge of groupEls) {
+      minX = Math.min(minX, ge.box.cx - ge.box.w / 2);
+      maxX = Math.max(maxX, ge.box.cx + ge.box.w / 2);
+      minY = Math.min(minY, ge.box.cy - ge.box.d / 2);
+      maxY = Math.max(maxY, ge.box.cy + ge.box.d / 2);
+    }
+    return {
+      ...el,
+      box: {
+        cx: (minX + maxX) / 2,
+        cy: (minY + maxY) / 2,
+        z0: el.box.z0,
+        w: maxX - minX,
+        d: maxY - minY,
+        h: el.box.h,
+      },
+    };
+  }
+
   function setMovingRib(el: BoxAutoElement | null) {
     if (el) {
-      enterMovingRibTool(el, getRibMoveAxis(el.id));
+      const grouped = expandGroupedMountElement(el);
+      enterMovingRibTool(grouped, getRibMoveAxis(grouped.id));
     } else if (state.tool.mode === "movingRib") {
       cancelActiveTool();
     }
@@ -796,54 +866,20 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       // Draw a single seamless red forbidden-margin frame flush on the outer wall face during XZ/YZ drags
       if ((movingRib.axis === "xz" || movingRib.axis === "yz") && !movingRib.el.onLid) {
         const isXz = movingRib.axis === "xz";
-        const wall = state.model.wallThickness;
-        const isHandle = movingRib.id === "__handles__" || movingRib.id.startsWith("__handle_");
-        const slotSpan = isXz ? w : d;
-        const minCenterH = isHandle ? wall + 6 + Math.max(0, slotSpan - 3) / 2 : wall + 4;
-        const span = isXz ? state.model.width : state.model.depth;
-        const maxCenterH = Math.max(minCenterH, span - minCenterH);
-        const topMargin = isHandle
-          ? state.model.lidClosure === "slide" && !state.model.slideOuter
-            ? 8.5
-            : state.model.lidClosure === "slide" && state.model.slideOuter
-              ? 5.5
-              : 4.5
-          : 2;
-        const wallH = state.model.height;
-        const minCenterZ = state.model.floorThickness + h / 2 + 2;
-        const maxCenterZ = Math.max(minCenterZ, wallH - h / 2 - topMargin);
+        const { span, wallH, slotSpan, minCenterH, maxCenterH, minCenterZ, maxCenterZ } = getWallElementMoveBounds(
+          state.model,
+          movingRib.el,
+          movingRib.axis,
+        );
         // Match the hole exactly to the outer edge of the green highlight box so green never enters red
-        const holeX0 = Math.max(0, minCenterH - slotSpan / 2);
-        const holeX1 = Math.min(span, maxCenterH + slotSpan / 2);
-        const holeZ0 = Math.max(0, minCenterZ - h / 2);
-        const holeZ1 = Math.min(wallH, maxCenterZ + h / 2);
-
-        const shape = new THREE.Shape();
-        shape.moveTo(0, 0);
-        shape.lineTo(span, 0);
-        shape.lineTo(span, wallH);
-        shape.lineTo(0, wallH);
-        shape.closePath();
-
-        if (holeX1 > holeX0 + 0.5 && holeZ1 > holeZ0 + 0.5) {
-          const hole = new THREE.Path();
-          hole.moveTo(holeX0, holeZ0);
-          hole.lineTo(holeX0, holeZ1);
-          hole.lineTo(holeX1, holeZ1);
-          hole.lineTo(holeX1, holeZ0);
-          hole.closePath();
-          shape.holes.push(hole);
-        }
-
-        const geom = new THREE.ShapeGeometry(shape);
-        const mat = new THREE.MeshBasicMaterial({
-          color: 0xef4444,
-          transparent: true,
-          opacity: 0.24,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        const frame = new THREE.Mesh(geom, mat);
+        const frame = createForbiddenFrameMesh(
+          span,
+          wallH,
+          Math.max(0, minCenterH - slotSpan / 2),
+          Math.min(span, maxCenterH + slotSpan / 2),
+          Math.max(0, minCenterZ - h / 2),
+          Math.min(wallH, maxCenterZ + h / 2),
+        );
         if (isXz) {
           const isBack = cy > state.model.depth / 2;
           frame.rotation.x = Math.PI / 2;
@@ -855,6 +891,18 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           frame.rotation.z = Math.PI / 2;
           frame.position.set(isRight ? state.model.width + 0.08 : -0.08, 0, 0);
         }
+        customHighlightGroup.add(frame);
+      } else if (movingRib.axis === "xy" && isFootElementId(movingRib.id) && !movingRib.el.onLid) {
+        const margin = state.model.wallThickness + 1;
+        const frame = createForbiddenFrameMesh(
+          state.model.width,
+          state.model.depth,
+          margin,
+          state.model.width - margin,
+          margin,
+          state.model.depth - margin,
+        );
+        frame.position.set(0, 0, -0.08);
         customHighlightGroup.add(frame);
       }
       const basePx = movingRib.axis === "y" ? cx : movingRib.curX;

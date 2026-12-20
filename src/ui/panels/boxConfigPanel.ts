@@ -141,6 +141,8 @@ import {
   feetCountInput,
   feetDiameterInput,
   feetHeightInput,
+  feetLinkedBtn,
+  mountingTabsLinkedBtn,
   handlesBtn,
   handleStyleRow,
   handleStyleBtns,
@@ -365,6 +367,8 @@ export function syncBoxInputs() {
   reinforcedExteriorBtn.classList.toggle("selected", doc.reinforcedExterior);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
   mountingTabsSizeRow.style.display = doc.mountingTabs ? "flex" : "none";
+  mountingTabsLinkedBtn.style.display = doc.mountingTabs ? "flex" : "none";
+  mountingTabsLinkedBtn.classList.toggle("selected", doc.mountingTabLinked !== false);
   for (const btn of mountingTabsSizeBtns) {
     btn.classList.toggle("selected", btn.dataset.size === doc.mountingTabScrewSize);
   }
@@ -428,6 +432,8 @@ export function syncBoxInputs() {
   feetCountInput.value = String(doc.feetCount);
   feetDiameterInput.value = String(doc.feetDiameter);
   feetHeightInput.value = String(doc.feetHeight);
+  feetLinkedBtn.style.display = doc.feet ? "flex" : "none";
+  feetLinkedBtn.classList.toggle("selected", doc.feetLinked !== false);
   const handlesOk = !sloped && doc.boxForm !== "round";
   handlesBtn.disabled = !handlesOk;
   handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
@@ -1005,6 +1011,14 @@ export function initBoxConfigPanel(): void {
   });
   handleLinkedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle handle mirror link", { handleLinked: state.doc.handleLinked === false });
+    actions.recomputeProposals(true);
+  });
+  mountingTabsLinkedBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle mounting tab link", { mountingTabLinked: state.doc.mountingTabLinked === false });
+    actions.recomputeProposals(true);
+  });
+  feetLinkedBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle feet link", { feetLinked: state.doc.feetLinked === false });
     actions.recomputeProposals(true);
   });
   handleWInput.addEventListener("change", () => {

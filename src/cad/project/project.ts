@@ -101,6 +101,7 @@ export interface ProjectConfig {
   mountingTabScrewSize: ScrewSize;
   mountingTabPlacement: MountingTabPlacement;
   mountingTabCount: 2 | 4;
+  mountingTabLinked: boolean;
   keyholeMounts: boolean;
   dinRailClip: boolean;
   dinRailSize: 15 | 35;
@@ -125,6 +126,7 @@ export interface ProjectConfig {
   feetHeight: number;
   feetCount: number;
   feetDiameter: number;
+  feetLinked: boolean;
   stackable: boolean;
   domedLid: boolean;
   magnetClosure: boolean;
@@ -227,6 +229,7 @@ type OptionalSerializeKeys =
   | "feetHeight"
   | "feetCount"
   | "feetDiameter"
+  | "feetLinked"
   | "stackable"
   | "domedLid"
   | "magnetClosure"
@@ -250,6 +253,7 @@ type OptionalSerializeKeys =
   | "mountingTabScrewSize"
   | "mountingTabPlacement"
   | "mountingTabCount"
+  | "mountingTabLinked"
   | "autoElementEdits";
 
 export type ProjectSerializeInput = Omit<ProjectConfig, OptionalSerializeKeys> &
@@ -315,6 +319,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     mountingTabScrewSize: "M4",
     mountingTabPlacement: "sides",
     mountingTabCount: 2,
+    mountingTabLinked: true,
     keyholeMounts: false,
     dinRailClip: false,
     dinRailSize: 35,
@@ -339,6 +344,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     feetHeight: 4,
     feetCount: 4,
     feetDiameter: 10,
+    feetLinked: true,
     stackable: false,
     domedLid: false,
     magnetClosure: false,
@@ -517,6 +523,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       feetHeight: doc.feetHeight,
       feetCount: doc.feetCount,
       feetDiameter: doc.feetDiameter,
+      feetLinked: doc.feetLinked,
       stackable: doc.stackable,
       domedLid: doc.domedLid,
       magnetClosure: doc.magnetClosure,
@@ -564,6 +571,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       mountingTabScrewSize: doc.mountingTabScrewSize,
       mountingTabPlacement: doc.mountingTabPlacement,
       mountingTabCount: doc.mountingTabCount,
+      mountingTabLinked: doc.mountingTabLinked,
       gasketGroove: doc.gasketGroove,
       verticalMount: doc.verticalMount,
       slopedFace: doc.slopedFace,

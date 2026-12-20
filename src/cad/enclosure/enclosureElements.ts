@@ -756,41 +756,110 @@ export function isSplitSnapLid(model: EnclosureModel): boolean {
 
 export type PrintWarningKey = "lidEmbossOverhang" | "cutoutIslands" | "thinWallPattern";
 
+export interface MountingTabEntry {
+  id: string;
+  side: -1 | 1;
+  pos: number;
+  perpC: number;
+  holePerp: number;
+}
+
+export interface MountingTabMetrics {
+  isFrontBack: boolean;
+  count: 2 | 4;
+  tabW: number;
+  tabD: number;
+  tabH: number;
+  alongSpan: number;
+  acrossSpan: number;
+  minCenter: number;
+  maxCenter: number;
+  minSingleCenter: number;
+  maxSingleCenter: number;
+  alongCenters: number[];
+  tabs: MountingTabEntry[];
+}
+
+/**
+ * Single source of truth for wall mounting tab geometry and position.
+ * Honors `elementPositionOverrides["__tabs__"]` when linked, or per-tab
+ * `"__tab_<i>__"` overrides (plus `excludedElementIds`) when unlinked.
+ */
+export function getMountingTabMetrics(model: EnclosureModel): MountingTabMetrics {
+  const isFrontBack = (model.mountingTabPlacement ?? "sides") === "frontBack";
+  const count: 2 | 4 = model.mountingTabCount === 4 ? 4 : 2;
+  const alongSpan = isFrontBack ? model.width : model.depth;
+  const acrossSpan = isFrontBack ? model.depth : model.width;
+  const tabW = 12;
+  const tabD = Math.min(16, alongSpan);
+  const tabH = 3;
+  const mid = alongSpan / 2;
+  const cornerInset = (model.cornerRadius ?? 0) * 0.5;
+  let off = 0;
+  if (count === 4 && alongSpan >= tabD * 2 + 6) {
+    const candidate = Math.min(mid - tabD / 2 - cornerInset, alongSpan * 0.28);
+    if (candidate >= tabD * 0.6) off = candidate;
+  }
+  const minSingleCenter = Math.min(mid, tabD / 2 + cornerInset);
+  const maxSingleCenter = Math.max(minSingleCenter, alongSpan - minSingleCenter);
+  const minCenter = Math.min(mid, tabD / 2 + cornerInset + off);
+  const maxCenter = Math.max(minCenter, alongSpan - minCenter);
+  const ov = model.elementPositionOverrides?.["__tabs__"];
+  const center = typeof ov === "number" && Number.isFinite(ov) ? Math.max(minCenter, Math.min(maxCenter, ov)) : mid;
+  const alongCenters = off > 0 ? [center - off, center + off] : [center];
+  const unlinked = model.mountingTabLinked === false;
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const tabs: MountingTabEntry[] = [];
+  let idx = 0;
+  for (const side of [-1, 1] as const) {
+    const perpC = side < 0 ? -tabW / 2 + 1 : acrossSpan + tabW / 2 - 1;
+    const holePerp = side < 0 ? -tabW / 2 : acrossSpan + tabW / 2;
+    for (const ac of alongCenters) {
+      const id = unlinked ? `__tab_${idx}__` : "__tabs__";
+      idx++;
+      if (unlinked && excluded.has(id)) continue;
+      const tabOv = unlinked ? model.elementPositionOverrides?.[id] : undefined;
+      const pos =
+        typeof tabOv === "number" && Number.isFinite(tabOv)
+          ? Math.max(minSingleCenter, Math.min(maxSingleCenter, tabOv))
+          : ac;
+      tabs.push({ id, side, pos, perpC, holePerp });
+    }
+  }
+  return {
+    isFrontBack,
+    count,
+    tabW,
+    tabD,
+    tabH,
+    alongSpan,
+    acrossSpan,
+    minCenter,
+    maxCenter,
+    minSingleCenter,
+    maxSingleCenter,
+    alongCenters,
+    tabs,
+  };
+}
+
 /** Returns 3D-printability warning keys for combinations that require supports or risk fragile/detached parts. */
 export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[] {
   const out: BoxAutoElement[] = [];
   if (model.mountingTabs) {
-    const isFrontBack = (model.mountingTabPlacement ?? "sides") === "frontBack";
-    const count = model.mountingTabCount === 4 ? 4 : 2;
-    const alongSpan = isFrontBack ? model.width : model.depth;
-    const acrossSpan = isFrontBack ? model.depth : model.width;
-    const tabW = 12;
-    const tabD = Math.min(16, alongSpan);
-    const tabH = 3;
-    const mid = alongSpan / 2;
-    let alongCenters: number[] = [mid];
-    if (count === 4 && alongSpan >= tabD * 2 + 6) {
-      const cornerInset = (model.cornerRadius ?? 0) * 0.5;
-      const off = Math.min(mid - tabD / 2 - cornerInset, alongSpan * 0.28);
-      if (off >= tabD * 0.6) {
-        alongCenters = [mid - off, mid + off];
-      }
-    }
+    const { isFrontBack, count, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
     const screw = model.mountingTabScrewSize ?? "M4";
-    for (const side of [-1, 1]) {
-      const perpC = side < 0 ? -tabW / 2 + 1 : acrossSpan + tabW / 2 - 1;
-      for (const ac of alongCenters) {
-        out.push({
-          id: "__tabs__",
-          kind: "mount",
-          label: "Wall mounting tabs",
-          faceLabel: screw,
-          sizeText: `${count}× ${screw}`,
-          box: isFrontBack
-            ? { cx: ac, cy: perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
-            : { cx: perpC, cy: ac, z0: 0, w: tabW + 2, d: tabD, h: tabH },
-        });
-      }
+    for (const tab of tabs) {
+      out.push({
+        id: tab.id,
+        kind: "mount",
+        label: "Wall mounting tabs",
+        faceLabel: screw,
+        sizeText: `${model.mountingTabLinked === false ? 1 : count}× ${screw}`,
+        box: isFrontBack
+          ? { cx: tab.pos, cy: tab.perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
+          : { cx: tab.perpC, cy: tab.pos, z0: 0, w: tabW + 2, d: tabD, h: tabH },
+      });
     }
   }
   if (model.dinRailClip) {
@@ -828,10 +897,11 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
   const effectiveHeight = isSloped ? slope.backH : model.height;
 
   if (model.hollow && model.feet) {
-    const { footH, footR, positions } = getFeetMetrics(model);
-    for (const [fx, fy] of positions) {
+    const { footH, footR, positions, footIds } = getFeetMetrics(model);
+    for (let i = 0; i < positions.length; i++) {
+      const [fx, fy] = positions[i];
       out.push({
-        id: "__feet__",
+        id: footIds[i] ?? "__feet__",
         kind: "mount",
         label: "Snap-in feet",
         faceLabel: "Floor",
@@ -967,6 +1037,81 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
     }
   }
   return out;
+}
+
+export interface WallElementMoveBounds {
+  wallSide: WallSide;
+  span: number;
+  wallH: number;
+  slotSpan: number;
+  boxH: number;
+  topMargin: number;
+  botMargin: number;
+  sideMargin: number;
+  minCenterH: number;
+  maxCenterH: number;
+  minCenterZ: number;
+  maxCenterZ: number;
+}
+
+/**
+ * Single source of truth for allowed wall drag bounds (`xz`/`yz` axes).
+ * Shared by both pointer drag clamping (`viewportDrag.ts`) and the red
+ * forbidden-margin overlay (`placementTool.ts`) so visual limits match CSG exactly.
+ */
+/** Shared element-ID predicates used by CAD bounds, UI panels, drag clamping, and badges. */
+export const isHandleElementId = (id: string): boolean => id === "__handles__" || id.startsWith("__handle_");
+export const isTabElementId = (id: string): boolean => id === "__tabs__" || id.startsWith("__tab_");
+export const isFootElementId = (id: string): boolean => id === "__feet__" || id.startsWith("__foot_");
+
+export function getWallElementMoveBounds(
+  model: EnclosureModel,
+  el: BoxAutoElement,
+  axis: "xz" | "yz",
+): WallElementMoveBounds {
+  const isXz = axis === "xz";
+  const wall = model.wallThickness;
+  const isHandle = isHandleElementId(el.id);
+  const wallSide = (
+    el.id === "__handles__"
+      ? isXz
+        ? "front"
+        : "left"
+      : el.id.startsWith("__handle_")
+        ? el.id.slice("__handle_".length, -2)
+        : el.id.slice("vent_".length)
+  ) as WallSide;
+  const wallH = getWallEffectiveHeight(model, wallSide);
+  const span = isXz ? model.width : model.depth;
+  const slotSpan = isXz ? el.box.w : el.box.d;
+  const boxH = el.box.h;
+  const sideMargin = isHandle ? wall + 6 : wall + 4;
+  const topMargin = isHandle
+    ? model.lidClosure === "slide" && !model.slideOuter
+      ? 8.5
+      : model.lidClosure === "slide" && model.slideOuter
+        ? 5.5
+        : 4.5
+    : 2;
+  const botMargin = model.floorThickness + 2;
+  const minCenterH = isHandle ? sideMargin + Math.max(0, slotSpan - 3) / 2 : sideMargin;
+  const maxCenterH = Math.max(minCenterH, span - minCenterH);
+  const minCenterZ = botMargin + boxH / 2;
+  const maxCenterZ = Math.max(minCenterZ, wallH - boxH / 2 - topMargin);
+  return {
+    wallSide,
+    span,
+    wallH,
+    slotSpan,
+    boxH,
+    topMargin,
+    botMargin,
+    sideMargin,
+    minCenterH,
+    maxCenterH,
+    minCenterZ,
+    maxCenterZ,
+  };
 }
 
 export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {

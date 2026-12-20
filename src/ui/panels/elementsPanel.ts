@@ -8,6 +8,9 @@ import {
   computeVentElements,
   computeReinforcementElements,
   computeLidElements,
+  isFootElementId,
+  isHandleElementId,
+  isTabElementId,
   type ScrewSize,
   hasLid,
 } from "../../cad/enclosure/enclosure";
@@ -15,10 +18,10 @@ import {
   isLidAutoElementId,
   moveAutoElement,
   patchBoxConfig,
+  removeAutoElement,
   resetAllAutoElements,
   resetLidAutoElements,
   setAutoPortOverride,
-  setGasketGroove,
   suppressAutoElement,
 } from "../../cad/project/projectStore";
 import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
@@ -48,7 +51,7 @@ import {
 export function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
-  if (el.id === "__handles__" || el.id.startsWith("__handle_")) return true;
+  if (isHandleElementId(el.id) || isTabElementId(el.id) || isFootElementId(el.id)) return true;
   if (
     el.id === "vent_lid" ||
     el.id === "vent_front" ||
@@ -68,6 +71,8 @@ export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" | "yz" {
   }
   if (id === "__handle_front__" || id === "__handle_back__") return "xz";
   if (id === "__handle_left__" || id === "__handle_right__") return "yz";
+  if (isTabElementId(id)) return (state.model.mountingTabPlacement ?? "sides") === "frontBack" ? "x" : "y";
+  if (isFootElementId(id)) return "xy";
   if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
   if (id === "vent_front" || id === "vent_back") return "xz";
   if (id === "vent_left" || id === "vent_right") return "yz";
@@ -105,9 +110,23 @@ export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-
   actions.rebuild3D();
 }
 
+function appendMoveTogetherSwitch(container: HTMLElement, isLinked: boolean, onToggle: (next: boolean) => void): void {
+  const linkBtn = document.createElement("button");
+  linkBtn.type = "button";
+  linkBtn.className = isLinked ? "opt-row clickable selected" : "opt-row clickable";
+  const titleSpan = document.createElement("span");
+  titleSpan.className = "o-title";
+  titleSpan.textContent = t("elem.handleLinked");
+  const sw = document.createElement("span");
+  sw.className = "switch";
+  linkBtn.append(titleSpan, sw);
+  linkBtn.addEventListener("click", () => onToggle(!isLinked));
+  container.appendChild(linkBtn);
+}
+
 type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
 type LidButtonFeature = Extract<EnclosureFeature, { kind: "lid-button" }>;
-type BoxOptionId = "__tabs__" | "__din__" | "__keyhole__" | "__gasket__";
+type BoxOptionId = "__din__" | "__keyhole__" | "__gasket__";
 type ElementListItem =
   | { id: string; kind: "port"; title: string; meta: string; tag: string; feature: AutoPortFeature }
   | { id: string; kind: "button"; title: string; meta: string; tag: string; feature: LidButtonFeature }
@@ -130,26 +149,14 @@ function deleteAutoPort(id: string): void {
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  if (id === "__handles__") {
-    actions.dispatchProject(patchBoxConfig("Disable handles", { handles: false }));
-  } else {
-    actions.dispatchProject(suppressAutoElement(id, label));
-  }
+  actions.dispatchProject(removeAutoElement(id, label));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.recomputeProposals(true);
 }
 
 function disableBoxOption(id: BoxOptionId): void {
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  if (id === "__tabs__") {
-    actions.dispatchProject(patchBoxConfig("Disable mounting tabs", { mountingTabs: false }));
-  } else if (id === "__keyhole__") {
-    actions.dispatchProject(patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false }));
-  } else if (id === "__gasket__") {
-    actions.dispatchProject(setGasketGroove(false, "Disable gasket groove"));
-  } else if (id === "__din__") {
-    actions.dispatchProject(patchBoxConfig("Disable DIN rail clip", { dinRailClip: false }));
-  }
+  actions.dispatchProject(removeAutoElement(id));
   actions.recomputeProposals(true);
 }
 
@@ -259,37 +266,35 @@ export function renderBoxElements() {
     const loc = localizeAutoElement(d);
     items.push({ id: d.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: d });
   }
-  const handleEls = computeMountAutoElements(state.model).filter(
-    (m) => m.id === "__handles__" || m.id.startsWith("__handle_"),
-  );
-  const seenHandleIds = new Set<string>();
-  for (const handleEl of handleEls) {
-    // When mirrored (linked), show a single row for the pair so clicking never selects two identical rows
-    if (seenHandleIds.has(handleEl.id)) continue;
-    seenHandleIds.add(handleEl.id);
-    const loc = localizeAutoElement(handleEl);
+  const mountEls = computeMountAutoElements(state.model);
+  const seenMountIds = new Set<string>();
+  for (const mountEl of mountEls) {
+    // Only surface handles, mounting tabs, snap-in feet, and hinges here (din/keyhole/gasket keep opt rows below)
+    if (
+      !isHandleElementId(mountEl.id) &&
+      !isTabElementId(mountEl.id) &&
+      !isFootElementId(mountEl.id) &&
+      mountEl.id !== "__hinges__"
+    ) {
+      continue;
+    }
+    // Deduplicate grouped/mirrored mount elements so clicking never selects two identical rows
+    if (seenMountIds.has(mountEl.id)) continue;
+    seenMountIds.add(mountEl.id);
+    const loc = localizeAutoElement(mountEl);
     const tag =
-      handleEl.id === "__handles__" && state.model.handleStyle !== "frontNotch"
+      mountEl.id === "__handles__" && state.model.handleStyle !== "frontNotch"
         ? state.model.handlePlacement === "frontBack"
           ? t("elem.handleWallsFrontBack")
           : t("elem.handleWallsSides")
         : loc.faceLabel;
     items.push({
-      id: handleEl.id,
+      id: mountEl.id,
       kind: "autoEl",
       title: loc.label,
       meta: loc.sizeText,
       tag,
-      el: handleEl,
-    });
-  }
-  if (state.model.mountingTabs) {
-    items.push({
-      id: "__tabs__",
-      kind: "opt",
-      title: t("elem.tabs"),
-      meta: t("elem.tabsMeta"),
-      tag: state.model.mountingTabScrewSize ?? "M4",
+      el: mountEl,
     });
   }
   if (state.model.keyholeMounts) {
@@ -468,21 +473,10 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
     }
     container.appendChild(wallRow);
     if (!isNotch) {
-      const linkBtn = document.createElement("button");
-      linkBtn.type = "button";
-      const isLinked = state.doc.handleLinked !== false;
-      linkBtn.className = isLinked ? "opt-row clickable selected" : "opt-row clickable";
-      const titleSpan = document.createElement("span");
-      titleSpan.className = "o-title";
-      titleSpan.textContent = t("elem.handleLinked");
-      const sw = document.createElement("span");
-      sw.className = "switch";
-      linkBtn.append(titleSpan, sw);
-      linkBtn.addEventListener("click", () => {
-        actions.dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: !isLinked }));
+      appendMoveTogetherSwitch(container, state.doc.handleLinked !== false, (next) => {
+        actions.dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: next }));
         actions.recomputeProposals(true);
       });
-      container.appendChild(linkBtn);
     }
     container.appendChild(
       createRectDimRow({
@@ -497,6 +491,22 @@ function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
         },
       }),
     );
+    return;
+  }
+
+  if (isTabElementId(el.id)) {
+    appendMoveTogetherSwitch(container, state.doc.mountingTabLinked !== false, (next) => {
+      actions.dispatchProject(patchBoxConfig("Toggle mounting tab link", { mountingTabLinked: next }));
+      actions.recomputeProposals(true);
+    });
+    return;
+  }
+
+  if (isFootElementId(el.id)) {
+    appendMoveTogetherSwitch(container, state.doc.feetLinked !== false, (next) => {
+      actions.dispatchProject(patchBoxConfig("Toggle feet link", { feetLinked: next }));
+      actions.recomputeProposals(true);
+    });
     return;
   }
 

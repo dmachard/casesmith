@@ -735,4 +735,118 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     notched.solid.delete();
     plain.solid.delete();
   });
+
+  it("shifts mounting tabs CSG and auto-element positions when __tabs__ override is set", () => {
+    const model: EnclosureModel = {
+      width: 100,
+      depth: 80,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      mountingTabs: true,
+      mountingTabPlacement: "sides",
+      mountingTabCount: 2,
+      elementPositionOverrides: { __tabs__: 22 },
+      features: [],
+    };
+    const mounts = computeMountAutoElements(model).filter((m) => m.id === "__tabs__");
+    expect(mounts).toHaveLength(2);
+    expect(mounts[0]!.box.cy).toBeCloseTo(22, 1);
+
+    const built = buildEnclosure(model);
+    const probeNew = probeBox(4, 4, -4, 27, 1.5, 2);
+    const probeOld = probeBox(4, 4, -4, 40, 1.5, 2);
+    const hitNew = built.solid.intersect(probeNew);
+    const hitOld = built.solid.intersect(probeOld);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      expect(hitNew.volume()).toBeGreaterThan(20);
+      expect(hitOld.volume()).toBeLessThan(0.01);
+    } finally {
+      hitOld.delete();
+      hitNew.delete();
+      probeOld.delete();
+      probeNew.delete();
+      built.solid.delete();
+    }
+  });
+
+  it("shifts snap-in feet pattern within wall bounds when __feet__ overrides are set", () => {
+    const base: EnclosureModel = {
+      width: 120,
+      depth: 90,
+      height: 36,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 3,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      feet: true,
+      feetCount: 2,
+      feetDiameter: 10,
+      features: [],
+    };
+    const shifted: EnclosureModel = {
+      ...base,
+      elementPositionOverrides: { __feet___x: 68, __feet___y: 45 },
+    };
+    const baseMounts = computeMountAutoElements(base).filter((m) => m.id === "__feet__");
+    const shiftedMounts = computeMountAutoElements(shifted).filter((m) => m.id === "__feet__");
+    expect(baseMounts).toHaveLength(2);
+    expect(shiftedMounts).toHaveLength(2);
+    expect(shiftedMounts[0]!.box.cx - baseMounts[0]!.box.cx).toBeCloseTo(8, 1);
+    expect(shiftedMounts[1]!.box.cx - baseMounts[1]!.box.cx).toBeCloseTo(8, 1);
+  });
+
+  it("moves and deletes individual mounting tabs and snap-in feet when unlinked", () => {
+    const tabModel: EnclosureModel = {
+      width: 100,
+      depth: 80,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      mountingTabs: true,
+      mountingTabPlacement: "sides",
+      mountingTabCount: 2,
+      mountingTabLinked: false,
+      elementPositionOverrides: { __tab_0__: 20, __tab_1__: 60 },
+      features: [],
+    };
+    const tabs = computeMountAutoElements(tabModel).filter((m) => m.id.startsWith("__tab_"));
+    expect(tabs.map((t) => t.id)).toEqual(["__tab_0__", "__tab_1__"]);
+    expect(tabs[0]!.box.cy).toBeCloseTo(20, 1);
+    expect(tabs[1]!.box.cy).toBeCloseTo(60, 1);
+
+    const feetModel: EnclosureModel = {
+      width: 120,
+      depth: 90,
+      height: 36,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 3,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      feet: true,
+      feetCount: 4,
+      feetDiameter: 10,
+      feetLinked: false,
+      elementPositionOverrides: { __foot_0___x: 35, __foot_0___y: 45 },
+      excludedElementIds: ["__foot_3__"],
+      features: [],
+    };
+    const feet = computeMountAutoElements(feetModel).filter((m) => m.id.startsWith("__foot_"));
+    expect(feet.map((f) => f.id)).toEqual(["__foot_0__", "__foot_1__", "__foot_2__"]);
+    expect(feet[0]!.box.cx).toBeCloseTo(35, 1);
+    expect(feet[0]!.box.cy).toBeCloseTo(45, 1);
+  });
 });

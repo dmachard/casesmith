@@ -1,6 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import type { EnclosureBuildCtx } from "../enclosure";
-import { computeKeyholePositions, KEYHOLE_CUTOUT } from "../enclosureElements";
+import { computeKeyholePositions, getMountingTabMetrics, KEYHOLE_CUTOUT } from "../enclosureElements";
 import {
   getFeetMetrics,
   getGasketGrooveMetrics,
@@ -300,33 +300,14 @@ export function addMountingTabs(ctx: EnclosureBuildCtx): void {
   const { model, adds, cuts } = ctx;
   if (!model.mountingTabs) return;
   const spec = getScrewSpec(model.mountingTabScrewSize ?? "M4");
-  const isFrontBack = (model.mountingTabPlacement ?? "sides") === "frontBack";
-  const count = model.mountingTabCount === 4 ? 4 : 2;
-  const alongSpan = isFrontBack ? model.width : model.depth;
-  const acrossSpan = isFrontBack ? model.depth : model.width;
-  const tabW = 12;
-  const tabD = Math.min(16, alongSpan);
-  const tabH = 3;
-  const mid = alongSpan / 2;
-  let alongCenters: number[] = [mid];
-  if (count === 4 && alongSpan >= tabD * 2 + 6) {
-    const cornerInset = (model.cornerRadius ?? 0) * 0.5;
-    const off = Math.min(mid - tabD / 2 - cornerInset, alongSpan * 0.28);
-    if (off >= tabD * 0.6) {
-      alongCenters = [mid - off, mid + off];
-    }
-  }
-  for (const side of [-1, 1]) {
-    const perpC = side < 0 ? -tabW / 2 + 1 : acrossSpan + tabW / 2 - 1;
-    const holePerp = side < 0 ? -tabW / 2 : acrossSpan + tabW / 2;
-    for (const ac of alongCenters) {
-      if (isFrontBack) {
-        adds.push(extrude2D(makeProfile2D(tabD, tabW + 2, 3), tabH, 0, [ac, perpC]));
-        cuts.push(cylAt(ac, holePerp, -1, spec.throughRadius, tabH + 2));
-      } else {
-        adds.push(extrude2D(makeProfile2D(tabW + 2, tabD, 3), tabH, 0, [perpC, ac]));
-        cuts.push(cylAt(holePerp, ac, -1, spec.throughRadius, tabH + 2));
-      }
+  const { isFrontBack, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
+  for (const { pos, perpC, holePerp } of tabs) {
+    if (isFrontBack) {
+      adds.push(extrude2D(makeProfile2D(tabD, tabW + 2, 3), tabH, 0, [pos, perpC]));
+      cuts.push(cylAt(pos, holePerp, -1, spec.throughRadius, tabH + 2));
+    } else {
+      adds.push(extrude2D(makeProfile2D(tabW + 2, tabD, 3), tabH, 0, [perpC, pos]));
+      cuts.push(cylAt(holePerp, pos, -1, spec.throughRadius, tabH + 2));
     }
   }
 }

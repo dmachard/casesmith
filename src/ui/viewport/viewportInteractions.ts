@@ -6,6 +6,9 @@ import {
   computeReinforcementElements,
   computeVentElements,
   featureFromSurfaceHit,
+  isFootElementId,
+  isHandleElementId,
+  isTabElementId,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
   type BoxAutoElement,
@@ -16,8 +19,8 @@ import {
   deleteCustomFeature,
   isLidAutoElementId,
   patchBoxConfig,
+  removeAutoElement,
   setAutoPortOverride,
-  suppressAutoElement,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
 import {
@@ -390,12 +393,12 @@ function formatTargetBadge(target: IdleHitTarget): string {
     return `${target.feature.kind} • ${target.feature.id}`;
   }
   const el = target.element;
+  if (isTabElementId(el.id)) return `${t("elem.tabs")} • ${el.sizeText}`;
+  if (isFootElementId(el.id)) return `${t("elem.feet")} • ${el.sizeText}`;
+  if (isHandleElementId(el.id)) return `${t("elem.handles")} • ${el.sizeText}`;
   const mountBadgeKeys = {
-    __tabs__: "elem.tabs",
     __din__: "elem.dinClip",
     __keyhole__: "elem.keyholes",
-    __feet__: "elem.feet",
-    __handles__: "elem.handles",
     __hinges__: "elem.hinges",
     __latches__: "elem.latches",
   } as const;
@@ -721,19 +724,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         const id = state.selectedBoxElemId;
         state.selectedBoxElemId = null;
         updateSelectionBadge(null, null);
-        if (id === "__tabs__")
-          actions.dispatchProject(patchBoxConfig("Disable mounting tabs", { mountingTabs: false }));
-        else if (id === "__din__")
-          actions.dispatchProject(patchBoxConfig("Disable DIN rail clip", { dinRailClip: false }));
-        else if (id === "__keyhole__")
-          actions.dispatchProject(patchBoxConfig("Disable keyhole mounts", { keyholeMounts: false }));
-        else if (id === "__feet__") actions.dispatchProject(patchBoxConfig("Disable feet", { feet: false }));
-        else if (id === "__handles__") actions.dispatchProject(patchBoxConfig("Disable handles", { handles: false }));
-        else if (id === "__latches__")
-          actions.dispatchProject(patchBoxConfig("Disable snap latches", { snapLatches: false }));
-        else if (id === "__hinges__")
-          actions.dispatchProject(patchBoxConfig("Disable lid hinge", { lidStyle: "open" }));
-        else actions.dispatchProject(suppressAutoElement(id, "Delete element"));
+        actions.dispatchProject(removeAutoElement(id, "Delete element"));
         deps.recomputeProposals(true);
         renderBoxElements();
         return;

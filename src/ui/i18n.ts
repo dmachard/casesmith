@@ -3,7 +3,13 @@
  * Persists user preference in localStorage and updates static `[data-i18n*]` DOM nodes live.
  */
 
-import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure/enclosure";
+import {
+  isFootElementId,
+  isHandleElementId,
+  isTabElementId,
+  type BoxAutoElement,
+  type EnclosureFeature,
+} from "../cad/enclosure/enclosure";
 import { CadError, type CadErrorCode } from "../cad/errors";
 import { en, type I18nKey } from "./locales/en";
 import { fr } from "./locales/fr";
@@ -198,7 +204,7 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
   } else if (el.id === "lid_slide_lock") {
     label = t("elem.slideLockScrew");
     faceLabel = t("elem.wall.lid");
-  } else if (el.id === "__handles__" || el.id.startsWith("__handle_")) {
+  } else if (isHandleElementId(el.id)) {
     label = t("elem.handles");
     faceLabel =
       el.faceLabel === "Front"
@@ -208,6 +214,15 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
           : el.faceLabel === "Right"
             ? t("elem.wall.right")
             : t("elem.wall.left");
+  } else if (isTabElementId(el.id)) {
+    label = t("elem.tabs");
+    faceLabel = el.faceLabel;
+  } else if (isFootElementId(el.id)) {
+    label = t("elem.feet");
+    faceLabel = t("elem.wall.floor");
+  } else if (el.id === "__hinges__") {
+    label = t("elem.hinges");
+    faceLabel = t("elem.wall.back");
   }
 
   return { label, sizeText, faceLabel };

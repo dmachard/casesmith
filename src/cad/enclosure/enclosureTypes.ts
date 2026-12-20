@@ -262,6 +262,8 @@ export interface EnclosureModel {
   mountingTabPlacement?: MountingTabPlacement;
   /** Total number of external mounting tabs: 2 (1 per side, default) or 4 (2 per side) */
   mountingTabCount?: 2 | 4;
+  /** Whether mounting tabs move together as a group (default true) */
+  mountingTabLinked?: boolean;
   /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
   keyholeMounts?: boolean;
   dinRailClip?: boolean;
@@ -298,6 +300,8 @@ export interface EnclosureModel {
   feetHeight?: number;
   feetCount?: number;
   feetDiameter?: number;
+  /** Whether snap-in feet move together as a group (default true) */
+  feetLinked?: boolean;
   /** Interlocking bottom step and top lid rim for stacking identical enclosures */
   stackable?: boolean;
   /** Barrel-vaulted chest-style domed lid (snap / hinge enclosures) */
@@ -630,7 +634,55 @@ export function getFeetMetrics(model: EnclosureModel) {
       }
     }
   }
-  return { positions, socketR, stemR, footR, pocketDepth, footH };
+  const footIds: string[] = [];
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const unlinked = model.feetLinked === false;
+  if (positions.length > 0 && profileShape !== "cylinder") {
+    const margin = wallThickness + footR + 1;
+    if (unlinked) {
+      const shifted: [number, number][] = [];
+      for (let i = 0; i < positions.length; i++) {
+        const id = `__foot_${i}__`;
+        if (excluded.has(id)) continue;
+        const [bx, by] = positions[i];
+        const ovX = model.elementPositionOverrides?.[`${id}_x`];
+        const ovY = model.elementPositionOverrides?.[`${id}_y`];
+        const fx = typeof ovX === "number" && Number.isFinite(ovX) ? clamp(ovX, margin, width - margin) : bx;
+        const fy = typeof ovY === "number" && Number.isFinite(ovY) ? clamp(ovY, margin, depth - margin) : by;
+        shifted.push([r1(fx), r1(fy)]);
+        footIds.push(id);
+      }
+      positions = shifted;
+    } else {
+      const ovX = model.elementPositionOverrides?.["__feet___x"];
+      const ovY = model.elementPositionOverrides?.["__feet___y"];
+      if ((typeof ovX === "number" && Number.isFinite(ovX)) || (typeof ovY === "number" && Number.isFinite(ovY))) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (const [fx, fy] of positions) {
+          if (fx < minX) minX = fx;
+          if (fx > maxX) maxX = fx;
+          if (fy < minY) minY = fy;
+          if (fy > maxY) maxY = fy;
+        }
+        const minDx = margin - minX;
+        const maxDx = Math.max(minDx, width - margin - maxX);
+        const minDy = margin - minY;
+        const maxDy = Math.max(minDy, depth - margin - maxY);
+        const rawDx = typeof ovX === "number" && Number.isFinite(ovX) ? ovX - width / 2 : 0;
+        const rawDy = typeof ovY === "number" && Number.isFinite(ovY) ? ovY - depth / 2 : 0;
+        const dx = clamp(rawDx, minDx, maxDx);
+        const dy = clamp(rawDy, minDy, maxDy);
+        positions = positions.map(([fx, fy]) => [r1(fx + dx), r1(fy + dy)]);
+      }
+      for (let i = 0; i < positions.length; i++) footIds.push("__feet__");
+    }
+  } else {
+    for (let i = 0; i < positions.length; i++) footIds.push("__feet__");
+  }
+  return { positions, footIds, socketR, stemR, footR, pocketDepth, footH };
 }
 
 /** Returns shared corner-pivot swivel metrics (in mm) for a swivel enclosure & lid. */
