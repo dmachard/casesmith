@@ -842,43 +842,74 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
   }
 
   if (model.hollow && model.handles && !isSloped && shape !== "cylinder") {
-    const { valid, handleW, handleH, handleZ } = getHandleMetrics(model, effectiveHeight);
+    const { valid, handleW, handleH, handlePos } = getHandleMetrics(model, effectiveHeight);
     if (valid) {
       if (model.handleStyle === "frontNotch") {
+        const isBack = model.handlePlacement === "back";
         out.push({
           id: "__handles__",
           kind: "mount",
-          label: "Front notch pull",
-          faceLabel: "Front",
+          label: isBack ? "Back notch pull" : "Front notch pull",
+          faceLabel: isBack ? "Back" : "Front",
           sizeText: `${r1(handleW)}×${r1(handleH)}`,
           box: {
-            cx: model.width / 2,
-            cy: model.wallThickness / 2,
+            cx: handlePos,
+            cy: isBack ? model.depth - model.wallThickness / 2 : model.wallThickness / 2,
             z0: effectiveHeight - handleH,
             w: handleW,
             d: model.wallThickness + 1,
             h: handleH,
           },
         });
+      } else if (model.handlePlacement === "frontBack") {
+        const excluded = new Set(model.excludedElementIds ?? []);
+        const fbFaces: { wall: "front" | "back"; faceLabel: string; cy: number }[] = [
+          { wall: "front", faceLabel: "Front", cy: model.wallThickness / 2 },
+          { wall: "back", faceLabel: "Back", cy: model.depth - model.wallThickness / 2 },
+        ];
+        for (const face of fbFaces) {
+          const elId = model.handleLinked === false ? `__handle_${face.wall}__` : "__handles__";
+          if (model.handleLinked === false && excluded.has(elId)) continue;
+          const wm = getHandleMetrics(model, effectiveHeight, face.wall);
+          out.push({
+            id: elId,
+            kind: "mount",
+            label: "Side handles",
+            faceLabel: face.faceLabel,
+            sizeText: `${r1(wm.handleW)}×${r1(wm.handleH)}`,
+            box: {
+              cx: wm.handlePos,
+              cy: face.cy,
+              z0: wm.handleZ - (wm.handleH + 3) / 2,
+              w: wm.handleW + 3,
+              d: model.wallThickness + 1,
+              h: wm.handleH + 3,
+            },
+          });
+        }
       } else {
-        const sideFaces: { faceLabel: string; cx: number }[] = [
-          { faceLabel: "Left", cx: model.wallThickness / 2 },
-          { faceLabel: "Right", cx: model.width - model.wallThickness / 2 },
+        const excluded = new Set(model.excludedElementIds ?? []);
+        const sideFaces: { wall: "left" | "right"; faceLabel: string; cx: number }[] = [
+          { wall: "left", faceLabel: "Left", cx: model.wallThickness / 2 },
+          { wall: "right", faceLabel: "Right", cx: model.width - model.wallThickness / 2 },
         ];
         for (const side of sideFaces) {
+          const elId = model.handleLinked === false ? `__handle_${side.wall}__` : "__handles__";
+          if (model.handleLinked === false && excluded.has(elId)) continue;
+          const wm = getHandleMetrics(model, effectiveHeight, side.wall);
           out.push({
-            id: "__handles__",
+            id: elId,
             kind: "mount",
             label: "Side handles",
             faceLabel: side.faceLabel,
-            sizeText: `${r1(handleW)}×${r1(handleH)}`,
+            sizeText: `${r1(wm.handleW)}×${r1(wm.handleH)}`,
             box: {
               cx: side.cx,
-              cy: model.depth / 2,
-              z0: handleZ - handleH / 2,
+              cy: wm.handlePos,
+              z0: wm.handleZ - (wm.handleH + 3) / 2,
               w: model.wallThickness + 1,
-              d: handleW + 3,
-              h: handleH + 3,
+              d: wm.handleW + 3,
+              h: wm.handleH + 3,
             },
           });
         }

@@ -15,6 +15,7 @@ import type {
 } from "../enclosure/enclosure";
 import {
   DEFAULT_LID_CLEARANCE,
+  type HandlePlacement,
   type HingeLatchEdge,
   type HingeLatchStyle,
   type HingeStyle,
@@ -130,6 +131,8 @@ export interface ProjectConfig {
   magnetSize: MagnetSize;
   handles: boolean;
   handleStyle: HandleStyle;
+  handlePlacement?: HandlePlacement;
+  handleLinked: boolean;
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
@@ -230,6 +233,8 @@ type OptionalSerializeKeys =
   | "magnetSize"
   | "handles"
   | "handleStyle"
+  | "handlePlacement"
+  | "handleLinked"
   | "handleWidth"
   | "handleHeight"
   | "lidPryNotch"
@@ -340,6 +345,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     magnetSize: "6x2",
     handles: false,
     handleStyle: "side",
+    handleLinked: true,
     handleWidth: undefined,
     handleHeight: undefined,
     lidPryNotch: false,
@@ -517,6 +523,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       magnetSize: doc.magnetSize,
       handles: doc.handles,
       handleStyle: doc.handleStyle,
+      handlePlacement: doc.handlePlacement,
+      handleLinked: doc.handleLinked,
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,
       lidPryNotch: doc.lidPryNotch,

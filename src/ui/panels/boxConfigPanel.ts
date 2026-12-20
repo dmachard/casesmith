@@ -144,6 +144,9 @@ import {
   handlesBtn,
   handleStyleRow,
   handleStyleBtns,
+  handlePlacementRow,
+  handlePlacementBtns,
+  handleLinkedBtn,
   handlesDimsRow,
   handleWInput,
   handleHInput,
@@ -430,7 +433,28 @@ export function syncBoxInputs() {
   handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
   handlesBtn.classList.toggle("selected", doc.handles);
   handleStyleRow.style.display = handlesOk && doc.handles ? "flex" : "none";
-  const hingeLatchBlocksFrontNotch = doc.lidStyle === "hinge" && doc.hingeLatch;
+  handlePlacementRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  const isNotchStyle = doc.handleStyle === "frontNotch";
+  const placementPairs = isNotchStyle
+    ? ([
+        ["front", "elem.wall.front"],
+        ["back", "elem.wall.back"],
+      ] as const)
+    : ([
+        ["sides", "elem.handleWallsSides"],
+        ["frontBack", "elem.handleWallsFrontBack"],
+      ] as const);
+  const activeHandlePlacement = doc.handlePlacement ?? (isNotchStyle ? "front" : "sides");
+  handlePlacementBtns.forEach((btn, i) => {
+    const pair = placementPairs[i];
+    if (!pair) return;
+    btn.dataset.handleplacement = pair[0];
+    btn.textContent = t(pair[1]);
+    btn.classList.toggle("selected", activeHandlePlacement === pair[0]);
+  });
+  handleLinkedBtn.style.display = handlesOk && doc.handles && !isNotchStyle ? "flex" : "none";
+  handleLinkedBtn.classList.toggle("selected", doc.handleLinked !== false);
+  const hingeLatchBlocksFrontNotch = doc.lidStyle === "hinge" && doc.hingeLatch && doc.handlePlacement !== "back";
   for (const btn of handleStyleBtns) {
     const blocked = btn.dataset.handlestyle === "frontNotch" && hingeLatchBlocksFrontNotch;
     btn.disabled = blocked;
@@ -970,7 +994,17 @@ export function initBoxConfigPanel(): void {
   onClickAll(handleStyleBtns, (btn) => {
     if (btn.disabled) return;
     const handleStyle = (btn.dataset.handlestyle as HandleStyle) || "side";
-    dispatchConfig("Change handle style", { handleStyle });
+    dispatchConfig("Change handle style", { handleStyle, handlePlacement: undefined });
+    actions.recomputeProposals(true);
+  });
+  onClickAll(handlePlacementBtns, (btn) => {
+    const val = btn.dataset.handleplacement as "sides" | "frontBack" | "front" | "back" | undefined;
+    if (!val) return;
+    dispatchConfig("Change handle wall placement", { handlePlacement: val });
+    actions.recomputeProposals(true);
+  });
+  handleLinkedBtn.addEventListener("click", () => {
+    dispatchConfig("Toggle handle mirror link", { handleLinked: state.doc.handleLinked === false });
     actions.recomputeProposals(true);
   });
   handleWInput.addEventListener("change", () => {

@@ -198,6 +198,16 @@ export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeTe
   } else if (el.id === "lid_slide_lock") {
     label = t("elem.slideLockScrew");
     faceLabel = t("elem.wall.lid");
+  } else if (el.id === "__handles__" || el.id.startsWith("__handle_")) {
+    label = t("elem.handles");
+    faceLabel =
+      el.faceLabel === "Front"
+        ? t("elem.wall.front")
+        : el.faceLabel === "Back"
+          ? t("elem.wall.back")
+          : el.faceLabel === "Right"
+            ? t("elem.wall.right")
+            : t("elem.wall.left");
   }
 
   return { label, sizeText, faceLabel };

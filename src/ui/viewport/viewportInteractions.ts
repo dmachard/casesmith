@@ -524,6 +524,7 @@ function handleDoubleClick(
   if (hit) {
     const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
     if (bestItem) {
+      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab("custom");
       state.selectedBoxElemId = null;
       state.selectedCustomId = bestItem.id;
@@ -533,6 +534,7 @@ function handleDoubleClick(
 
     const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
     if (bestAuto) {
+      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
       state.selectedCustomId = null;
       state.selectedBoxElemId = bestAuto.id;
@@ -542,6 +544,7 @@ function handleDoubleClick(
 
     const bestElem = findNearestAutoElementHit(hit, deps);
     if (bestElem && isMovableRib(bestElem)) {
+      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
       state.selectedCustomId = null;
       state.selectedBoxElemId = bestElem.id;
@@ -553,6 +556,7 @@ function handleDoubleClick(
   // 2. Double-click on a PCB -> select and start 3D move
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
+    if (!state.editMode3d) actions.setEditMode3d?.(true);
     deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
     return;
@@ -679,6 +683,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       renderBoxElements();
     }
   };
+  actions.setEditMode3d = setEditMode3d;
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -687,6 +692,12 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         cancelActiveTool();
       } else if (state.editMode3d) {
         setEditMode3d(false);
+      } else if (state.selectedBoxElemId || state.selectedCustomId) {
+        state.selectedBoxElemId = null;
+        state.selectedCustomId = null;
+        faceDims.clear();
+        placement.refreshCustomHighlight();
+        renderBoxElements();
       } else {
         faceDims.clear();
       }

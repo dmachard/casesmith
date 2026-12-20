@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   refreshCustomHighlight: vi.fn(),
   hoverActions: [] as { title: string; onClick: () => void; del?: boolean }[],
   computeVentElements: vi.fn(() => [] as unknown[]),
+  computeMountAutoElements: vi.fn(() => [] as unknown[]),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -33,8 +34,10 @@ vi.mock("../src/ui/viewport/sceneHelpers", () => ({
 vi.mock("../src/cad/enclosure/enclosure", () => ({
   computeDividerElements: () => [],
   computeLidElements: () => [],
+  computeMountAutoElements: mocks.computeMountAutoElements,
   computeReinforcementElements: () => [],
   computeVentElements: mocks.computeVentElements,
+  getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
   getSlideEntryWall: () => "front",
   hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
 }));
@@ -103,6 +106,29 @@ describe("elements panel model helpers", () => {
     expect(getRibMoveAxis("rib_floor_x_0")).toBe("y");
     expect(getRibMoveAxis("rib_floor_y_0")).toBe("x");
     expect(getRibMoveAxis("wall_gusset_0")).toBe("x");
+
+    state.model.handleStyle = "side";
+    expect(getRibMoveAxis("__handles__")).toBe("yz");
+    state.model.handleStyle = "frontNotch";
+    expect(getRibMoveAxis("__handles__")).toBe("x");
+  });
+
+  it("lists enabled handles in Box Elements with a move action", () => {
+    mocks.computeMountAutoElements.mockReturnValueOnce([
+      {
+        id: "__handles__",
+        kind: "mount",
+        label: "Side handles",
+        faceLabel: "Left",
+        sizeText: "21×9",
+        box: { cx: 1, cy: 45, z0: 30, w: 3, d: 24, h: 12 },
+      },
+    ]);
+
+    renderBoxElements();
+    const listEl = document.getElementById("box-elements-list");
+    expect(listEl?.textContent).toContain("__handles__");
+    expect(mocks.hoverActions.some((a) => !a.del)).toBe(true);
   });
 
   it("deleting an automatic port records its suppression in ProjectStore", () => {

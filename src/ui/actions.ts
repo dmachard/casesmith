@@ -16,6 +16,7 @@ export interface MainActions {
   setPlacingHole(next: PlacingItem | null, restoreBackupOnCancel?: boolean): void;
   startEditingItem(item: SavedCustomItem): void;
   setMovingRib(el: BoxAutoElement | null): void;
+  setEditMode3d?(active: boolean): void;
   refreshCustomHighlight(): void;
   setMeasureMode(active: boolean): void;
   hidePlacementGuides(): void;

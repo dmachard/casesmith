@@ -119,6 +119,7 @@ export type SlideStyle = "inner" | "outer" | "flush";
 export type VentPattern = "slots" | "hex" | "dots" | "grid" | "diagonal";
 export type MountingTabPlacement = "sides" | "frontBack";
 export type HandleStyle = "side" | "frontNotch";
+export type HandlePlacement = "sides" | "frontBack" | "front" | "back";
 
 export interface ScrewSpec {
   bossRadius: number;
@@ -303,6 +304,10 @@ export interface EnclosureModel {
   domedLid?: boolean;
   handles?: boolean;
   handleStyle?: HandleStyle;
+  /** Wall placement: "sides" (default) or "frontBack" for slots; "front" (default) or "back" for U-notch */
+  handlePlacement?: HandlePlacement;
+  /** Mirror both handle slots together (default true). When false, each wall handle moves independently. */
+  handleLinked?: boolean;
   handleWidth?: number;
   handleHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
@@ -452,9 +457,10 @@ export function getThreadMetrics(model: EnclosureModel) {
   return { R, clear, skirtThick, threadDepth, pitch, turns, neckH, neckR, neckInnerR, halfRoot, halfCrest };
 }
 
-/** Computes resolved side-handle slot dimensions & Z center (auto-adapting to enclosure size when unset). */
-export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height) {
+/** Computes resolved side-handle slot dimensions, wall position & Z center (auto-adapting to enclosure size when unset). */
+export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height, wall?: WallSide) {
   const { width, depth, wallThickness, floorThickness } = model;
+  const ov = model.elementPositionOverrides;
   if (model.handleStyle === "frontNotch") {
     const maxW = Math.max(12, width - 2 * wallThickness - 10);
     const autoW = Math.min(36, Math.max(16, Math.round(width * 0.35)));
@@ -463,8 +469,12 @@ export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.
     const autoH = Math.min(18, Math.max(8, Math.round(maxH * 0.45)));
     const handleH = clamp(model.handleHeight && model.handleHeight > 0 ? model.handleHeight : autoH, 5, maxH);
     const handleZ = effectiveHeight - handleH / 2;
+    const minX = wallThickness + 5 + handleW / 2;
+    const maxX = Math.max(minX, width - wallThickness - 5 - handleW / 2);
+    const rawPos = ov?.["__handles__"];
+    const handlePos = rawPos !== undefined && Number.isFinite(rawPos) ? clamp(rawPos, minX, maxX) : width / 2;
     const valid = width >= 30 && maxH >= 6 && maxW >= 12;
-    return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ };
+    return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ, handlePos: r1(handlePos) };
   }
   const topClear =
     model.lidClosure === "slide" && !model.slideOuter
@@ -472,16 +482,29 @@ export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.
       : model.lidClosure === "slide" && model.slideOuter
         ? 5.5
         : 4.5;
+  const isFrontBack = model.handlePlacement === "frontBack";
+  const span = isFrontBack ? width : depth;
   const availH = effectiveHeight - floorThickness - topClear;
-  const maxW = Math.max(10, depth - 2 * wallThickness - 12);
-  const autoW = Math.min(30, Math.max(14, Math.round(depth * 0.35)));
+  const maxW = Math.max(10, span - 2 * wallThickness - 12);
+  const autoW = Math.min(30, Math.max(14, Math.round(span * 0.35)));
   const handleW = clamp(model.handleWidth && model.handleWidth > 0 ? model.handleWidth : autoW, 10, maxW);
   const maxH = Math.max(5, availH - 4);
   const autoH = Math.min(11, Math.max(6, Math.round(availH * 0.3)));
   const handleH = clamp(model.handleHeight && model.handleHeight > 0 ? model.handleHeight : autoH, 5, maxH);
-  const handleZ = effectiveHeight - topClear - handleH / 2;
-  const valid = depth >= 36 && availH >= 12 && maxW >= 14;
-  return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ };
+  const minPos = wallThickness + 6 + handleW / 2;
+  const maxPos = Math.max(minPos, span - wallThickness - 6 - handleW / 2);
+  const rawPos =
+    model.handleLinked === false && wall ? (ov?.[`__handle_${wall}__`] ?? ov?.["__handles__"]) : ov?.["__handles__"];
+  const handlePos = rawPos !== undefined && Number.isFinite(rawPos) ? clamp(rawPos, minPos, maxPos) : span / 2;
+  const minZ = floorThickness + 2 + (handleH + 3) / 2;
+  const maxZ = Math.max(minZ, effectiveHeight - topClear - (handleH + 3) / 2);
+  const rawZ =
+    model.handleLinked === false && wall
+      ? (ov?.[`__handle_${wall}___z`] ?? ov?.["__handles___z"])
+      : ov?.["__handles___z"];
+  const handleZ = rawZ !== undefined && Number.isFinite(rawZ) ? clamp(rawZ, minZ, maxZ) : maxZ;
+  const valid = span >= 36 && availH >= 12 && maxW >= 14;
+  return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ: r1(handleZ), handlePos: r1(handlePos) };
 }
 
 export const STACKABLE = {

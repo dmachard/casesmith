@@ -1,8 +1,10 @@
 import {
   type BoxAutoElement,
+  getHandleMetrics,
   getSlideEntryWall,
   type EnclosureFeature,
   computeDividerElements,
+  computeMountAutoElements,
   computeVentElements,
   computeReinforcementElements,
   computeLidElements,
@@ -46,6 +48,7 @@ import {
 export function isMovableRib(el: BoxAutoElement): boolean {
   if (el.kind === "rib") return !el.id.startsWith("gusset_");
   if (el.kind === "screw") return true;
+  if (el.id === "__handles__" || el.id.startsWith("__handle_")) return true;
   if (
     el.id === "vent_lid" ||
     el.id === "vent_front" ||
@@ -59,6 +62,12 @@ export function isMovableRib(el: BoxAutoElement): boolean {
 
 /** Returns the allowed drag axis(es) for an auto element ("x", "y", "xy", "xz", or "yz"). */
 export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" | "yz" {
+  if (id === "__handles__") {
+    if (state.model.handleStyle === "frontNotch") return "x";
+    return state.model.handlePlacement === "frontBack" ? "xz" : "yz";
+  }
+  if (id === "__handle_front__" || id === "__handle_back__") return "xz";
+  if (id === "__handle_left__" || id === "__handle_right__") return "yz";
   if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
   if (id === "vent_front" || id === "vent_back") return "xz";
   if (id === "vent_left" || id === "vent_right") return "yz";
@@ -108,6 +117,7 @@ type ElementListItem =
 function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
   state.selectedCustomId = null;
   state.selectedBoxElemId = id;
+  actions.setEditMode3d?.(true);
   renderBoxElements();
   inspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -120,7 +130,11 @@ function deleteAutoPort(id: string): void {
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  actions.dispatchProject(suppressAutoElement(id, label));
+  if (id === "__handles__") {
+    actions.dispatchProject(patchBoxConfig("Disable handles", { handles: false }));
+  } else {
+    actions.dispatchProject(suppressAutoElement(id, label));
+  }
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.recomputeProposals(true);
 }
@@ -152,6 +166,7 @@ function createElementRow(
     onClick: () => {
       state.selectedCustomId = null;
       state.selectedBoxElemId = isSel ? null : it.id;
+      if (state.selectedBoxElemId) actions.setEditMode3d?.(true);
       renderBoxElements();
     },
   });
@@ -243,6 +258,30 @@ export function renderBoxElements() {
   for (const d of computeDividerElements(state.model)) {
     const loc = localizeAutoElement(d);
     items.push({ id: d.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: d });
+  }
+  const handleEls = computeMountAutoElements(state.model).filter(
+    (m) => m.id === "__handles__" || m.id.startsWith("__handle_"),
+  );
+  const seenHandleIds = new Set<string>();
+  for (const handleEl of handleEls) {
+    // When mirrored (linked), show a single row for the pair so clicking never selects two identical rows
+    if (seenHandleIds.has(handleEl.id)) continue;
+    seenHandleIds.add(handleEl.id);
+    const loc = localizeAutoElement(handleEl);
+    const tag =
+      handleEl.id === "__handles__" && state.model.handleStyle !== "frontNotch"
+        ? state.model.handlePlacement === "frontBack"
+          ? t("elem.handleWallsFrontBack")
+          : t("elem.handleWallsSides")
+        : loc.faceLabel;
+    items.push({
+      id: handleEl.id,
+      kind: "autoEl",
+      title: loc.label,
+      meta: loc.sizeText,
+      tag,
+      el: handleEl,
+    });
   }
   if (state.model.mountingTabs) {
     items.push({
@@ -377,6 +416,90 @@ function renderAutoPortInspector(
 }
 
 function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
+  if (el.id === "__handles__" || el.id.startsWith("__handle_")) {
+    const hm = getHandleMetrics(state.model);
+    const styleRow = document.createElement("div");
+    styleRow.className = "seg-bar";
+    styleRow.style.width = "100%";
+    for (const [styleVal, key] of [
+      ["side", "box.opt.handleSide"],
+      ["frontNotch", "box.opt.handleNotch"],
+    ] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const active = state.model.handleStyle === styleVal || (styleVal === "side" && !state.model.handleStyle);
+      b.className = active ? "seg-btn selected" : "seg-btn";
+      b.textContent = t(key);
+      b.addEventListener("click", () => {
+        if (active) return;
+        actions.dispatchProject(patchBoxConfig("Change handle style", { handleStyle: styleVal }));
+        actions.recomputeProposals(true);
+      });
+      styleRow.appendChild(b);
+    }
+    container.appendChild(styleRow);
+    // Wall placement switcher (Left/Right vs Front/Back for slots; Front vs Back for U-notch)
+    const wallRow = document.createElement("div");
+    wallRow.className = "seg-bar";
+    wallRow.style.width = "100%";
+    const isNotch = state.model.handleStyle === "frontNotch";
+    const wallOpts = isNotch
+      ? ([
+          ["front", "elem.wall.front"],
+          ["back", "elem.wall.back"],
+        ] as const)
+      : ([
+          ["sides", "elem.handleWallsSides"],
+          ["frontBack", "elem.handleWallsFrontBack"],
+        ] as const);
+    const activePlacement = state.model.handlePlacement ?? (isNotch ? "front" : "sides");
+    for (const [val, labelKey] of wallOpts) {
+      const b = document.createElement("button");
+      b.type = "button";
+      const isAct = activePlacement === val;
+      b.className = isAct ? "seg-btn selected" : "seg-btn";
+      b.textContent = t(labelKey);
+      b.addEventListener("click", () => {
+        if (isAct) return;
+        actions.dispatchProject(patchBoxConfig("Change handle wall placement", { handlePlacement: val }));
+        actions.recomputeProposals(true);
+      });
+      wallRow.appendChild(b);
+    }
+    container.appendChild(wallRow);
+    if (!isNotch) {
+      const linkBtn = document.createElement("button");
+      linkBtn.type = "button";
+      const isLinked = state.doc.handleLinked !== false;
+      linkBtn.className = isLinked ? "opt-row clickable selected" : "opt-row clickable";
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "o-title";
+      titleSpan.textContent = t("elem.handleLinked");
+      const sw = document.createElement("span");
+      sw.className = "switch";
+      linkBtn.append(titleSpan, sw);
+      linkBtn.addEventListener("click", () => {
+        actions.dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: !isLinked }));
+        actions.recomputeProposals(true);
+      });
+      container.appendChild(linkBtn);
+    }
+    container.appendChild(
+      createRectDimRow({
+        width: hm.handleW,
+        height: hm.handleH,
+        min: 5,
+        max: 120,
+        step: 1,
+        onChange: (handleWidth, handleHeight) => {
+          actions.dispatchProject(patchBoxConfig("Change handle size", { handleWidth, handleHeight }));
+          actions.recomputeProposals(true);
+        },
+      }),
+    );
+    return;
+  }
+
   if (el.kind === "screw") {
     const sizeRow = document.createElement("div");
     sizeRow.style.display = "flex";

@@ -692,6 +692,14 @@ export function parseProject(rawText: string): ProjectFileData {
         : def.feetDiameter,
     handles: Boolean(obj.handles),
     handleStyle: obj.handleStyle === "frontNotch" ? "frontNotch" : "side",
+    handlePlacement:
+      obj.handlePlacement === "sides" ||
+      obj.handlePlacement === "frontBack" ||
+      obj.handlePlacement === "front" ||
+      obj.handlePlacement === "back"
+        ? obj.handlePlacement
+        : undefined,
+    handleLinked: obj.handleLinked === undefined ? true : Boolean(obj.handleLinked),
     handleWidth:
       isFiniteNum(obj.handleWidth) && obj.handleWidth >= 10 && obj.handleWidth <= 80
         ? Math.round(obj.handleWidth * 10) / 10

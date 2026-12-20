@@ -28,17 +28,19 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
   const { model, shape, isSloped, effectiveHeight, adds, cuts } = ctx;
   const { width, depth, wallThickness } = model;
   if (!(model.hollow && model.handles && !isSloped && shape !== "cylinder")) return;
-  const { valid, handleW, handleH, handleZ } = getHandleMetrics(model, effectiveHeight);
+  const { valid, handleW, handleH, handlePos } = getHandleMetrics(model, effectiveHeight);
   if (!valid) return;
 
   if (model.handleStyle === "frontNotch") {
+    const isBack = model.handlePlacement === "back";
     // Skip front wall notch when a hinged enclosure uses the center front snap-latch (prevents floating catch)
-    if (model.lidClosure === "hinge" && model.hingeLatch) return;
+    if (!isBack && model.lidClosure === "hinge" && model.hingeLatch) return;
     const { CrossSection } = getApi();
     const halfW = handleW / 2;
     const flare = Math.min(8, handleH * 0.45);
     const rBot = Math.min(halfW * 0.65, handleH * 0.45);
     const zBot = effectiveHeight - handleH;
+    const cx = handlePos;
     const pts: [number, number][] = [];
     const sampleCubic = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]) => {
       for (let i = 1; i <= 8; i++) {
@@ -50,41 +52,46 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
         ]);
       }
     };
-    pts.push([width / 2 - halfW - flare, effectiveHeight + 1]);
-    pts.push([width / 2 - halfW - flare, effectiveHeight]);
+    pts.push([cx - halfW - flare, effectiveHeight + 1]);
+    pts.push([cx - halfW - flare, effectiveHeight]);
     sampleCubic(
-      [width / 2 - halfW - flare, effectiveHeight],
-      [width / 2 - halfW - flare * 0.25, effectiveHeight],
-      [width / 2 - halfW, effectiveHeight - handleH * 0.25],
-      [width / 2 - halfW, zBot + rBot],
+      [cx - halfW - flare, effectiveHeight],
+      [cx - halfW - flare * 0.25, effectiveHeight],
+      [cx - halfW, effectiveHeight - handleH * 0.25],
+      [cx - halfW, zBot + rBot],
     );
     sampleCubic(
-      [width / 2 - halfW, zBot + rBot],
-      [width / 2 - halfW, zBot],
-      [width / 2 - halfW + rBot * 0.35, zBot],
-      [width / 2 - halfW + rBot, zBot],
+      [cx - halfW, zBot + rBot],
+      [cx - halfW, zBot],
+      [cx - halfW + rBot * 0.35, zBot],
+      [cx - halfW + rBot, zBot],
     );
-    pts.push([width / 2 + halfW - rBot, zBot]);
+    pts.push([cx + halfW - rBot, zBot]);
     sampleCubic(
-      [width / 2 + halfW - rBot, zBot],
-      [width / 2 + halfW - rBot * 0.35, zBot],
-      [width / 2 + halfW, zBot],
-      [width / 2 + halfW, zBot + rBot],
+      [cx + halfW - rBot, zBot],
+      [cx + halfW - rBot * 0.35, zBot],
+      [cx + halfW, zBot],
+      [cx + halfW, zBot + rBot],
     );
     sampleCubic(
-      [width / 2 + halfW, zBot + rBot],
-      [width / 2 + halfW, effectiveHeight - handleH * 0.25],
-      [width / 2 + halfW + flare * 0.25, effectiveHeight],
-      [width / 2 + halfW + flare, effectiveHeight],
+      [cx + halfW, zBot + rBot],
+      [cx + halfW, effectiveHeight - handleH * 0.25],
+      [cx + halfW + flare * 0.25, effectiveHeight],
+      [cx + halfW + flare, effectiveHeight],
     );
-    pts.push([width / 2 + halfW + flare, effectiveHeight + 1]);
+    pts.push([cx + halfW + flare, effectiveHeight + 1]);
     const cs = CrossSection.ofPolygons([pts]);
     const raw = extrude2D(cs, wallThickness + 2, 0);
-    cuts.push(rotateAndTranslate(raw, [90, 0, 0], [0, wallThickness + 1, 0]));
+    const yTranslate = isBack ? depth + 1 : wallThickness + 1;
+    cuts.push(rotateAndTranslate(raw, [90, 0, 0], [0, yTranslate, 0]));
     return;
   }
 
-  for (const wall of ["left", "right"] as const) {
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const slotWalls = model.handlePlacement === "frontBack" ? (["front", "back"] as const) : (["left", "right"] as const);
+  for (const wall of slotWalls) {
+    if (model.handleLinked === false && excluded.has(`__handle_${wall}__`)) continue;
+    const wm = getHandleMetrics(model, effectiveHeight, wall);
     // Raised outer bezel (+0.5 mm proud) + clean through-slot
     adds.push(
       makeWallCutoutSolid(
@@ -92,10 +99,10 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
           id: `handle_rim_${wall}`,
           kind: "wall-cutout",
           wall,
-          pos: depth / 2,
-          z: handleZ,
-          width: handleW + 3,
-          height: handleH + 3,
+          pos: wm.handlePos,
+          z: wm.handleZ,
+          width: wm.handleW + 3,
+          height: wm.handleH + 3,
           shape: "slot",
         },
         width,
@@ -109,10 +116,10 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
           id: `handle_${wall}`,
           kind: "wall-cutout",
           wall,
-          pos: depth / 2,
-          z: handleZ,
-          width: handleW,
-          height: handleH,
+          pos: wm.handlePos,
+          z: wm.handleZ,
+          width: wm.handleW,
+          height: wm.handleH,
           shape: "slot",
         },
         width,
