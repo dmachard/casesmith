@@ -793,6 +793,70 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const movingRib = state.tool;
       const { cx, cy, z0, w, d, h } = movingRib.el.box;
       const lidOffset = deps.getLidVisualOffset();
+      // Draw a single seamless red forbidden-margin frame flush on the outer wall face during XZ/YZ drags
+      if ((movingRib.axis === "xz" || movingRib.axis === "yz") && !movingRib.el.onLid) {
+        const isXz = movingRib.axis === "xz";
+        const wall = state.model.wallThickness;
+        const isHandle = movingRib.id === "__handles__" || movingRib.id.startsWith("__handle_");
+        const slotSpan = isXz ? w : d;
+        const minCenterH = isHandle ? wall + 6 + Math.max(0, slotSpan - 3) / 2 : wall + 4;
+        const span = isXz ? state.model.width : state.model.depth;
+        const maxCenterH = Math.max(minCenterH, span - minCenterH);
+        const topMargin = isHandle
+          ? state.model.lidClosure === "slide" && !state.model.slideOuter
+            ? 8.5
+            : state.model.lidClosure === "slide" && state.model.slideOuter
+              ? 5.5
+              : 4.5
+          : 2;
+        const wallH = state.model.height;
+        const minCenterZ = state.model.floorThickness + h / 2 + 2;
+        const maxCenterZ = Math.max(minCenterZ, wallH - h / 2 - topMargin);
+        // Match the hole exactly to the outer edge of the green highlight box so green never enters red
+        const holeX0 = Math.max(0, minCenterH - slotSpan / 2);
+        const holeX1 = Math.min(span, maxCenterH + slotSpan / 2);
+        const holeZ0 = Math.max(0, minCenterZ - h / 2);
+        const holeZ1 = Math.min(wallH, maxCenterZ + h / 2);
+
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0);
+        shape.lineTo(span, 0);
+        shape.lineTo(span, wallH);
+        shape.lineTo(0, wallH);
+        shape.closePath();
+
+        if (holeX1 > holeX0 + 0.5 && holeZ1 > holeZ0 + 0.5) {
+          const hole = new THREE.Path();
+          hole.moveTo(holeX0, holeZ0);
+          hole.lineTo(holeX0, holeZ1);
+          hole.lineTo(holeX1, holeZ1);
+          hole.lineTo(holeX1, holeZ0);
+          hole.closePath();
+          shape.holes.push(hole);
+        }
+
+        const geom = new THREE.ShapeGeometry(shape);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xef4444,
+          transparent: true,
+          opacity: 0.24,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const frame = new THREE.Mesh(geom, mat);
+        if (isXz) {
+          const isBack = cy > state.model.depth / 2;
+          frame.rotation.x = Math.PI / 2;
+          frame.position.set(0, isBack ? state.model.depth + 0.08 : -0.08, 0);
+        } else {
+          const isRight = cx > state.model.width / 2;
+          frame.rotation.order = "ZYX";
+          frame.rotation.x = Math.PI / 2;
+          frame.rotation.z = Math.PI / 2;
+          frame.position.set(isRight ? state.model.width + 0.08 : -0.08, 0, 0);
+        }
+        customHighlightGroup.add(frame);
+      }
       const basePx = movingRib.axis === "y" ? cx : movingRib.curX;
       const basePy = movingRib.axis === "x" ? cy : movingRib.curY;
       addBoxHighlight(
@@ -801,7 +865,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         {
           x: movingRib.el.onLid ? basePx + lidOffset.x : basePx,
           y: movingRib.el.onLid ? basePy + lidOffset.y : basePy,
-          z: movingRib.el.onLid ? getLidTopWorldZ() - h / 2 : movingRib.axis === "xz" ? movingRib.curZ : z0 + h / 2,
+          z: movingRib.el.onLid
+            ? getLidTopWorldZ() - h / 2
+            : movingRib.axis === "xz" || movingRib.axis === "yz"
+              ? movingRib.curZ
+              : z0 + h / 2,
         },
         { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
       );

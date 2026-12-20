@@ -77,6 +77,7 @@ export {
   type SwivelMode,
   type LidOptions,
   type MagnetSize,
+  type HandlePlacement,
   type HandleStyle,
   type HingeLatchEdge,
   type HingeLatchStyle,

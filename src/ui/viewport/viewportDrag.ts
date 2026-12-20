@@ -32,7 +32,15 @@ export function handleRibDragMove(
 
   if (movingRib.axis === "xz" || movingRib.axis === "yz") {
     const isXz = movingRib.axis === "xz";
-    const wallSide = movingRib.id.slice("vent_".length) as WallSide;
+    const wallSide = (
+      movingRib.id === "__handles__"
+        ? isXz
+          ? "front"
+          : "left"
+        : movingRib.id.startsWith("__handle_")
+          ? movingRib.id.slice("__handle_".length, -2)
+          : movingRib.id.slice("vent_".length)
+    ) as WallSide;
     const wallH = getWallEffectiveHeight(state.model, wallSide);
     const wallSpan = isXz ? state.model.width : state.model.depth;
     let rawH: number;
@@ -48,30 +56,35 @@ export function handleRibDragMove(
       rawH = hit.y;
       rawZ = hit.z;
     }
-    const minH = wall + 4;
-    const maxH = Math.max(minH, wallSpan - wall - 4);
+    const isHandle = movingRib.id === "__handles__" || movingRib.id.startsWith("__handle_");
+    const slotSpan = isXz ? movingRib.el.box.w : movingRib.el.box.d;
+    const minH = isHandle ? wall + 6 + Math.max(0, slotSpan - 3) / 2 : wall + 4;
+    const maxH = Math.max(minH, wallSpan - minH);
+    const topMargin = isHandle
+      ? state.model.lidClosure === "slide" && !state.model.slideOuter
+        ? 8.5
+        : state.model.lidClosure === "slide" && state.model.slideOuter
+          ? 5.5
+          : 4.5
+      : 2;
     const minZ = state.model.floorThickness + h / 2 + 2;
-    const maxZ = Math.max(minZ, wallH - h / 2 - 2);
+    const maxZ = Math.max(minZ, wallH - h / 2 - topMargin);
     const rawClampedH = Math.round(Math.max(minH, Math.min(maxH, rawH)) * 10) / 10;
     const rawClampedZ = Math.round(Math.max(minZ, Math.min(maxZ, rawZ)) * 10) / 10;
     const clampedH = snapToCenter(rawClampedH, wallSpan / 2, e.altKey);
     const clampedZ = snapToCenter(rawClampedZ, (state.model.floorThickness + wallH) / 2, e.altKey);
     updateMovingRibPos(isXz ? clampedH : cx, isXz ? cy : clampedH, clampedZ);
     placement.refreshCustomHighlight();
-    const d1 = Math.max(0, clampedH - wall);
-    const d2 = Math.max(0, wallSpan - wall - clampedH);
-    const dz1 = Math.max(0, clampedZ - state.model.floorThickness);
+    const d1 = Math.max(0, clampedH);
+    const d2 = Math.max(0, wallSpan - clampedH);
+    const dz1 = Math.max(0, clampedZ);
     const dz2 = Math.max(0, wallH - clampedZ);
     const cH = Math.abs(d1 - d2) < 0.2;
     const cZ = Math.abs(dz1 - dz2) < 0.2;
     const pA = isXz ? new THREE.Vector3(clampedH, cy, clampedZ) : new THREE.Vector3(cx, clampedH, clampedZ);
-    const p1 = isXz ? new THREE.Vector3(wall, cy, clampedZ) : new THREE.Vector3(cx, wall, clampedZ);
-    const p2 = isXz
-      ? new THREE.Vector3(wallSpan - wall, cy, clampedZ)
-      : new THREE.Vector3(cx, wallSpan - wall, clampedZ);
-    const pB = isXz
-      ? new THREE.Vector3(clampedH, cy, state.model.floorThickness)
-      : new THREE.Vector3(cx, clampedH, state.model.floorThickness);
+    const p1 = isXz ? new THREE.Vector3(0, cy, clampedZ) : new THREE.Vector3(cx, 0, clampedZ);
+    const p2 = isXz ? new THREE.Vector3(wallSpan, cy, clampedZ) : new THREE.Vector3(cx, wallSpan, clampedZ);
+    const pB = isXz ? new THREE.Vector3(clampedH, cy, 0) : new THREE.Vector3(cx, clampedH, 0);
     const pT = isXz ? new THREE.Vector3(clampedH, cy, wallH) : new THREE.Vector3(cx, clampedH, wallH);
     placement.setDimGuideLines([pA, p1, pA, p2, pA, pB, pA, pT]);
     placement.positionBadge(dimBadge1, pA.clone().lerp(p1, 0.5), `${d1.toFixed(1)} mm`, cH);

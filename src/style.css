@@ -666,6 +666,8 @@ select:focus {
   position: relative;
   background: var(--opt-sub-bg);
   padding-left: 20px;
+  border-top: none !important;
+  padding-top: 2px;
 }
 .opt-row .o-label {
   display: inline-flex;

@@ -633,9 +633,30 @@
                       </button>
                     </div>
                   </div>
+                  <div id="handle-placement-row" class="opt-row" style="display: none; gap: 6px">
+                    <div id="handle-placement-pills" class="seg-bar" style="flex: 1">
+                      <button class="seg-btn selected" data-handleplacement-idx="0" type="button">Left / Right</button>
+                      <button class="seg-btn" data-handleplacement-idx="1" type="button">Front / Back</button>
+                    </div>
+                  </div>
+                  <button
+                    id="handle-linked-btn"
+                    class="opt-row clickable opt-sub selected"
+                    type="button"
+                    style="display: none"
+                  >
+                    <span class="o-label">
+                      <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M6.5 9.5l3-3" />
+                        <path d="M5.5 6.5L4 8a2.5 2.5 0 0 0 3.5 3.5L9 10M10.5 9.5L12 8a2.5 2.5 0 0 0-3.5-3.5L7 6" />
+                      </svg>
+                      <span class="o-title" data-i18n="elem.handleLinked">Mirrored (linked)</span>
+                    </span>
+                    <span class="switch"></span>
+                  </button>
                   <div
                     id="handles-dims-row"
-                    class="opt-row"
+                    class="opt-row opt-sub"
                     style="display: none; gap: 10px; justify-content: space-between"
                   >
                     <div style="display: flex; align-items: center; gap: 6px">

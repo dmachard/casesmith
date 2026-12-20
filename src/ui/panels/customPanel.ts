@@ -81,6 +81,7 @@ export function renderCustomHoles() {
       onClick: () => {
         state.selectedBoxElemId = null;
         state.selectedCustomId = isSelected ? null : item.id;
+        if (state.selectedCustomId) actions.setEditMode3d?.(true);
         renderCustomHoles();
       },
     });
@@ -92,6 +93,7 @@ export function renderCustomHoles() {
         onClick: () => {
           state.selectedBoxElemId = null;
           state.selectedCustomId = item.id;
+          actions.setEditMode3d?.(true);
           renderCustomHoles();
           customInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
         },
