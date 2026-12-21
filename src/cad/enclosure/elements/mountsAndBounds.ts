@@ -1,15 +1,7 @@
-import {
-  getConsoleSlopeMetrics,
-  getFeetMetrics,
-  getHandleMetrics,
-  getHingeMetrics,
-  getHingePositions,
-  r1,
-  type BoxAutoElement,
-  type EnclosureModel,
-  type WallSide,
-} from "../enclosureTypes";
-import { computeKeyholePositions, getWallEffectiveHeight } from "../enclosureElements";
+import { type BoxAutoElement, type EnclosureModel, type WallSide } from "../enclosureTypes";
+import { getConsoleSlopeMetrics, getFeetMetrics, getHandleMetrics, r1 } from "../enclosureMetrics";
+import { getHingeMetrics, getHingePositions } from "../hingeMetrics";
+import { computeKeyholePositions, getWallEffectiveHeight } from "./keyholesAndWarnings";
 
 export interface RadialMountingTab {
   angleDeg: number;

@@ -21,12 +21,12 @@ import { setMovingPcb } from "../panels/pcbPanel";
 import { state } from "../state";
 import type { FaceDimensionController } from "./faceDimensions";
 import type { PlacementTool } from "./placementTool";
-import type { EnclosureRaycaster, SurfaceHit, ViewportInteractionsDeps } from "./viewportInteractions";
+import type { EnclosureRaycaster, ViewportSurfaceHit, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function findNearestFeatureHit<T>(
   items: readonly T[],
   getFeature: (item: T) => EnclosureFeature,
-  hit: SurfaceHit,
+  hit: ViewportSurfaceHit,
   placement: PlacementTool,
 ): T | null {
   let bestItem: T | null = null;
@@ -51,7 +51,7 @@ function findNearestFeatureHit<T>(
   return bestItem;
 }
 
-function findNearestAutoElementHit(hit: SurfaceHit, deps: ViewportInteractionsDeps): BoxAutoElement | null {
+function findNearestAutoElementHit(hit: ViewportSurfaceHit, deps: ViewportInteractionsDeps): BoxAutoElement | null {
   const model = state.model;
   if (!model) return null;
   const lidOff = hit.onLid ? deps.sceneManager.getLidVisualOffset() : { x: 0, y: 0 };
@@ -89,7 +89,7 @@ type IdleHitTarget =
   | { kind: "autoPort"; feature: EnclosureFeature }
   | { kind: "autoElem"; element: BoxAutoElement };
 
-function pickIdleTarget(hit: SurfaceHit, deps: ViewportInteractionsDeps): IdleHitTarget | null {
+function pickIdleTarget(hit: ViewportSurfaceHit, deps: ViewportInteractionsDeps): IdleHitTarget | null {
   const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
   if (bestItem) return { kind: "custom", item: bestItem };
   const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
@@ -232,7 +232,7 @@ export function handleDoubleClick(
   raycastEnclosure: EnclosureRaycaster,
   findPcbAtPointer: (e: MouseEvent) => string | null,
   deps: ViewportInteractionsDeps,
-  onEmptyFace?: (hit: SurfaceHit) => void,
+  onEmptyFace?: (hit: ViewportSurfaceHit) => void,
 ): void {
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
 

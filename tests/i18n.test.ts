@@ -9,7 +9,7 @@ import {
   type EnclosureModel,
 } from "../src/cad/enclosure/enclosure";
 import { buildPcbFromPhoto } from "../src/cad/importers/photoPcb";
-import { parseProject } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 import {
   applyI18n,
   getLang,

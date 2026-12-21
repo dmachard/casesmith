@@ -1,12 +1,8 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
 import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/importers/easyedaObj";
-import {
-  buildProposalFromConfig,
-  parseProject,
-  projectDataToConfig,
-  serializeProject,
-} from "../src/cad/project/project";
+import { buildProposalFromConfig, projectDataToConfig, serializeProject } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 import { buildPcb3dFromText } from "../src/ui/viewport/sceneHelpers";
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {

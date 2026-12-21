@@ -57,6 +57,7 @@ Code that "grew in successive layers" comes from the same few reflexes. Do not d
 - No dead code, commented-out code, or compatibility shims without a caller. Delete what you replace.
 - No new `utils.ts` / `helpers.ts` grab-bag: name modules after their domain.
 - No workaround stacked on a workaround. If a fix needs a second fix, revisit the first.
+- Do not add a control-flow branch (`if`/`else`/`switch`/`for`) inside a function already over cyclomatic complexity 30: extract first, then add the behavior (flat object-default mappers using `??`/`||` excluded).
 
 ### Duplication & Scope
 
@@ -99,7 +100,7 @@ Finish each code task with a short "Structure check":
 - Any workaround, special case, or duplication you introduced, and why.
 - Suggested follow-up extraction (file + subsystem), if any.
 
-Do not silently leave a smell: either fix it now or list it. Record unresolved items in `docs/tech-debt.md` and read that file at the start of any task touching the listed files.
+Do not silently leave a smell: either fix it now or list it in the Structure check above.
 
 ## Codebase Conventions
 

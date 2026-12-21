@@ -404,8 +404,8 @@ describe("UI boot smoke test", () => {
     expect(() => resetAutoPortsBtn.click()).not.toThrow();
 
     const { actions } = await import("../src/ui/actions");
-    const { createDefaultProjectConfig, parseProject, serializeProjectConfig } =
-      await import("../src/cad/project/project");
+    const { createDefaultProjectConfig, serializeProjectConfig } = await import("../src/cad/project/project");
+    const { parseProject } = await import("../src/cad/project/projectCodec");
     const THREE = await import("three");
     projectStore.replace(createDefaultProjectConfig());
 

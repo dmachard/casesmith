@@ -2,6 +2,8 @@ import { CadError } from "../errors";
 import type { PcbHole } from "./pcbImport";
 import type { PcbSpec } from "../pcb/pcbLayout";
 
+import { clamp } from "../math";
+
 export interface PhotoCrop {
   /** Normalized 0..1 coordinates on the source image (top-left origin) */
   x: number;
@@ -30,11 +32,10 @@ export interface PhotoPcbOptions {
 
 /** Normalizes two arbitrary `[0..1]` drag corners into a clamped `{ x, y, w, h }` crop rectangle (minimum 2% span). */
 export function normalizeCrop(x0: number, y0: number, x1: number, y1: number): PhotoCrop {
-  const clamp = (n: number) => Math.max(0, Math.min(1, n));
-  const ax = clamp(Math.min(x0, x1));
-  const ay = clamp(Math.min(y0, y1));
-  const bx = clamp(Math.max(x0, x1));
-  const by = clamp(Math.max(y0, y1));
+  const ax = clamp(Math.min(x0, x1), 0, 1);
+  const ay = clamp(Math.min(y0, y1), 0, 1);
+  const bx = clamp(Math.max(x0, x1), 0, 1);
+  const by = clamp(Math.max(y0, y1), 0, 1);
   return {
     x: ax,
     y: ay,

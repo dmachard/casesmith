@@ -7,7 +7,7 @@ import {
   hasLid,
   isSplitSnapLid,
 } from "../../cad/enclosure/enclosure";
-import { isStackableActive } from "../../cad/enclosure/enclosureTypes";
+import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
 import { syncViewMenuVisibility } from "../mobileMenus";

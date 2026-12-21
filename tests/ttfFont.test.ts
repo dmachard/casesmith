@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
 import { setManifold, type EnclosureModel } from "../src/cad/enclosure/enclosure";
-import { makeTextCutters } from "../src/cad/enclosure/manifoldPrimitives";
+import { makeTextCutters } from "../src/cad/enclosure/faceCutters";
 import {
   buildTtfTextPolygons,
   isTtfFontLoaded,
@@ -12,7 +12,7 @@ import {
   registerTtfFont,
 } from "../src/cad/enclosure/ttfFont";
 import { measureStrokeText } from "../src/cad/enclosure/strokeFont";
-import { parseProject } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 
 let manifold: ManifoldToplevel;
 

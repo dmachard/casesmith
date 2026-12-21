@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   createDefaultProjectConfig,
   getAllowedLids,
-  parseProject,
   projectDataToConfig,
   serializeProject,
 } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 import {
   ProjectStore,
   addPcbButton,

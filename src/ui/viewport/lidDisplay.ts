@@ -8,7 +8,7 @@ import {
   getSlideStyle,
   getSwivelMetrics,
 } from "../../cad/enclosure/enclosure";
-import { isStackableActive, STACKABLE } from "../../cad/enclosure/enclosureTypes";
+import { isStackableActive, STACKABLE } from "../../cad/enclosure/enclosureMetrics";
 import { state } from "../state";
 import {
   getAssemblyAnimationFactors,

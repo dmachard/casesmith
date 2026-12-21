@@ -1,5 +1,6 @@
 import { type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import { getHandleMetrics, type SlideStyle, type WallSide } from "../../cad/enclosure/enclosure";
+import { getHandleMetrics, type SlideStyle, type VentilationMode, type WallSide } from "../../cad/enclosure/enclosure";
+import { r1 } from "../../cad/math";
 import {
   getAllowedLids,
   hasActiveLidButtons,
@@ -145,159 +146,12 @@ import {
   resetBoxHeightBtn,
 } from "../dom";
 import { hasActiveEnclosure, state } from "../state";
-import { type VentilationMode } from "../../cad/enclosure/enclosure";
 import { t } from "../i18n";
 
 export let lastCornerStyle: Exclude<CornerStyle, "square"> = "rounded";
 
-/** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
-export function renderConfigSelectors() {
-  const { doc } = state;
-  const sloped = isSlopedBox(doc);
-  proposalsSection.style.display = hasActiveEnclosure() ? "flex" : "none";
-  pcbMountSection.style.display = doc.boxForm === "box" && !sloped && doc.pcbs.length > 0 ? "flex" : "none";
-  mountFlatBtn.classList.toggle("selected", !doc.verticalMount);
-  mountVerticalBtn.classList.toggle("selected", doc.verticalMount);
-  layoutSection.style.display = doc.pcbs.length > 1 ? "flex" : "none";
-
-  for (const btn of formPillBtns) {
-    btn.classList.toggle("selected", btn.dataset.form === doc.boxForm);
-  }
-
-  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
-  for (const btn of lidPillBtns) {
-    const lid = btn.dataset.lid as LidStyle;
-    const ok = allowed.includes(lid);
-    btn.disabled = !ok;
-    btn.style.opacity = ok ? "1" : "0.35";
-    btn.classList.toggle("selected", lid === doc.lidStyle);
-  }
-
-  layoutColBtn.classList.toggle("selected", doc.multiLayout === "col");
-  layoutRowBtn.classList.toggle("selected", doc.multiLayout === "row");
-  layoutStackBtn.classList.toggle("selected", doc.multiLayout === "stack");
-
-  screwOptsEl.style.display =
-    (doc.lidStyle === "screws" && allowed.includes("screws")) ||
-    (doc.lidStyle === "clamshell" && allowed.includes("clamshell") && doc.clamshellScrews)
-      ? "flex"
-      : "none";
-  for (const btn of screwSizeBtns) {
-    btn.classList.toggle("selected", btn.dataset.size === doc.screwSize);
-  }
-  for (const btn of screwCountBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.count) === doc.screwCount);
-  }
-  screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
-  heatSetInsertsBtn.classList.toggle("selected", doc.heatSetInserts);
-  wallThickInput.value = String(doc.wallThickness);
-  floorThickInput.value = String(doc.floorThickness);
-  lidThickInput.value = String(doc.lidThickness);
-  lidClearanceInput.value = String(doc.lidClearance);
-  const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
-  domedLidBtn.style.display = canDome ? "flex" : "none";
-  domedLidBtn.classList.toggle("selected", canDome && doc.domedLid);
-  magnetClosureBtn.style.display = canDome ? "flex" : "none";
-  magnetClosureBtn.classList.toggle("selected", canDome && doc.magnetClosure);
-  magnetSizeRow.style.display = canDome && doc.magnetClosure ? "flex" : "none";
-  for (const btn of magnetSizeBtns) {
-    btn.classList.toggle("selected", btn.dataset.magsize === doc.magnetSize);
-  }
-  lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
-  lidChamferSizeRow.style.display = doc.lidChamfer ? "flex" : "none";
-  lidChamferSizeInput.value = String(doc.lidChamferSize);
-  lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
-  lidBorderBtn.classList.toggle("selected", doc.lidBorder);
-  lidRibsBtn.style.display = doc.lidStyle === "slide" ? "none" : "flex";
-  lidRibsBtn.classList.toggle("selected", doc.lidRibs);
-  const autoSplit = isAutoSplitLidConfig(doc);
-  splitLidBtn.style.display =
-    !autoSplit &&
-    (doc.lidStyle === "snap" ||
-      doc.lidStyle === "hinge" ||
-      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"))
-      ? "flex"
-      : "none";
-  splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
-  const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
-  if (splitTitleEl) {
-    const splitKey = doc.lidStyle === "hinge" ? "lid.splitHingeGuide" : "lid.split";
-    splitTitleEl.dataset.i18n = splitKey;
-    splitTitleEl.textContent = t(splitKey);
-  }
-  lidSnapLatchesBtn.style.display = doc.lidStyle === "snap" && !doc.slopedFace ? "flex" : "none";
-  lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
-  lidBorderModeRow.style.display = doc.lidBorder ? "flex" : "none";
-  for (const btn of lidBorderModeBtns) {
-    btn.classList.toggle("selected", btn.dataset.bordermode === doc.lidBorderMode);
-  }
-  lidPatternRow.style.display = doc.lidFlutes ? "flex" : "none";
-  for (const btn of lidPatternBtns) {
-    btn.classList.toggle("selected", btn.dataset.pattern === doc.lidPattern);
-  }
-  for (const btn of lidPatternModeBtns) {
-    btn.classList.toggle("selected", btn.dataset.mode === doc.lidPatternMode);
-  }
-  const isRound = doc.boxForm === "round";
-  if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
-  const cornerActive = !isRound && doc.cornerStyle !== "square";
-  cornerToggleBtn.disabled = isRound;
-  cornerToggleBtn.style.opacity = isRound ? "0.35" : "1";
-  cornerToggleBtn.classList.toggle("selected", cornerActive);
-  cylFlatRow.style.display = isRound && doc.lidStyle !== "thread" ? "flex" : "none";
-  for (const btn of cylFlatSideBtns) {
-    const side = btn.dataset.flatside;
-    btn.classList.toggle("selected", Boolean(side && doc.cylinderFlatSides.includes(side as WallSide)));
-  }
-  cylFlatDepthInput.value = String(doc.cylinderFlatDepth);
-  cornerOptsRow.style.display = cornerActive ? "flex" : "none";
-  for (const btn of cornerStyleBtns) {
-    btn.classList.toggle("selected", btn.dataset.corner === doc.cornerStyle);
-  }
-  cornerSizeWrap.style.display = cornerActive ? "flex" : "none";
-  const defCorner = doc.cornerStyle === "chamfer" ? 6 : 3;
-  cornerSizeInput.value = String(doc.cornerSize ?? defCorner);
-  lidThickSection.style.display = doc.lidStyle === "open" ? "none" : "flex";
-  slideOptsEl.style.display = doc.lidStyle === "slide" ? "block" : "none";
-  const curSlideStyle: SlideStyle = doc.slideStyle ?? (doc.slideOuter ? "outer" : "inner");
-  for (const btn of slideStyleBtns) {
-    btn.classList.toggle("selected", btn.dataset.slideStyle === curSlideStyle);
-  }
-  slideLockBtn.style.display = curSlideStyle === "inner" ? "flex" : "none";
-  slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
-  slideThumbBtn.classList.toggle("selected", doc.slideThumbNotch);
-  slideScrewSizeRow.style.display = curSlideStyle === "inner" && doc.slideLockScrew ? "flex" : "none";
-  clamshellOptsEl.style.display = doc.lidStyle === "clamshell" && allowed.includes("clamshell") ? "block" : "none";
-  clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
-  swivelOptsEl.style.display = doc.lidStyle === "swivel" && allowed.includes("swivel") ? "block" : "none";
-  hingeOptsRow.style.display = doc.lidStyle === "hinge" && allowed.includes("hinge") ? "flex" : "none";
-  for (const btn of hingeStyleBtns) {
-    btn.classList.toggle("selected", btn.dataset.hingestyle === doc.hingeStyle);
-  }
-  hingePinRow.style.display = doc.hingeStyle === "pin" ? "flex" : "none";
-  hingePinDiameterInput.value = String(doc.hingePinDiameter);
-  hingeLatchBtn.classList.toggle("selected", doc.hingeLatch);
-  hingeLatchStyleRow.style.display = doc.hingeLatch ? "flex" : "none";
-  for (const btn of hingeLatchStyleBtns) {
-    btn.classList.toggle("selected", btn.dataset.hingelatchstyle === doc.hingeLatchStyle);
-  }
-  hingeLatchEdgeRow.style.display = doc.hingeLatch ? "flex" : "none";
-  for (const btn of hingeLatchEdgeBtns) {
-    btn.classList.toggle("selected", btn.dataset.hingelatchedge === doc.hingeLatchEdge);
-  }
-  for (const btn of hingeCountBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.hingecount) === doc.hingeCount);
-  }
-  const hingeStopOk = doc.hingeStyle !== "clip";
-  hingeStopBtn.disabled = !hingeStopOk;
-  hingeStopBtn.style.opacity = hingeStopOk ? "1" : "0.35";
-  hingeStopBtn.title = hingeStopOk ? "" : t("lid.hingeStopUnavailable");
-  hingeStopBtn.classList.toggle("selected", doc.hingeStop);
-  hingeStopAngleRow.style.display = hingeStopOk && doc.hingeStop ? "flex" : "none";
-  hingeStopAngleInput.value = String(doc.hingeStopAngle);
-  for (const btn of swivelModeBtns) {
-    btn.classList.toggle("selected", btn.dataset.swivelMode === doc.swivelMode);
-  }
+export function setLastCornerStyle(style: Exclude<CornerStyle, "square">): void {
+  lastCornerStyle = style;
 }
 
 export function combineVentilation(sidesOn: boolean, lidOn: boolean): VentilationMode {
@@ -307,113 +161,260 @@ export function combineVentilation(sidesOn: boolean, lidOn: boolean): Ventilatio
   return "none";
 }
 
-/** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
-export function syncBoxInputs() {
+function showEl(el: HTMLElement, visible: boolean, display = "flex"): void {
+  el.style.display = visible ? display : "none";
+}
+
+function setBtnEnabled(btn: HTMLButtonElement, enabled: boolean, title = ""): void {
+  btn.disabled = !enabled;
+  btn.style.opacity = enabled ? "1" : "0.35";
+  if (title || !enabled) btn.title = enabled ? "" : title;
+}
+
+function selectByData(btns: Iterable<HTMLButtonElement>, key: string, activeValue: string): void {
+  for (const btn of btns) {
+    btn.classList.toggle("selected", btn.dataset[key] === activeValue);
+  }
+}
+
+function selectByNumericData(btns: Iterable<HTMLButtonElement>, key: string, activeValue: number): void {
+  for (const btn of btns) {
+    btn.classList.toggle("selected", Number(btn.dataset[key]) === activeValue);
+  }
+}
+
+function syncFormAndLidPills(allowed: readonly LidStyle[], sloped: boolean): void {
+  const { doc } = state;
+  showEl(proposalsSection, hasActiveEnclosure());
+  showEl(pcbMountSection, doc.boxForm === "box" && !sloped && doc.pcbs.length > 0);
+  mountFlatBtn.classList.toggle("selected", !doc.verticalMount);
+  mountVerticalBtn.classList.toggle("selected", doc.verticalMount);
+  showEl(layoutSection, doc.pcbs.length > 1);
+  selectByData(formPillBtns, "form", doc.boxForm);
+
+  for (const btn of lidPillBtns) {
+    const lid = btn.dataset.lid as LidStyle;
+    setBtnEnabled(btn, allowed.includes(lid));
+    btn.classList.toggle("selected", lid === doc.lidStyle);
+  }
+  layoutColBtn.classList.toggle("selected", doc.multiLayout === "col");
+  layoutRowBtn.classList.toggle("selected", doc.multiLayout === "row");
+  layoutStackBtn.classList.toggle("selected", doc.multiLayout === "stack");
+}
+
+function syncLidSurfaceControls(): void {
+  const { doc } = state;
+  const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
+  showEl(domedLidBtn, canDome);
+  domedLidBtn.classList.toggle("selected", canDome && doc.domedLid);
+  showEl(magnetClosureBtn, canDome);
+  magnetClosureBtn.classList.toggle("selected", canDome && doc.magnetClosure);
+  showEl(magnetSizeRow, canDome && doc.magnetClosure);
+  selectByData(magnetSizeBtns, "magsize", doc.magnetSize);
+
+  lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
+  showEl(lidChamferSizeRow, doc.lidChamfer);
+  lidChamferSizeInput.value = String(doc.lidChamferSize);
+  lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
+  lidBorderBtn.classList.toggle("selected", doc.lidBorder);
+  showEl(lidRibsBtn, doc.lidStyle !== "slide");
+  lidRibsBtn.classList.toggle("selected", doc.lidRibs);
+
+  const autoSplit = isAutoSplitLidConfig(doc);
+  const canSplit =
+    !autoSplit &&
+    (doc.lidStyle === "snap" ||
+      doc.lidStyle === "hinge" ||
+      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"));
+  showEl(splitLidBtn, canSplit);
+  splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
+  const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
+  if (splitTitleEl) {
+    const splitKey = doc.lidStyle === "hinge" ? "lid.splitHingeGuide" : "lid.split";
+    splitTitleEl.dataset.i18n = splitKey;
+    splitTitleEl.textContent = t(splitKey);
+  }
+  showEl(lidSnapLatchesBtn, doc.lidStyle === "snap" && !doc.slopedFace);
+  lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
+  showEl(lidBorderModeRow, doc.lidBorder);
+  selectByData(lidBorderModeBtns, "bordermode", doc.lidBorderMode);
+  showEl(lidPatternRow, doc.lidFlutes);
+  selectByData(lidPatternBtns, "pattern", doc.lidPattern);
+  selectByData(lidPatternModeBtns, "mode", doc.lidPatternMode);
+}
+
+function syncCornerControls(): void {
+  const { doc } = state;
+  const isRound = doc.boxForm === "round";
+  if (doc.cornerStyle === "rounded" || doc.cornerStyle === "chamfer") lastCornerStyle = doc.cornerStyle;
+  const cornerActive = !isRound && doc.cornerStyle !== "square";
+  setBtnEnabled(cornerToggleBtn, !isRound);
+  cornerToggleBtn.classList.toggle("selected", cornerActive);
+  showEl(cylFlatRow, isRound && doc.lidStyle !== "thread");
+  for (const btn of cylFlatSideBtns) {
+    const side = btn.dataset.flatside;
+    btn.classList.toggle("selected", Boolean(side && doc.cylinderFlatSides.includes(side as WallSide)));
+  }
+  cylFlatDepthInput.value = String(doc.cylinderFlatDepth);
+  showEl(cornerOptsRow, cornerActive);
+  selectByData(cornerStyleBtns, "corner", doc.cornerStyle);
+  showEl(cornerSizeWrap, cornerActive);
+  cornerSizeInput.value = String(doc.cornerSize ?? (doc.cornerStyle === "chamfer" ? 6 : 3));
+}
+
+function syncClosureOptionSections(allowed: readonly LidStyle[]): void {
+  const { doc } = state;
+  const showScrews =
+    (doc.lidStyle === "screws" && allowed.includes("screws")) ||
+    (doc.lidStyle === "clamshell" && allowed.includes("clamshell") && doc.clamshellScrews);
+  showEl(screwOptsEl, showScrews);
+  selectByData(screwSizeBtns, "size", doc.screwSize);
+  selectByNumericData(screwCountBtns, "count", doc.screwCount);
+  screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
+  heatSetInsertsBtn.classList.toggle("selected", doc.heatSetInserts);
+
+  showEl(lidThickSection, doc.lidStyle !== "open");
+  showEl(slideOptsEl, doc.lidStyle === "slide", "block");
+  const curSlideStyle: SlideStyle = doc.slideStyle ?? (doc.slideOuter ? "outer" : "inner");
+  selectByData(slideStyleBtns, "slideStyle", curSlideStyle);
+  showEl(slideLockBtn, curSlideStyle === "inner");
+  slideLockBtn.classList.toggle("selected", doc.slideLockScrew);
+  slideThumbBtn.classList.toggle("selected", doc.slideThumbNotch);
+  showEl(slideScrewSizeRow, curSlideStyle === "inner" && doc.slideLockScrew);
+
+  showEl(clamshellOptsEl, doc.lidStyle === "clamshell" && allowed.includes("clamshell"), "block");
+  clamshellScrewsBtn.classList.toggle("selected", doc.clamshellScrews);
+  showEl(swivelOptsEl, doc.lidStyle === "swivel" && allowed.includes("swivel"), "block");
+  selectByData(swivelModeBtns, "swivelMode", doc.swivelMode);
+
+  showEl(hingeOptsRow, doc.lidStyle === "hinge" && allowed.includes("hinge"));
+  selectByData(hingeStyleBtns, "hingestyle", doc.hingeStyle);
+  showEl(hingePinRow, doc.hingeStyle === "pin");
+  hingePinDiameterInput.value = String(doc.hingePinDiameter);
+  hingeLatchBtn.classList.toggle("selected", doc.hingeLatch);
+  showEl(hingeLatchStyleRow, doc.hingeLatch);
+  selectByData(hingeLatchStyleBtns, "hingelatchstyle", doc.hingeLatchStyle);
+  showEl(hingeLatchEdgeRow, doc.hingeLatch);
+  selectByData(hingeLatchEdgeBtns, "hingelatchedge", doc.hingeLatchEdge);
+  selectByNumericData(hingeCountBtns, "hingecount", doc.hingeCount);
+  const hingeStopOk = doc.hingeStyle !== "clip";
+  setBtnEnabled(hingeStopBtn, hingeStopOk, t("lid.hingeStopUnavailable"));
+  hingeStopBtn.classList.toggle("selected", doc.hingeStop);
+  showEl(hingeStopAngleRow, hingeStopOk && doc.hingeStop);
+  hingeStopAngleInput.value = String(doc.hingeStopAngle);
+}
+
+/** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
+export function renderConfigSelectors() {
+  const { doc } = state;
+  const sloped = isSlopedBox(doc);
+  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
+  syncFormAndLidPills(allowed, sloped);
+  wallThickInput.value = String(doc.wallThickness);
+  floorThickInput.value = String(doc.floorThickness);
+  lidThickInput.value = String(doc.lidThickness);
+  lidClearanceInput.value = String(doc.lidClearance);
+  syncLidSurfaceControls();
+  syncCornerControls();
+  syncClosureOptionSections(allowed);
+}
+
+function syncVentControls(): void {
   const { doc } = state;
   const sidesVentOn = doc.ventilation === "sides" || doc.ventilation === "both";
   const lidVentOn = doc.ventilation === "lid" || doc.ventilation === "both";
   ventToggleBtn.classList.toggle("selected", sidesVentOn);
-  wallVentDimsRow.style.display = sidesVentOn ? "flex" : "none";
-  for (const btn of wallVentPatternBtns) {
-    btn.classList.toggle("selected", btn.dataset.ventpat === doc.wallVentPattern);
-  }
+  showEl(wallVentDimsRow, sidesVentOn);
+  selectByData(wallVentPatternBtns, "ventpat", doc.wallVentPattern);
   wallVentCountInput.value = String(doc.wallVentCount);
   wallVentHeightInput.value = String(doc.wallVentHeight);
   lidVentBtn.classList.toggle("selected", lidVentOn);
-  lidVentDimsRow.style.display = lidVentOn ? "flex" : "none";
-  for (const btn of lidVentPatternBtns) {
-    btn.classList.toggle("selected", btn.dataset.ventpat === doc.lidVentPattern);
-  }
+  showEl(lidVentDimsRow, lidVentOn);
+  selectByData(lidVentPatternBtns, "ventpat", doc.lidVentPattern);
   lidVentCountInput.value = String(doc.lidVentCount);
   lidVentLengthInput.value = String(doc.lidVentLength);
-  const sloped = isSlopedBox(doc);
-  const hasButtons = hasActiveLidButtons(doc);
-  slopedFaceBtn.style.display = doc.boxForm === "box" ? "flex" : "none";
-  slopedFaceBtn.disabled = doc.boxForm === "box" && hasButtons;
-  slopedFaceBtn.style.opacity = slopedFaceBtn.disabled ? "0.35" : "1";
+}
+
+function syncMountAndDinControls(sloped: boolean): void {
+  const { doc } = state;
+  showEl(slopedFaceBtn, doc.boxForm === "box");
+  setBtnEnabled(slopedFaceBtn, !(doc.boxForm === "box" && hasActiveLidButtons(doc)));
   slopedFaceBtn.classList.toggle("selected", sloped);
-  slopedAngleRow.style.display = sloped ? "flex" : "none";
+  showEl(slopedAngleRow, sloped);
   slopedAngleInput.value = String(doc.slopeAngleDeg);
+
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
-  reinforcedExteriorBtn.style.display = doc.reinforced && doc.boxForm !== "round" ? "flex" : "none";
+  showEl(reinforcedExteriorBtn, doc.reinforced && doc.boxForm !== "round");
   reinforcedExteriorBtn.classList.toggle("selected", doc.reinforcedExterior);
   mountingTabsBtn.classList.toggle("selected", doc.mountingTabs);
-  mountingTabsSizeRow.style.display = doc.mountingTabs ? "flex" : "none";
-  mountingTabsLinkedBtn.style.display = doc.mountingTabs ? "flex" : "none";
+  showEl(mountingTabsSizeRow, doc.mountingTabs);
+  showEl(mountingTabsLinkedBtn, doc.mountingTabs);
   mountingTabsLinkedBtn.classList.toggle("selected", doc.mountingTabLinked !== false);
-  for (const btn of mountingTabsSizeBtns) {
-    btn.classList.toggle("selected", btn.dataset.size === doc.mountingTabScrewSize);
-  }
-  for (const btn of mountingTabsPlaceBtns) {
-    btn.classList.toggle("selected", btn.dataset.tabplace === doc.mountingTabPlacement);
-  }
-  for (const btn of mountingTabsCountBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.tabcount) === doc.mountingTabCount);
-  }
+  selectByData(mountingTabsSizeBtns, "size", doc.mountingTabScrewSize);
+  selectByData(mountingTabsPlaceBtns, "tabplace", doc.mountingTabPlacement);
+  selectByNumericData(mountingTabsCountBtns, "tabcount", doc.mountingTabCount);
   keyholeMountsBtn.classList.toggle("selected", doc.keyholeMounts);
+
   const dinOk = !sloped && doc.boxForm === "box";
-  dinClipBtn.disabled = !dinOk;
-  dinClipBtn.style.opacity = dinOk ? "1" : "0.35";
+  setBtnEnabled(dinClipBtn, dinOk);
   dinClipBtn.classList.toggle("selected", doc.dinRailClip);
-  dinOptsRow.style.display = dinOk && doc.dinRailClip ? "flex" : "none";
-  for (const btn of dinSizeBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.dinsize) === doc.dinRailSize);
-  }
+  showEl(dinOptsRow, dinOk && doc.dinRailClip);
+  selectByNumericData(dinSizeBtns, "dinsize", doc.dinRailSize);
   dinWidthInput.value = String(doc.dinClipWidth);
-  gasketGrooveBtn.disabled = sloped;
-  gasketGrooveBtn.style.opacity = sloped ? "0.35" : "1";
+}
+
+function syncPatternAndInteriorControls(sloped: boolean): void {
+  const { doc } = state;
+  setBtnEnabled(gasketGrooveBtn, !sloped);
   gasketGrooveBtn.classList.toggle("selected", doc.gasketGroove);
   wallFlutesBtn.classList.toggle("selected", doc.wallFlutes);
-  wallPatternRow.style.display = doc.wallFlutes ? "flex" : "none";
+  showEl(wallPatternRow, doc.wallFlutes);
   for (const btn of wallPatternBtns) {
-    btn.disabled = false;
-    btn.style.opacity = "1";
+    setBtnEnabled(btn, true);
     btn.classList.toggle("selected", btn.dataset.pattern === doc.wallPattern);
   }
-  for (const btn of wallPatternModeBtns) {
-    btn.classList.toggle("selected", btn.dataset.mode === doc.wallPatternMode);
-  }
+  selectByData(wallPatternModeBtns, "mode", doc.wallPatternMode);
   baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
-  baseChamferSizeRow.style.display = doc.baseChamfer ? "flex" : "none";
+  showEl(baseChamferSizeRow, doc.baseChamfer);
   baseChamferSizeInput.value = String(doc.baseChamferSize);
+
   const pryOk = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell");
-  lidPryNotchBtn.disabled = !pryOk;
-  lidPryNotchBtn.style.opacity = pryOk ? "1" : "0.35";
+  setBtnEnabled(lidPryNotchBtn, pryOk);
   lidPryNotchBtn.classList.toggle("selected", doc.lidPryNotch);
-  dividersBtn.disabled = sloped;
-  dividersBtn.style.opacity = sloped ? "0.35" : "1";
+
+  setBtnEnabled(dividersBtn, !sloped);
   dividersBtn.classList.toggle("selected", doc.dividers);
-  dividersOptsRow.style.display = !sloped && doc.dividers ? "flex" : "none";
-  dividersDimsRow.style.display = !sloped && doc.dividers ? "flex" : "none";
-  for (const btn of dividerDirBtns) {
-    btn.classList.toggle("selected", btn.dataset.divdir === doc.dividerDir);
-  }
+  showEl(dividersOptsRow, !sloped && doc.dividers);
+  showEl(dividersDimsRow, !sloped && doc.dividers);
+  selectByData(dividerDirBtns, "divdir", doc.dividerDir);
   dividerCountInput.value = String(doc.dividerCount);
   dividerThickInput.value = String(doc.dividerThickness);
-  dividersRoundedBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
+  showEl(dividersRoundedBtn, !sloped && doc.dividers);
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
-  dividersScoopBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
+  showEl(dividersScoopBtn, !sloped && doc.dividers);
   dividersScoopBtn.classList.toggle("selected", doc.dividerScoop);
-  stackableBtn.disabled = sloped;
-  stackableBtn.style.opacity = sloped ? "0.35" : "1";
+
+  setBtnEnabled(stackableBtn, !sloped);
   stackableBtn.classList.toggle("selected", doc.stackable);
-  stackablePreviewRow.style.display = !sloped && doc.stackable ? "flex" : "none";
-  for (const btn of stackablePreviewBtns) {
-    btn.classList.toggle("selected", Number(btn.dataset.stackpreview) === state.stackPreviewCount);
-  }
+  showEl(stackablePreviewRow, !sloped && doc.stackable);
+  selectByNumericData(stackablePreviewBtns, "stackpreview", state.stackPreviewCount);
+}
+
+function syncFeetAndHandleControls(sloped: boolean): void {
+  const { doc } = state;
   feetBtn.classList.toggle("selected", doc.feet);
-  feetHeightRow.style.display = doc.feet ? "flex" : "none";
+  showEl(feetHeightRow, doc.feet);
   feetCountInput.value = String(doc.feetCount);
   feetDiameterInput.value = String(doc.feetDiameter);
   feetHeightInput.value = String(doc.feetHeight);
-  feetLinkedBtn.style.display = doc.feet ? "flex" : "none";
+  showEl(feetLinkedBtn, doc.feet);
   feetLinkedBtn.classList.toggle("selected", doc.feetLinked !== false);
+
   const handlesOk = !sloped && doc.boxForm !== "round";
-  handlesBtn.disabled = !handlesOk;
-  handlesBtn.style.opacity = handlesOk ? "1" : "0.35";
+  setBtnEnabled(handlesBtn, handlesOk);
   handlesBtn.classList.toggle("selected", doc.handles);
-  handleStyleRow.style.display = handlesOk && doc.handles ? "flex" : "none";
-  handlePlacementRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  showEl(handleStyleRow, handlesOk && doc.handles);
+  showEl(handlePlacementRow, handlesOk && doc.handles);
   const isNotchStyle = doc.handleStyle === "frontNotch";
   const placementPairs = isNotchStyle
     ? ([
@@ -424,37 +425,42 @@ export function syncBoxInputs() {
         ["sides", "elem.handleWallsSides"],
         ["frontBack", "elem.handleWallsFrontBack"],
       ] as const);
-  const activeHandlePlacement = doc.handlePlacement ?? (isNotchStyle ? "front" : "sides");
+  const activePlacement = doc.handlePlacement ?? (isNotchStyle ? "front" : "sides");
   handlePlacementBtns.forEach((btn, i) => {
     const pair = placementPairs[i];
     if (!pair) return;
     btn.dataset.handleplacement = pair[0];
     btn.textContent = t(pair[1]);
-    btn.classList.toggle("selected", activeHandlePlacement === pair[0]);
+    btn.classList.toggle("selected", activePlacement === pair[0]);
   });
-  handleLinkedBtn.style.display = handlesOk && doc.handles && !isNotchStyle ? "flex" : "none";
+  showEl(handleLinkedBtn, handlesOk && doc.handles && !isNotchStyle);
   handleLinkedBtn.classList.toggle("selected", doc.handleLinked !== false);
   const hingeLatchBlocksFrontNotch = doc.lidStyle === "hinge" && doc.hingeLatch && doc.handlePlacement !== "back";
   for (const btn of handleStyleBtns) {
     const blocked = btn.dataset.handlestyle === "frontNotch" && hingeLatchBlocksFrontNotch;
-    btn.disabled = blocked;
-    btn.style.opacity = blocked ? "0.35" : "1";
-    btn.title = blocked ? t("handle.frontNotchBlockedByLatch") : "";
+    setBtnEnabled(btn, !blocked, t("handle.frontNotchBlockedByLatch"));
     btn.classList.toggle("selected", btn.dataset.handlestyle === doc.handleStyle);
   }
-  handlesDimsRow.style.display = handlesOk && doc.handles ? "flex" : "none";
+  showEl(handlesDimsRow, handlesOk && doc.handles);
   const hm = getHandleMetrics(state.model);
   handleWInput.value = String(doc.handleWidth ?? hm.handleW);
   handleHInput.value = String(doc.handleHeight ?? hm.handleH);
-  const isFree = doc.pcbs.length === 0 && doc.freeBox;
-  freeWidthRow.style.display = isFree ? "flex" : "none";
-  freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
-  freeDepthRow.style.display = isFree && doc.boxForm !== "round" ? "flex" : "none";
-  boxWidthInput.value = String(Math.round(state.model.width * 10) / 10);
-  boxDepthInput.value = String(Math.round(state.model.depth * 10) / 10);
-  boxHeightInput.value = String(Math.round(state.model.height * 10) / 10);
-  resetBoxHeightBtn.style.display = !isFree && doc.customHeight !== undefined ? "inline-flex" : "none";
 }
-export function setLastCornerStyle(style: Exclude<CornerStyle, "square">): void {
-  lastCornerStyle = style;
+
+/** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
+export function syncBoxInputs() {
+  const { doc } = state;
+  const sloped = isSlopedBox(doc);
+  syncVentControls();
+  syncMountAndDinControls(sloped);
+  syncPatternAndInteriorControls(sloped);
+  syncFeetAndHandleControls(sloped);
+  const isFree = doc.pcbs.length === 0 && doc.freeBox;
+  showEl(freeWidthRow, isFree);
+  freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
+  showEl(freeDepthRow, isFree && doc.boxForm !== "round");
+  boxWidthInput.value = String(r1(state.model.width));
+  boxDepthInput.value = String(r1(state.model.depth));
+  boxHeightInput.value = String(r1(state.model.height));
+  showEl(resetBoxHeightBtn, !isFree && doc.customHeight !== undefined, "inline-flex");
 }

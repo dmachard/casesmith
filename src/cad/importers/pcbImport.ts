@@ -1,4 +1,5 @@
 import type { WallSide } from "../enclosure/enclosure";
+import { r1 as round1 } from "../math";
 
 export interface PcbHole {
   x: number;
@@ -138,10 +139,7 @@ export interface Point2D {
   y: number;
 }
 
-/** Rounds a coordinate or dimension to 0.1 mm precision. */
-export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
+export { round1 };
 
 /** Normalizes an angle in radians into `[0, 2π)`. */
 export function normalizeAngle(angle: number): number {

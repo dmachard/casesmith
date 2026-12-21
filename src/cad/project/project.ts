@@ -14,12 +14,12 @@ import type {
   WallSide,
 } from "../enclosure/enclosure";
 import {
-  DEFAULT_LID_CLEARANCE,
   type HandlePlacement,
   type HingeLatchEdge,
   type HingeLatchStyle,
   type HingeStyle,
 } from "../enclosure/enclosureTypes";
+import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureMetrics";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -642,5 +642,3 @@ export function projectDataToConfig(data: ProjectFileData): ProjectConfig {
     autoElementEdits: structuredClone(data.autoElementEdits),
   });
 }
-
-export { parseProject } from "./projectCodec";

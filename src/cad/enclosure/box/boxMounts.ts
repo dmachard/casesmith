@@ -1,15 +1,14 @@
 import type { Manifold } from "manifold-3d";
 import type { EnclosureBuildCtx } from "../enclosure";
 import { computeKeyholePositions, getMountingTabMetrics, KEYHOLE_CUTOUT } from "../enclosureElements";
+import { getScrewSpec, type EnclosureModel } from "../enclosureTypes";
 import {
   getFeetMetrics,
   getGasketGrooveMetrics,
   getHandleMetrics,
   getInvertedLidBossHeight,
   getLidScrewPositions,
-  getScrewSpec,
-  type EnclosureModel,
-} from "../enclosureTypes";
+} from "../enclosureMetrics";
 import {
   boxAt,
   cylAt,

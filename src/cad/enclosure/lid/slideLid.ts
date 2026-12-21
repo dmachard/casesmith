@@ -1,15 +1,13 @@
 import type { Manifold } from "manifold-3d";
+import { getScrewSpec, type EnclosureModel, type LidOptions } from "../enclosureTypes";
 import {
   getFlushSlideMetrics,
   getOuterSlideMetrics,
-  getScrewSpec,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
-  type EnclosureModel,
-  type LidOptions,
-} from "../enclosureTypes";
+} from "../enclosureMetrics";
 import {
   boxAt,
   cylAt,
