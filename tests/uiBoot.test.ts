@@ -145,11 +145,13 @@ describe("UI boot smoke test", () => {
     fontSelect.dispatchEvent(new Event("change"));
     expect(fontSelect.value).toBe("orbitron");
     getById<HTMLButtonElement>("custom-hole-btn").click();
+    document.querySelector<HTMLButtonElement>('#custom-diam-mode [data-mode="pocket"]')!.click();
     const holeDepth = getById<HTMLInputElement>("custom-diam-depth");
     holeDepth.value = "1.4";
     getById<HTMLButtonElement>("place-custom-diam").click();
     expect(state.tool.mode).toBe("placing");
     if (state.tool.mode === "placing" && state.tool.item.kind === "hole") {
+      expect(state.tool.item.mode).toBe("pocket");
       expect(state.tool.item.depth).toBe(1.4);
     }
     getById<HTMLButtonElement>("custom-hole-btn").click();

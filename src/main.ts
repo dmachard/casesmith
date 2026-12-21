@@ -22,7 +22,7 @@ import {
   redoProjectBtn,
   sidebarTabBtns,
   status3d,
-  toggleExplodedBtn,
+  lidViewBtns,
   undoProjectBtn,
 } from "./ui/dom";
 import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel";
@@ -368,7 +368,10 @@ onLangChange(() => {
   syncBoxInputs();
   renderBoxElements();
   renderCustomHoles();
-  toggleExplodedBtn.value = state.lidViewMode;
+  for (const b of lidViewBtns) {
+    const active = state.showLid ? b.dataset.lidView === state.lidViewMode : b.dataset.lidView === "none";
+    b.classList.toggle("active", active);
+  }
   if (!status3d.dataset.i18n && state.model.width > 0) {
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
   }

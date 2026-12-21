@@ -236,4 +236,72 @@ describe("manual lid standoffs", () => {
     };
     expect(parseEnclosureFeature(wallFeat)).toEqual(wallFeat);
   });
+
+  it("carves blind lid cutouts from the inner face when side='inner'", () => {
+    const outerPocket: EnclosureFeature = {
+      id: "lc_out",
+      kind: "lid-cutout",
+      x: 40,
+      y: 30,
+      width: 20,
+      height: 12,
+      shape: "rect",
+      depth: 1.0,
+    };
+    const innerPocket: EnclosureFeature = { ...outerPocket, id: "lc_in", side: "inner" };
+    const lOut = buildLid(baseModel([outerPocket]));
+    const lIn = buildLid(baseModel([innerPocket]));
+    try {
+      expect(lOut.solid.status()).toBe("NoError");
+      expect(lIn.solid.status()).toBe("NoError");
+      expect(lIn.volume).toBeCloseTo(lOut.volume, 1);
+      const inter = lOut.solid.intersect(lIn.solid);
+      try {
+        expect(inter.volume()).toBeLessThan(lOut.volume - 100);
+      } finally {
+        inter.delete();
+      }
+      expect(parseEnclosureFeature(innerPocket)).toEqual(innerPocket);
+    } finally {
+      lOut.solid.delete();
+      lIn.solid.delete();
+    }
+  });
+
+  it("seats inner lid standoffs onto the floor of a blind inner pocket (no floating bosses)", () => {
+    const pocket: EnclosureFeature = {
+      id: "lc_screen_pocket",
+      kind: "lid-cutout",
+      x: 40,
+      y: 30,
+      width: 30,
+      height: 20,
+      shape: "rect",
+      depth: 1.0,
+      side: "inner",
+    };
+    const standoffInPocket: EnclosureFeature = {
+      id: "st_in_pocket",
+      kind: "standoff",
+      x: 30,
+      y: 25,
+      outerDiameter: 5,
+      holeDiameter: 2.0,
+      height: 3.0,
+      onLid: true,
+      face: "lid",
+      side: "inner",
+    };
+    const lidOnly = buildLid(baseModel([pocket]));
+    const lidWithStandoff = buildLid(baseModel([pocket, standoffInPocket]));
+    try {
+      expect(lidWithStandoff.solid.status()).toBe("NoError");
+      // Must be a single connected component (boss fused to pocket floor, not floating!)
+      expect(lidWithStandoff.solid.decompose().length).toBe(1);
+      expect(lidWithStandoff.volume).toBeGreaterThan(lidOnly.volume);
+    } finally {
+      lidOnly.solid.delete();
+      lidWithStandoff.solid.delete();
+    }
+  });
 });

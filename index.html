@@ -1711,19 +1711,30 @@
                   <input id="custom-diam-input" type="number" min="2" max="40" step="0.5" value="6.5" />
                   <span>mm</span>
                 </div>
-                <span class="o-title" data-i18n="custom.depth">Depth</span>
-                <div class="input-unit">
-                  <input
-                    id="custom-diam-depth"
-                    type="number"
-                    min="0"
-                    max="20"
-                    step="0.2"
-                    value="0"
-                    title="0 = through-hole; > 0 = blind pocket (mm)"
-                    data-i18n-title="custom.depthTitle"
-                  />
-                  <span>mm</span>
+                <span id="custom-diam-depth-wrap" style="display: none; align-items: center; gap: 6px">
+                  <span class="o-title" data-i18n="custom.depth">Depth</span>
+                  <div class="input-unit">
+                    <input
+                      id="custom-diam-depth"
+                      type="number"
+                      min="0.2"
+                      max="20"
+                      step="0.2"
+                      value="1"
+                      title="Depth / height (mm)"
+                      data-i18n-title="custom.depthTitle"
+                    />
+                    <span>mm</span>
+                  </div>
+                </span>
+                <div id="custom-diam-mode" class="seg-bar">
+                  <button class="seg-btn" data-mode="pocket" type="button" data-i18n="custom.modeEngrave">
+                    Engrave
+                  </button>
+                  <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">Emboss</button>
+                  <button class="seg-btn selected" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                    Cutout
+                  </button>
                 </div>
                 <button id="place-custom-diam" class="small primary" style="margin-left: auto" data-i18n="custom.place">
                   Place
@@ -1754,19 +1765,30 @@
                   />
                   <span>mm</span>
                 </div>
-                <span class="o-title" data-i18n="custom.depth">Depth</span>
-                <div class="input-unit">
-                  <input
-                    id="custom-rect-depth"
-                    type="number"
-                    min="0"
-                    max="20"
-                    step="0.2"
-                    value="0"
-                    title="0 = through-hole; > 0 = blind pocket (mm)"
-                    data-i18n-title="custom.depthTitle"
-                  />
-                  <span>mm</span>
+                <span id="custom-rect-depth-wrap" style="display: none; align-items: center; gap: 6px">
+                  <span class="o-title" data-i18n="custom.depth">Depth</span>
+                  <div class="input-unit">
+                    <input
+                      id="custom-rect-depth"
+                      type="number"
+                      min="0.2"
+                      max="20"
+                      step="0.2"
+                      value="1"
+                      title="Depth / height (mm)"
+                      data-i18n-title="custom.depthTitle"
+                    />
+                    <span>mm</span>
+                  </div>
+                </span>
+                <div id="custom-rect-mode" class="seg-bar">
+                  <button class="seg-btn" data-mode="pocket" type="button" data-i18n="custom.modeEngrave">
+                    Engrave
+                  </button>
+                  <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">Emboss</button>
+                  <button class="seg-btn selected" data-mode="cutout" type="button" data-i18n="custom.modeCutout">
+                    Cutout
+                  </button>
                 </div>
                 <button id="place-custom-rect" class="small primary" style="margin-left: auto" data-i18n="custom.place">
                   Place
@@ -2140,18 +2162,54 @@ TEXT</textarea>
           <span data-i18n="view.menu">View</span>
         </button>
         <div id="view-bar" class="view-bar" style="display: none">
-          <button id="quick-lid" class="view-pill active">
-            <span class="dot"></span><span data-i18n="view.lid">Lid</span>
-          </button>
+          <div id="lid-view-menu-wrap" class="lid-view-wrap">
+            <button
+              id="quick-lid"
+              class="view-pill active"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              title="Lid"
+              data-i18n-title="view.lid"
+            >
+              <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="2.5" y="4.5" width="11" height="2.6" rx="0.8" />
+                <path d="M3.5 7.5v4.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V7.5" />
+              </svg>
+              <svg class="btn-ico lid-caret" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M3 4.5l3 3 3-3" />
+              </svg>
+            </button>
+            <div id="lid-view-menu" class="lid-view-menu" role="menu" style="display: none">
+              <button class="lid-view-item" type="button" role="menuitem" data-lid-view="none" data-i18n="view.none">
+                None
+              </button>
+              <button
+                class="lid-view-item"
+                type="button"
+                role="menuitem"
+                data-lid-view="closed"
+                data-i18n="view.closed"
+              >
+                Closed
+              </button>
+              <button
+                class="lid-view-item active"
+                type="button"
+                role="menuitem"
+                data-lid-view="exploded"
+                data-i18n="view.exploded"
+              >
+                Exploded
+              </button>
+              <button class="lid-view-item" type="button" role="menuitem" data-lid-view="flat" data-i18n="view.flat">
+                Flat
+              </button>
+            </div>
+          </div>
           <button id="quick-pcb" class="view-pill active">
             <span class="dot"></span><span data-i18n="view.circuits">PCB</span>
           </button>
-          <div class="sep"></div>
-          <select id="toggle-exploded" class="view-pill active" aria-label="Lid view">
-            <option value="closed" data-i18n="view.closed">Closed</option>
-            <option value="exploded" data-i18n="view.exploded" selected>Exploded</option>
-            <option value="flat" data-i18n="view.flat">Flat</option>
-          </select>
           <button
             id="animate-lid"
             class="view-pill"

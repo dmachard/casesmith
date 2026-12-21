@@ -1,6 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
-import { collectLidStandoffs } from "./lid/lidHelpers";
+import { applyLidStandoffs, collectLidStandoffs } from "./lid/lidHelpers";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
 import { getScrewSpec, type EnclosureModel, type LidOptions, type WallSide } from "./enclosureTypes";
 import {
@@ -130,10 +130,10 @@ function buildThreadLid(
     addLidRibsIfEnabled(model, adds, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
     addSplitRibPinHolesIfNeeded(model, cuts, R * 2, R * 2, opts.thickness);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-    collectLidStandoffs(model, opts.thickness, true, adds, cuts);
 
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
+    lid = applyLidStandoffs(lid, model, opts.thickness, true);
     return { solid: lid, volume: lid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
@@ -336,7 +336,9 @@ function buildSwivelLid(
     addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, { buttons: true, ribs: true });
     addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
 
-    return finalizeLid(lid, adds, cuts);
+    const built = finalizeLid(lid, adds, cuts);
+    const solid = applyLidStandoffs(built.solid, model, opts.thickness, true);
+    return { solid, volume: solid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
@@ -490,7 +492,6 @@ function buildStandardLid(
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
-      collectLidStandoffs(model, opts.thickness, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
       addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);
@@ -553,7 +554,9 @@ function buildStandardLid(
       });
     }
 
-    return finalizeLid(lid, adds, cuts);
+    const built = finalizeLid(lid, adds, cuts);
+    const solid = applyLidStandoffs(built.solid, model, opts.thickness, true);
+    return { solid, volume: solid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;

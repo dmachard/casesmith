@@ -23,11 +23,15 @@ import {
   placeCustomDiamBtn,
   customDiamInput,
   customDiamDepth,
+  customDiamDepthWrap,
+  customDiamModeBtns,
   customRectBtn,
   placeCustomRectBtn,
   customRectW,
   customRectH,
   customRectDepth,
+  customRectDepthWrap,
+  customRectModeBtns,
   customTextBtn,
   customTextAlignBtns,
   customTextModeBtns,
@@ -410,16 +414,28 @@ export function initCustomPanel(): void {
     )
       actions.setPlacingHole(null);
   });
+  let diamMode: "cutout" | "pocket" | "emboss" = "cutout";
+  for (const btn of customDiamModeBtns) {
+    btn.addEventListener("click", () => {
+      diamMode = (btn.dataset.mode as "cutout" | "pocket" | "emboss") || "cutout";
+      for (const b of customDiamModeBtns) b.classList.toggle("selected", b === btn);
+      customDiamDepthWrap.style.display = diamMode === "cutout" ? "none" : "inline-flex";
+    });
+  }
   placeCustomDiamBtn.addEventListener("click", () => {
     const diam = Math.max(2, Math.min(40, Number(customDiamInput.value) || 6.5));
     const rawDepth = Number(customDiamDepth.value);
-    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    const depth =
+      diamMode !== "cutout" && Number.isFinite(rawDepth) && rawDepth > 0
+        ? Math.min(20, Math.round(rawDepth * 10) / 10)
+        : undefined;
     actions.setPlacingHole({
       kind: "hole",
       label: t("custom.roundLabel"),
       width: diam,
       height: diam,
       shape: "round",
+      mode: diamMode,
       ...(depth ? { depth } : {}),
     });
   });
@@ -434,17 +450,29 @@ export function initCustomPanel(): void {
     )
       actions.setPlacingHole(null);
   });
+  let rectMode: "cutout" | "pocket" | "emboss" = "cutout";
+  for (const btn of customRectModeBtns) {
+    btn.addEventListener("click", () => {
+      rectMode = (btn.dataset.mode as "cutout" | "pocket" | "emboss") || "cutout";
+      for (const b of customRectModeBtns) b.classList.toggle("selected", b === btn);
+      customRectDepthWrap.style.display = rectMode === "cutout" ? "none" : "inline-flex";
+    });
+  }
   placeCustomRectBtn.addEventListener("click", () => {
     const w = Math.max(4, Math.min(120, Number(customRectW.value) || 25));
     const h = Math.max(4, Math.min(120, Number(customRectH.value) || 14));
     const rawDepth = Number(customRectDepth.value);
-    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    const depth =
+      rectMode !== "cutout" && Number.isFinite(rawDepth) && rawDepth > 0
+        ? Math.min(20, Math.round(rawDepth * 10) / 10)
+        : undefined;
     actions.setPlacingHole({
       kind: "hole",
       label: t("custom.rectLabel"),
       width: w,
       height: h,
       shape: "rect",
+      mode: rectMode,
       ...(depth ? { depth } : {}),
     });
   });

@@ -167,14 +167,22 @@ function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
   const floorTop = model.hollow ? getEffectiveFloorThickness(model) : height;
   for (const f of features) {
     if (f.kind === "hole" && f.diameter > 0) {
-      if (f.depth && f.depth > 0) {
+      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
+      if (mode === "emboss") {
+        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+        adds.push(cylAt(f.x, f.y, floorTop - 0.2, f.diameter / 2, reliefH + 0.2));
+      } else if (mode === "pocket" && f.depth && f.depth > 0) {
         const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
         cuts.push(cylAt(f.x, f.y, floorTop - pocketD, f.diameter / 2, pocketD + 0.5));
       } else {
         cuts.push(cylAt(f.x, f.y, -1, f.diameter / 2, height + 2));
       }
     } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-      if (f.depth && f.depth > 0) {
+      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
+      if (mode === "emboss") {
+        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+        adds.push(boxAt(f.x, f.y, floorTop - 0.2, f.width, f.height, reliefH + 0.2));
+      } else if (mode === "pocket" && f.depth && f.depth > 0) {
         const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
         cuts.push(boxAt(f.x, f.y, floorTop - pocketD, f.width, f.height, pocketD + 0.5));
       } else {

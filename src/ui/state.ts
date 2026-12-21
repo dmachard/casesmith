@@ -16,7 +16,15 @@ import { ProjectStore } from "../cad/project/projectStore";
 export type LidViewMode = "closed" | "exploded" | "flat";
 
 export type PlacingItem =
-  | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot"; depth?: number }
+  | {
+      kind: "hole";
+      label: string;
+      width: number;
+      height: number;
+      shape: "round" | "rect" | "slot";
+      depth?: number;
+      mode?: "cutout" | "pocket" | "emboss";
+    }
   | {
       kind: "text";
       text: string;

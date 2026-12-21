@@ -372,6 +372,17 @@ export function makeLidPlate(
   return extrude2D(makeProfile2D(w, d, r, shape, angleDeg, flat), h, 0, [cx, cy]);
 }
 
+function getInnerLidPocketDepthAt(model: EnclosureModel, x: number, y: number, thickness: number): number {
+  let maxDepth = 0;
+  for (const f of model.features) {
+    if (f.kind !== "lid-cutout" || f.side !== "inner" || !(f.depth && f.depth > 0)) continue;
+    if (Math.abs(x - f.x) <= f.width / 2 + 0.5 && Math.abs(y - f.y) <= f.height / 2 + 0.5) {
+      maxDepth = Math.max(maxDepth, Math.max(0.3, Math.min(thickness - 0.4, f.depth)));
+    }
+  }
+  return maxDepth;
+}
+
 /** Appends manual `standoff` features placed on the lid (inner or outer face). */
 export function collectLidStandoffs(
   model: EnclosureModel,
@@ -385,15 +396,33 @@ export function collectLidStandoffs(
     if (f.kind !== "standoff" || (!f.onLid && f.face !== "lid") || !(f.outerDiameter > 0 && f.height > 0)) continue;
     const ly = mirrorY ? model.depth - f.y : f.y;
     const isOuter = f.side === "outer";
+    const pocketDepth = isOuter ? 0 : getInnerLidPocketDepthAt(model, f.x, f.y, thickness);
     const plusZ = mirrorY ? !isOuter : isOuter;
-    const totalH = f.height + overlap;
-    const z0 = plusZ ? thickness - overlap : -f.height;
+    const totalH = f.height + pocketDepth + overlap;
+    const z0 = plusZ ? thickness - pocketDepth - overlap : -(f.height + pocketDepth);
     adds.push(cylAt(f.x, ly, z0, f.outerDiameter / 2, totalH, 24));
     if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
       const holeDepth = Math.max(0.6, f.height - 0.1);
-      const holeZ0 = plusZ ? thickness + f.height - holeDepth : -f.height - 0.1;
+      const holeZ0 = plusZ ? thickness + f.height - holeDepth : -(f.height + pocketDepth) - 0.1;
       cuts.push(cylAt(f.x, ly, holeZ0, f.holeDiameter / 2, holeDepth + 0.3, 20));
     }
+  }
+}
+
+/** Applies manual lid standoffs AFTER lid pockets are subtracted so pockets never slice off their bases. */
+export function applyLidStandoffs(lid: Manifold, model: EnclosureModel, thickness: number, mirrorY: boolean): Manifold {
+  const adds: Manifold[] = [];
+  const cuts: Manifold[] = [];
+  collectLidStandoffs(model, thickness, mirrorY, adds, cuts);
+  if (adds.length === 0 && cuts.length === 0) return lid;
+  let out = lid;
+  try {
+    if (adds.length > 0) out = unionAll(out, adds);
+    if (cuts.length > 0) out = diffAll(out, cuts);
+    return out;
+  } catch (err) {
+    safeDelete(...adds, ...cuts);
+    throw err;
   }
 }
 
@@ -415,9 +444,16 @@ export function collectLidCutouts(
           : f.shape === "slot"
             ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
             : getApi().CrossSection.square([f.width, f.height], true);
-      if (f.depth && f.depth > 0) {
+      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
+      const fromInner = f.side === "inner";
+      const fromPlusZ = mirrorY ? fromInner : !fromInner;
+      if (mode === "emboss" && adds) {
+        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+        const z0 = fromPlusZ ? thickness - 0.2 : -reliefH;
+        adds.push(extrude2D(prof, reliefH + 0.2, z0, [f.x, ly]));
+      } else if (mode === "pocket" && f.depth && f.depth > 0) {
         const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
-        const z0 = mirrorY ? -0.5 : thickness - pocketD;
+        const z0 = fromPlusZ ? thickness - pocketD : -0.5;
         out.push(extrude2D(prof, pocketD + 0.5, z0, [f.x, ly]));
       } else {
         out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));

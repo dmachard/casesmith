@@ -386,6 +386,7 @@ export const en = {
   // Viewport & View Bar
   "view.lid": "Lid",
   "view.circuits": "PCB",
+  "view.none": "None",
   "view.exploded": "Exploded",
   "view.flat": "Flat",
   "view.closed": "Closed",

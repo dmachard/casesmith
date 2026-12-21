@@ -288,6 +288,18 @@ export function handlePlacementCommit(
       placingHole.shape,
       placingHole.depth,
     );
+    const mode = placingHole.mode;
+    const baseFeature = created.feature;
+    const feature =
+      baseFeature.kind === "lid-cutout"
+        ? {
+            ...baseFeature,
+            ...(mode ? { mode } : {}),
+            ...(isFlatLid && mode && mode !== "cutout" ? { side: "inner" as const } : {}),
+          }
+        : baseFeature.kind === "hole" || baseFeature.kind === "cutout"
+          ? { ...baseFeature, ...(mode ? { mode } : {}) }
+          : baseFeature;
     const depthSuffix = placingHole.depth ? ` × ${placingHole.depth}` : "";
     const sizeText =
       placingHole.shape === "rect" || placingHole.shape === "slot"
@@ -299,7 +311,7 @@ export function handlePlacementCommit(
         label: placingHole.label,
         sizeText,
         faceLabel: created.faceLabel,
-        feature: created.feature,
+        feature,
       },
       isEditingCustom,
     );

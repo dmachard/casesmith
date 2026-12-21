@@ -388,6 +388,7 @@ export const fr: Record<I18nKey, string> = {
   // Viewport & View Bar
   "view.lid": "Couvercle",
   "view.circuits": "PCB",
+  "view.none": "Aucun",
   "view.exploded": "Éclaté",
   "view.flat": "À plat",
   "view.closed": "Fermé",

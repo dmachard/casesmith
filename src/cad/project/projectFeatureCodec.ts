@@ -44,6 +44,10 @@ function optionalDepth(v: unknown): { depth?: number } {
   return isPositiveNum(v) ? { depth: v } : {};
 }
 
+function optionalCutoutMode(v: unknown): { mode?: "cutout" | "pocket" | "emboss" } {
+  return v === "cutout" || v === "pocket" || v === "emboss" ? { mode: v } : {};
+}
+
 function parsePolygons(raw: unknown): [number, number][][] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const polygons: [number, number][][] = [];
@@ -63,7 +67,15 @@ type FeatureParser = (raw: Record<string, unknown>, id: string) => EnclosureFeat
 
 function parseHole(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
   if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.diameter)) return null;
-  return { id, kind: "hole", x: raw.x, y: raw.y, diameter: raw.diameter, ...optionalDepth(raw.depth) };
+  return {
+    id,
+    kind: "hole",
+    x: raw.x,
+    y: raw.y,
+    diameter: raw.diameter,
+    ...optionalDepth(raw.depth),
+    ...optionalCutoutMode(raw.mode),
+  };
 }
 
 function parseCutout(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
@@ -77,6 +89,7 @@ function parseCutout(raw: Record<string, unknown>, id: string): EnclosureFeature
     width: raw.width,
     height: raw.height,
     ...optionalDepth(raw.depth),
+    ...optionalCutoutMode(raw.mode),
   };
 }
 
@@ -150,7 +163,7 @@ function parseLidCutout(raw: Record<string, unknown>, id: string): EnclosureFeat
   ) {
     return null;
   }
-  return {
+  const feat: Extract<EnclosureFeature, { kind: "lid-cutout" }> = {
     id,
     kind: "lid-cutout",
     x: raw.x,
@@ -159,7 +172,10 @@ function parseLidCutout(raw: Record<string, unknown>, id: string): EnclosureFeat
     height: raw.height,
     shape: raw.shape,
     ...optionalDepth(raw.depth),
+    ...optionalCutoutMode(raw.mode),
   };
+  if (raw.side === "inner" || raw.side === "outer") feat.side = raw.side;
+  return feat;
 }
 
 function parseLidButton(raw: Record<string, unknown>, id: string): EnclosureFeature | null {

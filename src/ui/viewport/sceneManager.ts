@@ -24,7 +24,8 @@ import {
   quickPcbBtn,
   sidebarEl,
   status3d,
-  toggleExplodedBtn,
+  lidViewMenu,
+  lidViewBtns,
   viewBarEl,
 } from "../dom";
 import {
@@ -70,7 +71,7 @@ export interface SceneManager {
  * exploded-view display, color swatches, and binary STL exports.
  */
 export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDeps): SceneManager {
-  const { scene, renderer, controls, resize: resize3D } = viewport;
+  const { scene, renderer, resize: resize3D } = viewport;
   let sceneGroup: THREE.Group | null = null;
   let boxMeshObj: THREE.Mesh | null = null;
   let lidMeshObj: THREE.Mesh | null = null;
@@ -336,9 +337,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     renderer.shadowMap.needsUpdate = true;
     if (state.needsCameraFit) {
       state.needsCameraFit = false;
-      viewport.fitToBox?.(state.model.width, state.model.depth, state.model.height);
-    } else {
-      controls.target.set(state.model.width / 2, state.model.depth / 2, state.model.height / 2);
+      const fitW = state.lidViewMode === "flat" ? state.model.width * 2 + 16 : state.model.width;
+      viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
     }
 
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
@@ -431,11 +431,23 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   }
 
   // Quick view toggles
-  quickLidBtn.addEventListener("click", () => {
-    state.showLid = !state.showLid;
-    quickLidBtn.classList.toggle("active", state.showLid);
-    if (lidGroupObj) syncLidDisplay();
-    else rebuild3D();
+  const closeLidMenu = () => {
+    lidViewMenu.style.display = "none";
+    quickLidBtn.setAttribute("aria-expanded", "false");
+  };
+  quickLidBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const opening = lidViewMenu.style.display === "none";
+    lidViewMenu.style.display = opening ? "flex" : "none";
+    quickLidBtn.setAttribute("aria-expanded", String(opening));
+  });
+  document.addEventListener("click", (e) => {
+    if (lidViewMenu.style.display !== "none" && !quickLidBtn.parentElement?.contains(e.target as Node)) {
+      closeLidMenu();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && lidViewMenu.style.display !== "none") closeLidMenu();
   });
   quickPcbBtn.addEventListener("click", () => {
     state.showPcb = !state.showPcb;
@@ -447,21 +459,34 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       rebuild3D();
     }
   });
-  toggleExplodedBtn.addEventListener("change", () => {
-    cancelLidAnimation(false);
-    const prevMode = state.lidViewMode;
-    const mode = toggleExplodedBtn.value as "closed" | "exploded" | "flat";
-    state.lidViewMode = mode;
-    state.lidExploded = mode === "exploded";
-    toggleExplodedBtn.classList.toggle("active", mode !== "closed");
-    if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
-    if (lidGroupObj) syncLidDisplay();
-    else renderer.shadowMap.needsUpdate = true;
-    if (hasActiveEnclosure() && (mode === "flat" || prevMode === "flat")) {
-      const fitW = mode === "flat" ? state.model.width * 2 + 16 : state.model.width;
-      viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
-    }
-  });
+  for (const btn of lidViewBtns) {
+    btn.addEventListener("click", () => {
+      cancelLidAnimation(false);
+      closeLidMenu();
+      const prevMode = state.lidViewMode;
+      const choice = btn.dataset.lidView ?? "exploded";
+      for (const b of lidViewBtns) b.classList.toggle("active", b === btn);
+      if (choice === "none") {
+        state.showLid = false;
+        quickLidBtn.classList.remove("active");
+        if (lidGroupObj) syncLidDisplay();
+        else renderer.shadowMap.needsUpdate = true;
+        return;
+      }
+      const mode = choice as "closed" | "exploded" | "flat";
+      state.showLid = true;
+      quickLidBtn.classList.add("active");
+      state.lidViewMode = mode;
+      state.lidExploded = mode === "exploded";
+      if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
+      if (lidGroupObj) syncLidDisplay();
+      else rebuild3D();
+      if (hasActiveEnclosure() && (mode === "flat" || prevMode === "flat")) {
+        const fitW = mode === "flat" ? state.model.width * 2 + 16 : state.model.width;
+        viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
+      }
+    });
+  }
   animateLidBtn.addEventListener("click", () => {
     toggleLidAnimation();
   });
