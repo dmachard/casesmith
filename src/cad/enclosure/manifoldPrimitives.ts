@@ -223,13 +223,7 @@ export function xCylAt(
 ): Manifold {
   const { Manifold } = getApi();
   const raw = Manifold.cylinder(Math.abs(len), rLow, rHigh, segs, false);
-  let rot: Manifold | undefined;
-  try {
-    rot = raw.rotate([0, len >= 0 ? 90 : -90, 0]);
-    return rot.translate([x0, cy, cz]);
-  } finally {
-    safeDelete(rot, raw);
-  }
+  return rotateAndTranslate(raw, [0, len >= 0 ? 90 : -90, 0], [x0, cy, cz]);
 }
 
 /** Extrudes a `ProfileShape` body with a 45° bottom chamfer of size `c` (used for enclosure base and lid outer edge). */

@@ -4,7 +4,17 @@ import { isSplitSnapLid } from "../enclosureElements";
 import { type EnclosureModel, type LidOptions, type ProfileShape } from "../enclosureTypes";
 import { getHingeMetrics, getHingePositions, hasPinHinge } from "../hingeMetrics";
 import { addMagnetLidPockets, getSplitLidPinPositions } from "./lidPockets";
-import { boxAt, cylAt, diffAll, extrude2D, makeProfile2D, safeDelete, unionAll, xCylAt } from "../manifoldPrimitives";
+import {
+  boxAt,
+  cylAt,
+  diffAll,
+  extrude2D,
+  makeProfile2D,
+  rotateAndTranslate,
+  safeDelete,
+  unionAll,
+  xCylAt,
+} from "../manifoldPrimitives";
 import { addCenteredLidVent, addLidSurfaceFinish, finalizeLid, LID, makeLidPlate } from "./lidHelpers";
 import { addSlideThumbNotchIfEnabled } from "./slideLid";
 
@@ -154,8 +164,7 @@ export function buildHingeLid(
       );
       // Vertical frame facing outward (rotateX(-90°): local Z -> +Y, local Y -> -Z)
       const tabRaw = extrude2D(makeProfile2D(latchTabW, tabH, latchRadius(2.0), latchShape), latchTabT, 0);
-      const tabOuter = tabRaw.rotate([-90, 0, 0]).translate([width / 2, tabY0, tabH / 2]);
-      tabRaw.delete();
+      const tabOuter = rotateAndTranslate(tabRaw, [-90, 0, 0], [width / 2, tabY0, tabH / 2]);
       const winZ0 = opts.thickness + latchTopOffsetZ - 0.35;
       const winH = latchCatchH + latchCatchD + 0.7;
       const winRaw = extrude2D(
@@ -163,8 +172,7 @@ export function buildHingeLid(
         latchTabT + 0.8,
         0,
       );
-      const winCut = winRaw.rotate([-90, 0, 0]).translate([width / 2, tabY0 - 0.4, winZ0 + winH / 2]);
-      winRaw.delete();
+      const winCut = rotateAndTranslate(winRaw, [-90, 0, 0], [width / 2, tabY0 - 0.4, winZ0 + winH / 2]);
       adds.push(diffAll(tabOuter, [winCut]));
     } else {
       // Flush front thumb tab (z in [0, opts.thickness], no downward protrusion so lid prints flat face-up)

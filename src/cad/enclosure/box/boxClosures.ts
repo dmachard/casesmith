@@ -23,6 +23,7 @@ import {
   extrudeWallRail,
   getApi,
   makeHelicalThread,
+  rotateAndTranslate,
   unionAll,
   xCylAt,
 } from "../manifoldPrimitives";
@@ -61,8 +62,7 @@ function addHingeFrontLatchBox(ctx: EnclosureBuildCtx): void {
     ]);
     const rawHousing = cs.extrude(latchPocketW);
     cs.delete();
-    const housing = rawHousing.rotate([0, 90, 0]).translate([cx - latchPocketW / 2, 0, 0]);
-    rawHousing.delete();
+    const housing = rotateAndTranslate(rawHousing, [0, 90, 0], [cx - latchPocketW / 2, 0, 0]);
     adds.push(housing);
     // Open-top hollow rectangular socket cavity receiving the lid's spring tongue
     const cavityW = Math.max(2, latchPocketW - 2 * latchPocketWall);
@@ -83,8 +83,7 @@ function addHingeFrontLatchBox(ctx: EnclosureBuildCtx): void {
   ]);
   const rawCatch = cs.extrude(latchCatchW);
   cs.delete();
-  const catchSolid = rawCatch.rotate([0, 90, 0]).translate([cx - latchCatchW / 2, 0, 0]);
-  rawCatch.delete();
+  const catchSolid = rotateAndTranslate(rawCatch, [0, 90, 0], [cx - latchCatchW / 2, 0, 0]);
   adds.push(catchSolid);
 }
 
@@ -120,9 +119,7 @@ function makeWallKnuckleGusset(
   ]);
   const raw = cs.extrude(spanX);
   cs.delete();
-  const solid = raw.rotate([0, 90, 0]).translate([cx - spanX / 2, 0, 0]);
-  raw.delete();
-  return solid;
+  return rotateAndTranslate(raw, [0, 90, 0], [cx - spanX / 2, 0, 0]);
 }
 
 /**
@@ -185,9 +182,7 @@ function makeHingeTravelStop(
   const cs = new api.CrossSection(poly);
   const raw = cs.extrude(stopW);
   cs.delete();
-  const solid = raw.rotate([0, 90, 0]).translate([cx - stopW / 2, 0, 0]);
-  raw.delete();
-  return solid;
+  return rotateAndTranslate(raw, [0, 90, 0], [cx - stopW / 2, 0, 0]);
 }
 
 export function addHingeParts(ctx: EnclosureBuildCtx): void {

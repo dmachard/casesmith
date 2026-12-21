@@ -100,7 +100,7 @@ Finish each code task with a short "Structure check":
 - Any workaround, special case, or duplication you introduced, and why.
 - Suggested follow-up extraction (file + subsystem), if any.
 
-Do not silently leave a smell: either fix it now or list it. Record unresolved items in `docs/tech-debt.md` and read that file at the start of any task touching the listed files.
+Do not silently leave a smell: either fix it now or list it in the Structure check above.
 
 ## Codebase Conventions
 
