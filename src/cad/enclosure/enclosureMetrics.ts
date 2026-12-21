@@ -412,13 +412,12 @@ export function getClamshellSplitZ(model: EnclosureModel): number {
 }
 
 /**
- * Returns the downward threaded boss height (mm) on a standard inverted-screw lid.
- * The enclosure boss stops this distance below the rim so both bosses mate flush with zero overlap.
+ * Returns the downward threaded pillar height (mm) on a standard inverted-screw lid.
+ * Spans the full inner height so screws enter flush at the bottom with zero box boss.
  */
 export function getInvertedLidBossHeight(model: EnclosureModel): number {
   if (!(model.screwsInverted && model.lidClosure === "screws")) return 0;
-  const innerH = model.height - model.floorThickness;
-  return innerH >= 5 ? Math.min(6, innerH - 3) : 0;
+  return Math.max(0, model.height - model.floorThickness);
 }
 
 /** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */

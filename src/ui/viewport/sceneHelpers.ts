@@ -616,7 +616,9 @@ export function collectAssemblyScrews(
     const spec = getScrewSpec(model.screwSize ?? "M3");
     const dir: 1 | -1 = model.screwsInverted ? -1 : 1;
     const z = model.screwsInverted ? 0 : model.height + (model.lidClosure === "clamshell" ? 0 : lidT);
-    const length = Math.min(12, Math.max(5, lidT + 4));
+    const length = model.screwsInverted
+      ? Math.min(12, Math.max(5, model.floorThickness + 5))
+      : Math.min(12, Math.max(5, lidT + 4));
     for (const { x, y } of resolveLidScrews(model)) {
       out.push({ x, y, z, dir, spec, length, group: "lid" });
     }

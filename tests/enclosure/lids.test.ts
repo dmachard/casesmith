@@ -487,6 +487,13 @@ describe("3D Enclosure CSG Engine — lids", () => {
     counterboreHit.delete();
     counterboreProbe.delete();
 
+    // 1b. No tall boss remains inside the box; the lid pillar spans down to the floor instead
+    const boxInsideProbe = probeBox(0.5, 0.5, sx + 2.2, sy, base.floorThickness + 2, 2);
+    const boxInsideHit = box.solid.intersect(boxInsideProbe);
+    expect(boxInsideHit.volume()).toBeLessThan(0.01);
+    boxInsideHit.delete();
+    boxInsideProbe.delete();
+
     // 2. Lid top face (z=0..0.5) is completely smooth and solid (no through-hole)
     const lidTopProbe = probeBox(1, 1, sx, ly, 0, 0.5);
     const lidTopHit = lid.solid.intersect(lidTopProbe);
@@ -494,14 +501,15 @@ describe("3D Enclosure CSG Engine — lids", () => {
     lidTopHit.delete();
     lidTopProbe.delete();
 
-    // 3. Lid has downward boss with blind pilot hole (at z=4..6, center is open, ring at +2.1 mm is solid)
-    const lidPilotProbe = probeBox(0.8, 0.8, sx, ly, 4, 2);
+    // 3. Lid has full-height downward pillar (tip at z = 2.4 + 23 = 25.4) with blind pilot hole at the tip
+    const lidTipZ = 2.4 + (base.height - base.floorThickness) - 2;
+    const lidPilotProbe = probeBox(0.8, 0.8, sx, ly, lidTipZ, 2);
     const lidPilotHit = lid.solid.intersect(lidPilotProbe);
     expect(lidPilotHit.volume()).toBeLessThan(0.01);
     lidPilotHit.delete();
     lidPilotProbe.delete();
 
-    const lidBossProbe = probeBox(0.5, 0.5, sx + 2.2, ly, 4, 2);
+    const lidBossProbe = probeBox(0.5, 0.5, sx + 2.2, ly, lidTipZ, 2);
     const lidBossHit = lid.solid.intersect(lidBossProbe);
     expect(lidBossHit.volume()).toBeGreaterThan(0.45);
     lidBossHit.delete();
