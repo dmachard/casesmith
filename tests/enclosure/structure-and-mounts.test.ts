@@ -18,6 +18,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
+import { getFeetMetrics, getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -541,6 +542,61 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     }
   });
 
+  it("orients 4 cylindrical mounting tabs radially with equal distance from center", () => {
+    const model: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      mountingTabs: true,
+      mountingTabPlacement: "frontBack",
+      mountingTabCount: 4,
+      mountingTabLinked: false,
+      features: [],
+    };
+    const built = buildEnclosure(model);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      const tabs = computeMountAutoElements(model).filter((e) => e.id.startsWith("__tab_"));
+      expect(tabs.length).toBe(4);
+      const cx = model.width / 2;
+      const cy = model.depth / 2;
+      const radii = tabs.map((t) => Math.hypot(t.box.cx - cx, t.box.cy - cy));
+      const expectedR = model.width / 2 + 12 / 2 - 2;
+      for (const r of radii) {
+        expect(r).toBeCloseTo(expectedR, 1);
+      }
+      // Check radial hole probes exist at -120°, -60°, 60°, 120° around the circle
+      const holeR = model.width / 2 + 12 / 2;
+      for (const deg of [-120, -60, 60, 120]) {
+        const rad = (deg * Math.PI) / 180;
+        const hx = cx + holeR * Math.cos(rad);
+        const hy = cy + holeR * Math.sin(rad);
+        // Through-hole center must be empty
+        const holeProbe = probeBox(1.5, 1.5, hx - 0.75, hy - 0.75, 0, 3);
+        const holeHit = built.solid.intersect(holeProbe);
+        expect(holeHit.volume()).toBeLessThan(0.01);
+        holeHit.delete();
+        holeProbe.delete();
+        // Solid material 5 mm tangentially outside the screw hole must exist
+        const tx = hx + 5 * -Math.sin(rad);
+        const ty = hy + 5 * Math.cos(rad);
+        const probe = probeBox(2, 2, tx - 1, ty - 1, 0, 3);
+        const hit = built.solid.intersect(probe);
+        expect(hit.volume()).toBeGreaterThan(10);
+        hit.delete();
+        probe.delete();
+      }
+    } finally {
+      built.solid.delete();
+    }
+  });
+
   it("places wall reinforcement ribs outside the enclosure when reinforcedExterior is enabled", () => {
     const model: EnclosureModel & { reinforcedExterior?: boolean } = {
       width: 90,
@@ -848,5 +904,50 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(feet.map((f) => f.id)).toEqual(["__foot_0__", "__foot_1__", "__foot_2__"]);
     expect(feet[0]!.box.cx).toBeCloseTo(35, 1);
     expect(feet[0]!.box.cy).toBeCloseTo(45, 1);
+  });
+
+  it("keeps snap-in feet clear of bottom screw counterbores when screwsInverted is enabled", () => {
+    const rectModel: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 32,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwsInverted: true,
+      feet: true,
+      feetCount: 4,
+      feetDiameter: 10,
+      features: [],
+    };
+    const spec = getScrewSpec("M3");
+    const rectFeet = getFeetMetrics(rectModel);
+    const rectScrews = getLidScrewPositions(rectModel);
+    expect(rectFeet.positions.length).toBe(4);
+    for (const [fx, fy] of rectFeet.positions) {
+      for (const [sx, sy] of rectScrews) {
+        expect(Math.hypot(fx - sx, fy - sy)).toBeGreaterThanOrEqual(rectFeet.footR + spec.counterboreRadius + 1);
+      }
+    }
+
+    const cylModel: EnclosureModel = {
+      ...rectModel,
+      width: 80,
+      depth: 80,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+    };
+    const cylFeet = getFeetMetrics(cylModel);
+    const cylScrews = getLidScrewPositions(cylModel);
+    expect(cylFeet.positions.length).toBe(4);
+    for (const [fx, fy] of cylFeet.positions) {
+      for (const [sx, sy] of cylScrews) {
+        expect(Math.hypot(fx - sx, fy - sy)).toBeGreaterThanOrEqual(cylFeet.footR + spec.counterboreRadius + 1);
+      }
+    }
   });
 });

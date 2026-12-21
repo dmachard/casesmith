@@ -306,6 +306,7 @@ describe("assembly animation staging and timing", () => {
     expect(inverted.filter((s) => s.group === "lid")).toHaveLength(3);
     expect(inverted[0]!.dir).toBe(-1);
     expect(inverted[0]!.z).toBe(0);
+    expect(inverted[0]!.length).toBe(7);
 
     const mat = new THREE.MeshStandardMaterial();
     const edgeMat = new THREE.LineBasicMaterial();

@@ -11,38 +11,59 @@
     <header>
       <div class="brand">
         <img id="brand-icon" class="brand-icon" src="/favicon.svg?v=3" alt="" aria-hidden="true" />
-        <span class="brand-name">Casesmith</span>
-        <span id="brand-tagline" class="brand-tagline">Design your own 3D-printable boxes and enclosures.</span>
+        <span class="brand-text">
+          <span class="brand-name">Casesmith</span>
+          <span id="brand-tagline" class="brand-tagline" data-i18n="hdr.tagline"
+            >Design your own 3D-printable boxes and enclosures.</span
+          >
+        </span>
       </div>
       <div class="header-actions">
-        <div class="header-group">
-          <button id="open-project" class="hdr-btn" type="button">
-            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+        <div id="header-menu" class="header-menu">
+          <div class="header-group">
+            <button id="open-project" class="hdr-btn" type="button">
+              <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7z"
+                />
+              </svg>
+              <span data-i18n="hdr.open">Open</span>
+            </button>
+            <div class="hdr-sep"></div>
+            <button id="save-project" class="hdr-btn" type="button" disabled>
+              <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 2.5h8l2.5 2.5v8a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1v-9.5a1 1 0 0 1 1-1z" />
+                <path d="M5.5 2.5v3.5h5V2.5M5 13.5v-4h6v4" />
+              </svg>
+              <span data-i18n="hdr.save">Save</span>
+            </button>
+          </div>
+          <div class="header-group">
+            <button id="samples-btn" class="hdr-btn" type="button">
+              <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+                <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+                <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+                <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+              </svg>
+              <span data-i18n="hdr.samples">Samples</span>
+            </button>
+          </div>
+          <a
+            id="github-link"
+            class="github-link"
+            href="https://github.com/dmachard/casesmith"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg id="github-icon" class="github-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path
-                d="M2 4.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7z"
+                fill="currentColor"
+                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.387.6.111.82-.261.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.468-2.38 1.236-3.22-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.3 1.23.96-.267 1.98-.4 3-.405 1.02.005 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.655 1.652.243 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.805 5.625-5.475 5.92.43.372.81 1.102.81 2.222 0 1.604-.015 2.896-.015 3.286 0 .315.216.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
               />
             </svg>
-            <span data-i18n="hdr.open">Open</span>
-          </button>
-          <div class="hdr-sep"></div>
-          <button id="save-project" class="hdr-btn" type="button" disabled>
-            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3 2.5h8l2.5 2.5v8a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1v-9.5a1 1 0 0 1 1-1z" />
-              <path d="M5.5 2.5v3.5h5V2.5M5 13.5v-4h6v4" />
-            </svg>
-            <span data-i18n="hdr.save">Save</span>
-          </button>
-        </div>
-        <div class="header-group">
-          <button id="samples-btn" class="hdr-btn" type="button">
-            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
-              <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
-              <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
-              <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
-            </svg>
-            <span data-i18n="hdr.samples">Samples</span>
-          </button>
+            <span class="github-label">GitHub</span>
+          </a>
         </div>
         <div id="samples-popover" class="settings-popover samples-popover" role="menu"></div>
         <div class="header-group">
@@ -76,21 +97,18 @@
             </svg>
           </button>
         </div>
-        <a
-          id="github-link"
-          class="github-link"
-          href="https://github.com/dmachard/casesmith"
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          id="header-more-btn"
+          class="hdr-btn header-more-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="header-menu"
+          aria-label="Menu"
+          title="Menu"
+          data-i18n-title="hdr.menu"
         >
-          <svg id="github-icon" class="github-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.387.6.111.82-.261.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.468-2.38 1.236-3.22-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.3 1.23.96-.267 1.98-.4 3-.405 1.02.005 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.655 1.652.243 2.873.12 3.176.77.84 1.233 1.91 1.233 3.22 0 4.61-2.805 5.625-5.475 5.92.43.372.81 1.102.81 2.222 0 1.604-.015 2.896-.015 3.286 0 .315.216.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-            />
-          </svg>
-          <span class="github-label">GitHub</span>
-        </a>
+          ⋯
+        </button>
         <button id="settings-btn" class="settings-btn" type="button" title="Settings" data-i18n-title="hdr.settings">
           ⚙
         </button>
@@ -2039,6 +2057,21 @@ TEXT</textarea>
           </div>
           <div id="selection-badge" class="selection-badge" style="display: none"></div>
         </div>
+        <button
+          id="view-menu-btn"
+          class="view-menu-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="view-bar"
+          style="display: none"
+          title="View"
+          data-i18n-title="view.menu"
+        >
+          <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+          </svg>
+          <span data-i18n="view.menu">View</span>
+        </button>
         <div id="view-bar" class="view-bar" style="display: none">
           <button id="quick-lid" class="view-pill active">
             <span class="dot"></span><span data-i18n="view.lid">Lid</span>

@@ -246,17 +246,28 @@ export function getFeetMetrics(model: EnclosureModel) {
   const stemR = Math.round((socketR - 0.15) * 100) / 100;
   const pocketDepth = Math.min(1.4, floorThickness * 0.6);
   let positions: [number, number][] = [];
+  const hasBottomScrews = Boolean(
+    model.screwsInverted &&
+    (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)),
+  );
   if (width >= 30 && depth >= 30 && pocketDepth >= 0.6) {
     if (profileShape === "cylinder") {
       const r = Math.min(width, depth) / 2 - wallThickness - 6;
+      const angleOffset = hasBottomScrews ? Math.PI / 4 + Math.PI / count : Math.PI / 4;
       if (r >= 6) {
         for (let i = 0; i < count; i++) {
-          const ang = (2 * Math.PI * i) / count + Math.PI / 4;
+          const ang = (2 * Math.PI * i) / count + angleOffset;
           positions.push([r1(width / 2 + Math.cos(ang) * r), r1(depth / 2 + Math.sin(ang) * r)]);
         }
       }
     } else {
-      const inset = Math.max(wallThickness + 5, cornerRadius + 4);
+      const baseInset = Math.max(wallThickness + 5, cornerRadius + 4);
+      let inset = baseInset;
+      if (hasBottomScrews) {
+        const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+        const screwInset = wallThickness + spec.bossRadius - 0.4;
+        inset = Math.max(baseInset, screwInset + (footR + spec.counterboreRadius + 1.5) / Math.SQRT2);
+      }
       if (width > 2 * inset + 6 && depth > 2 * inset + 6) {
         const corners: [number, number][] = [
           [r1(inset), r1(inset)],
@@ -412,13 +423,12 @@ export function getClamshellSplitZ(model: EnclosureModel): number {
 }
 
 /**
- * Returns the downward threaded boss height (mm) on a standard inverted-screw lid.
- * The enclosure boss stops this distance below the rim so both bosses mate flush with zero overlap.
+ * Returns the downward threaded pillar height (mm) on a standard inverted-screw lid.
+ * Spans the full inner height so screws enter flush at the bottom with zero box boss.
  */
 export function getInvertedLidBossHeight(model: EnclosureModel): number {
   if (!(model.screwsInverted && model.lidClosure === "screws")) return 0;
-  const innerH = model.height - model.floorThickness;
-  return innerH >= 5 ? Math.min(6, innerH - 3) : 0;
+  return Math.max(0, model.height - model.floorThickness);
 }
 
 /** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */

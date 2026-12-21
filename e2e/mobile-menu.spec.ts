@@ -10,8 +10,13 @@ test.describe("Mobile viewport menu", () => {
   test("fits all view-bar buttons within the mobile viewport without clipping", async ({ page }) => {
     await page.goto("/");
 
+    const viewMenuBtn = page.locator("#view-menu-btn");
+    await expect(viewMenuBtn).toBeVisible({ timeout: 20_000 });
     const viewBar = page.locator("#view-bar");
-    await expect(viewBar).toBeVisible({ timeout: 20_000 });
+    await expect(viewBar).toBeHidden();
+
+    await viewMenuBtn.click();
+    await expect(viewBar).toBeVisible();
 
     const viewBarBox = await viewBar.boundingBox();
     expect(viewBarBox).not.toBeNull();
@@ -33,5 +38,22 @@ test.describe("Mobile viewport menu", () => {
     expect(lastBox).not.toBeNull();
     expect(lastBox!.x).toBeGreaterThanOrEqual(0);
     expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(375);
+  });
+
+  test("collapses header actions behind #header-more-btn on mobile", async ({ page }) => {
+    await page.goto("/");
+
+    const moreBtn = page.locator("#header-more-btn");
+    await expect(moreBtn).toBeVisible();
+    const headerMenu = page.locator("#header-menu");
+    await expect(headerMenu).toBeHidden();
+
+    await moreBtn.click();
+    await expect(headerMenu).toBeVisible();
+
+    const menuBox = await headerMenu.boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox!.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(375);
   });
 });

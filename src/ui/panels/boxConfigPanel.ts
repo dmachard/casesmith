@@ -468,6 +468,7 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Toggle divider finger scoop", { dividerScoop: !state.doc.dividerScoop });
   });
   stackableBtn.addEventListener("click", () => {
+    if (stackableBtn.disabled) return;
     const next = !state.doc.stackable;
     dispatchConfig("Toggle stackable", { stackable: next, feet: next ? false : state.doc.feet });
     actions.refreshStackPreview();

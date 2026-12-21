@@ -98,7 +98,9 @@ describe("UI boot smoke test", () => {
     expect(touchEditBtn.classList.contains("active")).toBe(false);
     setLang("fr");
     expect(animateLidBtn.textContent?.trim()).toBe("Animer");
+    expect(getById("brand-tagline").textContent).toBe("Concevez vos boîtes et boîtiers imprimables en 3D.");
     setLang("en");
+    expect(getById("brand-tagline").textContent).toBe("Design your own 3D-printable boxes and enclosures.");
     // Switching language must not reset #status-3d to "Loading 3D engine…" once built
     const statusEl = getById("status-3d");
     delete statusEl.dataset.i18n;
@@ -259,8 +261,15 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
     expect(getById<HTMLButtonElement>("gasket-groove-btn").disabled).toBe(true);
     expect(getById("gasket-groove-btn").style.opacity).toBe("0.35");
+    expect(stackableBtn.disabled).toBe(true);
+    expect(stackableBtn.style.opacity).toBe("0.35");
+    expect(getById("stackable-preview-row").style.display).toBe("none");
+    stackableBtn.click();
+    expect(projectStore.getSnapshot().stackable).toBe(false);
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(false);
+    expect(stackableBtn.disabled).toBe(false);
+    expect(stackableBtn.style.opacity).toBe("1");
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "round")!.click();
     expect(projectStore.getSnapshot().boxForm).toBe("round");

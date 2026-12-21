@@ -301,8 +301,12 @@ export function addMountingTabs(ctx: EnclosureBuildCtx): void {
   if (!model.mountingTabs) return;
   const spec = getScrewSpec(model.mountingTabScrewSize ?? "M4");
   const { isFrontBack, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
-  for (const { pos, perpC, holePerp } of tabs) {
-    if (isFrontBack) {
+  for (const { pos, perpC, holePerp, radial } of tabs) {
+    if (radial) {
+      const solid = extrude2D(makeProfile2D(radial.tabLen, tabD, 3), tabH, 0);
+      adds.push(rotateAndTranslate(solid, [0, 0, radial.angleDeg], [radial.tx, radial.ty, 0]));
+      cuts.push(cylAt(radial.hx, radial.hy, -1, spec.throughRadius, tabH + 2));
+    } else if (isFrontBack) {
       adds.push(extrude2D(makeProfile2D(tabD, tabW + 2, 3), tabH, 0, [pos, perpC]));
       cuts.push(cylAt(pos, holePerp, -1, spec.throughRadius, tabH + 2));
     } else {

@@ -394,8 +394,10 @@ export function syncBoxInputs() {
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
   dividersScoopBtn.style.display = !sloped && doc.dividers ? "flex" : "none";
   dividersScoopBtn.classList.toggle("selected", doc.dividerScoop);
+  stackableBtn.disabled = sloped;
+  stackableBtn.style.opacity = sloped ? "0.35" : "1";
   stackableBtn.classList.toggle("selected", doc.stackable);
-  stackablePreviewRow.style.display = doc.stackable ? "flex" : "none";
+  stackablePreviewRow.style.display = !sloped && doc.stackable ? "flex" : "none";
   for (const btn of stackablePreviewBtns) {
     btn.classList.toggle("selected", Number(btn.dataset.stackpreview) === state.stackPreviewCount);
   }
