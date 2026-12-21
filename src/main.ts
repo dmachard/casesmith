@@ -12,6 +12,7 @@ import {
 import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
+import { initMobileMenus } from "./ui/mobileMenus";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
 import {
@@ -374,6 +375,7 @@ onLangChange(() => {
 });
 
 // Boot
+initMobileMenus();
 appVersionEl.textContent = `v${__APP_VERSION__}`;
 applyI18n();
 renderCustomHoles();

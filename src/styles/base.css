@@ -69,6 +69,9 @@ header {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
+.brand-text {
+  display: contents;
+}
 .brand-tagline {
   margin-left: 4px;
   color: var(--muted);
@@ -92,6 +95,12 @@ header {
   align-items: center;
   gap: 10px;
   position: relative;
+}
+.header-menu {
+  display: contents;
+}
+.header-more-btn {
+  display: none;
 }
 .github-link {
   display: inline-flex;

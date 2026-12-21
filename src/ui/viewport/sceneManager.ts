@@ -10,6 +10,7 @@ import {
 import { isStackableActive } from "../../cad/enclosure/enclosureTypes";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
+import { syncViewMenuVisibility } from "../mobileMenus";
 import {
   animateLidBtn,
   boxSection,
@@ -390,6 +391,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const sidebarChanged = (sidebarEl.style.display === "none") === hasBox;
     sidebarEl.style.display = hasBox ? "flex" : "none";
     viewBarEl.style.display = hasBox ? "flex" : "none";
+    syncViewMenuVisibility(hasBox);
     quickPcbBtn.style.display = state.doc.pcbs.length > 0 ? "inline-flex" : "none";
     boxSection.style.display = hasBox ? "flex" : "none";
     exportSection.style.display = hasBox ? "flex" : "none";
