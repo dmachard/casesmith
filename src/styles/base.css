@@ -99,7 +99,7 @@ header {
 .header-menu {
   display: contents;
 }
-.header-more-btn {
+.hdr-btn.header-more-btn {
   display: none;
 }
 .github-link {

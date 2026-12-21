@@ -441,7 +441,7 @@
     justify-content: flex-end;
     position: relative;
   }
-  .header-more-btn {
+  .hdr-btn.header-more-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;

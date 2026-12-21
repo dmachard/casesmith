@@ -40,12 +40,16 @@ describe("mobile menus CSS", () => {
     expect(extractRule(tabletBlock, ".brand-text")).toMatch(/flex-direction\s*:\s*column/);
   });
 
+  it("hides .header-more-btn on desktop with higher specificity than .hdr-btn", () => {
+    expect(css).toMatch(/\.hdr-btn\.header-more-btn\s*\{[^}]*display\s*:\s*none/);
+  });
+
   it("keeps header on one line and collapses .header-menu behind .header-more-btn on phones", () => {
     const headerRule = extractRule(phoneBlock, "header");
     expect(headerRule).toMatch(/flex-wrap\s*:\s*nowrap/);
     const actionsRule = extractRule(phoneBlock, ".header-actions");
     expect(actionsRule).toMatch(/flex-wrap\s*:\s*nowrap/);
-    expect(extractRule(phoneBlock, ".header-more-btn")).toMatch(/display\s*:\s*inline-flex/);
+    expect(extractRule(phoneBlock, ".hdr-btn.header-more-btn")).toMatch(/display\s*:\s*inline-flex/);
     expect(extractRule(phoneBlock, ".header-menu")).toMatch(/display\s*:\s*none/);
     expect(extractRule(phoneBlock, ".header-menu.open")).toMatch(/display\s*:\s*flex/);
   });
