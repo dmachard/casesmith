@@ -101,6 +101,15 @@ describe("UI boot smoke test", () => {
     expect(getById("brand-tagline").textContent).toBe("Concevez vos boîtes et boîtiers imprimables en 3D.");
     setLang("en");
     expect(getById("brand-tagline").textContent).toBe("Design your own 3D-printable boxes and enclosures.");
+    const hideGridBtn = document.querySelector<HTMLButtonElement>('#grid-pills [data-grid="hide"]')!;
+    const showGridBtn = document.querySelector<HTMLButtonElement>('#grid-pills [data-grid="show"]')!;
+    expect(hideGridBtn).not.toBeNull();
+    expect(showGridBtn.classList.contains("selected")).toBe(true);
+    hideGridBtn.click();
+    expect(hideGridBtn.classList.contains("selected")).toBe(true);
+    expect(showGridBtn.classList.contains("selected")).toBe(false);
+    showGridBtn.click();
+    expect(showGridBtn.classList.contains("selected")).toBe(true);
     // Switching language must not reset #status-3d to "Loading 3D engine…" once built
     const statusEl = getById("status-3d");
     delete statusEl.dataset.i18n;

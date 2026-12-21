@@ -3,3 +3,4 @@ dist/
 *.log
 .github/context-mode/
 .agents/
+test-results/
