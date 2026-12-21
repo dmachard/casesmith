@@ -10,6 +10,7 @@ export const fr: Record<I18nKey, string> = {
   "hdr.redo": "Rétablir",
   "hdr.settings": "Préférences",
   "hdr.menu": "Menu",
+  "hdr.tagline": "Concevez vos boîtes et boîtiers imprimables en 3D.",
   "sample.lora.title": "Boîtier capteur sans fil",
   "sample.lora.desc": "Boîtier ESP32 clipsé • cannelures, ventilation, pattes & SMA",
   "sample.tower.title": "Tour verticale PCB",

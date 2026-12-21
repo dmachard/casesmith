@@ -8,6 +8,7 @@ export const en = {
   "hdr.redo": "Redo",
   "hdr.settings": "Settings",
   "hdr.menu": "Menu",
+  "hdr.tagline": "Design your own 3D-printable boxes and enclosures.",
   "sample.lora.title": "Wireless Sensor Enclosure",
   "sample.lora.desc": "ESP32 snap enclosure • flutes, vents, mounting tabs & SMA",
   "sample.tower.title": "Vertical PCB Tower",

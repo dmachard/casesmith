@@ -98,7 +98,9 @@ describe("UI boot smoke test", () => {
     expect(touchEditBtn.classList.contains("active")).toBe(false);
     setLang("fr");
     expect(animateLidBtn.textContent?.trim()).toBe("Animer");
+    expect(getById("brand-tagline").textContent).toBe("Concevez vos boîtes et boîtiers imprimables en 3D.");
     setLang("en");
+    expect(getById("brand-tagline").textContent).toBe("Design your own 3D-printable boxes and enclosures.");
     // Switching language must not reset #status-3d to "Loading 3D engine…" once built
     const statusEl = getById("status-3d");
     delete statusEl.dataset.i18n;
