@@ -802,18 +802,6 @@ describe("PCB Layout & Enclosure Generator", () => {
     });
     expect(pushed.placements[0].x).toBeGreaterThanOrEqual(2 + 1.85);
     expect(pushed.placements[0].y).toBeGreaterThanOrEqual(2 + 1.85);
-
-    // Dragging too close to a wall stops at the cradle outer rim clearance (wall + 1.9 mm).
-    const pushed = buildEnclosureConfig(
-      [{ ...pcb, manualPos: { x: 2.5, y: 2.5 } }],
-      "box",
-      "col",
-      "snap",
-      undefined,
-      { enclosureWidth: expandedW, enclosureDepth: base.model.depth + 20 },
-    );
-    expect(pushed.placements[0].x).toBeGreaterThanOrEqual(2 + 1.85);
-    expect(pushed.placements[0].y).toBeGreaterThanOrEqual(2 + 1.85);
   });
 
   it("transforms PCB buttons on rotate/flip, projects lid-buttons in flat/stack/round/din, and ignores vertical & obstructed lower stacked PCBs", () => {
