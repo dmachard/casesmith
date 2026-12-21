@@ -4,13 +4,12 @@ import type {
   ScrewSize,
   VentilationMode,
   VentPattern,
-  WallPattern,
   WallSide,
 } from "../enclosure/enclosure";
-import { WALL_PATTERNS, WALL_SIDES } from "../enclosure/enclosureTypes";
-import { isValidTextFont, type TextAlign } from "../enclosure/strokeFont";
-import { CadError, type CadErrorCode } from "../errors";
+import { WALL_PATTERNS } from "../enclosure/enclosureTypes";
+import { CadError } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
+import { r1 } from "../math";
 import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbSpec } from "../pcb/pcbLayout";
 import {
   createDefaultProjectConfig,
@@ -20,36 +19,122 @@ import {
   type SavedCustomItem,
   type SavedPcb3dSource,
 } from "./project";
+import {
+  isFiniteNum,
+  isPositiveNum,
+  isRecord,
+  isSafeRecordKey,
+  isWallSide,
+  parseEnclosureFeature,
+} from "./projectFeatureCodec";
 
-function isWallPattern(val: unknown): val is WallPattern {
-  return typeof val === "string" && (WALL_PATTERNS as readonly string[]).includes(val);
+const MULTI_LAYOUTS: readonly MultiLayout[] = ["col", "row", "stack"];
+const VENT_MODES: readonly VentilationMode[] = ["none", "lid", "sides", "both"];
+const VENT_PATTERNS: readonly VentPattern[] = ["slots", "hex", "dots", "grid", "diagonal"];
+const BOX_FORMS: readonly BoxForm[] = ["box", "round"];
+const CORNER_STYLES: readonly CornerStyle[] = ["rounded", "chamfer", "square"];
+const LID_STYLES: readonly LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "thread", "open"];
+const SCREW_SIZES: readonly ScrewSize[] = ["M2", "M2.5", "M3", "M4", "M5"];
+const SCREW_COUNTS = [2, 4, 6] as const;
+const PATTERN_MODES = ["emboss", "cutout"] as const;
+const SLIDE_STYLES = ["inner", "outer", "flush"] as const;
+const HINGE_STYLES = ["snap", "pin", "clip"] as const;
+const HINGE_LATCH_EDGES = ["square", "rounded", "chamfer"] as const;
+const HANDLE_PLACEMENTS = ["sides", "frontBack", "front", "back"] as const;
+const DIVIDER_DIRS = ["vertical", "horizontal", "both"] as const;
+
+function readEnum<T extends string | number>(val: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(val as T) ? (val as T) : fallback;
 }
-const CUTOUT_SHAPES = ["rect", "round", "slot"] as const;
-const TEXT_ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
-const FORBIDDEN_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-function isSafeRecordKey(key: string): boolean {
-  return key.length > 0 && !FORBIDDEN_RECORD_KEYS.has(key);
+function readOptionalEnum<T extends string>(val: unknown, allowed: readonly T[]): T | undefined {
+  return allowed.includes(val as T) ? (val as T) : undefined;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+function readRange(val: unknown, min: number, max: number, fallback: number): number {
+  return isFiniteNum(val) && val >= min && val <= max ? val : fallback;
 }
 
-function isFiniteNum(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
+function readOptionalRange(val: unknown, min: number, max: number): number | undefined {
+  return isFiniteNum(val) && val >= min && val <= max ? val : undefined;
 }
 
-function isPositiveNum(v: unknown): v is number {
-  return isFiniteNum(v) && v > 0;
+function readIntRange(val: unknown, min: number, max: number, fallback: number): number {
+  return isFiniteNum(val) && val >= min && val <= max ? Math.round(val) : fallback;
 }
 
-function isWallSide(v: unknown): v is WallSide {
-  return typeof v === "string" && (WALL_SIDES as readonly string[]).includes(v);
+function readRoundedRange(val: unknown, min: number, max: number, fallback: number): number {
+  return isFiniteNum(val) && val >= min && val <= max ? r1(val) : fallback;
 }
 
-function isCutoutShape(v: unknown): v is "rect" | "round" | "slot" {
-  return (CUTOUT_SHAPES as readonly unknown[]).includes(v);
+function readOptionalRoundedRange(val: unknown, min: number, max: number): number | undefined {
+  return isFiniteNum(val) && val >= min && val <= max ? r1(val) : undefined;
+}
+
+function parsePcbHoles(raw: unknown): PcbHole[] {
+  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
+  return raw.map((h): PcbHole => {
+    if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
+      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting hole in project file.");
+    }
+    return { x: h.x, y: h.y, diameter: h.diameter };
+  });
+}
+
+function parsePcbPorts(raw: unknown): PcbPort[] {
+  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB ports in project file.");
+  return raw.map((p): PcbPort => {
+    if (
+      !isRecord(p) ||
+      !isWallSide(p.wall) ||
+      !isFiniteNum(p.pos) ||
+      typeof p.label !== "string" ||
+      !isPositiveNum(p.width) ||
+      !isPositiveNum(p.height) ||
+      !isFiniteNum(p.centerAbovePcb) ||
+      (p.shape !== "rect" && p.shape !== "slot")
+    ) {
+      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB port in project file.");
+    }
+    return {
+      wall: p.wall,
+      pos: p.pos,
+      label: p.label,
+      width: p.width,
+      height: p.height,
+      centerAbovePcb: p.centerAbovePcb,
+      shape: p.shape,
+    };
+  });
+}
+
+function parsePcbButtons(raw: unknown): PcbButton[] {
+  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-buttons in project file.");
+  return raw.map((b): PcbButton => {
+    if (
+      !isRecord(b) ||
+      !isFiniteNum(b.x) ||
+      !isFiniteNum(b.y) ||
+      typeof b.label !== "string" ||
+      (b.shape !== "round" && b.shape !== "rect") ||
+      !isPositiveNum(b.capDiameter) ||
+      b.capDiameter > 200 ||
+      (b.capHeight !== undefined && (!isPositiveNum(b.capHeight) || b.capHeight > 200)) ||
+      !isPositiveNum(b.actuatorHeight) ||
+      b.actuatorHeight > 200
+    ) {
+      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-button in project file.");
+    }
+    return {
+      x: b.x,
+      y: b.y,
+      label: b.label,
+      shape: b.shape,
+      capDiameter: b.capDiameter,
+      ...(b.capHeight !== undefined ? { capHeight: b.capHeight } : {}),
+      actuatorHeight: b.actuatorHeight,
+    };
+  });
 }
 
 function parsePcbSpec(raw: unknown): PcbSpec {
@@ -79,7 +164,6 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     height: raw.height,
     holeInset: raw.holeInset,
   };
-
   if (raw.rotationDeg !== undefined) {
     if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB rotation in project file.");
     spec.rotationDeg = raw.rotationDeg;
@@ -89,41 +173,8 @@ function parsePcbSpec(raw: unknown): PcbSpec {
       throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mirror option in project file.");
     spec.flippedFace = raw.flippedFace;
   }
-  if (raw.holes !== undefined) {
-    if (!Array.isArray(raw.holes)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
-    spec.holes = raw.holes.map((h): PcbHole => {
-      if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
-        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting hole in project file.");
-      }
-      return { x: h.x, y: h.y, diameter: h.diameter };
-    });
-  }
-  if (raw.ports !== undefined) {
-    if (!Array.isArray(raw.ports)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB ports in project file.");
-    spec.ports = raw.ports.map((p): PcbPort => {
-      if (
-        !isRecord(p) ||
-        !isWallSide(p.wall) ||
-        !isFiniteNum(p.pos) ||
-        typeof p.label !== "string" ||
-        !isPositiveNum(p.width) ||
-        !isPositiveNum(p.height) ||
-        !isFiniteNum(p.centerAbovePcb) ||
-        (p.shape !== "rect" && p.shape !== "slot")
-      ) {
-        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB port in project file.");
-      }
-      return {
-        wall: p.wall,
-        pos: p.pos,
-        label: p.label,
-        width: p.width,
-        height: p.height,
-        centerAbovePcb: p.centerAbovePcb,
-        shape: p.shape,
-      };
-    });
-  }
+  if (raw.holes !== undefined) spec.holes = parsePcbHoles(raw.holes);
+  if (raw.ports !== undefined) spec.ports = parsePcbPorts(raw.ports);
   if (raw.photoDataUrl !== undefined) {
     if (typeof raw.photoDataUrl !== "string")
       throw new CadError("ERR_PROJECT_PCB", "Invalid PCB photo in project file.");
@@ -135,250 +186,8 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     }
     spec.manualPos = { x: raw.manualPos.x, y: raw.manualPos.y };
   }
-  if (raw.buttons !== undefined) {
-    if (!Array.isArray(raw.buttons)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-buttons in project file.");
-    spec.buttons = raw.buttons.map((b): PcbButton => {
-      if (
-        !isRecord(b) ||
-        !isFiniteNum(b.x) ||
-        !isFiniteNum(b.y) ||
-        typeof b.label !== "string" ||
-        (b.shape !== "round" && b.shape !== "rect") ||
-        !isPositiveNum(b.capDiameter) ||
-        b.capDiameter > 200 ||
-        (b.capHeight !== undefined && (!isPositiveNum(b.capHeight) || b.capHeight > 200)) ||
-        !isPositiveNum(b.actuatorHeight) ||
-        b.actuatorHeight > 200
-      ) {
-        throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-button in project file.");
-      }
-      return {
-        x: b.x,
-        y: b.y,
-        label: b.label,
-        shape: b.shape,
-        capDiameter: b.capDiameter,
-        ...(b.capHeight !== undefined ? { capHeight: b.capHeight } : {}),
-        actuatorHeight: b.actuatorHeight,
-      };
-    });
-  }
+  if (raw.buttons !== undefined) spec.buttons = parsePcbButtons(raw.buttons);
   return spec;
-}
-
-function parseEnclosureFeature(
-  raw: unknown,
-  errorCode: CadErrorCode = "ERR_PROJECT_CUSTOM_HOLE",
-  errorMessage = "Invalid custom feature in project file.",
-): EnclosureFeature {
-  if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.length === 0) {
-    throw new CadError(errorCode, errorMessage);
-  }
-  switch (raw.kind) {
-    case "hole":
-      if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.diameter)) break;
-      return {
-        id: raw.id,
-        kind: "hole",
-        x: raw.x,
-        y: raw.y,
-        diameter: raw.diameter,
-        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
-      };
-    case "cutout":
-      if (!isFiniteNum(raw.x) || !isFiniteNum(raw.y) || !isPositiveNum(raw.width) || !isPositiveNum(raw.height)) break;
-      return {
-        id: raw.id,
-        kind: "cutout",
-        x: raw.x,
-        y: raw.y,
-        width: raw.width,
-        height: raw.height,
-        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
-      };
-    case "standoff":
-      if (
-        !isFiniteNum(raw.x) ||
-        !isFiniteNum(raw.y) ||
-        !isPositiveNum(raw.outerDiameter) ||
-        !isFiniteNum(raw.holeDiameter) ||
-        raw.holeDiameter < 0 ||
-        !isPositiveNum(raw.height)
-      ) {
-        break;
-      }
-      return {
-        id: raw.id,
-        kind: "standoff",
-        x: raw.x,
-        y: raw.y,
-        outerDiameter: raw.outerDiameter,
-        holeDiameter: raw.holeDiameter,
-        height: raw.height,
-      };
-    case "wall-cutout":
-      if (
-        !isWallSide(raw.wall) ||
-        !isFiniteNum(raw.pos) ||
-        !isFiniteNum(raw.z) ||
-        !isPositiveNum(raw.width) ||
-        !isPositiveNum(raw.height) ||
-        !isCutoutShape(raw.shape)
-      ) {
-        break;
-      }
-      return {
-        id: raw.id,
-        kind: "wall-cutout",
-        wall: raw.wall,
-        pos: raw.pos,
-        z: raw.z,
-        width: raw.width,
-        height: raw.height,
-        shape: raw.shape,
-        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
-      };
-    case "lid-cutout":
-      if (
-        !isFiniteNum(raw.x) ||
-        !isFiniteNum(raw.y) ||
-        !isPositiveNum(raw.width) ||
-        !isPositiveNum(raw.height) ||
-        !isCutoutShape(raw.shape)
-      ) {
-        break;
-      }
-      return {
-        id: raw.id,
-        kind: "lid-cutout",
-        x: raw.x,
-        y: raw.y,
-        width: raw.width,
-        height: raw.height,
-        shape: raw.shape,
-        ...(isPositiveNum(raw.depth) ? { depth: raw.depth } : {}),
-      };
-    case "lid-button":
-      if (
-        !isFiniteNum(raw.x) ||
-        !isFiniteNum(raw.y) ||
-        (raw.shape !== "round" && raw.shape !== "rect") ||
-        !isPositiveNum(raw.width) ||
-        raw.width > 200 ||
-        !isPositiveNum(raw.height) ||
-        raw.height > 200 ||
-        !isFiniteNum(raw.contactZ)
-      ) {
-        break;
-      }
-      return {
-        id: raw.id,
-        kind: "lid-button",
-        x: raw.x,
-        y: raw.y,
-        shape: raw.shape,
-        width: raw.width,
-        height: raw.height,
-        contactZ: raw.contactZ,
-      };
-    case "text": {
-      if (
-        (raw.face !== "lid" && !isWallSide(raw.face)) ||
-        typeof raw.text !== "string" ||
-        raw.text.trim().length === 0 ||
-        !isFiniteNum(raw.u) ||
-        !isFiniteNum(raw.v) ||
-        !isPositiveNum(raw.fontSize) ||
-        !isPositiveNum(raw.depth)
-      ) {
-        break;
-      }
-      const feat: Extract<EnclosureFeature, { kind: "text" }> = {
-        id: raw.id,
-        kind: "text",
-        face: raw.face,
-        text: raw.text,
-        u: raw.u,
-        v: raw.v,
-        fontSize: raw.fontSize,
-        depth: raw.depth,
-      };
-      if (raw.rotation !== undefined) {
-        if (!isFiniteNum(raw.rotation)) break;
-        feat.rotation = raw.rotation;
-      }
-      if (raw.align !== undefined) {
-        if (!TEXT_ALIGNS.includes(raw.align as TextAlign)) break;
-        feat.align = raw.align as TextAlign;
-      }
-      if (raw.mode !== undefined) {
-        if (raw.mode !== "engrave" && raw.mode !== "emboss" && raw.mode !== "cutout") break;
-        feat.mode = raw.mode;
-      }
-      if (raw.font !== undefined) {
-        if (!isValidTextFont(raw.font)) break;
-        feat.font = raw.font;
-      }
-      return feat;
-    }
-    case "svg": {
-      if (
-        (raw.face !== "lid" && !isWallSide(raw.face)) ||
-        typeof raw.name !== "string" ||
-        !Array.isArray(raw.polygons) ||
-        raw.polygons.length === 0 ||
-        !isFiniteNum(raw.u) ||
-        !isFiniteNum(raw.v) ||
-        !isPositiveNum(raw.size) ||
-        !isPositiveNum(raw.depth) ||
-        !isPositiveNum(raw.aspect)
-      ) {
-        break;
-      }
-      const polygons: [number, number][][] = [];
-      let validPolys = true;
-      for (const poly of raw.polygons) {
-        if (!Array.isArray(poly) || poly.length < 3) {
-          validPolys = false;
-          break;
-        }
-        const pts: [number, number][] = [];
-        for (const pt of poly) {
-          if (!Array.isArray(pt) || pt.length < 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
-            validPolys = false;
-            break;
-          }
-          pts.push([pt[0], pt[1]]);
-        }
-        if (!validPolys) break;
-        polygons.push(pts);
-      }
-      if (!validPolys) break;
-      const feat: Extract<EnclosureFeature, { kind: "svg" }> = {
-        id: raw.id,
-        kind: "svg",
-        face: raw.face,
-        name: raw.name,
-        polygons,
-        aspect: raw.aspect,
-        u: raw.u,
-        v: raw.v,
-        size: raw.size,
-        depth: raw.depth,
-      };
-      if (raw.fillRule === "EvenOdd" || raw.fillRule === "NonZero") feat.fillRule = raw.fillRule;
-      if (raw.rotation !== undefined) {
-        if (!isFiniteNum(raw.rotation)) break;
-        feat.rotation = raw.rotation;
-      }
-      if (raw.mode !== undefined) {
-        if (raw.mode !== "engrave" && raw.mode !== "emboss" && raw.mode !== "cutout") break;
-        feat.mode = raw.mode;
-      }
-      return feat;
-    }
-  }
-  throw new CadError(errorCode, errorMessage);
 }
 
 function parseSavedCustomItem(raw: unknown): SavedCustomItem {
@@ -403,22 +212,16 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
 
 function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
   if (raw === undefined) return {};
-  if (!isRecord(raw)) {
-    throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model sources in project file.");
-  }
+  if (!isRecord(raw)) throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model sources in project file.");
   const out: Record<string, SavedPcb3dSource> = {};
   for (const [key, val] of Object.entries(raw)) {
-    if (!isSafeRecordKey(key)) {
-      throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
-    }
-    if (!isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
+    if (!isSafeRecordKey(key) || !isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
       throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
     }
     const entry: SavedPcb3dSource = { name: val.name, objText: val.objText };
     if (val.mtlText !== undefined) {
-      if (typeof val.mtlText !== "string") {
+      if (typeof val.mtlText !== "string")
         throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D material in project file.");
-      }
       entry.mtlText = val.mtlText;
     }
     if (val.jsonOrigin !== undefined) {
@@ -468,10 +271,128 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
     ribPositionOverrides[id] = position;
   }
 
+  return { suppressedIds: [...suppressedIds], featureOverrides, ribPositionOverrides };
+}
+
+type Defaults = ReturnType<typeof createDefaultProjectConfig>;
+
+function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
+  const lidClearance =
+    isFiniteNum(obj.lidClearance) && obj.lidClearance > 0 && obj.lidClearance <= 1
+      ? obj.lidClearance
+      : def.lidClearance;
   return {
-    suppressedIds: [...suppressedIds],
-    featureOverrides,
-    ribPositionOverrides,
+    lidStyle: readEnum(obj.lidStyle, LID_STYLES, def.lidStyle),
+    splitLid: Boolean(obj.splitLid),
+    screwSize: readEnum(obj.screwSize, SCREW_SIZES, def.screwSize),
+    screwCount: readEnum(obj.screwCount, SCREW_COUNTS, def.screwCount),
+    screwsInverted: Boolean(obj.screwsInverted),
+    heatSetInserts: Boolean(obj.heatSetInserts),
+    slideLockScrew: Boolean(obj.slideLockScrew),
+    slideOuter: obj.slideStyle === "outer" || Boolean(obj.slideOuter),
+    slideStyle: readEnum(obj.slideStyle, SLIDE_STYLES, obj.slideOuter ? "outer" : "inner"),
+    slideThumbNotch: Boolean(obj.slideThumbNotch),
+    snapLatches: Boolean(obj.snapLatches),
+    hingeCount: (obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
+    hingeStyle: readEnum(obj.hingeStyle, HINGE_STYLES, "snap"),
+    hingePinDiameter: readRange(obj.hingePinDiameter, 1.0, 4.0, def.hingePinDiameter),
+    hingeLatch: Boolean(obj.hingeLatch),
+    hingeLatchStyle: (obj.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "tab" | "pocket",
+    hingeLatchEdge: readEnum(obj.hingeLatchEdge, HINGE_LATCH_EDGES, "rounded"),
+    hingeStop: Boolean(obj.hingeStop),
+    hingeStopAngle: readRange(obj.hingeStopAngle, 85, 145, def.hingeStopAngle),
+    clamshellScrews: Boolean(obj.clamshellScrews),
+    swivelMode: (obj.swivelMode === "snap" ? "snap" : def.swivelMode) as Defaults["swivelMode"],
+    lidThickness: readRange(obj.lidThickness, 1.2, 6, def.lidThickness),
+    lidClearance,
+    lidChamfer: Boolean(obj.lidChamfer),
+    lidChamferSize: readRange(obj.lidChamferSize, 0.2, 2, def.lidChamferSize),
+    lidFlutes: Boolean(obj.lidFlutes),
+    lidBorder: Boolean(obj.lidBorder),
+    lidBorderMode: (obj.lidBorderMode === "engrave" ? "engrave" : "emboss") as "engrave" | "emboss",
+    lidRibs: Boolean(obj.lidRibs),
+    lidPattern: readEnum(obj.lidPattern, WALL_PATTERNS, def.lidPattern),
+    lidPatternMode: readEnum(obj.lidPatternMode, PATTERN_MODES, def.lidPatternMode),
+    lidPryNotch: Boolean(obj.lidPryNotch),
+    domedLid: Boolean(obj.domedLid),
+    magnetClosure: Boolean(obj.magnetClosure),
+    magnetSize: (obj.magnetSize === "8x3" ? "8x3" : "6x2") as "6x2" | "8x3",
+  };
+}
+
+function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
+  const wallThickness = readRange(obj.wallThickness, 1.2, 6, def.wallThickness);
+  const floorFallback =
+    isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
+      ? Math.max(2, obj.wallThickness)
+      : def.floorThickness;
+  return {
+    boxForm: readEnum(obj.boxForm, BOX_FORMS, def.boxForm),
+    cylinderFlatSides: Array.isArray(obj.cylinderFlatSides)
+      ? obj.cylinderFlatSides.filter((s): s is WallSide => isWallSide(s))
+      : [],
+    cylinderFlatDepth: readRange(obj.cylinderFlatDepth, 2, 40, def.cylinderFlatDepth),
+    wallThickness,
+    floorThickness: readRange(obj.floorThickness, 1.2, 6, floorFallback),
+    cornerStyle: readEnum(obj.cornerStyle, CORNER_STYLES, def.cornerStyle),
+    cornerSize: readOptionalRange(obj.cornerSize, 0, 25),
+    customWidth: readOptionalRange(obj.customWidth, 20, 300),
+    customDepth: readOptionalRange(obj.customDepth, 20, 300),
+    customHeight: readOptionalRange(obj.customHeight, 12, 300),
+    multiLayout: readEnum(obj.multiLayout, MULTI_LAYOUTS, def.multiLayout),
+    ventilation: readEnum(obj.ventilation, VENT_MODES, def.ventilation),
+    wallVentCount: readIntRange(obj.wallVentCount, 1, 30, def.wallVentCount),
+    wallVentHeight: readRoundedRange(obj.wallVentHeight, 4, 80, def.wallVentHeight),
+    wallVentPattern: readEnum(obj.wallVentPattern, VENT_PATTERNS, def.wallVentPattern),
+    lidVentCount: readIntRange(obj.lidVentCount, 1, 24, def.lidVentCount),
+    lidVentLength: readRoundedRange(obj.lidVentLength, 6, 120, def.lidVentLength),
+    lidVentPattern: readEnum(obj.lidVentPattern, VENT_PATTERNS, def.lidVentPattern),
+    wallFlutes: Boolean(obj.wallFlutes),
+    wallPattern: readEnum(obj.wallPattern, WALL_PATTERNS, def.wallPattern),
+    wallPatternMode: readEnum(obj.wallPatternMode, PATTERN_MODES, def.wallPatternMode),
+    baseChamfer: Boolean(obj.baseChamfer),
+    baseChamferSize: readRange(obj.baseChamferSize, 0.2, 2, def.baseChamferSize),
+    gasketGroove: Boolean(obj.gasketGroove),
+    reinforced: Boolean(obj.reinforced),
+    reinforcedExterior: Boolean(obj.reinforcedExterior),
+    stackable: Boolean(obj.stackable),
+    verticalMount: Boolean(obj.verticalMount),
+    slopedFace: Boolean(obj.slopedFace),
+    slopeAngleDeg: readRange(obj.slopeAngleDeg, 5, 35, def.slopeAngleDeg),
+    boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
+    lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
+  };
+}
+
+function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Defaults) {
+  const isLegacyDin = obj.boxForm === "din";
+  return {
+    mountingTabs: Boolean(obj.mountingTabs),
+    mountingTabScrewSize: readEnum(obj.mountingTabScrewSize, SCREW_SIZES, def.mountingTabScrewSize),
+    mountingTabPlacement: (obj.mountingTabPlacement === "frontBack" ? "frontBack" : "sides") as MountingTabPlacement,
+    mountingTabCount: (obj.mountingTabCount === 4 ? 4 : 2) as 2 | 4,
+    mountingTabLinked: obj.mountingTabLinked === undefined ? true : Boolean(obj.mountingTabLinked),
+    keyholeMounts: Boolean(obj.keyholeMounts),
+    dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
+    dinRailSize: (obj.dinRailSize === 15 ? 15 : 35) as 15 | 35,
+    dinClipWidth: readRange(obj.dinClipWidth, 10, 40, def.dinClipWidth),
+    feet: Boolean(obj.feet),
+    feetHeight: readRange(obj.feetHeight, 2, 12, def.feetHeight),
+    feetCount: readIntRange(obj.feetCount, 2, 8, def.feetCount),
+    feetDiameter: readRoundedRange(obj.feetDiameter, 6, 25, def.feetDiameter),
+    feetLinked: obj.feetLinked === undefined ? true : Boolean(obj.feetLinked),
+    handles: Boolean(obj.handles),
+    handleStyle: (obj.handleStyle === "frontNotch" ? "frontNotch" : "side") as "side" | "frontNotch",
+    handlePlacement: readOptionalEnum(obj.handlePlacement, HANDLE_PLACEMENTS),
+    handleLinked: obj.handleLinked === undefined ? true : Boolean(obj.handleLinked),
+    handleWidth: readOptionalRoundedRange(obj.handleWidth, 10, 80),
+    handleHeight: readOptionalRoundedRange(obj.handleHeight, 5, 25),
+    dividers: Boolean(obj.dividers),
+    dividerDir: readEnum(obj.dividerDir, DIVIDER_DIRS, def.dividerDir),
+    dividerCount: readIntRange(obj.dividerCount, 2, 10, def.dividerCount),
+    dividerThickness: readRoundedRange(obj.dividerThickness, 0.8, 4, def.dividerThickness),
+    dividerRounded: Boolean(obj.dividerRounded),
+    dividerScoop: Boolean(obj.dividerScoop),
   };
 }
 
@@ -489,238 +410,27 @@ export function parseProject(rawText: string): ProjectFileData {
   if (!isRecord(parsed)) {
     throw new CadError("ERR_PROJECT_FORMAT", "Unrecognized project format.");
   }
-  const obj = parsed;
-  if (obj.app !== "casesmith" || obj.version !== 1 || !Array.isArray(obj.pcbs)) {
+  if (parsed.app !== "casesmith" || parsed.version !== 1 || !Array.isArray(parsed.pcbs)) {
     throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
   }
-  const pcbs = obj.pcbs.map(parsePcbSpec);
-  if (obj.customHoles !== undefined && !Array.isArray(obj.customHoles)) {
+  if (parsed.customHoles !== undefined && !Array.isArray(parsed.customHoles)) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
   }
-  const customHoles = obj.customHoles ? obj.customHoles.map(parseSavedCustomItem) : [];
-  const pcb3dSources = parsePcb3dSources(obj.pcb3dSources);
-  const autoElementEdits = parseAutoElementEdits(obj.autoElementEdits);
 
+  const pcbs = parsed.pcbs.map(parsePcbSpec);
+  const customHoles = parsed.customHoles ? parsed.customHoles.map(parseSavedCustomItem) : [];
   const def = createDefaultProjectConfig();
-  const validLayouts: MultiLayout[] = ["col", "row", "stack"];
-  const validVents: VentilationMode[] = ["none", "lid", "sides", "both"];
-  const validVentPatterns: VentPattern[] = ["slots", "hex", "dots", "grid", "diagonal"];
-  const validForms: BoxForm[] = ["box", "round"];
-  const validCorners: CornerStyle[] = ["rounded", "chamfer", "square"];
-  const validLids: LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "thread", "open"];
-  const validScrewSizes: ScrewSize[] = ["M2", "M2.5", "M3", "M4", "M5"];
-  const validScrewCounts = [2, 4, 6] as const;
-
-  const rawForm = obj.boxForm;
-  const isLegacyDin = rawForm === "din";
-  const boxForm: BoxForm = validForms.includes(rawForm as BoxForm) ? (rawForm as BoxForm) : def.boxForm;
-  const cornerStyle: CornerStyle = validCorners.includes(obj.cornerStyle as CornerStyle)
-    ? (obj.cornerStyle as CornerStyle)
-    : def.cornerStyle;
-
-  const cylinderFlatSides: WallSide[] = Array.isArray(obj.cylinderFlatSides)
-    ? (obj.cylinderFlatSides.filter((s): s is WallSide => isWallSide(s)) as WallSide[])
-    : [];
 
   return {
     app: "casesmith",
     version: 1,
-    freeBox: Boolean(obj.freeBox) || pcbs.length === 0,
+    freeBox: Boolean(parsed.freeBox) || pcbs.length === 0,
     pcbs,
-    boxForm,
-    cylinderFlatSides,
-    cylinderFlatDepth:
-      isFiniteNum(obj.cylinderFlatDepth) && obj.cylinderFlatDepth >= 2 && obj.cylinderFlatDepth <= 40
-        ? obj.cylinderFlatDepth
-        : def.cylinderFlatDepth,
-    lidStyle: validLids.includes(obj.lidStyle as LidStyle) ? (obj.lidStyle as LidStyle) : def.lidStyle,
-    splitLid: Boolean(obj.splitLid),
-    screwSize: validScrewSizes.includes(obj.screwSize as ScrewSize) ? (obj.screwSize as ScrewSize) : def.screwSize,
-    screwCount: validScrewCounts.includes(obj.screwCount as 2 | 4 | 6) ? (obj.screwCount as 2 | 4 | 6) : def.screwCount,
-    screwsInverted: Boolean(obj.screwsInverted),
-    heatSetInserts: Boolean(obj.heatSetInserts),
-    slideLockScrew: Boolean(obj.slideLockScrew),
-    slideOuter: obj.slideStyle === "outer" || Boolean(obj.slideOuter),
-    slideStyle:
-      obj.slideStyle === "inner" || obj.slideStyle === "outer" || obj.slideStyle === "flush"
-        ? obj.slideStyle
-        : obj.slideOuter
-          ? "outer"
-          : "inner",
-    slideThumbNotch: Boolean(obj.slideThumbNotch),
-    snapLatches: Boolean(obj.snapLatches),
-    hingeCount: obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1,
-    hingeStyle: obj.hingeStyle === "pin" ? "pin" : obj.hingeStyle === "clip" ? "clip" : "snap",
-    hingePinDiameter:
-      isFiniteNum(obj.hingePinDiameter) && obj.hingePinDiameter >= 1.0 && obj.hingePinDiameter <= 4.0
-        ? obj.hingePinDiameter
-        : def.hingePinDiameter,
-    hingeLatch: Boolean(obj.hingeLatch),
-    hingeLatchStyle: obj.hingeLatchStyle === "pocket" ? "pocket" : "tab",
-    hingeLatchEdge:
-      obj.hingeLatchEdge === "square" ? "square" : obj.hingeLatchEdge === "chamfer" ? "chamfer" : "rounded",
-    hingeStop: Boolean(obj.hingeStop),
-    hingeStopAngle:
-      isFiniteNum(obj.hingeStopAngle) && obj.hingeStopAngle >= 85 && obj.hingeStopAngle <= 145
-        ? obj.hingeStopAngle
-        : def.hingeStopAngle,
-    clamshellScrews: Boolean(obj.clamshellScrews),
-    swivelMode: obj.swivelMode === "snap" ? "snap" : def.swivelMode,
-    wallThickness:
-      isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
-        ? obj.wallThickness
-        : def.wallThickness,
-    floorThickness:
-      isFiniteNum(obj.floorThickness) && obj.floorThickness >= 1.2 && obj.floorThickness <= 6
-        ? obj.floorThickness
-        : isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
-          ? Math.max(2, obj.wallThickness)
-          : def.floorThickness,
-    lidThickness:
-      isFiniteNum(obj.lidThickness) && obj.lidThickness >= 1.2 && obj.lidThickness <= 6
-        ? obj.lidThickness
-        : def.lidThickness,
-    lidClearance:
-      isFiniteNum(obj.lidClearance) && obj.lidClearance > 0 && obj.lidClearance <= 1
-        ? obj.lidClearance
-        : def.lidClearance,
-    cornerStyle,
-    cornerSize: isFiniteNum(obj.cornerSize) && obj.cornerSize >= 0 && obj.cornerSize <= 25 ? obj.cornerSize : undefined,
-    customWidth:
-      isFiniteNum(obj.customWidth) && obj.customWidth >= 20 && obj.customWidth <= 300 ? obj.customWidth : undefined,
-    customDepth:
-      isFiniteNum(obj.customDepth) && obj.customDepth >= 20 && obj.customDepth <= 300 ? obj.customDepth : undefined,
-    customHeight:
-      isFiniteNum(obj.customHeight) && obj.customHeight >= 12 && obj.customHeight <= 300 ? obj.customHeight : undefined,
-    multiLayout: validLayouts.includes(obj.multiLayout as MultiLayout)
-      ? (obj.multiLayout as MultiLayout)
-      : def.multiLayout,
-    ventilation: validVents.includes(obj.ventilation as VentilationMode)
-      ? (obj.ventilation as VentilationMode)
-      : def.ventilation,
-    wallVentCount:
-      isFiniteNum(obj.wallVentCount) && obj.wallVentCount >= 1 && obj.wallVentCount <= 30
-        ? Math.round(obj.wallVentCount)
-        : def.wallVentCount,
-    wallVentHeight:
-      isFiniteNum(obj.wallVentHeight) && obj.wallVentHeight >= 4 && obj.wallVentHeight <= 80
-        ? Math.round(obj.wallVentHeight * 10) / 10
-        : def.wallVentHeight,
-    wallVentPattern: validVentPatterns.includes(obj.wallVentPattern as VentPattern)
-      ? (obj.wallVentPattern as VentPattern)
-      : def.wallVentPattern,
-    lidVentCount:
-      isFiniteNum(obj.lidVentCount) && obj.lidVentCount >= 1 && obj.lidVentCount <= 24
-        ? Math.round(obj.lidVentCount)
-        : def.lidVentCount,
-    lidVentLength:
-      isFiniteNum(obj.lidVentLength) && obj.lidVentLength >= 6 && obj.lidVentLength <= 120
-        ? Math.round(obj.lidVentLength * 10) / 10
-        : def.lidVentLength,
-    lidVentPattern: validVentPatterns.includes(obj.lidVentPattern as VentPattern)
-      ? (obj.lidVentPattern as VentPattern)
-      : def.lidVentPattern,
-    mountingTabs: Boolean(obj.mountingTabs),
-    mountingTabScrewSize: validScrewSizes.includes(obj.mountingTabScrewSize as ScrewSize)
-      ? (obj.mountingTabScrewSize as ScrewSize)
-      : def.mountingTabScrewSize,
-    mountingTabPlacement:
-      obj.mountingTabPlacement === "frontBack"
-        ? ("frontBack" as MountingTabPlacement)
-        : ("sides" as MountingTabPlacement),
-    mountingTabCount: obj.mountingTabCount === 4 ? 4 : 2,
-    mountingTabLinked: obj.mountingTabLinked === undefined ? true : Boolean(obj.mountingTabLinked),
-    keyholeMounts: Boolean(obj.keyholeMounts),
-    dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
-    dinRailSize: obj.dinRailSize === 15 ? 15 : 35,
-    dinClipWidth:
-      isFiniteNum(obj.dinClipWidth) && obj.dinClipWidth >= 10 && obj.dinClipWidth <= 40
-        ? obj.dinClipWidth
-        : def.dinClipWidth,
-    gasketGroove: Boolean(obj.gasketGroove),
-    reinforced: Boolean(obj.reinforced),
-    reinforcedExterior: Boolean(obj.reinforcedExterior),
-    wallFlutes: Boolean(obj.wallFlutes),
-    wallPattern: isWallPattern(obj.wallPattern) ? obj.wallPattern : def.wallPattern,
-    wallPatternMode:
-      obj.wallPatternMode === "emboss" || obj.wallPatternMode === "cutout" ? obj.wallPatternMode : def.wallPatternMode,
-    baseChamfer: Boolean(obj.baseChamfer),
-    baseChamferSize:
-      isFiniteNum(obj.baseChamferSize) && obj.baseChamferSize >= 0.2 && obj.baseChamferSize <= 2
-        ? obj.baseChamferSize
-        : def.baseChamferSize,
-    lidChamfer: Boolean(obj.lidChamfer),
-    lidChamferSize:
-      isFiniteNum(obj.lidChamferSize) && obj.lidChamferSize >= 0.2 && obj.lidChamferSize <= 2
-        ? obj.lidChamferSize
-        : def.lidChamferSize,
-    lidFlutes: Boolean(obj.lidFlutes),
-    lidBorder: Boolean(obj.lidBorder),
-    lidBorderMode: obj.lidBorderMode === "engrave" ? "engrave" : "emboss",
-    lidRibs: Boolean(obj.lidRibs),
-    lidPattern: isWallPattern(obj.lidPattern) ? obj.lidPattern : def.lidPattern,
-    lidPatternMode:
-      obj.lidPatternMode === "emboss" || obj.lidPatternMode === "cutout" ? obj.lidPatternMode : def.lidPatternMode,
-    feet: Boolean(obj.feet),
-    stackable: Boolean(obj.stackable),
-    domedLid: Boolean(obj.domedLid),
-    magnetClosure: Boolean(obj.magnetClosure),
-    magnetSize: obj.magnetSize === "8x3" ? "8x3" : "6x2",
-    feetHeight:
-      isFiniteNum(obj.feetHeight) && obj.feetHeight >= 2 && obj.feetHeight <= 12 ? obj.feetHeight : def.feetHeight,
-    feetCount:
-      isFiniteNum(obj.feetCount) && obj.feetCount >= 2 && obj.feetCount <= 8
-        ? Math.round(obj.feetCount)
-        : def.feetCount,
-    feetDiameter:
-      isFiniteNum(obj.feetDiameter) && obj.feetDiameter >= 6 && obj.feetDiameter <= 25
-        ? Math.round(obj.feetDiameter * 10) / 10
-        : def.feetDiameter,
-    feetLinked: obj.feetLinked === undefined ? true : Boolean(obj.feetLinked),
-    handles: Boolean(obj.handles),
-    handleStyle: obj.handleStyle === "frontNotch" ? "frontNotch" : "side",
-    handlePlacement:
-      obj.handlePlacement === "sides" ||
-      obj.handlePlacement === "frontBack" ||
-      obj.handlePlacement === "front" ||
-      obj.handlePlacement === "back"
-        ? obj.handlePlacement
-        : undefined,
-    handleLinked: obj.handleLinked === undefined ? true : Boolean(obj.handleLinked),
-    handleWidth:
-      isFiniteNum(obj.handleWidth) && obj.handleWidth >= 10 && obj.handleWidth <= 80
-        ? Math.round(obj.handleWidth * 10) / 10
-        : undefined,
-    handleHeight:
-      isFiniteNum(obj.handleHeight) && obj.handleHeight >= 5 && obj.handleHeight <= 25
-        ? Math.round(obj.handleHeight * 10) / 10
-        : undefined,
-    lidPryNotch: Boolean(obj.lidPryNotch),
-    dividers: Boolean(obj.dividers),
-    dividerDir:
-      obj.dividerDir === "vertical" || obj.dividerDir === "horizontal" || obj.dividerDir === "both"
-        ? obj.dividerDir
-        : def.dividerDir,
-    dividerCount:
-      isFiniteNum(obj.dividerCount) && obj.dividerCount >= 2 && obj.dividerCount <= 10
-        ? Math.round(obj.dividerCount)
-        : def.dividerCount,
-    dividerThickness:
-      isFiniteNum(obj.dividerThickness) && obj.dividerThickness >= 0.8 && obj.dividerThickness <= 4
-        ? Math.round(obj.dividerThickness * 10) / 10
-        : def.dividerThickness,
-    dividerRounded: Boolean(obj.dividerRounded),
-    dividerScoop: Boolean(obj.dividerScoop),
-    verticalMount: Boolean(obj.verticalMount),
-    slopedFace: Boolean(obj.slopedFace),
-    slopeAngleDeg:
-      isFiniteNum(obj.slopeAngleDeg) && obj.slopeAngleDeg >= 5 && obj.slopeAngleDeg <= 35
-        ? obj.slopeAngleDeg
-        : def.slopeAngleDeg,
-    boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
-    lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
+    ...parseShellAndVentConfig(parsed, def),
+    ...parseLidConfig(parsed, def),
+    ...parseMountsAndInteriorConfig(parsed, def),
     customHoles,
-    pcb3dSources,
-    autoElementEdits,
+    pcb3dSources: parsePcb3dSources(parsed.pcb3dSources),
+    autoElementEdits: parseAutoElementEdits(parsed.autoElementEdits),
   };
 }

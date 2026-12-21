@@ -57,6 +57,7 @@ Code that "grew in successive layers" comes from the same few reflexes. Do not d
 - No dead code, commented-out code, or compatibility shims without a caller. Delete what you replace.
 - No new `utils.ts` / `helpers.ts` grab-bag: name modules after their domain.
 - No workaround stacked on a workaround. If a fix needs a second fix, revisit the first.
+- Do not add a control-flow branch (`if`/`else`/`switch`/`for`) inside a function already over cyclomatic complexity 30: extract first, then add the behavior (flat object-default mappers using `??`/`||` excluded).
 
 ### Duplication & Scope
 

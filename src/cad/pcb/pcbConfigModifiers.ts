@@ -1,0 +1,218 @@
+import { clamp, r1 } from "../math";
+import type { EnclosureModel } from "../enclosure/enclosure";
+import type { ResolvedConfigOpts } from "./pcbLayout";
+import type { BoxForm, EnclosureProposal } from "./pcbTransform";
+
+export type BuildThicknessOpts = Partial<Omit<ResolvedConfigOpts, "wallT" | "floorT" | "lidT">> & {
+  wall?: number;
+  floor?: number;
+  lid?: number;
+};
+
+function resolveHingeStyle(raw: BuildThicknessOpts["hingeStyle"]): ResolvedConfigOpts["hingeStyle"] {
+  if (raw === "pin" || raw === "clip") return raw;
+  return "snap";
+}
+
+function resolveHingeLatchEdge(raw: BuildThicknessOpts["hingeLatchEdge"]): ResolvedConfigOpts["hingeLatchEdge"] {
+  if (raw === "square" || raw === "chamfer") return raw;
+  return "rounded";
+}
+
+function resolveClampedOpt(val: number | undefined, min: number, max: number, fallback: number): number {
+  return typeof val === "number" && Number.isFinite(val) ? clamp(val, min, max) : fallback;
+}
+
+export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): ResolvedConfigOpts {
+  const slopedFace = form === "box" && Boolean(raw?.slopedFace);
+  const gasketGroove = Boolean(raw?.gasketGroove) && !slopedFace;
+  return {
+    wallT: Math.max(gasketGroove ? 3 : 1.2, raw?.wall ?? 2),
+    floorT: raw?.floor !== undefined ? Math.max(1.2, raw.floor) : undefined,
+    lidT: Math.max(1.2, raw?.lid ?? 2.4),
+    reinforced: Boolean(raw?.reinforced),
+    reinforcedExterior: Boolean(raw?.reinforcedExterior),
+    wallFlutes: Boolean(raw?.wallFlutes),
+    wallPattern: raw?.wallPattern ?? "flutes",
+    wallVentPattern: raw?.wallVentPattern ?? "slots",
+    lidVentPattern: raw?.lidVentPattern ?? "slots",
+    baseChamfer: Boolean(raw?.baseChamfer),
+    baseChamferSize: raw?.baseChamferSize ?? 0.6,
+    lidChamfer: Boolean(raw?.lidChamfer),
+    lidChamferSize: raw?.lidChamferSize ?? 0.6,
+    lidFlutes: Boolean(raw?.lidFlutes),
+    lidBorder: Boolean(raw?.lidBorder),
+    lidBorderMode: raw?.lidBorderMode ?? "emboss",
+    lidRibs: Boolean(raw?.lidRibs),
+    lidPattern: raw?.lidPattern ?? "flutes",
+    feet: Boolean(raw?.feet),
+    feetHeight: raw?.feetHeight ?? 4,
+    feetCount: raw?.feetCount ?? 4,
+    feetDiameter: raw?.feetDiameter ?? 10,
+    feetLinked: raw?.feetLinked === undefined ? true : Boolean(raw.feetLinked),
+    stackable: Boolean(raw?.stackable),
+    domedLid: Boolean(raw?.domedLid),
+    magnetClosure: Boolean(raw?.magnetClosure),
+    magnetSize: raw?.magnetSize === "8x3" ? "8x3" : "6x2",
+    handles: Boolean(raw?.handles),
+    handleStyle: raw?.handleStyle ?? "side",
+    handlePlacement: raw?.handlePlacement,
+    handleLinked: raw?.handleLinked === undefined ? true : Boolean(raw.handleLinked),
+    handleWidth: raw?.handleWidth,
+    handleHeight: raw?.handleHeight,
+    lidPryNotch: Boolean(raw?.lidPryNotch),
+    dividers: Boolean(raw?.dividers),
+    dividerDir: raw?.dividerDir ?? "vertical",
+    dividerCount: raw?.dividerCount ?? 3,
+    dividerThickness: raw?.dividerThickness ?? 1.5,
+    slideLockScrew: Boolean(raw?.slideLockScrew),
+    slideOuter: Boolean(raw?.slideOuter),
+    slideStyle: raw?.slideStyle ?? (raw?.slideOuter ? "outer" : "inner"),
+    slideThumbNotch: Boolean(raw?.slideThumbNotch),
+    snapLatches: Boolean(raw?.snapLatches),
+    hingeCount: raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1,
+    hingeStyle: resolveHingeStyle(raw?.hingeStyle),
+    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
+    hingeLatch: Boolean(raw?.hingeLatch),
+    hingeLatchStyle: raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab",
+    hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
+    hingeStop: Boolean(raw?.hingeStop),
+    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
+    clamshellScrews: Boolean(raw?.clamshellScrews),
+    swivelMode: raw?.swivelMode ?? "screw",
+    screwsInverted: Boolean(raw?.screwsInverted),
+    heatSetInserts: Boolean(raw?.heatSetInserts),
+    cornerStyle: raw?.cornerStyle ?? "rounded",
+    cornerSize: raw?.cornerSize,
+    cylinderFlatSides: raw?.cylinderFlatSides,
+    cylinderFlatDepth: raw?.cylinderFlatDepth,
+    customWidth: raw?.customWidth,
+    customDepth: raw?.customDepth,
+    customHeight: raw?.customHeight,
+    keyholeMounts: Boolean(raw?.keyholeMounts),
+    dinRailClip: Boolean(raw?.dinRailClip),
+    dinRailSize: raw?.dinRailSize ?? 35,
+    dinClipWidth: raw?.dinClipWidth ?? 20,
+    mountingTabs: raw?.mountingTabs,
+    mountingTabScrewSize: raw?.mountingTabScrewSize ?? "M4",
+    mountingTabPlacement: raw?.mountingTabPlacement ?? "sides",
+    mountingTabCount: raw?.mountingTabCount ?? 2,
+    mountingTabLinked: raw?.mountingTabLinked === undefined ? true : Boolean(raw.mountingTabLinked),
+    gasketGroove,
+    verticalMount: Boolean(raw?.verticalMount) && !slopedFace,
+    slopedFace,
+    slopeAngleDeg: raw?.slopeAngleDeg ?? 20,
+  };
+}
+
+function resolveProfileCorners(
+  model: EnclosureModel,
+  opts: ResolvedConfigOpts,
+): Pick<EnclosureModel, "profileShape" | "cornerRadius"> {
+  if (model.profileShape === "cylinder") {
+    return { profileShape: model.profileShape, cornerRadius: model.cornerRadius ?? 3 };
+  }
+  const hasSize = Boolean(opts.cornerSize && opts.cornerSize > 0);
+  if (opts.cornerStyle === "square") return { profileShape: "rounded", cornerRadius: 0 };
+  if (opts.cornerStyle === "chamfer") return { profileShape: "octagon", cornerRadius: hasSize ? opts.cornerSize! : 6 };
+  return { profileShape: "rounded", cornerRadius: hasSize ? opts.cornerSize! : 3 };
+}
+
+function resolveLidModifiers(model: EnclosureModel, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  const c = model.lidClosure;
+  const hasScrews = c === "screws" || (c === "clamshell" && model.clamshellScrews);
+  const isSlide = c === "slide";
+  const isHinge = c === "hinge";
+  const hasLatch = isHinge && opts.hingeLatch;
+  return {
+    lidThickness: opts.lidT,
+    screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
+    lidChamfer: opts.lidChamfer || undefined,
+    lidChamferSize: opts.lidChamfer ? opts.lidChamferSize : undefined,
+    lidFlutes: opts.lidFlutes || undefined,
+    lidBorder: opts.lidBorder || undefined,
+    lidBorderMode: opts.lidBorder ? opts.lidBorderMode : undefined,
+    lidRibs: opts.lidRibs || undefined,
+    lidPattern: opts.lidFlutes ? opts.lidPattern : undefined,
+    lidPryNotch: opts.lidPryNotch || undefined,
+    domedLid: opts.domedLid || undefined,
+    magnetClosure: opts.magnetClosure || undefined,
+    magnetSize: opts.magnetClosure ? opts.magnetSize : undefined,
+    slideOuter: isSlide && opts.slideStyle === "outer" ? true : undefined,
+    slideStyle: isSlide ? opts.slideStyle : undefined,
+    slideThumbNotch: isSlide && opts.slideThumbNotch ? true : undefined,
+    snapLatches: c === "snap" && opts.snapLatches ? true : undefined,
+    hingeCount: isHinge ? opts.hingeCount : undefined,
+    hingeStyle: isHinge && opts.hingeStyle !== "snap" ? opts.hingeStyle : undefined,
+    hingePinDiameter: isHinge && opts.hingeStyle === "pin" ? opts.hingePinDiameter : undefined,
+    hingeLatch: hasLatch ? true : undefined,
+    hingeLatchStyle: hasLatch && opts.hingeLatchStyle === "pocket" ? "pocket" : undefined,
+    hingeLatchEdge: hasLatch && opts.hingeLatchEdge !== "rounded" ? opts.hingeLatchEdge : undefined,
+    hingeStop: isHinge && opts.hingeStop ? true : undefined,
+    hingeStopAngle: isHinge && opts.hingeStop ? opts.hingeStopAngle : undefined,
+    swivelMode: c === "swivel" ? opts.swivelMode : undefined,
+  };
+}
+
+function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  const model = p.model;
+  const hasTabs = Boolean(model.mountingTabs || opts.mountingTabs);
+  return {
+    cylinderFlatSides: opts.cylinderFlatSides?.length ? opts.cylinderFlatSides : undefined,
+    cylinderFlatDepth: opts.cylinderFlatDepth,
+    floorThickness: opts.floorT ?? model.floorThickness,
+    heatSetInserts: opts.heatSetInserts || undefined,
+    reinforced: opts.reinforced || undefined,
+    reinforcedExterior: opts.reinforced && opts.reinforcedExterior ? true : undefined,
+    wallFlutes: opts.wallFlutes || undefined,
+    wallPattern: opts.wallFlutes ? opts.wallPattern : undefined,
+    wallVentPattern: opts.wallVentPattern,
+    lidVentPattern: opts.lidVentPattern,
+    baseChamfer: opts.baseChamfer || undefined,
+    baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
+    feet: opts.feet || undefined,
+    feetHeight: opts.feet ? opts.feetHeight : undefined,
+    feetCount: opts.feet ? opts.feetCount : undefined,
+    feetDiameter: opts.feet ? opts.feetDiameter : undefined,
+    feetLinked: opts.feet && opts.feetLinked === false ? false : undefined,
+    stackable: opts.stackable || undefined,
+    handles: opts.handles || undefined,
+    handleStyle: opts.handles ? opts.handleStyle : undefined,
+    handlePlacement: opts.handles ? opts.handlePlacement : undefined,
+    handleLinked: opts.handles && !opts.handleLinked ? false : undefined,
+    handleWidth: opts.handles ? opts.handleWidth : undefined,
+    handleHeight: opts.handles ? opts.handleHeight : undefined,
+    dividers: opts.dividers || undefined,
+    dividerDir: opts.dividers ? opts.dividerDir : undefined,
+    dividerCount: opts.dividers ? opts.dividerCount : undefined,
+    dividerThickness: opts.dividers ? opts.dividerThickness : undefined,
+    mountingTabScrewSize: hasTabs ? opts.mountingTabScrewSize : undefined,
+    mountingTabPlacement: hasTabs ? opts.mountingTabPlacement : undefined,
+    mountingTabCount: hasTabs ? opts.mountingTabCount : undefined,
+    mountingTabLinked: hasTabs && opts.mountingTabLinked === false ? false : undefined,
+    slopeAngleDeg: model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
+    keyholeMounts: opts.keyholeMounts || undefined,
+    gasketGroove: opts.gasketGroove || undefined,
+    pcbZones:
+      opts.reinforced && p.placements.length > 0
+        ? p.placements.map((pl) => ({ x: pl.x, y: pl.y, width: pl.width, depth: pl.depth }))
+        : undefined,
+  };
+}
+
+export function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
+  const isStacked = p.placements.length > 1 && new Set(p.placements.map((pl) => Math.round((pl.z ?? 0) * 10))).size > 1;
+  const rawHeight = opts.customHeight && opts.customHeight > 0 ? Math.max(12, r1(opts.customHeight)) : p.model.height;
+  // Never let a saved customHeight shrink a multi-tier stacked enclosure below its PCBs, shelf ledges, or slide groove
+  const height = isStacked ? Math.max(rawHeight, p.model.height) : rawHeight;
+  return {
+    ...p,
+    model: {
+      ...p.model,
+      height,
+      ...resolveProfileCorners(p.model, opts),
+      ...resolveShellModifiers(p, opts),
+      ...resolveLidModifiers(p.model, opts),
+    },
+  };
+}

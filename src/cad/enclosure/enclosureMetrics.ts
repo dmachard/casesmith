@@ -1,109 +1,34 @@
-import { clamp, r1 } from "../math";
-import {
-  getScrewSpec,
-  type CylinderFlatSpec,
-  type EnclosureFeature,
-  type EnclosureModel,
-  type SlideStyle,
-  type SurfaceHit,
-  type SwivelMode,
-  type TextMode,
-  type WallSide,
-} from "./enclosureTypes";
-import type { TextAlign, TextFont } from "./strokeFont";
-import { measureTextBox } from "./ttfFont";
+import { clamp, r1, r2 } from "../math";
+import { getScrewSpec, type CylinderFlatSpec, type EnclosureModel, type WallSide } from "./enclosureTypes";
+import { getSlideGrooveMetrics, hasLid, isDomedLidActive } from "./lidMetrics";
 
 export { clamp, r1 };
+export {
+  DEFAULT_LID_CLEARANCE,
+  getClamshellSplitZ,
+  getFlushSlideMetrics,
+  getGasketGrooveMetrics,
+  getInvertedLidBossHeight,
+  getLidClearance,
+  getMagnetMetrics,
+  getOuterSlideMetrics,
+  getSlideEntryWall,
+  getSlideGrooveMetrics,
+  getSlideLockScrewPos,
+  getSlideStyle,
+  getSwivelMetrics,
+  getThreadMetrics,
+  hasLid,
+  isDomedLidActive,
+  isMagnetClosureActive,
+} from "./lidMetrics";
+export { featureFromSurfaceHit, svgFeatureFromSurfaceHit, textFeatureFromSurfaceHit } from "./surfaceHit";
 
-/** Returns `true` when the enclosure is hollow and uses a closed lid (`lidClosure !== "open"`). */
-export function hasLid(model: EnclosureModel): boolean {
-  return model.hollow && model.lidClosure !== "open";
-}
-
-/** Picks the best entry wall for a sliding lid, preferring walls without connector cutouts. */
-export function getSlideEntryWall(model: EnclosureModel): WallSide {
-  const used = new Set(model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall));
-  for (const w of ["right", "back", "left", "front"] as WallSide[]) {
-    if (!used.has(w)) return w;
-  }
-  return "right";
-}
-
-/** Default lid fit clearance per side in mm, tuned for a typical FDM printer. */
-export const DEFAULT_LID_CLEARANCE = 0.2;
-
-/** Returns the lid fit clearance per side (in mm) used by every lid closure. */
-export function getLidClearance(model: EnclosureModel): number {
-  return model.lidClearance ?? DEFAULT_LID_CLEARANCE;
-}
-
-/** Computes sliding-lid thickness, groove height (with clearance), top rail thickness, and groove Z base (in mm). */
-export function getSlideGrooveMetrics(model: EnclosureModel): {
-  lidThickness: number;
-  grooveH: number;
-  topRail: number;
-  grooveZ: number;
-} {
-  const lidThickness = Math.max(1.2, model.lidThickness ?? 2.4);
-  // Vertical play = fit clearance + 0.1 mm (0.3 mm at the default fit)
-  const grooveH = Math.round((lidThickness + getLidClearance(model) + 0.1) * 100) / 100;
-  const topRail = 1.2;
-  const grooveZ = model.height - topRail - grooveH;
-  return { lidThickness, grooveH, topRail, grooveZ };
-}
-
-export function getSlideStyle(model: EnclosureModel): SlideStyle {
-  return model.slideStyle ?? (model.slideOuter ? "outer" : "inner");
-}
-
-export function getOuterSlideMetrics(model: EnclosureModel) {
-  const railOut = 1.4;
-  const railH = 2.2;
-  const railTopLand = 0.8;
-  const skirtWall = 1.6;
-  const clear = getLidClearance(model);
-  const capPad = railOut + clear + skirtWall;
-  const skirtDrop = railH + clear + 1.0;
-  const entry = getSlideEntryWall(model);
-  const horiz = entry === "left" || entry === "right";
-  const r = model.cornerRadius ?? 0;
-  const railSpan = Math.max(8, (horiz ? model.width : model.depth) - 2 * Math.max(r, 2.5));
-  return { railOut, railH, railTopLand, skirtWall, clear, capPad, skirtDrop, entry, horiz, railSpan };
-}
-
-export function getFlushSlideMetrics(model: EnclosureModel) {
-  const clear = getLidClearance(model);
-  const skirtThick = Math.min(1.4, Math.max(0.9, model.wallThickness * 0.55));
-  const dropH = 2.6;
-  const ribOut = 0.55;
-  const ribH = 0.85;
-  const entry = getSlideEntryWall(model);
-  const horiz = entry === "left" || entry === "right";
-  const r = model.cornerRadius ?? 0;
-  const entryInset = Math.max(r, 2.5);
-  const spanTotal = horiz ? model.width : model.depth;
-  const skirtLen = Math.max(8, spanTotal * 0.65 - entryInset);
-  const pocketLen = entryInset + skirtLen + clear;
-  return { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen, pocketLen };
-}
-
-/** Returns shared helical screw-thread neck and lid skirt dimensions (in mm) for round jar lids. */
-export function getThreadMetrics(model: EnclosureModel) {
-  const { width, depth, wallThickness } = model;
-  const R = Math.min(width, depth) / 2;
-  const clear = getLidClearance(model);
-  const skirtThick = 1.2;
-  const threadDepth = 0.7;
-  const pitch = 2.4;
-  const turns = 2.0;
-  const neckH = 7.5;
-  const neckR = R - skirtThick - threadDepth - clear * 1.5;
-  const neckWall = Math.max(1.2, wallThickness * 0.75);
-  const neckInnerR = Math.max(4, neckR - neckWall);
-  const halfRoot = 0.85;
-  const halfCrest = 0.28;
-  return { R, clear, skirtThick, threadDepth, pitch, turns, neckH, neckR, neckInnerR, halfRoot, halfCrest };
-}
+export const STACKABLE = {
+  stepHeightMm: 1.8,
+  clearanceMm: 0.25,
+  dividerTopMarginMm: 0.4,
+} as const;
 
 /** Computes resolved side-handle slot dimensions, wall position & Z center (auto-adapting to enclosure size when unset). */
 export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.height, wall?: WallSide) {
@@ -155,57 +80,6 @@ export function getHandleMetrics(model: EnclosureModel, effectiveHeight = model.
   return { valid, handleW: r1(handleW), handleH: r1(handleH), handleZ: r1(handleZ), handlePos: r1(handlePos) };
 }
 
-export const STACKABLE = {
-  stepHeightMm: 1.8,
-  clearanceMm: 0.25,
-  dividerTopMarginMm: 0.4,
-} as const;
-
-/** Returns `true` when magnetic corner closure is active and geometrically valid. */
-export function isMagnetClosureActive(model: EnclosureModel): boolean {
-  if (!model.magnetClosure || !model.hollow) return false;
-  if (model.lidClosure !== "snap" && model.lidClosure !== "hinge") return false;
-  if ((model.profileShape ?? "rounded") === "cylinder") return false;
-  if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
-  return model.width >= 30 && model.depth >= 30;
-}
-
-/** Returns magnet pocket radius/depth, corner boss radius, and corner centers (in mm). */
-export function getMagnetMetrics(model: EnclosureModel): {
-  magR: number;
-  magDepth: number;
-  bossR: number;
-  positions: [number, number][];
-} {
-  const is8x3 = model.magnetSize === "8x3";
-  const magR = is8x3 ? 4.15 : 3.15;
-  const magDepth = is8x3 ? 3.2 : 2.2;
-  const bossR = is8x3 ? 5.8 : 4.8;
-  const inset = Math.max(model.wallThickness + bossR - 0.5, (model.cornerRadius ?? 0) * 0.4 + bossR);
-  const positions: [number, number][] =
-    model.lidClosure === "hinge"
-      ? [
-          [inset, inset],
-          [model.width - inset, inset],
-        ]
-      : [
-          [inset, inset],
-          [model.width - inset, inset],
-          [inset, model.depth - inset],
-          [model.width - inset, model.depth - inset],
-        ];
-  return { magR, magDepth, bossR, positions };
-}
-
-/** Returns `true` when barrel-vaulted chest lid geometry is active. */
-export function isDomedLidActive(model: EnclosureModel): boolean {
-  if (!model.domedLid) return false;
-  if (model.lidClosure !== "snap" && model.lidClosure !== "hinge") return false;
-  if ((model.profileShape ?? "rounded") === "cylinder") return false;
-  if ((model.slopeAngleDeg ?? 0) > 0.1) return false;
-  return model.width > 16 && model.depth > 16;
-}
-
 /** Returns `true` when interlocking stacking geometry is active and geometrically valid. */
 export function isStackableActive(model: EnclosureModel): boolean {
   if (!model.stackable || !model.hollow || model.feet || model.lidClosure === "tower") return false;
@@ -215,7 +89,6 @@ export function isStackableActive(model: EnclosureModel): boolean {
   return model.width - 2 * inset > 8 && model.depth - 2 * inset > 8;
 }
 
-/** Returns the effective inner floor Z height, ensuring a solid base when `stackable` is enabled. */
 /** Returns the cylinder flat-side clipping spec if enabled and compatible (non-threaded), else `undefined`. */
 export function getCylinderFlatSpec(model: EnclosureModel, mirrorY = false): CylinderFlatSpec | undefined {
   if (model.profileShape !== "cylinder" || model.lidClosure === "thread") return undefined;
@@ -225,6 +98,7 @@ export function getCylinderFlatSpec(model: EnclosureModel, mirrorY = false): Cyl
   return { sides, depth, mirrorY };
 }
 
+/** Returns the effective inner floor Z height, ensuring a solid base when `stackable` is enabled. */
 export function getEffectiveFloorThickness(model: EnclosureModel): number {
   return isStackableActive(model) ? Math.max(model.floorThickness, STACKABLE.stepHeightMm + 1.2) : model.floorThickness;
 }
@@ -235,8 +109,8 @@ export function getFeetMetrics(model: EnclosureModel) {
   const footH = clamp(model.feetHeight ?? 4, 2, 12);
   const count = Math.round(clamp(model.feetCount ?? 4, 2, 8));
   const footR = clamp(model.feetDiameter ?? 10, 6, 25) / 2;
-  const socketR = Math.min(3.2, Math.round(footR * 0.64 * 100) / 100);
-  const stemR = Math.round((socketR - 0.15) * 100) / 100;
+  const socketR = Math.min(3.2, r2(footR * 0.64));
+  const stemR = r2(socketR - 0.15);
   const pocketDepth = Math.min(1.4, floorThickness * 0.6);
   let positions: [number, number][] = [];
   const hasBottomScrews = Boolean(
@@ -340,88 +214,6 @@ export function getFeetMetrics(model: EnclosureModel) {
   return { positions, footIds, socketR, stemR, footR, pocketDepth, footH };
 }
 
-/** Returns shared corner-pivot swivel metrics (in mm) for a swivel enclosure & lid. */
-export function getSwivelMetrics(model: EnclosureModel) {
-  const { width, wallThickness, depth, cornerRadius = 0, profileShape } = model;
-  const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
-  const mode: SwivelMode = model.swivelMode ?? "screw";
-  const isCyl = profileShape === "cylinder";
-  const inset = r1(Math.max(wallThickness + 2.5, cornerRadius * 0.6 + 2.5));
-  const R = Math.min(width, depth) / 2;
-  const cylPivotR = Math.max(4, R - (wallThickness + 3.0));
-  const px = isCyl ? r1(width / 2 - cylPivotR * Math.SQRT1_2) : inset;
-  const py = isCyl ? r1(depth / 2 + cylPivotR * Math.SQRT1_2) : r1(depth - inset);
-  const socketX = px;
-  const socketY = r1(depth - py);
-  const bossR = 4.2;
-  const pinR = 2.0;
-  const pinH = Math.max(0.8, lidT - 0.7);
-  const snapHeadR = pinR + 0.35;
-  const socketR = pinR + getLidClearance(model);
-  const socketDepth = Math.max(0.6, Math.min(lidT - 0.6, pinH + 0.3));
-  const detentX = isCyl ? r1(width / 2 + (R - wallThickness / 2) * Math.SQRT1_2) : r1(width - inset);
-  const detentY = isCyl ? r1(depth / 2 - (R - wallThickness / 2) * Math.SQRT1_2) : r1(wallThickness / 2);
-  const detentR = r1(Math.min(1.2, Math.max(0.5, wallThickness * 0.48)));
-  const detentH = 0.6;
-  return {
-    mode,
-    inset,
-    px,
-    py,
-    socketX,
-    socketY,
-    bossR,
-    pinR,
-    pinH,
-    snapHeadR,
-    socketR,
-    socketDepth,
-    detentX,
-    detentY,
-    detentR,
-    detentH,
-  };
-}
-
-/** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */
-export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {
-  const entry = getSlideEntryWall(model);
-  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-  const inset = model.wallThickness + spec.bossRadius - 0.5;
-  const ov = model.elementPositionOverrides?.["lid_slide_lock"];
-  const minSpan = model.wallThickness + spec.bossRadius + 1;
-  if (entry === "right") {
-    const y = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.depth - minSpan)) : model.depth / 2;
-    return [r1(model.width - inset), r1(y)];
-  }
-  if (entry === "left") {
-    const y = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.depth - minSpan)) : model.depth / 2;
-    return [r1(inset), r1(y)];
-  }
-  if (entry === "back") {
-    const x = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.width - minSpan)) : model.width / 2;
-    return [r1(x), r1(model.depth - inset)];
-  }
-  const x = ov !== undefined ? clamp(ov, minSpan, Math.max(minSpan, model.width - minSpan)) : model.width / 2;
-  return [r1(x), r1(inset)];
-}
-
-/** Computes the horizontal split Z plane (in mm) separating the lower base and upper shell of a clamshell box. */
-export function getClamshellSplitZ(model: EnclosureModel): number {
-  const minZ = model.floorThickness + 6;
-  const maxZ = Math.max(minZ, model.height - 6);
-  return Math.min(maxZ, Math.max(minZ, model.floorThickness + 8));
-}
-
-/**
- * Returns the downward threaded pillar height (mm) on a standard inverted-screw lid.
- * Spans the full inner height so screws enter flush at the bottom with zero box boss.
- */
-export function getInvertedLidBossHeight(model: EnclosureModel): number {
-  if (!(model.screwsInverted && model.lidClosure === "screws")) return 0;
-  return Math.max(0, model.height - model.floorThickness);
-}
-
 /** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */
 export function getConsoleSlopeMetrics(model: EnclosureModel): {
   angleDeg: number;
@@ -429,33 +221,12 @@ export function getConsoleSlopeMetrics(model: EnclosureModel): {
   backH: number;
   slopeLen: number;
 } {
-  const angleDeg = Math.max(0, Math.min(35, model.slopeAngleDeg ?? 0));
+  const angleDeg = clamp(model.slopeAngleDeg ?? 0, 0, 35);
   const rad = (angleDeg * Math.PI) / 180;
   const frontH = model.height;
   const backH = frontH + model.depth * Math.tan(rad);
   const slopeLen = model.depth / Math.cos(rad);
   return { angleDeg, frontH, backH, slopeLen };
-}
-
-/** Shared TPU/O-ring gasket groove & mating lid compression ridge dimensions (mm). */
-export function getGasketGrooveMetrics(wallThickness: number): {
-  supported: boolean;
-  grooveW: number;
-  grooveD: number;
-  ridgeW: number;
-  ridgeH: number;
-  minInnerSpan: number;
-} {
-  const grooveW = Math.max(1.2, Math.min(1.6, wallThickness - 1.4));
-  const ridgeW = Math.max(0.8, grooveW - 0.4);
-  return {
-    supported: wallThickness >= 2.8,
-    grooveW,
-    grooveD: 1.2,
-    ridgeW,
-    ridgeH: 0.8,
-    minInnerSpan: 4,
-  };
 }
 
 /** Computes default `[x, y]` lid screw boss positions before user exclusions or manual overrides. */
@@ -466,7 +237,6 @@ export function getBaseLidScrewPositions(model: EnclosureModel): [number, number
   const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
   const count = model.screwCount ?? 4;
 
-  // Cylinder: N posts evenly distributed along the inner inscribed circle
   if (model.profileShape === "cylinder") {
     const R = Math.min(model.width, model.depth) / 2;
     const rScrew = Math.max(4, R - model.wallThickness - spec.bossRadius + 0.2);
@@ -475,15 +245,11 @@ export function getBaseLidScrewPositions(model: EnclosureModel): [number, number
     const pts: [number, number][] = [];
     for (let i = 0; i < count; i++) {
       const a = startAngle + (i * 2 * Math.PI) / count;
-      pts.push([
-        Math.round((model.width / 2 + Math.cos(a) * rScrew) * 10) / 10,
-        Math.round((model.depth / 2 + Math.sin(a) * rScrew) * 10) / 10,
-      ]);
+      pts.push([r1(model.width / 2 + Math.cos(a) * rScrew), r1(model.depth / 2 + Math.sin(a) * rScrew)]);
     }
     return pts;
   }
 
-  // Octagon: slight extra inset to stay within the flat edge zone
   if (model.profileShape === "octagon") {
     const inset = model.wallThickness + spec.bossRadius - 0.3;
     const extra = Math.min(model.width, model.depth) * 0.14;
@@ -560,196 +326,4 @@ export function resolveLidScrews(model: EnclosureModel): { id: string; index: nu
 /** Returns `[x, y]` coordinates (in mm) of all active lid mounting screws. */
 export function getLidScrewPositions(model: EnclosureModel): [number, number][] {
   return resolveLidScrews(model).map(({ x, y }) => [x, y]);
-}
-
-/**
- * Converts a 3D surface hit (wall or lid) into a round or rectangular cutout (wall-cutout or lid-cutout).
- */
-export function featureFromSurfaceHit(
-  id: string,
-  width: number,
-  hit: SurfaceHit,
-  model: EnclosureModel,
-  height: number = width,
-  shape: "round" | "rect" | "slot" = "round",
-  depth?: number,
-): { feature: EnclosureFeature; faceLabel: string } {
-  const halfW = width / 2;
-  const halfH = height / 2;
-  const padX = model.wallThickness + halfW + 1;
-  const padY = model.wallThickness + halfH + 1;
-  const minZ = model.floorThickness + halfH + 1;
-  const maxZ = Math.max(minZ, model.height - halfH - 1);
-  const depthProp = depth && depth > 0 ? { depth } : {};
-
-  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
-    const x = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
-    const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
-    return {
-      feature: { id, kind: "lid-cutout", x, y, width, height, shape, ...depthProp },
-      faceLabel: "Lid",
-    };
-  }
-
-  if (hit.nz > 0.7 && hit.z <= model.height * 0.5 && (model.lidClosure === "open" || !model.hollow)) {
-    const x = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
-    const y = r1(clamp(hit.y, padY, Math.max(padY, model.depth - padY)));
-    if (shape === "round") {
-      return {
-        feature: { id, kind: "hole", x, y, diameter: width, ...depthProp },
-        faceLabel: "Floor",
-      };
-    }
-    return {
-      feature: { id, kind: "cutout", x, y, width, height, ...depthProp },
-      faceLabel: "Floor",
-    };
-  }
-
-  const z = r1(clamp(hit.z, minZ, maxZ));
-  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
-    const wall: WallSide = hit.x < model.width / 2 ? "left" : "right";
-    const pos = r1(clamp(hit.y, padX, Math.max(padX, model.depth - padX)));
-    return {
-      feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape, ...depthProp },
-      faceLabel: wall === "left" ? "Left" : "Right",
-    };
-  }
-
-  const wall: WallSide = hit.y < model.depth / 2 ? "front" : "back";
-  const pos = r1(clamp(hit.x, padX, Math.max(padX, model.width - padX)));
-  return {
-    feature: { id, kind: "wall-cutout", wall, pos, z, width, height, shape, ...depthProp },
-    faceLabel: wall === "front" ? "Front" : "Back",
-  };
-}
-
-/** Projects a 3D surface raycast hit onto a wall or lid engraving feature with safe edge margins. */
-export function textFeatureFromSurfaceHit(
-  id: string,
-  text: string,
-  fontSize: number,
-  hit: SurfaceHit,
-  model: EnclosureModel,
-  rotation = 0,
-  align: TextAlign = "center",
-  mode: TextMode = "engrave",
-  font: TextFont = "sans",
-): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
-  const measured = measureTextBox(text, fontSize, font);
-  const quarterTurn = Math.abs(rotation) % 180 === 90;
-  const width = quarterTurn ? measured.height : measured.width;
-  const height = quarterTurn ? measured.width : measured.height;
-  const halfW = width / 2;
-  const halfH = height / 2;
-  const padU = model.wallThickness + halfW + 1;
-  const padV = model.wallThickness + halfH + 1;
-  const minZ = model.floorThickness + halfH + 1;
-  const maxZ = Math.max(minZ, model.height - halfH - 1);
-
-  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
-    const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
-    const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
-    return {
-      feature: { id, kind: "text", face: "lid", text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
-      faceLabel: "Lid",
-    };
-  }
-
-  const v = r1(clamp(hit.z, minZ, maxZ));
-  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
-    const face: WallSide = hit.x < model.width / 2 ? "left" : "right";
-    const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
-    return {
-      feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
-      faceLabel: face === "left" ? "Left" : "Right",
-    };
-  }
-
-  const face: WallSide = hit.y < model.depth / 2 ? "front" : "back";
-  const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
-  return {
-    feature: { id, kind: "text", face, text, u, v, fontSize, depth: 0.6, rotation, align, mode, font },
-    faceLabel: face === "front" ? "Front" : "Back",
-  };
-}
-
-/** Projects a 3D surface raycast hit onto a valid SVG icon/logo placement on the lid or side walls. */
-export function svgFeatureFromSurfaceHit(
-  id: string,
-  name: string,
-  polygons: readonly (readonly (readonly number[])[])[],
-  aspect: number,
-  fillRule: "EvenOdd" | "NonZero",
-  size: number,
-  depth: number,
-  hit: SurfaceHit,
-  model: EnclosureModel,
-  rotation = 0,
-  mode: TextMode = "engrave",
-): { feature: Extract<EnclosureFeature, { kind: "svg" }>; faceLabel: string } {
-  const safeAspect = Math.max(0.1, Math.min(10, aspect));
-  const rawW = safeAspect >= 1 ? size : size * safeAspect;
-  const rawH = safeAspect >= 1 ? size / safeAspect : size;
-  const quarterTurn = Math.abs(rotation) % 180 === 90;
-  const halfW = (quarterTurn ? rawH : rawW) / 2;
-  const halfH = (quarterTurn ? rawW : rawH) / 2;
-  const padU = model.wallThickness + halfW + 1;
-  const padV = model.wallThickness + halfH + 1;
-  const minZ = model.floorThickness + halfH + 1;
-  const maxZ = Math.max(minZ, model.height - halfH - 1);
-
-  if (hit.onLid || (Math.abs(hit.nz) > 0.7 && hit.z > model.height * 0.5)) {
-    const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
-    const v = r1(clamp(hit.y, padV, Math.max(padV, model.depth - padV)));
-    return {
-      feature: {
-        id,
-        kind: "svg",
-        face: "lid",
-        name,
-        polygons,
-        aspect: safeAspect,
-        fillRule,
-        u,
-        v,
-        size,
-        depth,
-        rotation,
-        mode,
-      },
-      faceLabel: "Lid",
-    };
-  }
-
-  const v = r1(clamp(hit.z, minZ, maxZ));
-  if (Math.abs(hit.nx) >= Math.abs(hit.ny)) {
-    const face: WallSide = hit.x < model.width / 2 ? "left" : "right";
-    const u = r1(clamp(hit.y, padU, Math.max(padU, model.depth - padU)));
-    return {
-      feature: {
-        id,
-        kind: "svg",
-        face,
-        name,
-        polygons,
-        aspect: safeAspect,
-        fillRule,
-        u,
-        v,
-        size,
-        depth,
-        rotation,
-        mode,
-      },
-      faceLabel: face === "left" ? "Left" : "Right",
-    };
-  }
-
-  const face: WallSide = hit.y < model.depth / 2 ? "front" : "back";
-  const u = r1(clamp(hit.x, padU, Math.max(padU, model.width - padU)));
-  return {
-    feature: { id, kind: "svg", face, name, polygons, aspect: safeAspect, fillRule, u, v, size, depth, rotation, mode },
-    faceLabel: face === "front" ? "Front" : "Back",
-  };
 }
