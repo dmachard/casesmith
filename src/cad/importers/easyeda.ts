@@ -1,4 +1,5 @@
 import { CadError } from "../errors";
+import { r1 as round1 } from "../math";
 import {
   inferConnectorPort,
   inferPushButton,
@@ -15,10 +16,6 @@ const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
 export type EasyEdaHole = PcbHole;
 export type EasyEdaUsbPort = PcbPort;
 export type EasyEdaPcb = PcbImportGeometry;
-
-function round1(v: number): number {
-  return Math.round(v * 10) / 10;
-}
 
 /** Parses an EasyEDA PCB JSON export (Standard or Pro wrapper) into board dimensions, mounting holes, and USB ports. */
 export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {

@@ -1,3 +1,5 @@
+import { r1 } from "../math";
+
 export interface Point3D {
   x: number;
   y: number;
@@ -15,10 +17,6 @@ export interface EdgeDimensionsResult {
   axis1: { edgeCoord: number; dist: number; centered: boolean };
   axis2: { edgeCoord: number; dist: number; centered: boolean };
   plane: "lid" | "lr" | "fb";
-}
-
-function r1(v: number): number {
-  return Math.round(v * 10) / 10;
 }
 
 export interface Segment3D {

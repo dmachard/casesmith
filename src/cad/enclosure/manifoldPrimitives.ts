@@ -371,8 +371,6 @@ export function makeWallCutoutSolid(
   }
 }
 
-export { makeSvgCutters, makeTextCutters } from "./faceCutters";
-
 /**
  * Builds the separate 35 mm DIN rail clip (EN 60715), laid flat on its side (z = 0..20 mm):
  * support-free, layers aligned with the C-profile (5x stronger clip flex), with 2 M3 pilot holes (20 mm pitch).

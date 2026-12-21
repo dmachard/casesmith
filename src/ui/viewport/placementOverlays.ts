@@ -5,7 +5,7 @@ import {
   type EnclosureFeature,
   type WallSide,
 } from "../../cad/enclosure/enclosure";
-import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureTypes";
+import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
 import { buildTtfTextPolygons, measureTextBox } from "../../cad/enclosure/ttfFont";

@@ -1,6 +1,7 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
+import { getScrewSpec, type EnclosureModel, type LidOptions, type WallSide } from "./enclosureTypes";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
@@ -10,15 +11,10 @@ import {
   getLidClearance,
   getLidScrewPositions,
   getMagnetMetrics,
-  getScrewSpec,
   getSwivelMetrics,
   getThreadMetrics,
   isMagnetClosureActive,
-  type EnclosureModel,
-  type LidOptions,
-  type ProfileShape,
-  type WallSide,
-} from "./enclosureTypes";
+} from "./enclosureMetrics";
 import {
   boxAt,
   cylAt,
@@ -48,6 +44,7 @@ import {
   LID,
   makeLidPlate,
 } from "./lid/lidHelpers";
+import { addMagnetLidPockets, getSplitLidPinPositions } from "./lid/lidPockets";
 import { buildHingeLid, buildHingePinExport } from "./lid/hingeLid";
 export { buildHingePinExport };
 import { buildSlideLid } from "./lid/slideLid";
@@ -414,24 +411,6 @@ function buildSlopedLid(
   }
 }
 
-export function addMagnetLidPockets(
-  model: EnclosureModel,
-  adds: Manifold[],
-  cuts: Manifold[],
-  thickness: number,
-): void {
-  if (!isMagnetClosureActive(model)) return;
-  const { magR, magDepth, bossR, positions } = getMagnetMetrics(model);
-  const extraPad = Math.max(0, magDepth + 0.6 - thickness);
-  for (const [mx, my] of positions) {
-    const ly = model.depth - my;
-    if (extraPad > 0) {
-      adds.push(cylAt(mx, ly, -extraPad, bossR, extraPad + 0.2, 24));
-    }
-    cuts.push(cylAt(mx, ly, thickness - magDepth, magR, magDepth + 0.5, 24));
-  }
-}
-
 function buildStandardLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -598,44 +577,6 @@ export function buildLid(
   const slope = getConsoleSlopeMetrics(model);
   if (slope.angleDeg > LID.minSlopeAngleDeg) return buildSlopedLid(model, resolvedOpts, slope, skipText);
   return buildStandardLid(model, resolvedOpts, skipText);
-}
-
-export function getSplitLidPinPositions(
-  plateW: number,
-  plateD: number,
-  wallX: number,
-  wallY: number,
-  clearance: number,
-  shape: ProfileShape,
-): [number, number][] {
-  const lipWall = 1.6;
-  const innerW = plateW - 2 * (wallX + clearance + lipWall);
-  const innerD = plateD - 2 * (wallY + clearance + lipWall);
-  if (Math.min(innerW, innerD) < 16) return [];
-  const cx = plateW / 2;
-  const cy = plateD / 2;
-  if (shape === "cylinder") {
-    const rp = Math.min(innerW, innerD) / 2 - 0.8;
-    const d = rp * Math.SQRT1_2;
-    return [
-      [cx - d, cy + d],
-      [cx + d, cy + d],
-      [cx - d, cy - d],
-      [cx + d, cy - d],
-    ];
-  }
-  const wallMidX = wallX + clearance + lipWall / 2;
-  const wallMidY = wallY + clearance + lipWall / 2;
-  const pins: [number, number][] = [];
-  const sideYs = innerD >= 36 ? [cy - innerD * 0.25, cy + innerD * 0.25] : [cy];
-  for (const py of sideYs) {
-    pins.push([wallMidX, py], [plateW - wallMidX, py]);
-  }
-  const frontXs = innerW >= 36 ? [cx - innerW * 0.25, cx + innerW * 0.25] : [cx];
-  for (const px of frontXs) {
-    pins.push([px, plateD - wallMidY]);
-  }
-  return pins;
 }
 
 /** Builds a standalone 3D-printable snap-fit lip ring laid flat on Z = 0 when `splitLid` is enabled. */

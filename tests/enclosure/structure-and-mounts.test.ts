@@ -18,7 +18,8 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
-import { getFeetMetrics, getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
+import { getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
+import { getFeetMetrics } from "../../src/cad/enclosure/enclosureMetrics";
 
 let manifoldApi: ManifoldToplevel;
 

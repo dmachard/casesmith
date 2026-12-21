@@ -7,6 +7,7 @@ import type {
   WallPattern,
   WallSide,
 } from "../enclosure/enclosure";
+import { WALL_PATTERNS, WALL_SIDES } from "../enclosure/enclosureTypes";
 import { isValidTextFont, type TextAlign } from "../enclosure/strokeFont";
 import { CadError, type CadErrorCode } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -20,25 +21,9 @@ import {
   type SavedPcb3dSource,
 } from "./project";
 
-const WALL_PATTERNS: readonly WallPattern[] = [
-  "flutes",
-  "rings",
-  "chevron",
-  "diamond",
-  "geo",
-  "dots",
-  "hex",
-  "waves",
-  "triangles",
-  "grid",
-  "weave",
-  "scales",
-  "voronoi",
-];
 function isWallPattern(val: unknown): val is WallPattern {
-  return typeof val === "string" && WALL_PATTERNS.includes(val as WallPattern);
+  return typeof val === "string" && (WALL_PATTERNS as readonly string[]).includes(val);
 }
-const WALL_SIDES: readonly WallSide[] = ["front", "back", "left", "right"];
 const CUTOUT_SHAPES = ["rect", "round", "slot"] as const;
 const TEXT_ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
 const FORBIDDEN_RECORD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -60,7 +45,7 @@ function isPositiveNum(v: unknown): v is number {
 }
 
 function isWallSide(v: unknown): v is WallSide {
-  return WALL_SIDES.includes(v as WallSide);
+  return typeof v === "string" && (WALL_SIDES as readonly string[]).includes(v);
 }
 
 function isCutoutShape(v: unknown): v is "rect" | "round" | "slot" {

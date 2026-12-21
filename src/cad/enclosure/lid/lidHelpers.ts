@@ -1,6 +1,7 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "../enclosureButtons";
 import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
+import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import {
   getCylinderFlatSpec,
   getLidScrewPositions,
@@ -8,10 +9,7 @@ import {
   isDomedLidActive,
   isStackableActive,
   STACKABLE,
-  type CylinderFlatSpec,
-  type EnclosureModel,
-  type ProfileShape,
-} from "../enclosureTypes";
+} from "../enclosureMetrics";
 import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionBox } from "../ttfFont";
 import {
@@ -22,11 +20,10 @@ import {
   extrudeProfileRing,
   getApi,
   makeProfile2D,
-  makeSvgCutters,
-  makeTextCutters,
   safeDelete,
   unionAll,
 } from "../manifoldPrimitives";
+import { makeSvgCutters, makeTextCutters } from "../faceCutters";
 
 export const LID = {
   /** Minimum lid plate thickness (mm) and default thickness (mm). */

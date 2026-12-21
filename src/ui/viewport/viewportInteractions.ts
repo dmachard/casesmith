@@ -43,14 +43,14 @@ export interface ViewportInteractionsDeps {
   rebuild3D: () => void;
 }
 
-export interface SurfaceHit {
+export interface ViewportSurfaceHit {
   point: THREE.Vector3;
   normal: THREE.Vector3;
   onLid: boolean;
 }
 
 export type HorizontalRaycaster = (e: PointerEvent, zPlane: number) => { x: number; y: number } | null;
-export type EnclosureRaycaster = (e: MouseEvent) => SurfaceHit | null;
+export type EnclosureRaycaster = (e: MouseEvent) => ViewportSurfaceHit | null;
 export type WallRaycaster = (e: MouseEvent, yPlane: number) => { x: number; z: number } | null;
 export type SideWallRaycaster = (e: MouseEvent, xPlane: number) => { y: number; z: number } | null;
 

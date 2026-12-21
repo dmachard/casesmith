@@ -1,5 +1,6 @@
 import type { CrossSection, Manifold } from "manifold-3d";
-import { getCylinderFlatSpec, type EnclosureFeature, type EnclosureModel, type TextMode } from "./enclosureTypes";
+import { type EnclosureFeature, type EnclosureModel, type TextMode } from "./enclosureTypes";
+import { getCylinderFlatSpec } from "./enclosureMetrics";
 import { extrude2D, getApi, rotateAndTranslate, roundedRectPolygon, safeDelete } from "./manifoldPrimitives";
 import { layoutStrokeText } from "./strokeFont";
 import { buildTtfTextPolygons } from "./ttfFont";

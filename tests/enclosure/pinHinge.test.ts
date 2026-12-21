@@ -7,7 +7,8 @@ import {
   getHingeMetrics,
   setManifold,
 } from "../../src/cad/enclosure/enclosure";
-import { getHingePositions, type EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
+import { type EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
+import { getHingePositions } from "../../src/cad/enclosure/hingeMetrics";
 import { createDefaultProjectConfig, serializeProjectConfig } from "../../src/cad/project/project";
 import { patchBoxConfig, ProjectStore } from "../../src/cad/project/projectStore";
 import { parseProject } from "../../src/cad/project/projectCodec";

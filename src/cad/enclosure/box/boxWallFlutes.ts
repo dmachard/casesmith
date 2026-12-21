@@ -6,15 +6,8 @@ import {
   getWallVentLayout,
   getWallVentStartX,
 } from "../enclosureElements";
-import {
-  getSlideGrooveMetrics,
-  getThreadMetrics,
-  isStackableActive,
-  STACKABLE,
-  type EnclosureFeature,
-  type WallPattern,
-  type WallSide,
-} from "../enclosureTypes";
+import { type EnclosureFeature, type WallPattern, type WallSide } from "../enclosureTypes";
+import { getSlideGrooveMetrics, getThreadMetrics, isStackableActive, STACKABLE } from "../enclosureMetrics";
 import { getTextExclusionBox } from "../ttfFont";
 import { buildWallPattern2D, getWallPatternPeriodX } from "../wallPatterns";
 import { extrude2D, extrudeProfileRing, makeProfile2D, rotateAndTranslate, safeDelete } from "../manifoldPrimitives";

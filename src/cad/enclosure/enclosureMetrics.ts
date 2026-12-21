@@ -1,3 +1,4 @@
+import { clamp, r1 } from "../math";
 import {
   getScrewSpec,
   type CylinderFlatSpec,
@@ -12,15 +13,7 @@ import {
 import type { TextAlign, TextFont } from "./strokeFont";
 import { measureTextBox } from "./ttfFont";
 
-/** Clamps `v` into the inclusive `[min, max]` interval. */
-export function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
-
-/** Rounds a coordinate or dimension to 0.1 mm precision. */
-export function r1(v: number): number {
-  return Math.round(v * 10) / 10;
-}
+export { clamp, r1 };
 
 /** Returns `true` when the enclosure is hollow and uses a closed lid (`lidClosure !== "open"`). */
 export function hasLid(model: EnclosureModel): boolean {
@@ -389,8 +382,6 @@ export function getSwivelMetrics(model: EnclosureModel) {
     detentH,
   };
 }
-
-export { getHingeMetrics, getHingePositions, hasPinHinge } from "./hingeMetrics";
 
 /** Returns the `[x, y]` position (in mm) of the optional locking screw on the sliding-lid entry wall. */
 export function getSlideLockScrewPos(model: EnclosureModel): [number, number] {

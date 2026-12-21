@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
 import { buildEnclosure, setManifold } from "../../src/cad/enclosure/enclosure";
 import { computeMountAutoElements } from "../../src/cad/enclosure/enclosureElements";
-import { getHingeMetrics, getHingePositions } from "../../src/cad/enclosure/enclosureTypes";
+import { getHingeMetrics, getHingePositions } from "../../src/cad/enclosure/hingeMetrics";
 import { buildEnclosureConfig, type PcbSpec } from "../../src/cad/pcb/pcbLayout";
 
 let manifoldApi: ManifoldToplevel;

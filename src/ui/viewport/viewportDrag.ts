@@ -13,13 +13,13 @@ import { localizeAutoElement, t } from "../i18n";
 import { cancelActiveTool, endPcbDrag, startPcbDrag, state, updateMovingRibPos, updatePcbDragOffset } from "../state";
 import type { PlacementTool } from "./placementTool";
 import type { ThreeViewport } from "./threeViewport";
-import {
-  snapToCenter,
-  type HorizontalRaycaster,
-  type SideWallRaycaster,
-  type ViewportInteractionsDeps,
-  type WallRaycaster,
+import type {
+  HorizontalRaycaster,
+  SideWallRaycaster,
+  ViewportInteractionsDeps,
+  WallRaycaster,
 } from "./viewportInteractions";
+import { snapToCenter } from "./viewportPlacement";
 
 export function handleRibDragMove(
   e: PointerEvent,

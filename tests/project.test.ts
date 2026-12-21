@@ -5,13 +5,13 @@ import {
   getAllowedLids,
   hasActiveLidButtons,
   normalizeProjectLid,
-  parseProject,
   projectDataToConfig,
   serializeProject,
   serializeProjectConfig,
   type AutoElementEdits,
   type ProjectConfig,
 } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 
 describe("Casesmith Project Save / Load", () => {
   it("serializes and reloads a full project (PCBs, options, cutouts/text, 3D mesh)", () => {

@@ -1,11 +1,6 @@
 import type { CrossSection, Manifold } from "manifold-3d";
-import {
-  getConsoleSlopeMetrics,
-  getLidClearance,
-  hasLid,
-  type EnclosureFeature,
-  type EnclosureModel,
-} from "./enclosureTypes";
+import { type EnclosureFeature, type EnclosureModel } from "./enclosureTypes";
+import { getConsoleSlopeMetrics, getLidClearance, hasLid } from "./enclosureMetrics";
 import { boxAt, cylAt, extrude2D, getApi, safeDelete, unionAll } from "./manifoldPrimitives";
 
 export type LidButtonFeature = Extract<EnclosureFeature, { kind: "lid-button" }>;

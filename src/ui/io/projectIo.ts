@@ -1,4 +1,5 @@
-import { parseProject, type ProjectFileData } from "../../cad/project/project";
+import { type ProjectFileData } from "../../cad/project/project";
+import { parseProject } from "../../cad/project/projectCodec";
 import { localizeError, t } from "../i18n";
 import { downloadBlob } from "../viewport/sceneHelpers";
 

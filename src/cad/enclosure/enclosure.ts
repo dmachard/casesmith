@@ -6,6 +6,7 @@ import {
   getWallEffectiveHeight,
   makeWallVentCutters,
 } from "./enclosureElements";
+import { type EnclosureModel, type ProfileShape, type WallSide } from "./enclosureTypes";
 import {
   getClamshellSplitZ,
   getConsoleSlopeMetrics,
@@ -14,10 +15,7 @@ import {
   getThreadMetrics,
   isStackableActive,
   STACKABLE,
-  type EnclosureModel,
-  type ProfileShape,
-  type WallSide,
-} from "./enclosureTypes";
+} from "./enclosureMetrics";
 import { addSnapLatchGrooves, LID } from "./lid/lidHelpers";
 import { CadError } from "../errors";
 import {
@@ -28,13 +26,12 @@ import {
   extrudeChamferedBase,
   getApi,
   makeProfile2D,
-  makeSvgCutters,
-  makeTextCutters,
   makeWallCutoutSolid,
   rotateAndTranslate,
   safeDelete,
   unionAll,
 } from "./manifoldPrimitives";
+import { makeSvgCutters, makeTextCutters } from "./faceCutters";
 
 export {
   featureFromSurfaceHit,
@@ -42,11 +39,8 @@ export {
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getHandleMetrics,
-  getHingeMetrics,
-  hasPinHinge,
   getLidScrewPositions,
   getOuterSlideMetrics,
-  getScrewSpec,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
@@ -54,10 +48,14 @@ export {
   getSwivelMetrics,
   getThreadMetrics,
   hasLid,
-  SCREW_BOSS_RADIUS,
-  SCREW_MIN_PCB_MARGIN,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
+} from "./enclosureMetrics";
+export { getHingeMetrics, hasPinHinge } from "./hingeMetrics";
+export {
+  getScrewSpec,
+  SCREW_BOSS_RADIUS,
+  SCREW_MIN_PCB_MARGIN,
   type BoxAutoElement,
   type DividerDirection,
   type EnclosureFeature,

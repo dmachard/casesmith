@@ -1,12 +1,10 @@
 import type { EnclosureBuildCtx } from "../enclosure";
+import { getScrewSpec } from "../enclosureTypes";
 import {
   getEffectiveFloorThickness,
   getFlushSlideMetrics,
-  getHingeMetrics,
-  getHingePositions,
   getMagnetMetrics,
   getOuterSlideMetrics,
-  getScrewSpec,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
@@ -14,7 +12,8 @@ import {
   getSwivelMetrics,
   getThreadMetrics,
   isMagnetClosureActive,
-} from "../enclosureTypes";
+} from "../enclosureMetrics";
+import { getHingeMetrics, getHingePositions } from "../hingeMetrics";
 import {
   boxAt,
   cylAt,

@@ -1,9 +1,15 @@
 import {
+  getScrewSpec,
+  type BoxAutoElement,
+  type EnclosureFeature,
+  type EnclosureModel,
+  type WallSide,
+} from "../enclosureTypes";
+import {
   clamp,
   getClamshellSplitZ,
   getEffectiveFloorThickness,
   getLidScrewPositions,
-  getScrewSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getThreadMetrics,
@@ -11,11 +17,7 @@ import {
   isStackableActive,
   STACKABLE,
   r1,
-  type BoxAutoElement,
-  type EnclosureFeature,
-  type EnclosureModel,
-  type WallSide,
-} from "../enclosureTypes";
+} from "../enclosureMetrics";
 
 export const KEYHOLE = {
   /** Minimum outer enclosure size (mm) to place floor keyholes. */

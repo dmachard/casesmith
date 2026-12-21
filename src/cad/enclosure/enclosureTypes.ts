@@ -1,6 +1,7 @@
 import type { TextAlign, TextFont } from "./strokeFont";
 
-export type WallSide = "front" | "back" | "left" | "right";
+export const WALL_SIDES = ["front", "back", "left", "right"] as const;
+export type WallSide = (typeof WALL_SIDES)[number];
 export type MagnetSize = "6x2" | "8x3";
 export type TextMode = "engrave" | "emboss" | "cutout";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
@@ -9,20 +10,22 @@ export type HingeLatchStyle = "tab" | "pocket";
 export type HingeLatchEdge = "square" | "rounded" | "chamfer";
 export type ProfileShape = "rounded" | "cylinder" | "octagon";
 export type DividerDirection = "vertical" | "horizontal" | "both";
-export type WallPattern =
-  | "flutes"
-  | "rings"
-  | "chevron"
-  | "diamond"
-  | "geo"
-  | "dots"
-  | "hex"
-  | "waves"
-  | "triangles"
-  | "grid"
-  | "weave"
-  | "scales"
-  | "voronoi";
+export const WALL_PATTERNS = [
+  "flutes",
+  "rings",
+  "chevron",
+  "diamond",
+  "geo",
+  "dots",
+  "hex",
+  "waves",
+  "triangles",
+  "grid",
+  "weave",
+  "scales",
+  "voronoi",
+] as const;
+export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
@@ -359,41 +362,3 @@ export interface BoxAutoElement {
 
 export const SCREW_BOSS_RADIUS = 3.0;
 export const SCREW_MIN_PCB_MARGIN = 9;
-
-export {
-  clamp,
-  r1,
-  hasLid,
-  getSlideEntryWall,
-  DEFAULT_LID_CLEARANCE,
-  getLidClearance,
-  getSlideGrooveMetrics,
-  getSlideStyle,
-  getOuterSlideMetrics,
-  getFlushSlideMetrics,
-  getThreadMetrics,
-  getHandleMetrics,
-  STACKABLE,
-  isMagnetClosureActive,
-  getMagnetMetrics,
-  isDomedLidActive,
-  isStackableActive,
-  getCylinderFlatSpec,
-  getEffectiveFloorThickness,
-  getFeetMetrics,
-  getSwivelMetrics,
-  hasPinHinge,
-  getHingeMetrics,
-  getHingePositions,
-  getSlideLockScrewPos,
-  getClamshellSplitZ,
-  getInvertedLidBossHeight,
-  getConsoleSlopeMetrics,
-  getGasketGrooveMetrics,
-  getBaseLidScrewPositions,
-  resolveLidScrews,
-  getLidScrewPositions,
-  featureFromSurfaceHit,
-  textFeatureFromSurfaceHit,
-  svgFeatureFromSurfaceHit,
-} from "./enclosureMetrics";

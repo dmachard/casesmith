@@ -1,15 +1,9 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "../enclosureButtons";
 import { isSplitSnapLid } from "../enclosureElements";
-import {
-  getHingeMetrics,
-  getHingePositions,
-  hasPinHinge,
-  type EnclosureModel,
-  type LidOptions,
-  type ProfileShape,
-} from "../enclosureTypes";
-import { addMagnetLidPockets, getSplitLidPinPositions } from "../enclosureLid";
+import { type EnclosureModel, type LidOptions, type ProfileShape } from "../enclosureTypes";
+import { getHingeMetrics, getHingePositions, hasPinHinge } from "../hingeMetrics";
+import { addMagnetLidPockets, getSplitLidPinPositions } from "./lidPockets";
 import { boxAt, cylAt, diffAll, extrude2D, makeProfile2D, safeDelete, unionAll, xCylAt } from "../manifoldPrimitives";
 import { addCenteredLidVent, addLidSurfaceFinish, finalizeLid, LID, makeLidPlate } from "./lidHelpers";
 import { addSlideThumbNotchIfEnabled } from "./slideLid";

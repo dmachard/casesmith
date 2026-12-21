@@ -1067,7 +1067,7 @@ describe("3D Enclosure CSG Engine — lids", () => {
   });
 
   it("supports configurable 1/2/3 hinge count with tighter tolerances and zero closed-lid collision", async () => {
-    const { getHingeMetrics } = await import("../../src/cad/enclosure/enclosureTypes");
+    const { getHingeMetrics } = await import("../../src/cad/enclosure/hingeMetrics");
     const base: EnclosureModel = {
       width: 90,
       depth: 60,
@@ -1110,7 +1110,7 @@ describe("3D Enclosure CSG Engine — lids", () => {
 
   it("supports splitLid U-shaped guide lip with alignment pins for hinged lids", async () => {
     const { isSplitSnapLid } = await import("../../src/cad/enclosure/enclosureElements");
-    const { getSplitLidPinPositions } = await import("../../src/cad/enclosure/enclosureLid");
+    const { getSplitLidPinPositions } = await import("../../src/cad/enclosure/lid/lidPockets");
     expect(getSplitLidPinPositions(80, 60, 2, 2, 0.2, "rounded").length).toBeGreaterThanOrEqual(4);
     const model: EnclosureModel = {
       width: 80,
