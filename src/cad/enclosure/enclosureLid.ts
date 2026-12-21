@@ -1,5 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
+import { collectLidStandoffs } from "./lid/lidHelpers";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
 import { getScrewSpec, type EnclosureModel, type LidOptions, type WallSide } from "./enclosureTypes";
 import {
@@ -129,6 +130,7 @@ function buildThreadLid(
     addLidRibsIfEnabled(model, adds, R * 2, R * 2, width / 2, depth / 2, opts.thickness, true);
     addSplitRibPinHolesIfNeeded(model, cuts, R * 2, R * 2, opts.thickness);
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+    collectLidStandoffs(model, opts.thickness, true, adds, cuts);
 
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
@@ -282,6 +284,7 @@ function buildClamshellLid(
       buttonAdds,
       buttonCuts,
     );
+    collectLidStandoffs(model, opts.thickness, true, buttonAdds, buttonCuts);
     if (buttonAdds.length > 0) shell = unionAll(shell, buttonAdds);
     if (buttonCuts.length > 0) shell = diffAll(shell, buttonCuts);
     return { solid: shell, volume: shell.volume() };
@@ -487,6 +490,7 @@ function buildStandardLid(
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
       collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
+      collectLidStandoffs(model, opts.thickness, true, adds, cuts);
       addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
       addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
       addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, opts.thickness, true);

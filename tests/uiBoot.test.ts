@@ -71,7 +71,7 @@ describe("UI boot smoke test", () => {
     expect(getById("app-version").textContent).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(getById("orbit-hint").textContent?.trim()).toBe("Drag: rotate · Right-drag: pan · Wheel: zoom");
     const animateLidBtn = getById<HTMLButtonElement>("animate-lid");
-    expect(animateLidBtn.textContent?.trim()).toBe("Animate");
+    expect(animateLidBtn.title).toBe("Animate");
     const export3mfBtn = getById<HTMLButtonElement>("export-3mf");
     expect(export3mfBtn.textContent?.trim()).toBe("3MF");
     const exportStlSelect = getById<HTMLSelectElement>("export-stl-select");
@@ -79,7 +79,7 @@ describe("UI boot smoke test", () => {
     const touchEditBtn = getById<HTMLButtonElement>("toggle-touch-edit");
     expect(touchEditBtn.textContent?.trim()).toBe("Edit");
     const fitCameraBtn = getById<HTMLButtonElement>("fit-camera-btn");
-    expect(fitCameraBtn.textContent?.trim()).toBe("Fit");
+    expect(fitCameraBtn.getAttribute("aria-label")).toBe("Fit");
     fitCameraBtn.click();
     const optGroups = Array.from(document.querySelectorAll<HTMLDetailsElement>("#tab-pane-box details.opt-group"));
     expect(optGroups.length).toBe(3);
@@ -97,7 +97,7 @@ describe("UI boot smoke test", () => {
     touchEditBtn.click();
     expect(touchEditBtn.classList.contains("active")).toBe(false);
     setLang("fr");
-    expect(animateLidBtn.textContent?.trim()).toBe("Animer");
+    expect(animateLidBtn.title).toBe("Animer");
     expect(getById("brand-tagline").textContent).toBe("Concevez vos boîtes et boîtiers imprimables en 3D.");
     setLang("en");
     expect(getById("brand-tagline").textContent).toBe("Design your own 3D-printable boxes and enclosures.");

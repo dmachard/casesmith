@@ -91,7 +91,7 @@ function parseStandoff(raw: Record<string, unknown>, id: string): EnclosureFeatu
   ) {
     return null;
   }
-  return {
+  const feat: Extract<EnclosureFeature, { kind: "standoff" }> = {
     id,
     kind: "standoff",
     x: raw.x,
@@ -100,6 +100,20 @@ function parseStandoff(raw: Record<string, unknown>, id: string): EnclosureFeatu
     holeDiameter: raw.holeDiameter,
     height: raw.height,
   };
+  if (raw.onLid === true) feat.onLid = true;
+  if (raw.face === "floor" || raw.face === "lid" || isWallSide(raw.face)) feat.face = raw.face;
+  else if (raw.face !== undefined) return null;
+  if (raw.side === "inner" || raw.side === "outer") feat.side = raw.side;
+  else if (raw.side !== undefined) return null;
+  if (raw.pos !== undefined) {
+    if (!isFiniteNum(raw.pos)) return null;
+    feat.pos = raw.pos;
+  }
+  if (raw.z !== undefined) {
+    if (!isFiniteNum(raw.z)) return null;
+    feat.z = raw.z;
+  }
+  return feat;
 }
 
 function parseWallCutout(raw: Record<string, unknown>, id: string): EnclosureFeature | null {

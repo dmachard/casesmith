@@ -272,25 +272,108 @@ export function addScrewBosses(ctx: EnclosureBuildCtx): void {
   }
 }
 
+function addWallStandoff(
+  f: Extract<import("../enclosureTypes").EnclosureFeature, { kind: "standoff" }>,
+  model: import("../enclosureTypes").EnclosureModel,
+  adds: import("manifold-3d").Manifold[],
+  cuts: import("manifold-3d").Manifold[],
+): void {
+  const wall = f.face as import("../enclosureTypes").WallSide;
+  const isOuter = f.side === "outer";
+  const overlap = 0.25;
+  const len = f.height + overlap;
+  const pos = f.pos ?? (wall === "front" || wall === "back" ? model.width / 2 : model.depth / 2);
+  const z = f.z ?? model.height / 2;
+  const wt = model.wallThickness;
+
+  // Build cylinder along +Z (0..len), then rotate so it points into +X, -X, +Y, or -Y from the wall face
+  const rawBoss = cylAt(0, 0, 0, f.outerDiameter / 2, len, 24);
+  const dir: [number, number, number] =
+    wall === "front"
+      ? isOuter
+        ? [0, -1, 0]
+        : [0, 1, 0]
+      : wall === "back"
+        ? isOuter
+          ? [0, 1, 0]
+          : [0, -1, 0]
+        : wall === "left"
+          ? isOuter
+            ? [-1, 0, 0]
+            : [1, 0, 0]
+          : isOuter
+            ? [1, 0, 0]
+            : [-1, 0, 0];
+  const baseX =
+    wall === "left"
+      ? isOuter
+        ? overlap
+        : wt - overlap
+      : wall === "right"
+        ? isOuter
+          ? model.width - overlap
+          : model.width - wt + overlap
+        : pos;
+  const baseY =
+    wall === "front"
+      ? isOuter
+        ? overlap
+        : wt - overlap
+      : wall === "back"
+        ? isOuter
+          ? model.depth - overlap
+          : model.depth - wt + overlap
+        : pos;
+  const rotVec: [number, number, number] =
+    dir[1] === 1 ? [-90, 0, 0] : dir[1] === -1 ? [90, 0, 0] : dir[0] === 1 ? [0, 90, 0] : [0, -90, 0];
+
+  const bossRot = rawBoss.rotate(rotVec);
+  safeDelete(rawBoss);
+  adds.push(bossRot.translate([baseX, baseY, z]));
+  safeDelete(bossRot);
+
+  if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
+    const holeDepth = Math.max(0.6, f.height - 0.1);
+    const rawHole = cylAt(0, 0, len - holeDepth - 0.1, f.holeDiameter / 2, holeDepth + 0.3, 20);
+    const holeRot = rawHole.rotate(rotVec);
+    safeDelete(rawHole);
+    cuts.push(holeRot.translate([baseX, baseY, z]));
+    safeDelete(holeRot);
+  }
+}
+
 export function addStandoffs(ctx: EnclosureBuildCtx): void {
   const { model, adds, cuts } = ctx;
-  const baseZ = model.hollow ? model.floorThickness : model.height;
+  const floorZ = model.hollow ? model.floorThickness : model.height;
   for (const f of model.features) {
-    if (f.kind !== "standoff") continue;
+    if (f.kind !== "standoff" || f.onLid || f.face === "lid") continue;
     if (!(f.outerDiameter > 0 && f.height > 0)) continue;
+    if (f.face === "front" || f.face === "back" || f.face === "left" || f.face === "right") {
+      addWallStandoff(f, model, adds, cuts);
+      continue;
+    }
+    if (f.side === "outer") {
+      const overlap = 0.2;
+      adds.push(cylAt(f.x, f.y, -f.height, f.outerDiameter / 2, f.height + overlap, 24));
+      if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
+        const holeDepth = Math.max(0.6, f.height - 0.1);
+        cuts.push(cylAt(f.x, f.y, -f.height - 0.1, f.holeDiameter / 2, holeDepth + 0.3, 20));
+      }
+      continue;
+    }
     if (model.heatSetInserts && f.holeDiameter > 0 && f.height >= 3) {
       // Calibrated heat-set bore at the standoff top; PCB screw size inferred from the PCB hole diameter.
       const size = f.holeDiameter <= 2.3 ? "M2" : f.holeDiameter <= 3.4 ? "M3" : "M4";
       const spec = getScrewSpec(size, true);
       const boreDepth = Math.min(8, f.height - 0.8);
-      adds.push(cylAt(f.x, f.y, baseZ, Math.max(f.outerDiameter / 2, spec.bossRadius), f.height));
-      cuts.push(cylAt(f.x, f.y, baseZ + f.height - boreDepth, spec.pilotRadius, boreDepth + 1));
-      cuts.push(insertEntryChamfer(f.x, f.y, baseZ + f.height, spec.pilotRadius));
+      adds.push(cylAt(f.x, f.y, floorZ, Math.max(f.outerDiameter / 2, spec.bossRadius), f.height));
+      cuts.push(cylAt(f.x, f.y, floorZ + f.height - boreDepth, spec.pilotRadius, boreDepth + 1));
+      cuts.push(insertEntryChamfer(f.x, f.y, floorZ + f.height, spec.pilotRadius));
       continue;
     }
-    adds.push(cylAt(f.x, f.y, baseZ, f.outerDiameter / 2, f.height));
+    adds.push(cylAt(f.x, f.y, floorZ, f.outerDiameter / 2, f.height));
     if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
-      cuts.push(cylAt(f.x, f.y, baseZ, f.holeDiameter / 2, f.height + 1));
+      cuts.push(cylAt(f.x, f.y, floorZ, f.holeDiameter / 2, f.height + 1));
     }
   }
 }

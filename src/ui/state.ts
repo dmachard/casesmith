@@ -13,6 +13,8 @@ import {
 } from "../cad/project/project";
 import { ProjectStore } from "../cad/project/projectStore";
 
+export type LidViewMode = "closed" | "exploded" | "flat";
+
 export type PlacingItem =
   | { kind: "hole"; label: string; width: number; height: number; shape: "round" | "rect" | "slot"; depth?: number }
   | {
@@ -38,6 +40,15 @@ export type PlacingItem =
       height: number;
       rotation: number;
       mode: TextMode;
+    }
+  | {
+      kind: "standoff";
+      outerDiameter: number;
+      holeDiameter: number;
+      standoffHeight: number;
+      side: "inner" | "outer";
+      width: number;
+      height: number;
     };
 
 export type PlacingEditSource =
@@ -137,6 +148,7 @@ export const state = {
   showLid: true,
   showPcb: true,
   lidExploded: true,
+  lidViewMode: "exploded" as LidViewMode,
   stackPreviewCount: 0 as 0 | 1 | 2,
   editMode3d: false,
   needsCameraFit: true,

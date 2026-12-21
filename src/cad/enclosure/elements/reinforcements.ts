@@ -121,7 +121,13 @@ export function collectFloorObstacles(
   const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
 
   for (const f of model.features) {
-    if (f.kind === "standoff" && f.outerDiameter > 0) {
+    if (
+      f.kind === "standoff" &&
+      !f.onLid &&
+      (!f.face || f.face === "floor") &&
+      f.side !== "outer" &&
+      f.outerDiameter > 0
+    ) {
       circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
     } else if (f.kind === "hole" && f.diameter > 0) {
       circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });

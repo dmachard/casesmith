@@ -1643,6 +1643,16 @@
                     <div class="pcb-meta" data-i18n="custom.svgMeta">Built-in or .svg</div>
                   </div>
                 </button>
+                <button id="custom-standoff-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5.5" />
+                    <circle cx="8" cy="8" r="2.2" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.standoff">Standoff</div>
+                    <div class="pcb-meta" data-i18n="custom.standoffMeta">Lid or floor boss</div>
+                  </div>
+                </button>
                 <button id="custom-preset-btn" class="pcb-row tool-card" type="button" style="text-align: left">
                   <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                     <rect x="4" y="4" width="8" height="8" rx="1.5" />
@@ -1886,6 +1896,46 @@ TEXT</textarea>
                   </div>
                 </div>
               </div>
+              <div id="custom-standoff-row" class="inline-editor" style="display: none; flex-wrap: wrap; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 4px">
+                  <span class="o-title" data-i18n="custom.stOuter">Outer Ø</span>
+                  <div class="input-unit">
+                    <input id="custom-standoff-outer" type="number" min="3" max="20" step="0.5" value="6" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 4px">
+                  <span class="o-title" data-i18n="custom.stHole">Hole Ø</span>
+                  <div class="input-unit">
+                    <input id="custom-standoff-hole" type="number" min="0" max="12" step="0.1" value="2.2" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 4px">
+                  <span class="o-title" data-i18n="custom.stHeight">H</span>
+                  <div class="input-unit">
+                    <input id="custom-standoff-height" type="number" min="1" max="40" step="0.5" value="3.5" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div id="custom-standoff-side" class="seg-bar">
+                  <button class="seg-btn selected" data-side="inner" type="button" data-i18n="custom.stInner">
+                    Inside
+                  </button>
+                  <button class="seg-btn" data-side="outer" type="button" data-i18n="custom.stOuterSide">
+                    Outside
+                  </button>
+                </div>
+                <button
+                  id="place-custom-standoff"
+                  class="small primary"
+                  type="button"
+                  style="margin-left: auto"
+                  data-i18n="custom.place"
+                >
+                  Place
+                </button>
+              </div>
 
               <div id="pcb-import-panel" style="display: none; flex-direction: column; gap: 10px; margin-top: 2px">
                 <div id="import-options-section" class="section" style="display: flex">
@@ -2097,24 +2147,36 @@ TEXT</textarea>
             <span class="dot"></span><span data-i18n="view.circuits">PCB</span>
           </button>
           <div class="sep"></div>
-          <button id="toggle-exploded" class="view-pill active" data-i18n="view.exploded">Exploded</button>
-          <button id="animate-lid" class="view-pill" type="button">
+          <select id="toggle-exploded" class="view-pill active" aria-label="Lid view">
+            <option value="closed" data-i18n="view.closed">Closed</option>
+            <option value="exploded" data-i18n="view.exploded" selected>Exploded</option>
+            <option value="flat" data-i18n="view.flat">Flat</option>
+          </select>
+          <button
+            id="animate-lid"
+            class="view-pill"
+            type="button"
+            title="Animate"
+            aria-label="Animate"
+            data-i18n-title="view.animate"
+          >
             <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
-              <polygon points="5,3.5 13,8 5,12.5" /></svg
-            ><span data-i18n="view.animate">Animate</span>
+              <polygon points="5,3.5 13,8 5,12.5" />
+            </svg>
           </button>
           <button
             id="fit-camera-btn"
             class="view-pill"
             type="button"
             title="Center and fit enclosure in view"
+            aria-label="Fit"
             data-i18n-title="view.fitTitle"
           >
             <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 d="M2.5 6V3.5A1 1 0 0 1 3.5 2.5H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"
-              /></svg
-            ><span data-i18n="view.fit">Fit</span>
+              />
+            </svg>
           </button>
           <div class="sep"></div>
           <button
@@ -2122,21 +2184,36 @@ TEXT</textarea>
             class="view-pill"
             type="button"
             title="Toggle 3D edit mode (hover, select, edit dimensions)"
+            aria-label="Edit 3D"
             data-i18n-title="view.dimsTitle"
           >
-            <span class="dot"></span><span data-i18n="view.dims">Edit 3D</span>
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M11.5 2.5l2 2L6 12H4v-2l7.5-7.5zM9.8 4.2l2 2" />
+            </svg>
           </button>
-          <button id="toggle-measure" class="view-pill">
-            <span class="dot"></span><span data-i18n="view.measure">Measure</span>
+          <button
+            id="toggle-measure"
+            class="view-pill"
+            type="button"
+            title="Measure"
+            aria-label="Measure"
+            data-i18n-title="view.measure"
+          >
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 10.5l8-8 3 3-8 8-3-3zM6 7l1.5 1.5M8 5l1.5 1.5M10 3l1.5 1.5" />
+            </svg>
           </button>
           <button
             id="toggle-section"
             class="view-pill"
             type="button"
             title="3D section view (Z / Y / X)"
+            aria-label="Section"
             data-i18n-title="view.sectionTitle"
           >
-            <span class="dot"></span><span data-i18n="view.section">Section</span>
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 8h11M4.5 4.5h7v7h-7z" />
+            </svg>
           </button>
           <button id="toggle-touch-edit" class="view-pill touch-only" type="button">
             <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">

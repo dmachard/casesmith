@@ -14,6 +14,7 @@ import { buildWallPattern2D } from "../wallPatterns";
 import { getTextExclusionBox } from "../ttfFont";
 import {
   boxAt,
+  cylAt,
   diffAll,
   extrude2D,
   extrudeChamferedBase,
@@ -371,6 +372,31 @@ export function makeLidPlate(
   return extrude2D(makeProfile2D(w, d, r, shape, angleDeg, flat), h, 0, [cx, cy]);
 }
 
+/** Appends manual `standoff` features placed on the lid (inner or outer face). */
+export function collectLidStandoffs(
+  model: EnclosureModel,
+  thickness: number,
+  mirrorY: boolean,
+  adds: Manifold[],
+  cuts: Manifold[],
+): void {
+  const overlap = 0.2;
+  for (const f of model.features) {
+    if (f.kind !== "standoff" || (!f.onLid && f.face !== "lid") || !(f.outerDiameter > 0 && f.height > 0)) continue;
+    const ly = mirrorY ? model.depth - f.y : f.y;
+    const isOuter = f.side === "outer";
+    const plusZ = mirrorY ? !isOuter : isOuter;
+    const totalH = f.height + overlap;
+    const z0 = plusZ ? thickness - overlap : -f.height;
+    adds.push(cylAt(f.x, ly, z0, f.outerDiameter / 2, totalH, 24));
+    if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
+      const holeDepth = Math.max(0.6, f.height - 0.1);
+      const holeZ0 = plusZ ? thickness + f.height - holeDepth : -f.height - 0.1;
+      cuts.push(cylAt(f.x, ly, holeZ0, f.holeDiameter / 2, holeDepth + 0.3, 20));
+    }
+  }
+}
+
 export function collectLidCutouts(
   model: EnclosureModel,
   thickness: number,
@@ -648,6 +674,7 @@ export function addLidSurfaceFinish(
   cuts.push(...collectLidCutouts(model, thickness, cutDepth, true, skipText, adds));
   if (options.buttons) {
     collectLidButtonParts(model, thickness, thickness + LID.cutOvertravelMm, true, adds, cuts);
+    collectLidStandoffs(model, thickness, true, adds, cuts);
   }
   addLidPatternIfEnabled(model, adds, cuts, thickness, true);
   addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, thickness, true);

@@ -25,6 +25,7 @@ import {
   addLidSurfaceFinish,
   addLidVentIfEnabled,
   collectLidCutouts,
+  collectLidStandoffs,
   finalizeLid,
   LID,
   makeLidPlate,
@@ -237,6 +238,7 @@ export function buildSlideLid(
     }
     addSlideThumbNotchIfEnabled(model, cuts, plateW, plateD, opts.thickness, false);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
+    collectLidStandoffs(model, opts.thickness, false, adds, cuts);
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
     addLidBorderIfEnabled(model, adds, cuts, plateW, plateD, cx, cy, opts.thickness, false);
     // Flush entry-edge rim so all 4 box walls appear continuous when the sliding lid is closed

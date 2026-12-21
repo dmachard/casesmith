@@ -39,6 +39,11 @@ export type EnclosureFeature =
       outerDiameter: number;
       holeDiameter: number;
       height: number;
+      onLid?: boolean;
+      face?: "floor" | "lid" | WallSide;
+      side?: "inner" | "outer";
+      pos?: number;
+      z?: number;
     }
   | {
       id: string;

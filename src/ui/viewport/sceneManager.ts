@@ -447,21 +447,28 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       rebuild3D();
     }
   });
-  toggleExplodedBtn.addEventListener("click", () => {
+  toggleExplodedBtn.addEventListener("change", () => {
     cancelLidAnimation(false);
-    state.lidExploded = !state.lidExploded;
-    toggleExplodedBtn.classList.toggle("active", state.lidExploded);
-    toggleExplodedBtn.textContent = state.lidExploded ? t("view.exploded") : t("view.closed");
+    const prevMode = state.lidViewMode;
+    const mode = toggleExplodedBtn.value as "closed" | "exploded" | "flat";
+    state.lidViewMode = mode;
+    state.lidExploded = mode === "exploded";
+    toggleExplodedBtn.classList.toggle("active", mode !== "closed");
     if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
     if (lidGroupObj) syncLidDisplay();
     else renderer.shadowMap.needsUpdate = true;
+    if (hasActiveEnclosure() && (mode === "flat" || prevMode === "flat")) {
+      const fitW = mode === "flat" ? state.model.width * 2 + 16 : state.model.width;
+      viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
+    }
   });
   animateLidBtn.addEventListener("click", () => {
     toggleLidAnimation();
   });
   fitCameraBtn.addEventListener("click", () => {
     if (!hasActiveEnclosure()) return;
-    viewport.fitToBox?.(state.model.width, state.model.depth, state.model.height);
+    const fitW = state.lidViewMode === "flat" ? state.model.width * 2 + 16 : state.model.width;
+    viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
   });
 
   // Binary STL exports

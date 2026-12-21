@@ -143,16 +143,21 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       pane3d.style.cursor = "crosshair";
       renderer.domElement.style.cursor = "";
       placeBarEl.style.display = "flex";
-      const canRotate = placing.kind !== "hole" || placing.shape === "rect" || placing.shape === "slot";
+      const canRotate =
+        placing.kind === "text" ||
+        placing.kind === "svg" ||
+        (placing.kind === "hole" && (placing.shape === "rect" || placing.shape === "slot"));
       placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
       placeBarLabelEl.textContent =
         placing.kind === "text"
           ? `"${placing.text.replace(/\s+/g, " ").toUpperCase()}" (${placing.fontSize} mm • ${placing.rotation}°)`
           : placing.kind === "svg"
             ? `${placing.name} (${placing.size} mm • ${placing.rotation}°)`
-            : placing.shape === "round"
-              ? `${placing.label} Ø${placing.width} mm`
-              : `${placing.label} ${placing.width}×${placing.height} mm`;
+            : placing.kind === "standoff"
+              ? `Ø${placing.outerDiameter} / Ø${placing.holeDiameter} × ${placing.standoffHeight} mm`
+              : placing.shape === "round"
+                ? `${placing.label} Ø${placing.width} mm`
+                : `${placing.label} ${placing.width}×${placing.height} mm`;
       rebuildGhostGroup(ghostGroup, placing);
     } else if (prev.mode === "placing") {
       hidePlacementGuides();
@@ -218,6 +223,16 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         align: state.currentTextAlign,
         mode: state.currentTextMode,
         font: state.currentTextFont,
+      };
+    } else if (f.kind === "standoff") {
+      placingItem = {
+        kind: "standoff",
+        outerDiameter: f.outerDiameter,
+        holeDiameter: f.holeDiameter,
+        standoffHeight: f.height,
+        side: f.side ?? "inner",
+        width: f.outerDiameter,
+        height: f.outerDiameter,
       };
     } else if (f.kind === "svg") {
       customSvgSize.value = String(f.size);
