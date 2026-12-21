@@ -89,6 +89,8 @@ export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): Reso
     customWidth: raw?.customWidth,
     customDepth: raw?.customDepth,
     customHeight: raw?.customHeight,
+    enclosureWidth: raw?.enclosureWidth,
+    enclosureDepth: raw?.enclosureDepth,
     keyholeMounts: Boolean(raw?.keyholeMounts),
     dinRailClip: Boolean(raw?.dinRailClip),
     dinRailSize: raw?.dinRailSize ?? 35,
@@ -200,19 +202,74 @@ function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): 
   };
 }
 
-export function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
-  const isStacked = p.placements.length > 1 && new Set(p.placements.map((pl) => Math.round((pl.z ?? 0) * 10))).size > 1;
-  const rawHeight = opts.customHeight && opts.customHeight > 0 ? Math.max(12, r1(opts.customHeight)) : p.model.height;
-  // Never let a saved customHeight shrink a multi-tier stacked enclosure below its PCBs, shelf ledges, or slide groove
-  const height = isStacked ? Math.max(rawHeight, p.model.height) : rawHeight;
+function shiftFeatureForFootprint(
+  f: EnclosureModel["features"][number],
+  dx: number,
+  dy: number,
+): EnclosureModel["features"][number] {
+  if (f.kind === "wall-cutout") {
+    const delta = f.wall === "front" || f.wall === "back" ? dx : dy;
+    return delta === 0 ? f : { ...f, pos: r1(f.pos + delta) };
+  }
+  if (
+    f.kind === "hole" ||
+    f.kind === "cutout" ||
+    f.kind === "standoff" ||
+    f.kind === "lid-cutout" ||
+    f.kind === "lid-button"
+  ) {
+    return { ...f, x: r1(f.x + dx), y: r1(f.y + dy) };
+  }
+  return f;
+}
+
+function applyMinFootprintOverride(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
+  if (p.placements.length === 0) return p;
+  const isRound = p.model.profileShape === "cylinder";
+  const reqW = opts.enclosureWidth && opts.enclosureWidth > 0 ? r1(opts.enclosureWidth) : p.model.width;
+  const reqD = isRound
+    ? reqW
+    : opts.enclosureDepth && opts.enclosureDepth > 0
+      ? r1(opts.enclosureDepth)
+      : p.model.depth;
+  const width = Math.max(p.model.width, reqW);
+  const depth = Math.max(p.model.depth, reqD);
+  const dx = r1((width - p.model.width) / 2);
+  const dy = r1((depth - p.model.depth) / 2);
+  if (dx === 0 && dy === 0) return p;
   return {
     ...p,
+    placements: p.placements.map((pl) => ({ ...pl, x: r1(pl.x + dx), y: r1(pl.y + dy) })),
     model: {
       ...p.model,
+      width,
+      depth,
+      features: p.model.features.map((f) => shiftFeatureForFootprint(f, dx, dy)),
+      pcbCradles: p.model.pcbCradles?.map((c) => ({ ...c, x: r1(c.x + dx), y: r1(c.y + dy) })),
+      shelfLedges: p.model.shelfLedges?.map((l) => {
+        const delta = l.wall === "front" || l.wall === "back" ? dx : dy;
+        return delta === 0 ? l : { ...l, spanStart: r1(l.spanStart + delta), spanEnd: r1(l.spanEnd + delta) };
+      }),
+    },
+  };
+}
+
+export function applyEnclosureModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): EnclosureProposal {
+  const expanded = applyMinFootprintOverride(p, opts);
+  const isStacked =
+    expanded.placements.length > 1 && new Set(expanded.placements.map((pl) => Math.round((pl.z ?? 0) * 10))).size > 1;
+  const rawHeight =
+    opts.customHeight && opts.customHeight > 0 ? Math.max(12, r1(opts.customHeight)) : expanded.model.height;
+  // Never let a saved customHeight shrink a multi-tier stacked enclosure below its PCBs, shelf ledges, or slide groove
+  const height = isStacked ? Math.max(rawHeight, expanded.model.height) : rawHeight;
+  return {
+    ...expanded,
+    model: {
+      ...expanded.model,
       height,
-      ...resolveProfileCorners(p.model, opts),
-      ...resolveShellModifiers(p, opts),
-      ...resolveLidModifiers(p.model, opts),
+      ...resolveProfileCorners(expanded.model, opts),
+      ...resolveShellModifiers(expanded, opts),
+      ...resolveLidModifiers(expanded.model, opts),
     },
   };
 }

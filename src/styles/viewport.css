@@ -30,6 +30,13 @@
   border: 1px solid var(--border-strong);
   border-radius: 9px;
 }
+.view-bar.place-bar {
+  position: static;
+  gap: 6px;
+  padding: 5px 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
 .view-bar.section-bar {
   top: 58px;
   gap: 8px;

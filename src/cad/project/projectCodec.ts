@@ -339,6 +339,8 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     customWidth: readOptionalRange(obj.customWidth, 20, 300),
     customDepth: readOptionalRange(obj.customDepth, 20, 300),
     customHeight: readOptionalRange(obj.customHeight, 12, 300),
+    enclosureWidth: readOptionalRange(obj.enclosureWidth, 20, 300),
+    enclosureDepth: readOptionalRange(obj.enclosureDepth, 20, 300),
     multiLayout: readEnum(obj.multiLayout, MULTI_LAYOUTS, def.multiLayout),
     ventilation: readEnum(obj.ventilation, VENT_MODES, def.ventilation),
     wallVentCount: readIntRange(obj.wallVentCount, 1, 30, def.wallVentCount),

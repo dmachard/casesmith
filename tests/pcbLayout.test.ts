@@ -699,6 +699,123 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(din.model.depth).toBeGreaterThanOrEqual(44);
   });
 
+  it("expands PCB enclosure width and depth while keeping the PCB centered and never shrinking below auto fit", () => {
+    const pcb: PcbSpec = {
+      id: "holder-1",
+      name: "18650 Holder",
+      width: 21,
+      depth: 76,
+      height: 20,
+      holeInset: 0,
+      ports: [{ label: "Wire", wall: "front", pos: 10.5, centerAbovePcb: 6, width: 8, height: 4, shape: "slot" }],
+    };
+
+    const base = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, {});
+    const targetW = base.model.width + 20;
+    const targetD = base.model.depth + 10;
+    const expanded = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, {
+      enclosureWidth: targetW,
+      enclosureDepth: targetD,
+    });
+
+    expect(expanded.model.width).toBeCloseTo(targetW, 1);
+    expect(expanded.model.depth).toBeCloseTo(targetD, 1);
+    expect(expanded.placements[0].x).toBeCloseTo(base.placements[0].x + 10, 1);
+    expect(expanded.placements[0].y).toBeCloseTo(base.placements[0].y + 5, 1);
+    expect(expanded.model.pcbCradles).toHaveLength(1);
+    expect(expanded.model.pcbCradles![0].x).toBeCloseTo(base.model.pcbCradles![0].x + 10, 1);
+    expect(expanded.model.pcbCradles![0].y).toBeCloseTo(base.model.pcbCradles![0].y + 5, 1);
+
+    const basePort = base.model.features.find((f) => f.kind === "wall-cutout");
+    const expandedPort = expanded.model.features.find((f) => f.kind === "wall-cutout");
+    if (basePort?.kind === "wall-cutout" && expandedPort?.kind === "wall-cutout") {
+      expect(expandedPort.pos).toBeCloseTo(basePort.pos + 10, 1);
+    }
+
+    const baseRes = buildEnclosure(base.model);
+    const expandedRes = buildEnclosure(expanded.model);
+    expect(expandedRes.solid.status()).toBe("NoError");
+    expect(expandedRes.volume).toBeGreaterThan(baseRes.volume);
+    baseRes.solid.delete();
+    expandedRes.solid.delete();
+
+    // Shrinking below the PCB + cradle clearance clamps so corner cradles never enter the walls.
+    const clamped = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, {
+      enclosureWidth: 20,
+      enclosureDepth: 20,
+    });
+    const cradleMinPad = 2 + 1.85; // wall + cradle gap (0.25) + rimT (1.6)
+    expect(clamped.model.width).toBeGreaterThanOrEqual(pcb.width + 2 * cradleMinPad);
+    expect(clamped.model.depth).toBeGreaterThanOrEqual(pcb.depth + 2 * cradleMinPad);
+  });
+
+  it("allows shrinking a no-port holder enclosure below auto tightMargin without pushing cradles into walls", () => {
+    const holder: PcbSpec = {
+      id: "holder-shrink",
+      name: "18650 Holder",
+      width: 77,
+      depth: 21,
+      height: 20,
+      holeInset: 0,
+      ports: [],
+    };
+    const base = buildEnclosureConfig([holder], "box", "col", "snap", undefined, {});
+    expect(base.model.width).toBe(87);
+
+    const tighter = buildEnclosureConfig([holder], "box", "col", "snap", undefined, { enclosureWidth: 86 });
+    expect(tighter.model.width).toBe(86);
+
+    const minFit = buildEnclosureConfig([holder], "box", "col", "snap", undefined, { enclosureWidth: 20 });
+    expect(minFit.model.width).toBeCloseTo(84.8, 1);
+    const cradle = minFit.model.pcbCradles![0];
+    // Cradle outer rim (gap 0.25 + rimT 1.6 = 1.85 mm) stays clear of the 2 mm inner walls.
+    expect(cradle.x - 1.85).toBeGreaterThanOrEqual(2 - 0.01);
+    expect(cradle.x + cradle.width + 1.85).toBeLessThanOrEqual(minFit.model.width - 2 + 0.01);
+  });
+
+  it("allows freely dragging a PCB to the edge inside an expanded enclosure with its cradle following", () => {
+    const pcb: PcbSpec = {
+      id: "holder-drag",
+      name: "18650 Holder",
+      width: 21,
+      depth: 77,
+      height: 20,
+      holeInset: 0,
+      ports: [],
+    };
+    const base = buildEnclosureConfig([pcb], "box", "col", "snap", undefined, {});
+    const expandedW = base.model.width + 30;
+    const moved: PcbSpec = { ...pcb, manualPos: { x: 4, y: base.placements[0].y } };
+    const res = buildEnclosureConfig([moved], "box", "col", "snap", undefined, {
+      enclosureWidth: expandedW,
+    });
+
+    expect(res.model.width).toBeCloseTo(expandedW, 1);
+    expect(res.placements[0].x).toBeCloseTo(4, 1);
+    expect(res.model.pcbCradles).toHaveLength(1);
+    expect(res.model.pcbCradles![0].x).toBeCloseTo(4, 1);
+
+    // Dragging too close to a wall stops at the cradle outer rim clearance (wall + 1.9 mm).
+    const pushed = buildEnclosureConfig([{ ...pcb, manualPos: { x: 2.5, y: 2.5 } }], "box", "col", "snap", undefined, {
+      enclosureWidth: expandedW,
+      enclosureDepth: base.model.depth + 20,
+    });
+    expect(pushed.placements[0].x).toBeGreaterThanOrEqual(2 + 1.85);
+    expect(pushed.placements[0].y).toBeGreaterThanOrEqual(2 + 1.85);
+
+    // Dragging too close to a wall stops at the cradle outer rim clearance (wall + 1.9 mm).
+    const pushed = buildEnclosureConfig(
+      [{ ...pcb, manualPos: { x: 2.5, y: 2.5 } }],
+      "box",
+      "col",
+      "snap",
+      undefined,
+      { enclosureWidth: expandedW, enclosureDepth: base.model.depth + 20 },
+    );
+    expect(pushed.placements[0].x).toBeGreaterThanOrEqual(2 + 1.85);
+    expect(pushed.placements[0].y).toBeGreaterThanOrEqual(2 + 1.85);
+  });
+
   it("transforms PCB buttons on rotate/flip, projects lid-buttons in flat/stack/round/din, and ignores vertical & obstructed lower stacked PCBs", () => {
     const pcb: PcbSpec = {
       id: "btn-pcb",

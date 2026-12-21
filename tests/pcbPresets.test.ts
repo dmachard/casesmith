@@ -61,6 +61,13 @@ describe("Built-in PCB presets", () => {
     expect(createPcbFromPreset("unknown-board", "preset_x")).toBeNull();
   });
 
+  it("does not invent a fallback USB-C cutout for presets that declare ports: [] (18650 holder)", () => {
+    const holder = createPcbFromPreset("18650-holder-1x", "preset_1")!;
+    const proposal = buildEnclosureConfig([holder], "box", "col", "snap");
+    const wallCutouts = proposal.model.features.filter((f) => f.kind === "wall-cutout");
+    expect(wallCutouts).toHaveLength(0);
+  });
+
   it("auto-orients an appended PCB so its ports face an exposed outer wall", () => {
     const store = new ProjectStore({ ...createDefaultProjectConfig(), multiLayout: "col" });
     const first = createPcbFromPreset("rpi-zero", "preset_1")!;

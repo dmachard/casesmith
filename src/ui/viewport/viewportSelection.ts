@@ -17,7 +17,7 @@ import { selectionBadgeEl } from "../dom";
 import { localizeAutoElement, t } from "../i18n";
 import { renderCustomHoles } from "../panels/customPanel";
 import { getAutoPortFeatures, isMovableRib, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
-import { setMovingPcb } from "../panels/pcbPanel";
+import { renderPcbList, setMovingPcb } from "../panels/pcbPanel";
 import { state } from "../state";
 import type { FaceDimensionController } from "./faceDimensions";
 import type { PlacementTool } from "./placementTool";
@@ -167,6 +167,13 @@ export function handleIdleHover(
   }
 }
 
+function clearPcbSelection(deps: ViewportInteractionsDeps): void {
+  if (!state.selectedPcbId) return;
+  state.selectedPcbId = null;
+  renderPcbList();
+  deps.sceneManager.refreshPcbPreviewGroup?.();
+}
+
 export function handleIdleClick(
   e: MouseEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -179,6 +186,7 @@ export function handleIdleClick(
     const target = pickIdleTarget(hit, deps);
     if (target?.kind === "custom") {
       faceDims.clear();
+      clearPcbSelection(deps);
       state.selectedBoxElemId = null;
       state.selectedCustomId = target.item.id;
       updateSelectionBadge(formatTargetBadge(target), "selected");
@@ -189,6 +197,7 @@ export function handleIdleClick(
     }
     if (target?.kind === "autoPort") {
       faceDims.clear();
+      clearPcbSelection(deps);
       state.selectedCustomId = null;
       state.selectedBoxElemId = target.feature.id;
       updateSelectionBadge(formatTargetBadge(target), "selected");
@@ -199,6 +208,7 @@ export function handleIdleClick(
     }
     if (target?.kind === "autoElem") {
       faceDims.clear();
+      clearPcbSelection(deps);
       state.selectedCustomId = null;
       state.selectedBoxElemId = target.element.id;
       updateSelectionBadge(formatTargetBadge(target), "selected");
@@ -207,6 +217,7 @@ export function handleIdleClick(
       renderBoxElements();
       return;
     }
+    clearPcbSelection(deps);
     if (state.selectedCustomId || state.selectedBoxElemId) {
       state.selectedCustomId = null;
       state.selectedBoxElemId = null;
@@ -219,6 +230,7 @@ export function handleIdleClick(
   }
   faceDims.clear();
   updateSelectionBadge(null, null);
+  clearPcbSelection(deps);
   if (state.selectedCustomId || state.selectedBoxElemId) {
     state.selectedCustomId = null;
     state.selectedBoxElemId = null;

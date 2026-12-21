@@ -6,6 +6,7 @@ import {
   isTabElementId,
 } from "../../cad/enclosure/enclosure";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
+import { CRADLE_WALL_EXTRA, usesCornerCradle } from "../../cad/pcb/pcbMountHelpers";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, placeBarLabelEl } from "../dom";
@@ -234,6 +235,9 @@ export function handlePcbDragMove(
   const rawX = drag.startPlX + (hit.x - drag.startHitX);
   const rawY = drag.startPlY + (hit.y - drag.startHitY);
   const otherPcbs = state.activePlacements.filter((o) => o.pcbId !== pl.pcbId);
+  const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
+  const effectiveWall =
+    !pl.vertical && usesCornerCradle(spec) ? state.model.wallThickness + CRADLE_WALL_EXTRA : state.model.wallThickness;
   const clamped = clampPcbPosition(
     rawX,
     rawY,
@@ -241,7 +245,7 @@ export function handlePcbDragMove(
     pl.depth,
     state.model.width,
     state.model.depth,
-    state.model.wallThickness,
+    effectiveWall,
     state.model.profileShape === "cylinder" ? "cylinder" : "rounded",
     otherPcbs,
     { x: drag.startPlX + drag.curDx, y: drag.startPlY + drag.curDy },

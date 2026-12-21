@@ -102,4 +102,34 @@ describe("Face dimensions overlay & inline editing", () => {
     expect(badge1.classList.contains("editable")).toBe(false);
     expect(hideGuides).toHaveBeenCalled();
   });
+
+  it("allows editing width and depth badges even when a PCB is present (non-freeBox mode)", () => {
+    const badge1 = document.createElement("div");
+    const badge2 = document.createElement("div");
+    const onResize = vi.fn();
+
+    const ctrl = createFaceDimensionController({
+      badges: [badge1, badge2],
+      getModel: () => model,
+      isFreeBox: () => false,
+      getLidVisualOffset: () => new THREE.Vector3(0, 0, 0),
+      getLidTopWorldZ: () => 38.4,
+      setDimGuideLines: vi.fn(),
+      positionBadge: (el, _pos, text) => {
+        el.textContent = text;
+        el.style.display = "block";
+      },
+      hideGuides: vi.fn(),
+      onCommitDimension: onResize,
+    });
+
+    ctrl.showForHit({ point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false });
+    expect(badge1.classList.contains("editable")).toBe(true);
+    badge1.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = badge1.querySelector("input");
+    expect(input).not.toBeNull();
+    input!.value = "130";
+    input!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(onResize).toHaveBeenCalledWith("customWidth", 130);
+  });
 });

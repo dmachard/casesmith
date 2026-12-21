@@ -2064,6 +2064,14 @@ TEXT</textarea>
           <div id="edit-mode-badge" class="edit-mode-badge" style="display: none" data-i18n="view.editModeHint">
             Edit mode — Esc to exit
           </div>
+          <div id="place-bar" class="view-bar place-bar" style="display: none">
+            <span
+              id="place-bar-label"
+              style="font-size: 11.5px; font-weight: 600; color: var(--text); padding: 0 4px"
+            ></span>
+            <button id="place-rotate-btn" class="small" type="button" data-i18n="view.rotate90">Rotate 90° (R)</button>
+            <button id="place-cancel-btn" class="small" type="button" data-i18n="view.cancel">Cancel</button>
+          </div>
           <div id="selection-badge" class="selection-badge" style="display: none"></div>
         </div>
         <button
@@ -2137,18 +2145,6 @@ TEXT</textarea>
           </button>
         </div>
         <div id="print-warning" class="print-warning" style="display: none"></div>
-        <div
-          id="place-bar"
-          class="view-bar"
-          style="display: none; left: 50%; right: auto; transform: translateX(-50%); gap: 6px; padding: 5px 8px"
-        >
-          <span
-            id="place-bar-label"
-            style="font-size: 11.5px; font-weight: 600; color: var(--text); padding: 0 4px"
-          ></span>
-          <button id="place-rotate-btn" class="small" type="button" data-i18n="view.rotate90">Rotate 90° (R)</button>
-          <button id="place-cancel-btn" class="small" type="button" data-i18n="view.cancel">Cancel</button>
-        </div>
         <div id="section-bar" class="view-bar section-bar" style="display: none">
           <div id="section-axis-pills" class="seg-bar" style="width: auto">
             <button class="seg-btn selected" data-axis="z" type="button">Z</button>
