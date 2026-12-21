@@ -12,9 +12,9 @@ export interface PcbPreset {
   readonly ports: readonly PcbPort[];
 }
 
-const presetModules = import.meta.glob<PcbPreset>("./presets/*.json", { eager: true, import: "default" });
+const presetModules = import.meta.glob<PcbPreset>("../../../presets/*.json", { eager: true, import: "default" });
 
-/** Built-in board and module presets loaded from `src/cad/pcb/presets/*.json`. */
+/** Built-in board and module presets loaded from `presets/*.json`. */
 export const PCB_PRESETS: readonly PcbPreset[] = Object.values(presetModules).sort((a, b) =>
   a.name.localeCompare(b.name),
 );
