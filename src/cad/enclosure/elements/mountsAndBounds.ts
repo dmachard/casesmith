@@ -11,12 +11,22 @@ import {
 } from "../enclosureTypes";
 import { computeKeyholePositions, getWallEffectiveHeight } from "../enclosureElements";
 
+export interface RadialMountingTab {
+  angleDeg: number;
+  tx: number;
+  ty: number;
+  hx: number;
+  hy: number;
+  tabLen: number;
+}
+
 export interface MountingTabEntry {
   id: string;
   side: -1 | 1;
   pos: number;
   perpC: number;
   holePerp: number;
+  radial?: RadialMountingTab;
 }
 
 export interface MountingTabMetrics {
@@ -40,6 +50,67 @@ export interface MountingTabMetrics {
  * Honors `elementPositionOverrides["__tabs__"]` when linked, or per-tab
  * `"__tab_<i>__"` overrides (plus `excludedElementIds`) when unlinked.
  */
+function buildCylinderMountingTabs(
+  model: EnclosureModel,
+  tabW: number,
+  isFrontBack: boolean,
+  count: 2 | 4,
+  unlinked: boolean,
+  excluded: Set<string>,
+): MountingTabEntry[] {
+  const R = Math.min(model.width, model.depth) / 2;
+  const cx = model.width / 2;
+  const cy = model.depth / 2;
+  // 4 mm inward embed keeps both outer corners anchored into the curved shell even at small radii.
+  const tabLen = tabW + 4;
+  const perpR = R + tabW / 2 - 2;
+  const holeR = R + tabW / 2;
+  const angles: { side: -1 | 1; angleDeg: number }[] =
+    count === 4
+      ? isFrontBack
+        ? [
+            { side: -1, angleDeg: -120 },
+            { side: -1, angleDeg: -60 },
+            { side: 1, angleDeg: 60 },
+            { side: 1, angleDeg: 120 },
+          ]
+        : [
+            { side: -1, angleDeg: 150 },
+            { side: -1, angleDeg: 210 },
+            { side: 1, angleDeg: -30 },
+            { side: 1, angleDeg: 30 },
+          ]
+      : isFrontBack
+        ? [
+            { side: -1, angleDeg: -90 },
+            { side: 1, angleDeg: 90 },
+          ]
+        : [
+            { side: -1, angleDeg: 180 },
+            { side: 1, angleDeg: 0 },
+          ];
+  const tabs: MountingTabEntry[] = [];
+  for (let i = 0; i < angles.length; i++) {
+    const id = unlinked ? `__tab_${i}__` : "__tabs__";
+    if (unlinked && excluded.has(id)) continue;
+    const { side, angleDeg } = angles[i];
+    const rad = (angleDeg * Math.PI) / 180;
+    const tx = cx + perpR * Math.cos(rad);
+    const ty = cy + perpR * Math.sin(rad);
+    const hx = cx + holeR * Math.cos(rad);
+    const hy = cy + holeR * Math.sin(rad);
+    tabs.push({
+      id,
+      side,
+      pos: isFrontBack ? tx : ty,
+      perpC: perpR,
+      holePerp: holeR,
+      radial: { angleDeg, tx, ty, hx, hy, tabLen },
+    });
+  }
+  return tabs;
+}
+
 export function getMountingTabMetrics(model: EnclosureModel): MountingTabMetrics {
   const isFrontBack = (model.mountingTabPlacement ?? "sides") === "frontBack";
   const count: 2 | 4 = model.mountingTabCount === 4 ? 4 : 2;
@@ -64,23 +135,29 @@ export function getMountingTabMetrics(model: EnclosureModel): MountingTabMetrics
   const alongCenters = off > 0 ? [center - off, center + off] : [center];
   const unlinked = model.mountingTabLinked === false;
   const excluded = new Set(model.excludedElementIds ?? []);
-  const tabs: MountingTabEntry[] = [];
-  let idx = 0;
-  for (const side of [-1, 1] as const) {
-    const perpC = side < 0 ? -tabW / 2 + 1 : acrossSpan + tabW / 2 - 1;
-    const holePerp = side < 0 ? -tabW / 2 : acrossSpan + tabW / 2;
-    for (const ac of alongCenters) {
-      const id = unlinked ? `__tab_${idx}__` : "__tabs__";
-      idx++;
-      if (unlinked && excluded.has(id)) continue;
-      const tabOv = unlinked ? model.elementPositionOverrides?.[id] : undefined;
-      const pos =
-        typeof tabOv === "number" && Number.isFinite(tabOv)
-          ? Math.max(minSingleCenter, Math.min(maxSingleCenter, tabOv))
-          : ac;
-      tabs.push({ id, side, pos, perpC, holePerp });
-    }
-  }
+  const tabs: MountingTabEntry[] =
+    model.profileShape === "cylinder"
+      ? buildCylinderMountingTabs(model, tabW, isFrontBack, count, unlinked, excluded)
+      : (() => {
+          const out: MountingTabEntry[] = [];
+          let idx = 0;
+          for (const side of [-1, 1] as const) {
+            const perpC = side < 0 ? -tabW / 2 + 1 : acrossSpan + tabW / 2 - 1;
+            const holePerp = side < 0 ? -tabW / 2 : acrossSpan + tabW / 2;
+            for (const ac of alongCenters) {
+              const id = unlinked ? `__tab_${idx}__` : "__tabs__";
+              idx++;
+              if (unlinked && excluded.has(id)) continue;
+              const tabOv = unlinked ? model.elementPositionOverrides?.[id] : undefined;
+              const pos =
+                typeof tabOv === "number" && Number.isFinite(tabOv)
+                  ? Math.max(minSingleCenter, Math.min(maxSingleCenter, tabOv))
+                  : ac;
+              out.push({ id, side, pos, perpC, holePerp });
+            }
+          }
+          return out;
+        })();
   return {
     isFrontBack,
     count,
@@ -105,15 +182,30 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
     const { isFrontBack, count, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
     const screw = model.mountingTabScrewSize ?? "M4";
     for (const tab of tabs) {
+      const box = tab.radial
+        ? (() => {
+            const rad = (tab.radial.angleDeg * Math.PI) / 180;
+            const ac = Math.abs(Math.cos(rad));
+            const as = Math.abs(Math.sin(rad));
+            return {
+              cx: tab.radial.tx,
+              cy: tab.radial.ty,
+              z0: 0,
+              w: ac * tab.radial.tabLen + as * tabD,
+              d: as * tab.radial.tabLen + ac * tabD,
+              h: tabH,
+            };
+          })()
+        : isFrontBack
+          ? { cx: tab.pos, cy: tab.perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
+          : { cx: tab.perpC, cy: tab.pos, z0: 0, w: tabW + 2, d: tabD, h: tabH };
       out.push({
         id: tab.id,
         kind: "mount",
         label: "Wall mounting tabs",
         faceLabel: screw,
         sizeText: `${model.mountingTabLinked === false ? 1 : count}× ${screw}`,
-        box: isFrontBack
-          ? { cx: tab.pos, cy: tab.perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
-          : { cx: tab.perpC, cy: tab.pos, z0: 0, w: tabW + 2, d: tabD, h: tabH },
+        box,
       });
     }
   }

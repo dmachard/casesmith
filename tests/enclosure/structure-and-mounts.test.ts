@@ -541,6 +541,61 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     }
   });
 
+  it("orients 4 cylindrical mounting tabs radially with equal distance from center", () => {
+    const model: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 28,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      mountingTabs: true,
+      mountingTabPlacement: "frontBack",
+      mountingTabCount: 4,
+      mountingTabLinked: false,
+      features: [],
+    };
+    const built = buildEnclosure(model);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      const tabs = computeMountAutoElements(model).filter((e) => e.id.startsWith("__tab_"));
+      expect(tabs.length).toBe(4);
+      const cx = model.width / 2;
+      const cy = model.depth / 2;
+      const radii = tabs.map((t) => Math.hypot(t.box.cx - cx, t.box.cy - cy));
+      const expectedR = model.width / 2 + 12 / 2 - 2;
+      for (const r of radii) {
+        expect(r).toBeCloseTo(expectedR, 1);
+      }
+      // Check radial hole probes exist at -120°, -60°, 60°, 120° around the circle
+      const holeR = model.width / 2 + 12 / 2;
+      for (const deg of [-120, -60, 60, 120]) {
+        const rad = (deg * Math.PI) / 180;
+        const hx = cx + holeR * Math.cos(rad);
+        const hy = cy + holeR * Math.sin(rad);
+        // Through-hole center must be empty
+        const holeProbe = probeBox(1.5, 1.5, hx - 0.75, hy - 0.75, 0, 3);
+        const holeHit = built.solid.intersect(holeProbe);
+        expect(holeHit.volume()).toBeLessThan(0.01);
+        holeHit.delete();
+        holeProbe.delete();
+        // Solid material 5 mm tangentially outside the screw hole must exist
+        const tx = hx + 5 * -Math.sin(rad);
+        const ty = hy + 5 * Math.cos(rad);
+        const probe = probeBox(2, 2, tx - 1, ty - 1, 0, 3);
+        const hit = built.solid.intersect(probe);
+        expect(hit.volume()).toBeGreaterThan(10);
+        hit.delete();
+        probe.delete();
+      }
+    } finally {
+      built.solid.delete();
+    }
+  });
+
   it("places wall reinforcement ribs outside the enclosure when reinforcedExterior is enabled", () => {
     const model: EnclosureModel & { reinforcedExterior?: boolean } = {
       width: 90,
