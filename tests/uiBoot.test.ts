@@ -259,8 +259,15 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().slopedFace).toBe(true);
     expect(getById<HTMLButtonElement>("gasket-groove-btn").disabled).toBe(true);
     expect(getById("gasket-groove-btn").style.opacity).toBe("0.35");
+    expect(stackableBtn.disabled).toBe(true);
+    expect(stackableBtn.style.opacity).toBe("0.35");
+    expect(getById("stackable-preview-row").style.display).toBe("none");
+    stackableBtn.click();
+    expect(projectStore.getSnapshot().stackable).toBe(false);
     slopedFaceBtn.click();
     expect(projectStore.getSnapshot().slopedFace).toBe(false);
+    expect(stackableBtn.disabled).toBe(false);
+    expect(stackableBtn.style.opacity).toBe("1");
 
     dom.formPillBtns.find((btn) => btn.dataset.form === "round")!.click();
     expect(projectStore.getSnapshot().boxForm).toBe("round");
