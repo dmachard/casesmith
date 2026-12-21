@@ -18,6 +18,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
+import { getFeetMetrics, getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -903,5 +904,50 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     expect(feet.map((f) => f.id)).toEqual(["__foot_0__", "__foot_1__", "__foot_2__"]);
     expect(feet[0]!.box.cx).toBeCloseTo(35, 1);
     expect(feet[0]!.box.cy).toBeCloseTo(45, 1);
+  });
+
+  it("keeps snap-in feet clear of bottom screw counterbores when screwsInverted is enabled", () => {
+    const rectModel: EnclosureModel = {
+      width: 90,
+      depth: 70,
+      height: 32,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "screws",
+      screwSize: "M3",
+      screwsInverted: true,
+      feet: true,
+      feetCount: 4,
+      feetDiameter: 10,
+      features: [],
+    };
+    const spec = getScrewSpec("M3");
+    const rectFeet = getFeetMetrics(rectModel);
+    const rectScrews = getLidScrewPositions(rectModel);
+    expect(rectFeet.positions.length).toBe(4);
+    for (const [fx, fy] of rectFeet.positions) {
+      for (const [sx, sy] of rectScrews) {
+        expect(Math.hypot(fx - sx, fy - sy)).toBeGreaterThanOrEqual(rectFeet.footR + spec.counterboreRadius + 1);
+      }
+    }
+
+    const cylModel: EnclosureModel = {
+      ...rectModel,
+      width: 80,
+      depth: 80,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+    };
+    const cylFeet = getFeetMetrics(cylModel);
+    const cylScrews = getLidScrewPositions(cylModel);
+    expect(cylFeet.positions.length).toBe(4);
+    for (const [fx, fy] of cylFeet.positions) {
+      for (const [sx, sy] of cylScrews) {
+        expect(Math.hypot(fx - sx, fy - sy)).toBeGreaterThanOrEqual(cylFeet.footR + spec.counterboreRadius + 1);
+      }
+    }
   });
 });
