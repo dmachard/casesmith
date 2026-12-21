@@ -89,6 +89,10 @@ export interface ProjectConfig {
   customWidth: number;
   customDepth: number;
   customHeight?: number;
+  /** Minimum outer width override in mm when PCBs drive the layout. */
+  enclosureWidth?: number;
+  /** Minimum outer depth override in mm when PCBs drive the layout. */
+  enclosureDepth?: number;
   multiLayout: MultiLayout;
   ventilation: VentilationMode;
   wallVentCount: number;
@@ -199,6 +203,8 @@ type OptionalSerializeKeys =
   | "customWidth"
   | "customDepth"
   | "customHeight"
+  | "enclosureWidth"
+  | "enclosureDepth"
   | "keyholeMounts"
   | "dinRailClip"
   | "dinRailSize"
@@ -563,6 +569,8 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       customWidth: isFreeOnly ? doc.customWidth : undefined,
       customDepth: isFreeOnly ? doc.customDepth : undefined,
       customHeight: doc.customHeight,
+      enclosureWidth: isFreeOnly ? undefined : doc.enclosureWidth,
+      enclosureDepth: isFreeOnly ? undefined : doc.enclosureDepth,
       keyholeMounts: doc.keyholeMounts,
       dinRailClip: doc.dinRailClip,
       dinRailSize: doc.dinRailSize,
@@ -622,6 +630,8 @@ export function serializeProjectConfig(
     freeBox: doc.freeBox && isFreeOnly ? true : undefined,
     customWidth: isFreeOnly ? doc.customWidth : undefined,
     customDepth: isFreeOnly ? doc.customDepth : undefined,
+    enclosureWidth: isFreeOnly ? undefined : doc.enclosureWidth,
+    enclosureDepth: isFreeOnly ? undefined : doc.enclosureDepth,
     pcb3dSources,
     autoElementEdits: structuredClone(autoElementEdits),
   });

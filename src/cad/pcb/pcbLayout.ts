@@ -117,6 +117,8 @@ export interface ResolvedConfigOpts {
   customWidth?: number;
   customDepth?: number;
   customHeight?: number;
+  enclosureWidth?: number;
+  enclosureDepth?: number;
   keyholeMounts: boolean;
   dinRailClip: boolean;
   dinRailSize?: 15 | 35;
@@ -237,6 +239,7 @@ function buildScrewsBoxConfig(
   tightMargin: number,
   screwOpts: { size: ScrewSize; count: 2 | 4 | 6 } | undefined,
   wallT: number,
+  minSize?: { width?: number; depth?: number },
 ): EnclosureProposal {
   const size = screwOpts?.size ?? "M3";
   const count = screwOpts?.count ?? 4;
@@ -249,6 +252,8 @@ function buildScrewsBoxConfig(
     extraHeight: 0,
     screws: false,
     wallThickness: wallT,
+    minWidth: minSize?.width,
+    minDepth: minSize?.depth,
   });
   const adj = adjustLayoutForLidClosure(
     { ...structuredClone(base.model), screwSize: size, screwCount: count },
@@ -365,9 +370,10 @@ function buildRectBoxConfig(
   const hasRealPorts = pcbs.some((p) => p.ports && p.ports.length > 0);
   const tightMargin = hasRealPorts ? 1 : 3;
   const effectiveLayout: MultiLayout = pcbs.length === 1 ? "row" : layout;
-  if (lid === "screws") return buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT);
+  const minSize = { width: opts.enclosureWidth, depth: opts.enclosureDepth };
+  if (lid === "screws") return buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT, minSize);
   if (lid === "clamshell" && opts.clamshellScrews) {
-    const screwed = buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT);
+    const screwed = buildScrewsBoxConfig(pcbs, effectiveLayout, tightMargin, screwOpts, opts.wallT, minSize);
     return {
       placements: screwed.placements,
       model: { ...screwed.model, lidClosure: "clamshell", clamshellScrews: true },
@@ -381,6 +387,8 @@ function buildRectBoxConfig(
     extraHeight: 0,
     screws: false,
     wallThickness: opts.wallT,
+    minWidth: minSize.width,
+    minDepth: minSize.depth,
   });
   if (lid === "slide") return applySlideClosure(base, opts.lidT, opts.slideLockScrew, screwOpts?.size);
   if (lid === "hinge" || lid === "swivel" || lid === "thread" || lid === "clamshell" || lid === "open") {

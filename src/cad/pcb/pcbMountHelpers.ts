@@ -118,6 +118,16 @@ function buildUpperShelfLedges(
   return ledges;
 }
 
+/** Extra clearance beyond `clampPcbPosition`'s 0.5 mm wall pad so cradle rims (gap 0.25 + rimT 1.6 = 1.85 mm) stay outside walls. */
+export const CRADLE_WALL_EXTRA = 1.4;
+
+/** Returns true when a PCB uses corner cradles instead of mounting holes/standoffs. */
+export function usesCornerCradle(
+  spec: { readonly holes?: readonly unknown[]; readonly holeInset: number } | undefined,
+): boolean {
+  return Boolean(spec) && !(spec!.holes && spec!.holes.length > 0) && !(spec!.holeInset > 0);
+}
+
 function buildHolelessCradles(
   placements: PcbPlacement[],
   pcbs: PcbSpec[],
@@ -151,6 +161,8 @@ export function makeProposal(
     extraHeight: number;
     screws?: boolean;
     wallThickness?: number;
+    minWidth?: number;
+    minDepth?: number;
   },
 ): EnclosureProposal {
   const wall = Math.max(1.2, opts.wallThickness ?? 2);
@@ -273,13 +285,36 @@ export function makeProposal(
     height = Math.ceil(floor + standoffH + maxPcbH + topClearance + opts.extraHeight);
   }
 
+  const baseW = width;
+  const baseD = depth;
+  const hasCradle = pcbs.some((p) => usesCornerCradle(p));
+  // Match addPcbCradles outer rim overhang (gap 0.25 + rimT 1.6 = 1.85 mm, rounded up to 1.9 for 0.1 mm grid).
+  const minSideClearance = hasCradle ? 0.5 + CRADLE_WALL_EXTRA : 0.5;
+  const minFitW = Math.max(
+    20,
+    Math.round((baseW - 2 * opts.marginX - opts.extraWiringX + 2 * minSideClearance) * 10) / 10,
+  );
+  const minFitD = Math.max(20, Math.round((baseD - 2 * opts.marginY + 2 * minSideClearance) * 10) / 10);
+  if (opts.minWidth && opts.minWidth > 0) width = Math.max(minFitW, Math.round(opts.minWidth * 10) / 10);
+  if (opts.minDepth && opts.minDepth > 0) depth = Math.max(minFitD, Math.round(opts.minDepth * 10) / 10);
+  const expandDx = Math.round(((width - baseW) / 2) * 10) / 10;
+  const expandDy = Math.round(((depth - baseD) / 2) * 10) / 10;
+  if (expandDx !== 0 || expandDy !== 0) {
+    for (const pl of placements) {
+      pl.x = Math.round((pl.x + expandDx) * 10) / 10;
+      pl.y = Math.round((pl.y + expandDy) * 10) / 10;
+    }
+  }
+
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   for (const pl of placements) {
-    const pos = byId.get(pl.pcbId)?.manualPos;
+    const spec = byId.get(pl.pcbId);
+    const pos = spec?.manualPos;
     if (!pos) continue;
     const plZ = pl.z ?? floor + standoffH;
     const others = placements.filter((o) => o !== pl && Math.abs((o.z ?? floor + standoffH) - plZ) < 1);
-    const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, wall, "rounded", others, {
+    const effectiveWall = !pl.vertical && usesCornerCradle(spec) ? wall + CRADLE_WALL_EXTRA : wall;
+    const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, effectiveWall, "rounded", others, {
       x: pl.x,
       y: pl.y,
     });
@@ -294,8 +329,9 @@ export function makeProposal(
   let hasCustomPorts = false;
   for (const pl of placements) {
     const spec = byId.get(pl.pcbId);
-    if (!spec?.ports || spec.ports.length === 0) continue;
+    if (!spec?.ports) continue;
     hasCustomPorts = true;
+    if (spec.ports.length === 0) continue;
     const pcbTopZ = (pl.z ?? floor + standoffH) + 1.6;
     for (const u of spec.ports) {
       const touchesWall =

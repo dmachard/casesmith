@@ -13,7 +13,7 @@ import {
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
-import { rotateMovingPcb } from "../panels/pcbPanel";
+import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
 import { cancelActiveTool, onToolChange, state } from "../state";
@@ -80,7 +80,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     positionBadge: (el, pos, text, centered) => placement.positionBadge(el, pos, text, centered),
     hideGuides: () => placement.hidePlacementGuides(),
     onCommitDimension: (key, value) => {
-      actions.dispatchProject(patchBoxConfig("Resize enclosure", { [key]: value }));
+      const patchKey =
+        state.doc.pcbs.length > 0 && (key === "customWidth" || key === "customDepth")
+          ? key === "customWidth"
+            ? "enclosureWidth"
+            : "enclosureDepth"
+          : key;
+      actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
       deps.recomputeProposals(true);
     },
   });
@@ -159,6 +165,17 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     cancelActiveTool();
   });
 
+  const clearAllSelections = () => {
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    state.selectedPcbId = null;
+    updateSelectionBadge(null, null);
+    renderCustomHoles();
+    renderBoxElements();
+    renderPcbList();
+    sceneManager.refreshPcbPreviewGroup?.();
+  };
+
   const setEditMode3d = (active: boolean) => {
     state.editMode3d = active;
     toggleDimsBtn.classList.toggle("active", active);
@@ -167,12 +184,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (!active) {
       faceDims.clear();
       deps.placement.setHoverHighlight?.(null);
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = null;
-      updateSelectionBadge(null, null);
+      clearAllSelections();
       renderer.domElement.style.cursor = "";
-      renderCustomHoles();
-      renderBoxElements();
     }
   };
   actions.setEditMode3d = setEditMode3d;
@@ -184,12 +197,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         cancelActiveTool();
       } else if (state.editMode3d) {
         setEditMode3d(false);
-      } else if (state.selectedBoxElemId || state.selectedCustomId) {
-        state.selectedBoxElemId = null;
-        state.selectedCustomId = null;
+      } else if (state.selectedBoxElemId || state.selectedCustomId || state.selectedPcbId) {
         faceDims.clear();
         placement.refreshCustomHighlight();
-        renderBoxElements();
+        clearAllSelections();
       } else {
         faceDims.clear();
       }
@@ -275,6 +286,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
   renderer.domElement.addEventListener("dblclick", (e) =>
     handleDoubleClick(e, raycastEnclosure, findPcbAtPointer, deps, (hit) => {
+      if (state.tool.mode !== "idle") cancelActiveTool();
+      clearAllSelections();
       if (!state.editMode3d) setEditMode3d(true);
       faceDims.showForHit(hit);
     }),

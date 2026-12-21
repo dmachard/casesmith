@@ -45,7 +45,11 @@ vi.mock("../src/ui/panels/elementsPanel", () => ({
   renderBoxElements: vi.fn(),
   startEditingAutoPort: vi.fn(),
 }));
-vi.mock("../src/ui/panels/pcbPanel", () => ({ rotateMovingPcb: vi.fn(), setMovingPcb: vi.fn() }));
+vi.mock("../src/ui/panels/pcbPanel", () => ({
+  renderPcbList: vi.fn(),
+  rotateMovingPcb: vi.fn(),
+  setMovingPcb: vi.fn(),
+}));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 import { initViewportInteractions } from "../src/ui/viewport/viewportInteractions";
@@ -482,6 +486,18 @@ describe("viewport interactions", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = false;
     canvasListeners.get("dblclick")?.({ clientX: 100, clientY: 100 });
+    expect(state.editMode3d).toBe(true);
+    expect(editModeBadgeEl.style.display).toBe("block");
+
+    // Keep edit-mode badge visible on top line while the tool bar stacks below it.
+    enterMovingPcbTool("pcb_1");
+    expect(state.selectedPcbId).toBe("pcb_1");
+    expect(editModeBadgeEl.style.display).toBe("block");
+
+    // Double-clicking an empty face to show dimensions exits active movingPcb and clears selection.
+    canvasListeners.get("dblclick")?.({ clientX: 100, clientY: 100 });
+    expect(state.tool.mode).toBe("idle");
+    expect(state.selectedPcbId).toBeNull();
     expect(state.editMode3d).toBe(true);
     expect(editModeBadgeEl.style.display).toBe("block");
 

@@ -275,8 +275,8 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
     deps.hideGuides();
   }
 
-  function isAxisEditable(key: DimensionKey): boolean {
-    return key === "customHeight" || deps.isFreeBox();
+  function isAxisEditable(_key: DimensionKey): boolean {
+    return true;
   }
 
   function render(): void {
