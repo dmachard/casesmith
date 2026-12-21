@@ -11,6 +11,7 @@ export interface ThreeViewport {
   resize: () => void;
   invalidate: () => void;
   setDarkTheme: (isDark: boolean) => void;
+  setGridVisible: (visible: boolean) => void;
   setGroundZ: (z: number, cx?: number, cy?: number) => void;
   setTouchOrbitEnabled: (enabled: boolean) => void;
   fitToBox: (width: number, depth: number, height: number) => void;
@@ -87,10 +88,17 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   shadowFloor.receiveShadow = true;
   scene.add(shadowFloor);
 
+  let gridVisible = true;
   let grid = new THREE.GridHelper(360, 36, 0xcbd5e1, 0xe2e8f0);
   grid.rotation.x = Math.PI / 2;
   grid.position.z = -0.06;
   scene.add(grid);
+
+  const setGridVisible = (visible: boolean) => {
+    gridVisible = visible;
+    grid.visible = visible;
+    invalidate();
+  };
 
   const setGroundZ = (z: number, cx?: number, cy?: number) => {
     groundZ = z;
@@ -110,6 +118,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     grid = new THREE.GridHelper(360, 36, isDark ? 0x3b4556 : 0xcbd5e1, isDark ? 0x242b36 : 0xe2e8f0);
     grid.rotation.x = Math.PI / 2;
     grid.position.set(groundX, groundY, groundZ - 0.06);
+    grid.visible = gridVisible;
     scene.add(grid);
     invalidate();
   };
@@ -137,6 +146,15 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
       const isDark = btn.dataset.theme === "dark";
       for (const b of themeBtns) b.classList.toggle("selected", (b.dataset.theme === "dark") === isDark);
       setDarkTheme(isDark);
+    });
+  }
+
+  const gridBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#grid-pills .seg-btn"));
+  for (const btn of gridBtns) {
+    btn.addEventListener("click", () => {
+      const visible = btn.dataset.grid !== "hide";
+      for (const b of gridBtns) b.classList.toggle("selected", (b.dataset.grid !== "hide") === visible);
+      setGridVisible(visible);
     });
   }
 
@@ -187,6 +205,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     resize,
     invalidate,
     setDarkTheme,
+    setGridVisible,
     setGroundZ,
     setTouchOrbitEnabled,
     fitToBox,
