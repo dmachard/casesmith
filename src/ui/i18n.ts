@@ -163,73 +163,97 @@ export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): s
   return fallback;
 }
 
+const WALL_LABEL_KEY: Record<string, I18nKey> = {
+  Front: "elem.wall.front",
+  Back: "elem.wall.back",
+  Left: "elem.wall.left",
+  Right: "elem.wall.right",
+  front: "elem.wall.front",
+  back: "elem.wall.back",
+  left: "elem.wall.left",
+  right: "elem.wall.right",
+};
+
+function localizeRibOrDivider(
+  el: BoxAutoElement,
+  numSuffix: string,
+): { label: string; sizeText: string; faceLabel: string } | null {
+  if (el.id.startsWith("rib_floor_")) {
+    const isX = el.id.startsWith("rib_floor_x_");
+    const roundKey = isX ? "elem.ribFloorRoundX" : "elem.ribFloorRoundY";
+    const stdKey = isX ? "elem.ribFloorX" : "elem.ribFloorY";
+    const marker = isX ? "(X)" : "(Y)";
+    return {
+      label: el.label.includes(marker) ? t(roundKey) : `${t(stdKey)}${numSuffix}`,
+      sizeText: el.sizeText,
+      faceLabel: t("elem.wall.floor"),
+    };
+  }
+  if (el.id.startsWith("gusset_")) {
+    const cKey = el.id.slice("gusset_".length) as "fl" | "fr" | "bl" | "br";
+    return { label: t("elem.gusset"), sizeText: el.sizeText, faceLabel: t(`elem.corner.${cKey}`) };
+  }
+  if (el.id.startsWith("div_x_") || el.id.startsWith("div_y_")) {
+    const [, , idxRaw, segRaw] = el.id.split("_");
+    const segSuffix = segRaw ? ` (${Number(segRaw.slice(1)) + 1})` : "";
+    const kindKey = el.id.startsWith("div_x_") ? "elem.divVertical" : "elem.divHorizontal";
+    return {
+      label: `${t(kindKey)} #${Number(idxRaw) + 1}${segSuffix}`,
+      sizeText: el.sizeText,
+      faceLabel: t("elem.wall.floor"),
+    };
+  }
+  if (el.id.startsWith("rib_")) {
+    const wallKey = WALL_LABEL_KEY[el.id.split("_")[1] ?? ""];
+    return {
+      label: `${t("elem.ribWall")}${numSuffix}`,
+      sizeText: el.sizeText,
+      faceLabel: wallKey ? t(wallKey) : el.faceLabel,
+    };
+  }
+  return null;
+}
+
+function localizeVentOrScrew(el: BoxAutoElement): { label: string; sizeText: string; faceLabel: string } | null {
+  if (el.id === "vent_lid" || el.id.startsWith("vent_")) {
+    const isLid = el.id === "vent_lid";
+    const wallKey = isLid ? "elem.wall.lid" : (WALL_LABEL_KEY[el.id.slice("vent_".length)] ?? "elem.wall.front");
+    const count = parseInt(el.sizeText, 10);
+    return {
+      label: t(isLid ? "elem.ventLid" : "elem.ventWall"),
+      sizeText: Number.isFinite(count) ? t("elem.ventSlots", { count }) : el.sizeText,
+      faceLabel: t(wallKey),
+    };
+  }
+  if (el.id.startsWith("lid_screw_")) {
+    return {
+      label: t("elem.lidScrew", { index: Number(el.id.slice("lid_screw_".length)) + 1 }),
+      sizeText: el.sizeText,
+      faceLabel: t("elem.wall.lid"),
+    };
+  }
+  if (el.id === "lid_slide_lock") {
+    return { label: t("elem.slideLockScrew"), sizeText: el.sizeText, faceLabel: t("elem.wall.lid") };
+  }
+  return null;
+}
+
 /** Dynamically localizes `label`, `sizeText`, and `faceLabel` of an auto-generated CAD element. */
 export function localizeAutoElement(el: BoxAutoElement): { label: string; sizeText: string; faceLabel: string } {
   const numSuffix = el.label.match(/ #\d+$/)?.[0] ?? "";
-  let label = el.label;
-  let sizeText = el.sizeText;
-  let faceLabel = el.faceLabel;
-
-  if (el.id.startsWith("rib_floor_x_")) {
-    label = el.label.includes("(X)") ? t("elem.ribFloorRoundX") : `${t("elem.ribFloorX")}${numSuffix}`;
-    faceLabel = t("elem.wall.floor");
-  } else if (el.id.startsWith("rib_floor_y_")) {
-    label = el.label.includes("(Y)") ? t("elem.ribFloorRoundY") : `${t("elem.ribFloorY")}${numSuffix}`;
-    faceLabel = t("elem.wall.floor");
-  } else if (el.id === "gusset_fl" || el.id === "gusset_fr" || el.id === "gusset_bl" || el.id === "gusset_br") {
-    const cKey = el.id.slice("gusset_".length) as "fl" | "fr" | "bl" | "br";
-    label = t("elem.gusset");
-    faceLabel = t(`elem.corner.${cKey}`);
-  } else if (el.id.startsWith("div_x_") || el.id.startsWith("div_y_")) {
-    const [, , idxRaw, segRaw] = el.id.split("_");
-    const idx = Number(idxRaw) + 1;
-    const segSuffix = segRaw ? ` (${Number(segRaw.slice(1)) + 1})` : "";
-    label = `${el.id.startsWith("div_x_") ? t("elem.divVertical") : t("elem.divHorizontal")} #${idx}${segSuffix}`;
-    faceLabel = t("elem.wall.floor");
-  } else if (el.id.startsWith("rib_")) {
-    const wall = el.id.split("_")[1] as "front" | "back" | "left" | "right";
-    label = `${t("elem.ribWall")}${numSuffix}`;
-    if (wall === "front" || wall === "back" || wall === "left" || wall === "right") {
-      faceLabel = t(`elem.wall.${wall}`);
-    }
-  } else if (el.id === "vent_front" || el.id === "vent_back" || el.id === "vent_left" || el.id === "vent_right") {
-    const wall = el.id.slice("vent_".length) as "front" | "back" | "left" | "right";
-    label = t("elem.ventWall");
-    faceLabel = t(`elem.wall.${wall}`);
-    const count = parseInt(el.sizeText, 10);
-    if (Number.isFinite(count)) sizeText = t("elem.ventSlots", { count });
-  } else if (el.id === "vent_lid") {
-    label = t("elem.ventLid");
-    faceLabel = t("elem.wall.lid");
-    const count = parseInt(el.sizeText, 10);
-    if (Number.isFinite(count)) sizeText = t("elem.ventSlots", { count });
-  } else if (el.id.startsWith("lid_screw_")) {
-    const idx = Number(el.id.slice("lid_screw_".length)) + 1;
-    label = t("elem.lidScrew", { index: idx });
-    faceLabel = t("elem.wall.lid");
-  } else if (el.id === "lid_slide_lock") {
-    label = t("elem.slideLockScrew");
-    faceLabel = t("elem.wall.lid");
-  } else if (isHandleElementId(el.id)) {
-    label = t("elem.handles");
-    faceLabel =
-      el.faceLabel === "Front"
-        ? t("elem.wall.front")
-        : el.faceLabel === "Back"
-          ? t("elem.wall.back")
-          : el.faceLabel === "Right"
-            ? t("elem.wall.right")
-            : t("elem.wall.left");
-  } else if (isTabElementId(el.id)) {
-    label = t("elem.tabs");
-    faceLabel = el.faceLabel;
-  } else if (isFootElementId(el.id)) {
-    label = t("elem.feet");
-    faceLabel = t("elem.wall.floor");
-  } else if (el.id === "__hinges__") {
-    label = t("elem.hinges");
-    faceLabel = t("elem.wall.back");
+  const rib = localizeRibOrDivider(el, numSuffix);
+  if (rib) return rib;
+  const vent = localizeVentOrScrew(el);
+  if (vent) return vent;
+  if (isHandleElementId(el.id)) {
+    return {
+      label: t("elem.handles"),
+      sizeText: el.sizeText,
+      faceLabel: t(WALL_LABEL_KEY[el.faceLabel] ?? "elem.wall.left"),
+    };
   }
-
-  return { label, sizeText, faceLabel };
+  if (isTabElementId(el.id)) return { label: t("elem.tabs"), sizeText: el.sizeText, faceLabel: el.faceLabel };
+  if (isFootElementId(el.id)) return { label: t("elem.feet"), sizeText: el.sizeText, faceLabel: t("elem.wall.floor") };
+  if (el.id === "__hinges__") return { label: t("elem.hinges"), sizeText: el.sizeText, faceLabel: t("elem.wall.back") };
+  return { label: el.label, sizeText: el.sizeText, faceLabel: el.faceLabel };
 }

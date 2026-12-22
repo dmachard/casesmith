@@ -31,62 +31,138 @@ const TOWER = {
   cornerRadiusMm: 3,
 } as const;
 
+function computeTowerEnvelope(
+  pcbs: PcbSpec[],
+  layout: MultiLayout,
+  wall: number,
+  floor: number,
+  marginX: number,
+): { width: number; depth: number; height: number } {
+  const maxW = Math.max(...pcbs.map((p) => p.width));
+  const maxD = Math.max(...pcbs.map((p) => p.depth));
+  const maxH = Math.max(...pcbs.map((p) => p.height));
+  const topGap = TOWER.topGapMm;
+  if (layout === "row" && pcbs.length > 1) {
+    const sumW = pcbs.reduce((s, p) => s + p.width, 0) + (pcbs.length - 1) * TOWER.rowGapMm;
+    return {
+      width: Math.ceil(sumW + 2 * (wall + marginX)),
+      depth: Math.ceil(maxH + TOWER.boardThicknessPadMm + 2 * (wall + TOWER.frontBackClearanceMm)),
+      height: Math.ceil(floor + TOWER.bottomLiftMm + maxD + topGap),
+    };
+  }
+  if (layout === "stack" && pcbs.length > 1) {
+    const sumD = pcbs.reduce((s, p) => s + p.depth, 0) + (pcbs.length - 1) * TOWER.stackGapMm;
+    return {
+      width: Math.ceil(maxW + 2 * (wall + marginX)),
+      depth: Math.ceil(maxH + TOWER.boardThicknessPadMm + 2 * (wall + TOWER.frontBackClearanceMm)),
+      height: Math.ceil(floor + TOWER.bottomLiftMm + sumD + topGap),
+    };
+  }
+  const totalThickness = pcbs.reduce((s, p) => s + p.height + TOWER.boardThicknessPadMm, 0);
+  return {
+    width: Math.ceil(maxW + 2 * (wall + marginX)),
+    depth: Math.ceil(totalThickness + 2 * (wall + TOWER.frontBackClearanceMm)),
+    height: Math.ceil(floor + TOWER.bottomLiftMm + maxD + topGap),
+  };
+}
+
 /** Builds a vertical tower enclosure proposal with card-edge guide rails for upright PCBs. */
+function appendTowerPortFeatures(
+  features: EnclosureFeature[],
+  pcb: PcbSpec,
+  flipped: boolean,
+  plX: number,
+  pcbY: number,
+  pcbZ: number,
+  nextIdx: () => number,
+): void {
+  for (const u of pcb.ports ?? []) {
+    const compOffset = TOWER.pcbThicknessMm + u.centerAbovePcb;
+    const portY = Math.round((flipped ? pcbY + compOffset : pcbY - compOffset) * 10) / 10;
+    if (u.wall === "left" || u.wall === "right") {
+      const portZ = flipped ? pcbZ + (pcb.depth - u.pos) : pcbZ + u.pos;
+      features.push({
+        id: `tport_${pcb.id}_${nextIdx()}`,
+        kind: "wall-cutout",
+        wall: u.wall,
+        pos: portY,
+        z: Math.round(portZ * 10) / 10,
+        width: u.height,
+        height: u.width,
+        shape: u.shape,
+      });
+    } else {
+      const facesTop = flipped ? u.wall === "front" : u.wall === "back";
+      const portX = Math.round((plX + u.pos) * 10) / 10;
+      features.push(
+        facesTop
+          ? {
+              id: `tlid_${pcb.id}_${nextIdx()}`,
+              kind: "lid-cutout",
+              x: portX,
+              y: portY,
+              width: u.width,
+              height: u.height,
+              shape: u.shape,
+            }
+          : { id: `tbot_${pcb.id}_${nextIdx()}`, kind: "cutout", x: portX, y: portY, width: u.width, height: u.height },
+      );
+    }
+  }
+}
+
+function computeTowerPcbCoords(
+  pcb: PcbSpec,
+  layout: MultiLayout,
+  pcbCount: number,
+  wall: number,
+  floor: number,
+  marginX: number,
+  topGap: number,
+  height: number,
+  cursors: { x: number; y: number; z: number },
+) {
+  const ports = pcb.ports ?? [];
+  const flipped = ports.filter((u) => u.wall === "front").length > ports.filter((u) => u.wall === "back").length;
+  const hasTopPort = ports.some((u) => (flipped ? u.wall === "front" : u.wall === "back"));
+  const plX = layout === "row" && pcbCount > 1 ? cursors.x : wall + marginX;
+  const pcbZ =
+    layout === "stack" && pcbCount > 1
+      ? cursors.z
+      : hasTopPort
+        ? Math.max(floor + TOWER.bottomLiftMm, Math.round((height - topGap - pcb.depth) * 10) / 10)
+        : floor + TOWER.bottomLiftMm;
+  const baseY = layout === "col" || pcbCount === 1 ? cursors.y : wall + TOWER.frontBackClearanceMm;
+  const pcbY = flipped ? Math.round(baseY * 10) / 10 : Math.round((baseY + pcb.height) * 10) / 10;
+  const slotCenter = flipped ? pcbY + TOWER.pcbHalfThicknessMm : pcbY - TOWER.pcbHalfThicknessMm;
+  return { flipped, plX, pcbY, pcbZ, slotCenter };
+}
+
 export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col", wallThickness = 2): EnclosureProposal {
   const wall = Math.max(TOWER.minWallMm, wallThickness);
   const floor = wall;
   const marginX = TOWER.sideClearanceMm;
-  const maxW = Math.max(...pcbs.map((p) => p.width));
-  const maxD = Math.max(...pcbs.map((p) => p.depth));
-  const maxH = Math.max(...pcbs.map((p) => p.height));
-
   const topGap = TOWER.topGapMm;
-  let width: number;
-  let depth: number;
-  let height: number;
-  if (layout === "row" && pcbs.length > 1) {
-    const sumW = pcbs.reduce((s, p) => s + p.width, 0) + (pcbs.length - 1) * TOWER.rowGapMm;
-    width = Math.ceil(sumW + 2 * (wall + marginX));
-    depth = Math.ceil(maxH + TOWER.boardThicknessPadMm + 2 * (wall + TOWER.frontBackClearanceMm));
-    height = Math.ceil(floor + TOWER.bottomLiftMm + maxD + topGap);
-  } else if (layout === "stack" && pcbs.length > 1) {
-    const sumD = pcbs.reduce((s, p) => s + p.depth, 0) + (pcbs.length - 1) * TOWER.stackGapMm;
-    width = Math.ceil(maxW + 2 * (wall + marginX));
-    depth = Math.ceil(maxH + TOWER.boardThicknessPadMm + 2 * (wall + TOWER.frontBackClearanceMm));
-    height = Math.ceil(floor + TOWER.bottomLiftMm + sumD + topGap);
-  } else {
-    const totalThickness = pcbs.reduce((s, p) => s + p.height + TOWER.boardThicknessPadMm, 0);
-    width = Math.ceil(maxW + 2 * (wall + marginX));
-    depth = Math.ceil(totalThickness + 2 * (wall + TOWER.frontBackClearanceMm));
-    height = Math.ceil(floor + TOWER.bottomLiftMm + maxD + topGap);
-  }
+  const { width, depth, height } = computeTowerEnvelope(pcbs, layout, wall, floor, marginX);
 
   const placements: PcbPlacement[] = [];
   const features: EnclosureFeature[] = [];
   const verticalGuides: VerticalPcbGuide[] = [];
-  let yCursor = wall + TOWER.frontBackClearanceMm;
-  let xCursor = wall + marginX;
-  let zCursor = floor + TOWER.bottomLiftMm;
+  const cursors = { x: wall + marginX, y: wall + TOWER.frontBackClearanceMm, z: floor + TOWER.bottomLiftMm };
   let portIdx = 1;
 
   for (const pcb of pcbs) {
-    const ports = pcb.ports ?? [];
-    const frontCount = ports.filter((u) => u.wall === "front").length;
-    const backCount = ports.filter((u) => u.wall === "back").length;
-    const flipped = frontCount > backCount;
-    const hasTopPort = ports.some((u) => (flipped ? u.wall === "front" : u.wall === "back"));
-
-    const plX = layout === "row" && pcbs.length > 1 ? xCursor : wall + marginX;
-    // Align top of PCBs with top-facing ports 1 mm below the lid (bottom stop in the U-rail)
-    const pcbZ =
-      layout === "stack" && pcbs.length > 1
-        ? zCursor
-        : hasTopPort
-          ? Math.max(floor + TOWER.bottomLiftMm, Math.round((height - topGap - pcb.depth) * 10) / 10)
-          : floor + TOWER.bottomLiftMm;
-    const baseY = layout === "col" || pcbs.length === 1 ? yCursor : wall + TOWER.frontBackClearanceMm;
-    const pcbY = flipped ? Math.round(baseY * 10) / 10 : Math.round((baseY + pcb.height) * 10) / 10;
-    const slotCenter = flipped ? pcbY + TOWER.pcbHalfThicknessMm : pcbY - TOWER.pcbHalfThicknessMm;
+    const { flipped, plX, pcbY, pcbZ, slotCenter } = computeTowerPcbCoords(
+      pcb,
+      layout,
+      pcbs.length,
+      wall,
+      floor,
+      marginX,
+      topGap,
+      height,
+      cursors,
+    );
 
     placements.push({
       pcbId: pcb.id,
@@ -109,50 +185,10 @@ export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col",
       zEnd: pcbZ + pcb.depth,
       pcbBottomZ: layout !== "stack" && pcbZ > floor + TOWER.pcbSupportMinLiftMm ? pcbZ : undefined,
     });
-
-    for (const u of ports) {
-      const compOffset = TOWER.pcbThicknessMm + u.centerAbovePcb;
-      const portY = Math.round((flipped ? pcbY + compOffset : pcbY - compOffset) * 10) / 10;
-      if (u.wall === "left" || u.wall === "right") {
-        const portZ = flipped ? pcbZ + (pcb.depth - u.pos) : pcbZ + u.pos;
-        features.push({
-          id: `tport_${pcb.id}_${portIdx++}`,
-          kind: "wall-cutout",
-          wall: u.wall,
-          pos: portY,
-          z: Math.round(portZ * 10) / 10,
-          width: u.height,
-          height: u.width,
-          shape: u.shape,
-        });
-      } else {
-        const facesTop = flipped ? u.wall === "front" : u.wall === "back";
-        const portX = Math.round((plX + u.pos) * 10) / 10;
-        if (facesTop) {
-          features.push({
-            id: `tlid_${pcb.id}_${portIdx++}`,
-            kind: "lid-cutout",
-            x: portX,
-            y: portY,
-            width: u.width,
-            height: u.height,
-            shape: u.shape,
-          });
-        } else {
-          features.push({
-            id: `tbot_${pcb.id}_${portIdx++}`,
-            kind: "cutout",
-            x: portX,
-            y: portY,
-            width: u.width,
-            height: u.height,
-          });
-        }
-      }
-    }
-    yCursor += pcb.height + TOWER.boardThicknessPadMm;
-    xCursor += pcb.width + TOWER.rowGapMm;
-    zCursor += pcb.depth + TOWER.stackGapMm;
+    appendTowerPortFeatures(features, pcb, flipped, plX, pcbY, pcbZ, () => portIdx++);
+    cursors.y += pcb.height + TOWER.boardThicknessPadMm;
+    cursors.x += pcb.width + TOWER.rowGapMm;
+    cursors.z += pcb.depth + TOWER.stackGapMm;
   }
 
   return {

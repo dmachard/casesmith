@@ -22,6 +22,30 @@ type SExpr = string | SExpr[];
 
 class SExprParseError extends Error {}
 
+function readQuotedSExprString(source: string, start: number): { value: string; nextIndex: number } {
+  let index = start + 1;
+  let value = "";
+  while (index < source.length) {
+    const current = source[index++];
+    if (current === '"') return { value, nextIndex: index };
+    if (current === "\\") {
+      if (index >= source.length) break;
+      const escaped = source[index++];
+      value += escaped === "n" ? "\n" : escaped === "r" ? "\r" : escaped === "t" ? "\t" : escaped;
+    } else {
+      value += current;
+    }
+  }
+  throw new SExprParseError("Unterminated string in KiCad file.");
+}
+
+function readSExprAtom(source: string, index: number): { value: string; nextIndex: number } {
+  const start = index;
+  while (index < source.length && !/[\s();]/.test(source[index])) index++;
+  if (index === start) throw new SExprParseError("Invalid token in KiCad file.");
+  return { value: source.slice(start, index), nextIndex: index };
+}
+
 function parseSExpression(source: string): SExpr {
   const roots: SExpr[] = [];
   const stack: SExpr[][] = [roots];
@@ -31,55 +55,28 @@ function parseSExpression(source: string): SExpr {
     const char = source[index];
     if (/\s/.test(char)) {
       index++;
-      continue;
-    }
-    if (char === ";") {
+    } else if (char === ";") {
       while (index < source.length && source[index] !== "\n") index++;
-      continue;
-    }
-    if (char === "(") {
+    } else if (char === "(") {
       if (stack.length >= MAX_SEXPR_DEPTH) throw new SExprParseError("KiCad expression nesting is too deep.");
       const list: SExpr[] = [];
       stack[stack.length - 1].push(list);
       stack.push(list);
       index++;
-      continue;
-    }
-    if (char === ")") {
+    } else if (char === ")") {
       if (stack.length === 1) throw new SExprParseError("Unexpected closing parenthesis in KiCad file.");
       stack.pop();
       index++;
-      continue;
+    } else if (char === '"') {
+      const str = readQuotedSExprString(source, index);
+      stack[stack.length - 1].push(str.value);
+      index = str.nextIndex;
+    } else {
+      const tok = readSExprAtom(source, index);
+      stack[stack.length - 1].push(tok.value);
+      index = tok.nextIndex;
     }
-    if (char === '"') {
-      index++;
-      let value = "";
-      let closed = false;
-      while (index < source.length) {
-        const current = source[index++];
-        if (current === '"') {
-          closed = true;
-          break;
-        }
-        if (current === "\\") {
-          if (index >= source.length) break;
-          const escaped = source[index++];
-          value += escaped === "n" ? "\n" : escaped === "r" ? "\r" : escaped === "t" ? "\t" : escaped;
-        } else {
-          value += current;
-        }
-      }
-      if (!closed) throw new SExprParseError("Unterminated string in KiCad file.");
-      stack[stack.length - 1].push(value);
-      continue;
-    }
-
-    const start = index;
-    while (index < source.length && !/[\s();]/.test(source[index])) index++;
-    if (index === start) throw new SExprParseError("Invalid token in KiCad file.");
-    stack[stack.length - 1].push(source.slice(start, index));
   }
-
   if (stack.length !== 1 || roots.length !== 1 || !Array.isArray(roots[0])) {
     throw new SExprParseError("Unbalanced or incomplete KiCad expression.");
   }
@@ -145,6 +142,45 @@ function addArcPoints(points: Point2D[], start: Point2D, mid: Point2D, end: Poin
   }
 }
 
+function appendArcOutlinePoints(points: Point2D[], entry: SExpr[]): void {
+  const start = pointChild(entry, "start");
+  const mid = pointChild(entry, "mid");
+  const end = pointChild(entry, "end");
+  if (!start || !end) return;
+  if (mid) {
+    addArcPoints(points, start, mid, end);
+    return;
+  }
+  points.push(start, end);
+  const degrees = child(entry, "angle") ? numberAt(child(entry, "angle")!, 1) : null;
+  if (degrees !== null) addArcExtremaFromAngle(points, start, end, degrees);
+}
+
+function appendCircleOutlinePoints(points: Point2D[], entry: SExpr[]): void {
+  const center = pointChild(entry, "center");
+  const end = pointChild(entry, "end");
+  if (!center || !end) return;
+  const radius = Math.hypot(end.x - center.x, end.y - center.y);
+  if (radius > 0) {
+    points.push(
+      { x: center.x - radius, y: center.y },
+      { x: center.x + radius, y: center.y },
+      { x: center.x, y: center.y - radius },
+      { x: center.x, y: center.y + radius },
+    );
+  }
+}
+
+function appendPolyOutlinePoints(points: Point2D[], entry: SExpr[]): void {
+  const vertices = child(entry, "pts");
+  if (!vertices) return;
+  for (const xy of children(vertices, "xy")) {
+    const x = numberAt(xy, 1);
+    const y = numberAt(xy, 2);
+    if (x !== null && y !== null) points.push({ x, y });
+  }
+}
+
 function outlinePoints(board: SExpr[]): Point2D[] {
   const points: Point2D[] = [];
   for (const entry of board) {
@@ -157,41 +193,11 @@ function outlinePoints(board: SExpr[]): Point2D[] {
       const end = pointChild(entry, "end");
       if (start && end) points.push(start, end);
     } else if (kind === "gr_poly") {
-      const vertices = child(entry, "pts");
-      if (vertices) {
-        for (const xy of children(vertices, "xy")) {
-          const x = numberAt(xy, 1);
-          const y = numberAt(xy, 2);
-          if (x !== null && y !== null) points.push({ x, y });
-        }
-      }
+      appendPolyOutlinePoints(points, entry);
     } else if (kind === "gr_arc") {
-      const start = pointChild(entry, "start");
-      const mid = pointChild(entry, "mid");
-      const end = pointChild(entry, "end");
-      if (start && end) {
-        if (mid) {
-          addArcPoints(points, start, mid, end);
-        } else {
-          points.push(start, end);
-          const angle = child(entry, "angle");
-          const degrees = angle ? numberAt(angle, 1) : null;
-          if (degrees !== null) addArcExtremaFromAngle(points, start, end, degrees);
-        }
-      }
+      appendArcOutlinePoints(points, entry);
     } else if (kind === "gr_circle") {
-      const center = pointChild(entry, "center");
-      const end = pointChild(entry, "end");
-      if (!center || !end) continue;
-      const radius = Math.hypot(end.x - center.x, end.y - center.y);
-      if (radius > 0) {
-        points.push(
-          { x: center.x - radius, y: center.y },
-          { x: center.x + radius, y: center.y },
-          { x: center.x, y: center.y - radius },
-          { x: center.x, y: center.y + radius },
-        );
-      }
+      appendCircleOutlinePoints(points, entry);
     }
   }
   return points;
@@ -212,6 +218,91 @@ function footprintOffset(point: Point2D, origin: Point2D, degrees: number): Poin
   };
 }
 
+function isInsidePcbBounds(pos: Point2D, bounds: { minX: number; maxX: number; minY: number; maxY: number }): boolean {
+  return (
+    pos.x >= bounds.minX - 0.01 &&
+    pos.x <= bounds.maxX + 0.01 &&
+    pos.y >= bounds.minY - 0.01 &&
+    pos.y <= bounds.maxY + 0.01
+  );
+}
+
+function collectMountHolesFromFootprint(
+  footprint: SExpr[],
+  originX: number,
+  originY: number,
+  rotation: number,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number },
+  seenHoles: Set<string>,
+  holes: PcbHole[],
+): void {
+  for (const pad of children(footprint, "pad")) {
+    const padType = atom(pad[2]);
+    if (padType !== "thru_hole" && padType !== "np_thru_hole") continue;
+    const drill = child(pad, "drill");
+    if (!drill || atom(drill[1]) === "oval") continue;
+    const diameter = numberAt(drill, 1);
+    if (diameter === null || diameter < 1.5 || diameter > 12) continue;
+
+    const localAt = child(pad, "at");
+    const local = { x: localAt ? (numberAt(localAt, 1) ?? 0) : 0, y: localAt ? (numberAt(localAt, 2) ?? 0) : 0 };
+    const pos = footprintOffset(local, { x: originX, y: originY }, rotation);
+    if (!isInsidePcbBounds(pos, bounds)) continue;
+    const hole = { x: round1(pos.x - bounds.minX), y: round1(bounds.maxY - pos.y), diameter: round1(diameter) };
+    const key = `${hole.x}:${hole.y}:${hole.diameter}`;
+    if (!seenHoles.has(key)) {
+      seenHoles.add(key);
+      holes.push(hole);
+    }
+  }
+}
+
+function readFootprintIdentity(footprint: SExpr[]): string {
+  return [
+    atom(footprint[1]) ?? "",
+    footprintProperty(footprint, "Value"),
+    atom(child(footprint, "descr")?.[1]) ?? "",
+    atom(child(footprint, "tags")?.[1]) ?? "",
+  ].join(" ");
+}
+
+function processKicadFootprint(
+  footprint: SExpr[],
+  bounds: { minX: number; maxX: number; minY: number; maxY: number },
+  width: number,
+  depth: number,
+  out: { holes: PcbHole[]; seenHoles: Set<string>; usbPorts: PcbPort[]; buttons: PcbButton[] },
+): void {
+  const at = child(footprint, "at");
+  const originX = at ? numberAt(at, 1) : null;
+  const originY = at ? numberAt(at, 2) : null;
+  if (originX === null || originY === null) return;
+  const identity = readFootprintIdentity(footprint);
+  const reference = footprintProperty(footprint, "Reference");
+  const bx = originX - bounds.minX;
+  const by = bounds.maxY - originY;
+  const connector = inferConnectorPort(`${identity} ${reference}`);
+  if (connector) {
+    const port = placePortOnBoardEdge(bx, by, width, depth, connector);
+    if (port) out.usbPorts.push(port);
+  }
+  const buttonHint = inferPushButton(identity, reference);
+  if (buttonHint && bx >= 0 && bx <= width && by >= 0 && by <= depth) {
+    out.buttons.push({ x: round1(bx), y: round1(by), ...buttonHint });
+  }
+  if (/mount(?:ing)?[\s_-]*hole|screw[\s_-]*hole/i.test(identity)) {
+    collectMountHolesFromFootprint(
+      footprint,
+      originX,
+      originY,
+      at ? (numberAt(at, 3) ?? 0) : 0,
+      bounds,
+      out.seenHoles,
+      out.holes,
+    );
+  }
+}
+
 function collectFootprintData(
   board: SExpr[],
   minX: number,
@@ -221,77 +312,17 @@ function collectFootprintData(
   width: number,
   depth: number,
 ): { holes: PcbHole[]; usbPorts: PcbPort[]; buttons: PcbButton[] } {
-  const holes: PcbHole[] = [];
-  const seenHoles = new Set<string>();
-  const usbPorts: PcbPort[] = [];
-  const buttons: PcbButton[] = [];
-
+  const out = {
+    holes: [] as PcbHole[],
+    seenHoles: new Set<string>(),
+    usbPorts: [] as PcbPort[],
+    buttons: [] as PcbButton[],
+  };
+  const bounds = { minX, maxX, minY, maxY };
   for (const footprint of [...children(board, "footprint"), ...children(board, "module")]) {
-    const name = atom(footprint[1]) ?? "";
-    const value = footprintProperty(footprint, "Value");
-    const reference = footprintProperty(footprint, "Reference");
-    const description = atom(child(footprint, "descr")?.[1]) ?? "";
-    const tags = atom(child(footprint, "tags")?.[1]) ?? "";
-    const identity = [name, value, description, tags].join(" ");
-    const at = child(footprint, "at");
-    const originX = at ? numberAt(at, 1) : null;
-    const originY = at ? numberAt(at, 2) : null;
-    if (originX === null || originY === null) continue;
-    const rotation = at ? (numberAt(at, 3) ?? 0) : 0;
-
-    const connector = inferConnectorPort([identity, reference].join(" "));
-    if (connector) {
-      const port = placePortOnBoardEdge(originX - minX, maxY - originY, width, depth, connector);
-      if (port) usbPorts.push(port);
-    }
-
-    const buttonHint = inferPushButton(identity, reference);
-    if (buttonHint) {
-      const bx = round1(originX - minX);
-      const by = round1(maxY - originY);
-      if (bx >= 0 && bx <= width && by >= 0 && by <= depth) {
-        buttons.push({ x: bx, y: by, ...buttonHint });
-      }
-    }
-
-    if (!/mount(?:ing)?[\s_-]*hole|screw[\s_-]*hole/i.test(identity)) continue;
-    for (const pad of children(footprint, "pad")) {
-      const padType = atom(pad[2]);
-      if (padType !== "thru_hole" && padType !== "np_thru_hole") continue;
-      const drill = child(pad, "drill");
-      if (!drill || atom(drill[1]) === "oval") continue;
-      const diameter = numberAt(drill, 1);
-      if (diameter === null || diameter < 1.5 || diameter > 12) continue;
-
-      const localAt = child(pad, "at");
-      const local = {
-        x: localAt ? (numberAt(localAt, 1) ?? 0) : 0,
-        y: localAt ? (numberAt(localAt, 2) ?? 0) : 0,
-      };
-      const position = footprintOffset(local, { x: originX, y: originY }, rotation);
-      if (
-        position.x < minX - 0.01 ||
-        position.x > maxX + 0.01 ||
-        position.y < minY - 0.01 ||
-        position.y > maxY + 0.01
-      ) {
-        continue;
-      }
-
-      const hole = {
-        x: round1(position.x - minX),
-        y: round1(maxY - position.y),
-        diameter: round1(diameter),
-      };
-      const key = `${hole.x}:${hole.y}:${hole.diameter}`;
-      if (!seenHoles.has(key)) {
-        seenHoles.add(key);
-        holes.push(hole);
-      }
-    }
+    processKicadFootprint(footprint, bounds, width, depth, out);
   }
-
-  return { holes, usbPorts, buttons };
+  return { holes: out.holes, usbPorts: out.usbPorts, buttons: out.buttons };
 }
 
 /** Parses a KiCad `.kicad_pcb` S-expression board file into normalized outline bounds, mounting holes, and edge ports. */

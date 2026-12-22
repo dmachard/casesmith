@@ -22,11 +22,11 @@ import {
   extrudeProfileRing,
   extrudeWallRail,
   getApi,
-  makeHelicalThread,
   rotateAndTranslate,
   unionAll,
   xCylAt,
 } from "../manifoldPrimitives";
+import { makeHelicalThread } from "../helicalThread";
 
 function addHingeFrontLatchBox(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, adds, cuts } = ctx;
@@ -362,133 +362,125 @@ export function addThreadNeck(ctx: EnclosureBuildCtx): void {
   );
 }
 
-export function addSlideGroove(ctx: EnclosureBuildCtx): void {
-  const { model, effectiveHeight, innerW, innerD, innerH, adds, cuts } = ctx;
-  const { width, depth, wallThickness, floorThickness } = model;
-  if (!(model.lidClosure === "slide" && innerW > 6 && innerD > 6 && innerH > 5)) return;
-
-  const slideStyle = getSlideStyle(model);
-  if (slideStyle === "flush") {
-    const { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, pocketLen } = getFlushSlideMetrics(model);
-    const pocketD = skirtThick + clear;
-    const grooveD = pocketD + ribOut + 0.08;
-    const grooveH = ribH + clear;
-    if (horiz) {
-      const len = pocketLen + 1;
-      const cx = entry === "right" ? width - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
-      for (const wallY of [0, depth]) {
-        const py = wallY === 0 ? (pocketD - 0.5) / 2 : depth - (pocketD - 0.5) / 2;
-        const gy = wallY === 0 ? (grooveD - 0.5) / 2 : depth - (grooveD - 0.5) / 2;
-        cuts.push(boxAt(cx, py, effectiveHeight - dropH - clear, len, pocketD + 0.5, dropH + clear + 0.6));
-        cuts.push(boxAt(cx, gy, effectiveHeight - dropH - clear, len, grooveD + 0.5, grooveH));
-      }
-    } else {
-      const len = pocketLen + 1;
-      const cy = entry === "back" ? depth - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
-      for (const wallX of [0, width]) {
-        const px = wallX === 0 ? (pocketD - 0.5) / 2 : width - (pocketD - 0.5) / 2;
-        const gx = wallX === 0 ? (grooveD - 0.5) / 2 : width - (grooveD - 0.5) / 2;
-        cuts.push(boxAt(px, cy, effectiveHeight - dropH - clear, pocketD + 0.5, len, dropH + clear + 0.6));
-        cuts.push(boxAt(gx, cy, effectiveHeight - dropH - clear, grooveD + 0.5, len, grooveH));
-      }
+function addFlushSlideGroove(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, cuts } = ctx;
+  const { width, depth } = model;
+  const { clear, skirtThick, dropH, ribOut, ribH, entry, horiz, pocketLen } = getFlushSlideMetrics(model);
+  const pocketD = skirtThick + clear;
+  const grooveD = pocketD + ribOut + 0.08;
+  const grooveH = ribH + clear;
+  const len = pocketLen + 1;
+  if (horiz) {
+    const cx = entry === "right" ? width - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
+    for (const wallY of [0, depth]) {
+      const py = wallY === 0 ? (pocketD - 0.5) / 2 : depth - (pocketD - 0.5) / 2;
+      const gy = wallY === 0 ? (grooveD - 0.5) / 2 : depth - (grooveD - 0.5) / 2;
+      cuts.push(boxAt(cx, py, effectiveHeight - dropH - clear, len, pocketD + 0.5, dropH + clear + 0.6));
+      cuts.push(boxAt(cx, gy, effectiveHeight - dropH - clear, len, grooveD + 0.5, grooveH));
     }
     return;
   }
+  const cy = entry === "back" ? depth - (pocketLen - 1) / 2 : (pocketLen - 1) / 2;
+  for (const wallX of [0, width]) {
+    const px = wallX === 0 ? (pocketD - 0.5) / 2 : width - (pocketD - 0.5) / 2;
+    const gx = wallX === 0 ? (grooveD - 0.5) / 2 : width - (grooveD - 0.5) / 2;
+    cuts.push(boxAt(px, cy, effectiveHeight - dropH - clear, pocketD + 0.5, len, dropH + clear + 0.6));
+    cuts.push(boxAt(gx, cy, effectiveHeight - dropH - clear, grooveD + 0.5, len, grooveH));
+  }
+}
 
-  if (slideStyle === "outer") {
-    const { railOut, railH, railTopLand, horiz, railSpan } = getOuterSlideMetrics(model);
-    const axis = horiz ? "x" : "y";
-    const centerAxis = horiz ? width / 2 : depth / 2;
-    const farPos = horiz ? depth : width;
-    adds.push(
-      extrudeWallRail(
-        [
-          [0, -railH],
-          [0, 0],
-          [railOut, 0],
-          [railOut, -railTopLand],
-        ],
-        railSpan,
-        axis,
-        centerAxis,
-        farPos,
-        effectiveHeight,
-      ),
-      extrudeWallRail(
-        [
-          [0, -railH],
-          [-railOut, -railTopLand],
-          [-railOut, 0],
-          [0, 0],
-        ],
-        railSpan,
-        axis,
-        centerAxis,
-        0,
-        effectiveHeight,
-      ),
-    );
+function addOuterSlideRails(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, adds } = ctx;
+  const { railOut, railH, railTopLand, horiz, railSpan } = getOuterSlideMetrics(model);
+  const axis = horiz ? "x" : "y";
+  const centerAxis = horiz ? model.width / 2 : model.depth / 2;
+  adds.push(
+    extrudeWallRail(
+      [
+        [0, -railH],
+        [0, 0],
+        [railOut, 0],
+        [railOut, -railTopLand],
+      ],
+      railSpan,
+      axis,
+      centerAxis,
+      horiz ? model.depth : model.width,
+      effectiveHeight,
+    ),
+    extrudeWallRail(
+      [
+        [0, -railH],
+        [-railOut, -railTopLand],
+        [-railOut, 0],
+        [0, 0],
+      ],
+      railSpan,
+      axis,
+      centerAxis,
+      0,
+      effectiveHeight,
+    ),
+  );
+}
+
+function addSlideLockBoss(ctx: EnclosureBuildCtx, grooveZ: number): void {
+  const { model, adds, cuts } = ctx;
+  if (
+    !model.slideLockScrew ||
+    (model.excludedElementIds ?? []).includes("lid_slide_lock") ||
+    grooveZ <= model.floorThickness + 3
+  ) {
     return;
   }
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+  const [sx, sy] = getSlideLockScrewPos(model);
+  const bossH = grooveZ - model.floorThickness;
+  const holeDepth = Math.min(10, bossH - 1);
+  adds.push(cylAt(sx, sy, model.floorThickness, spec.bossRadius, bossH));
+  if (holeDepth >= 2) {
+    cuts.push(cylAt(sx, sy, grooveZ - holeDepth, spec.pilotRadius, holeDepth + 0.5));
+    if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, sy, grooveZ, spec.pilotRadius));
+  }
+}
 
+function addInnerSlideGroove(ctx: EnclosureBuildCtx): void {
+  const { model, effectiveHeight, innerW, innerD, cuts } = ctx;
+  const { width, depth, wallThickness } = model;
   const { grooveH, topRail } = getSlideGrooveMetrics(model);
   const grooveZ = effectiveHeight - topRail - grooveH;
   const grooveInset = Math.min(1.0, wallThickness * 0.5);
   const entry = getSlideEntryWall(model);
-
-  const gW = innerW + (entry === "left" || entry === "right" ? grooveInset : 2 * grooveInset);
-  const gD = innerD + (entry === "front" || entry === "back" ? grooveInset : 2 * grooveInset);
+  const horiz = entry === "left" || entry === "right";
+  const gW = innerW + (horiz ? grooveInset : 2 * grooveInset);
+  const gD = innerD + (horiz ? 2 * grooveInset : grooveInset);
   const gCx = width / 2 + (entry === "right" ? -grooveInset / 2 : entry === "left" ? grooveInset / 2 : 0);
   const gCy = depth / 2 + (entry === "back" ? -grooveInset / 2 : entry === "front" ? grooveInset / 2 : 0);
   cuts.push(boxAt(gCx, gCy, grooveZ, gW, gD, grooveH));
 
-  const rCorner = model.cornerRadius ?? 0;
-  const edgeMargin = Math.max(wallThickness, rCorner);
-  const lipSpanD = Math.max(0, depth - 2 * edgeMargin);
-  const lipSpanW = Math.max(0, width - 2 * edgeMargin);
+  const edgeMargin = Math.max(wallThickness, model.cornerRadius ?? 0);
   const fullOpenH = grooveH + topRail + 0.5;
-  if (entry === "right") {
-    cuts.push(
-      boxAt(width - wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, grooveH),
-    );
-    if (lipSpanD >= 8) {
-      cuts.push(boxAt(width - wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, lipSpanD, fullOpenH));
-    }
-  } else if (entry === "left") {
-    cuts.push(boxAt(wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, grooveH));
-    if (lipSpanD >= 8) {
-      cuts.push(boxAt(wallThickness / 2, depth / 2, grooveZ, wallThickness + 2, lipSpanD, fullOpenH));
-    }
-  } else if (entry === "back") {
-    cuts.push(
-      boxAt(width / 2, depth - wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, grooveH),
-    );
-    if (lipSpanW >= 8) {
-      cuts.push(boxAt(width / 2, depth - wallThickness / 2, grooveZ, lipSpanW, wallThickness + 2, fullOpenH));
-    }
+  if (horiz) {
+    const x = entry === "right" ? width - wallThickness / 2 : wallThickness / 2;
+    const lipSpanD = Math.max(0, depth - 2 * edgeMargin);
+    cuts.push(boxAt(x, depth / 2, grooveZ, wallThickness + 2, innerD + 2 * grooveInset, grooveH));
+    if (lipSpanD >= 8) cuts.push(boxAt(x, depth / 2, grooveZ, wallThickness + 2, lipSpanD, fullOpenH));
   } else {
-    cuts.push(boxAt(width / 2, wallThickness / 2, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, grooveH));
-    if (lipSpanW >= 8) {
-      cuts.push(boxAt(width / 2, wallThickness / 2, grooveZ, lipSpanW, wallThickness + 2, fullOpenH));
-    }
+    const y = entry === "back" ? depth - wallThickness / 2 : wallThickness / 2;
+    const lipSpanW = Math.max(0, width - 2 * edgeMargin);
+    cuts.push(boxAt(width / 2, y, grooveZ, innerW + 2 * grooveInset, wallThickness + 2, grooveH));
+    if (lipSpanW >= 8) cuts.push(boxAt(width / 2, y, grooveZ, lipSpanW, wallThickness + 2, fullOpenH));
   }
+  addSlideLockBoss(ctx, grooveZ);
+}
 
-  // Locking screw post at the end of the slide groove (stops directly beneath the lid at grooveZ)
-  if (
-    model.slideLockScrew &&
-    !(model.excludedElementIds ?? []).includes("lid_slide_lock") &&
-    grooveZ > floorThickness + 3
-  ) {
-    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-    const [sx, sy] = getSlideLockScrewPos(model);
-    const bossH = grooveZ - floorThickness;
-    const holeDepth = Math.min(10, bossH - 1);
-    adds.push(cylAt(sx, sy, floorThickness, spec.bossRadius, bossH));
-    if (holeDepth >= 2) {
-      cuts.push(cylAt(sx, sy, grooveZ - holeDepth, spec.pilotRadius, holeDepth + 0.5));
-      if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, sy, grooveZ, spec.pilotRadius));
-    }
-  }
+export function addSlideGroove(ctx: EnclosureBuildCtx): void {
+  const { model, innerW, innerD, innerH } = ctx;
+  if (!(model.lidClosure === "slide" && innerW > 6 && innerD > 6 && innerH > 5)) return;
+  const slideStyle = getSlideStyle(model);
+  if (slideStyle === "flush") return addFlushSlideGroove(ctx);
+  if (slideStyle === "outer") return addOuterSlideRails(ctx);
+  addInnerSlideGroove(ctx);
 }
 
 export function addMagnetBosses(ctx: EnclosureBuildCtx): void {

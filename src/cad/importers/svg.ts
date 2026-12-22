@@ -195,118 +195,137 @@ function tokenizePath(d: string): string[] {
   return d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) ?? [];
 }
 
+interface PathCursor {
+  cur: [number, number][];
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  lastCmd: string;
+  lastCtrl: [number, number] | null;
+  flush: (closed: boolean) => void;
+  nextNum: () => number;
+}
+
+const PATH_CMD_HANDLERS: Record<string, (st: PathCursor, rel: boolean) => void> = {
+  M(st, rel) {
+    st.flush(false);
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.sx = st.x;
+    st.sy = st.y;
+    st.cur = [[st.x, st.y]];
+    st.lastCtrl = null;
+  },
+  L(st, rel) {
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  H(st, rel) {
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  V(st, rel) {
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  C(st, rel) {
+    const p1: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p3: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleCubic([st.x, st.y], p1, p2, p3));
+    st.lastCtrl = p2;
+    st.x = p3[0];
+    st.y = p3[1];
+  },
+  S(st, rel) {
+    const prev = st.lastCmd.toUpperCase();
+    const p1: [number, number] =
+      prev === "C" || prev === "S"
+        ? [2 * st.x - (st.lastCtrl?.[0] ?? st.x), 2 * st.y - (st.lastCtrl?.[1] ?? st.y)]
+        : [st.x, st.y];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p3: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleCubic([st.x, st.y], p1, p2, p3));
+    st.lastCtrl = p2;
+    st.x = p3[0];
+    st.y = p3[1];
+  },
+  Q(st, rel) {
+    const p1: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleQuad([st.x, st.y], p1, p2));
+    st.lastCtrl = p1;
+    st.x = p2[0];
+    st.y = p2[1];
+  },
+  T(st, rel) {
+    const prev = st.lastCmd.toUpperCase();
+    const p1: [number, number] =
+      prev === "Q" || prev === "T"
+        ? [2 * st.x - (st.lastCtrl?.[0] ?? st.x), 2 * st.y - (st.lastCtrl?.[1] ?? st.y)]
+        : [st.x, st.y];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleQuad([st.x, st.y], p1, p2));
+    st.lastCtrl = p1;
+    st.x = p2[0];
+    st.y = p2[1];
+  },
+  A(st, rel) {
+    const rx = st.nextNum();
+    const ry = st.nextNum();
+    const rot = st.nextNum();
+    const large = st.nextNum() !== 0;
+    const sweep = st.nextNum() !== 0;
+    const nx = (rel ? st.x : 0) + st.nextNum();
+    const ny = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push(...sampleArc([st.x, st.y], rx, ry, rot, large, sweep, [nx, ny]));
+    st.x = nx;
+    st.y = ny;
+    st.lastCtrl = null;
+  },
+  Z(st) {
+    st.flush(true);
+    st.x = st.sx;
+    st.y = st.sy;
+    st.lastCtrl = null;
+  },
+};
+
 function parsePathData(d: string): { pts: [number, number][]; closed: boolean }[] {
   const tokens = tokenizePath(d);
   const subpaths: { pts: [number, number][]; closed: boolean }[] = [];
-  let cur: [number, number][] = [];
-  let x = 0;
-  let y = 0;
-  let sx = 0;
-  let sy = 0;
-  let lastCmd = "";
-  let lastCtrl: [number, number] | null = null;
   let i = 0;
-
-  const nextNum = () => {
-    const n = Number.parseFloat(tokens[i++] ?? "0");
-    return Number.isFinite(n) ? n : 0;
+  const st: PathCursor = {
+    cur: [],
+    x: 0,
+    y: 0,
+    sx: 0,
+    sy: 0,
+    lastCmd: "",
+    lastCtrl: null,
+    nextNum: () => {
+      const n = Number.parseFloat(tokens[i++] ?? "0");
+      return Number.isFinite(n) ? n : 0;
+    },
+    flush: (closed) => {
+      if (st.cur.length >= 2) subpaths.push({ pts: st.cur, closed });
+      st.cur = [];
+    },
   };
-  const isCmd = (t: string | undefined) => Boolean(t && /^[a-zA-Z]$/.test(t));
-
-  const flush = (closed: boolean) => {
-    if (cur.length >= 2) subpaths.push({ pts: cur, closed });
-    cur = [];
-  };
-
   while (i < tokens.length) {
-    let cmd = tokens[i];
-    if (isCmd(cmd)) {
-      i++;
-    } else {
-      cmd = lastCmd === "M" ? "L" : lastCmd === "m" ? "l" : lastCmd;
-    }
+    const tok = tokens[i];
+    const cmd =
+      tok && /^[a-zA-Z]$/.test(tok) ? (i++, tok) : st.lastCmd === "M" ? "L" : st.lastCmd === "m" ? "l" : st.lastCmd;
     if (!cmd) break;
-    const rel = cmd === cmd.toLowerCase();
-    const upper = cmd.toUpperCase();
-
-    if (upper === "M") {
-      flush(false);
-      x = (rel ? x : 0) + nextNum();
-      y = (rel ? y : 0) + nextNum();
-      sx = x;
-      sy = y;
-      cur = [[x, y]];
-      lastCtrl = null;
-    } else if (upper === "L") {
-      x = (rel ? x : 0) + nextNum();
-      y = (rel ? y : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "H") {
-      x = (rel ? x : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "V") {
-      y = (rel ? y : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "C") {
-      const p1: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p3: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleCubic([x, y], p1, p2, p3));
-      lastCtrl = p2;
-      x = p3[0];
-      y = p3[1];
-    } else if (upper === "S") {
-      const p1: [number, number] =
-        lastCmd.toUpperCase() === "C" || lastCmd.toUpperCase() === "S"
-          ? [2 * x - (lastCtrl?.[0] ?? x), 2 * y - (lastCtrl?.[1] ?? y)]
-          : [x, y];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p3: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleCubic([x, y], p1, p2, p3));
-      lastCtrl = p2;
-      x = p3[0];
-      y = p3[1];
-    } else if (upper === "Q") {
-      const p1: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleQuad([x, y], p1, p2));
-      lastCtrl = p1;
-      x = p2[0];
-      y = p2[1];
-    } else if (upper === "T") {
-      const p1: [number, number] =
-        lastCmd.toUpperCase() === "Q" || lastCmd.toUpperCase() === "T"
-          ? [2 * x - (lastCtrl?.[0] ?? x), 2 * y - (lastCtrl?.[1] ?? y)]
-          : [x, y];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleQuad([x, y], p1, p2));
-      lastCtrl = p1;
-      x = p2[0];
-      y = p2[1];
-    } else if (upper === "A") {
-      const rx = nextNum();
-      const ry = nextNum();
-      const rot = nextNum();
-      const large = nextNum() !== 0;
-      const sweep = nextNum() !== 0;
-      const nx = (rel ? x : 0) + nextNum();
-      const ny = (rel ? y : 0) + nextNum();
-      cur.push(...sampleArc([x, y], rx, ry, rot, large, sweep, [nx, ny]));
-      x = nx;
-      y = ny;
-      lastCtrl = null;
-    } else if (upper === "Z") {
-      flush(true);
-      x = sx;
-      y = sy;
-      lastCtrl = null;
-    }
-    lastCmd = cmd;
+    PATH_CMD_HANDLERS[cmd.toUpperCase()]?.(st, cmd === cmd.toLowerCase());
+    st.lastCmd = cmd;
   }
-  flush(false);
+  st.flush(false);
   return subpaths;
 }
 
@@ -335,44 +354,12 @@ function expandStroke(pts: [number, number][], halfW: number, closed: boolean): 
   return polys;
 }
 
-/** Parses an SVG string into normalized `[-0.5..0.5]` 2D polygons for Manifold extrusion. */
-export function parseSvgPaths(svgText: string): SvgShapeData {
-  const cleaned = svgText.replace(/<!--[\s\S]*?-->/g, "").replace(/<(defs|clipPath|mask)[\s\S]*?<\/\1>/gi, "");
-
-  const svgTag = /<svg\b[^>]*>/i.exec(cleaned)?.[0];
-  if (!svgTag) {
-    throw new CadError("ERR_SVG_PARSE", "Invalid SVG: missing <svg> root element.");
-  }
-
-  let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
-  const rawPolys: [number, number][][] = [];
-
-  const addShape = (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed = false) => {
-    const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
-    const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
-    const strokeW = Math.max(0.5, numAttr(tag, "stroke-width", 1.5));
-    const hasFill = fillAttr !== "none";
-    const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
-
-    for (const sp of subpaths) {
-      if (hasFill && sp.pts.length >= 3) {
-        rawPolys.push(sp.pts);
-      } else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
-        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed));
-        fillRule = "NonZero";
-      }
-    }
-  };
-
-  for (const m of cleaned.matchAll(/<path\b[^>]*>/gi)) {
-    const d = getAttr(m[0], "d");
-    if (d) addShape(m[0], parsePathData(d));
-  }
+function appendSvgRectAndEllipseShapes(
+  cleaned: string,
+  addShape: (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed?: boolean) => void,
+): void {
   for (const m of cleaned.matchAll(/<rect\b[^>]*>/gi)) {
-    const x = numAttr(m[0], "x");
-    const y = numAttr(m[0], "y");
-    const w = numAttr(m[0], "width");
-    const h = numAttr(m[0], "height");
+    const [x, y, w, h] = [numAttr(m[0], "x"), numAttr(m[0], "y"), numAttr(m[0], "width"), numAttr(m[0], "height")];
     if (w > 0 && h > 0) {
       addShape(
         m[0],
@@ -392,8 +379,7 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
     }
   }
   for (const m of cleaned.matchAll(/<(circle|ellipse)\b[^>]*>/gi)) {
-    const cx = numAttr(m[0], "cx");
-    const cy = numAttr(m[0], "cy");
+    const [cx, cy] = [numAttr(m[0], "cx"), numAttr(m[0], "cy")];
     const rx = m[1].toLowerCase() === "circle" ? numAttr(m[0], "r") : numAttr(m[0], "rx");
     const ry = m[1].toLowerCase() === "circle" ? rx : numAttr(m[0], "ry");
     if (rx > 0 && ry > 0) {
@@ -404,9 +390,32 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
       addShape(m[0], [{ pts, closed: true }], true);
     }
   }
+}
+
+function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][][]; fillRule: "EvenOdd" | "NonZero" } {
+  let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
+  const rawPolys: [number, number][][] = [];
+  const addShape = (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed = false) => {
+    const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
+    const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
+    const strokeW = Math.max(0.5, numAttr(tag, "stroke-width", 1.5));
+    const hasFill = fillAttr !== "none";
+    const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
+    for (const sp of subpaths) {
+      if (hasFill && sp.pts.length >= 3) rawPolys.push(sp.pts);
+      else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
+        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed));
+        fillRule = "NonZero";
+      }
+    }
+  };
+  for (const m of cleaned.matchAll(/<path\b[^>]*>/gi)) {
+    const d = getAttr(m[0], "d");
+    if (d) addShape(m[0], parsePathData(d));
+  }
+  appendSvgRectAndEllipseShapes(cleaned, addShape);
   for (const m of cleaned.matchAll(/<(polygon|polyline)\b[^>]*>/gi)) {
-    const raw = getAttr(m[0], "points") ?? "";
-    const nums = raw.match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
+    const nums = (getAttr(m[0], "points") ?? "").match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
     const pts: [number, number][] = [];
     for (let k = 0; k + 1 < nums.length; k += 2) pts.push([nums[k], nums[k + 1]]);
     if (pts.length >= 2) {
@@ -414,7 +423,16 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
       addShape(m[0], [{ pts, closed }], closed);
     }
   }
+  return { rawPolys, fillRule };
+}
 
+/** Parses an SVG string into normalized `[-0.5..0.5]` 2D polygons for Manifold extrusion. */
+export function parseSvgPaths(svgText: string): SvgShapeData {
+  const cleaned = svgText.replace(/<!--[\s\S]*?-->/g, "").replace(/<(defs|clipPath|mask)[\s\S]*?<\/\1>/gi, "");
+  if (!/<svg\b[^>]*>/i.test(cleaned)) {
+    throw new CadError("ERR_SVG_PARSE", "Invalid SVG: missing <svg> root element.");
+  }
+  const { rawPolys, fillRule } = collectSvgShapePolygons(cleaned);
   if (rawPolys.length === 0) {
     throw new CadError("ERR_SVG_PARSE", "SVG contains no supported filled or stroked vector shapes.");
   }

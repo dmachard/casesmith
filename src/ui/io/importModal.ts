@@ -356,95 +356,108 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     }
   });
 
+  function emitPcbImportResult(
+    appendMode: boolean,
+    newId: string,
+    parsedPcb: NonNullable<typeof parsedPreview>["parsed"],
+    pcbFile: File,
+    selectedPorts: PcbPort[],
+    selectedButtons: PcbButton[],
+    pcb3d: ImportedPcb3d | null,
+  ): void {
+    cb.onImportComplete({
+      appendMode,
+      pcb: {
+        id: newId,
+        name: pcbFile.name.replace(/\.(json|brd|kicad_pcb)$/i, ""),
+        width: parsedPcb.width,
+        depth: parsedPcb.depth,
+        height: pcb3d ? Math.ceil(pcb3d.info.heightMm) : 18,
+        holeInset: 0,
+        holes: parsedPcb.holes,
+        ports: selectedPorts,
+        ...(selectedButtons.length > 0 ? { buttons: selectedButtons } : {}),
+      },
+      pcb3d,
+      statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: selectedPorts.length }),
+    });
+  }
+
+  function readSelectedImportFeatures(parsedPcb: PcbImportGeometry | null) {
+    return {
+      selectedPorts: parsedPreview
+        ? parsedPreview.ports.filter((e) => e.enabled).map((e) => e.port)
+        : (parsedPcb?.usbPorts ?? []),
+      selectedButtons: parsedPreview
+        ? parsedPreview.buttons.filter((e) => e.enabled).map((e) => e.button)
+        : (parsedPcb?.buttons ?? []),
+    };
+  }
+
+  function resolveObjOrigin(parsedPcb: PcbImportGeometry | null, isEagleBoard: boolean, isKicadBoard: boolean) {
+    if (!parsedPcb || isEagleBoard || isKicadBoard) return undefined;
+    return { minX: parsedPcb.originMinX, maxY: parsedPcb.originMaxY };
+  }
+
+  async function resolveImportSelection() {
+    if (pendingPreviewPromise) await pendingPreviewPromise;
+    if (previewError) throw previewError;
+    const fileName = pendingPcbFile?.name.toLowerCase() ?? "";
+    const isEagleBoard = parsedPreview?.isEagleBoard ?? fileName.endsWith(".brd");
+    const isKicadBoard = parsedPreview?.isKicadBoard ?? fileName.endsWith(".kicad_pcb");
+    const parsedPcb = parsedPreview?.parsed ?? (pendingPcbFile ? (await parsePcbFile(pendingPcbFile)).parsed : null);
+    const { selectedPorts, selectedButtons } = readSelectedImportFeatures(parsedPcb);
+    const objOrigin = resolveObjOrigin(parsedPcb, isEagleBoard, isKicadBoard);
+    const pcb3d = pendingObjFile ? await parseAndBuildPcb3d(pendingObjFile, objOrigin) : null;
+    const newId = cb.nextPcbId(isEagleBoard ? "eagle" : isKicadBoard ? "kicad" : "eda");
+    return { parsedPcb, selectedPorts, selectedButtons, pcb3d, newId };
+  }
+
+  async function executeImportRun(): Promise<void> {
+    const appendMode = importAppendInput.checked;
+    if (photoEditor.hasPhoto()) {
+      const photoSpec = photoEditor.buildSpec(cb.nextPcbId("photo"));
+      cb.onImportComplete({
+        appendMode,
+        pcb: photoSpec,
+        statusText: t("import.statusPhoto", {
+          name: photoSpec.name,
+          w: photoSpec.width,
+          d: photoSpec.depth,
+          h: photoSpec.height,
+          posts: photoSpec.holes?.length ?? 0,
+        }),
+      });
+      resetAndCollapse();
+      return;
+    }
+    const { parsedPcb, selectedPorts, selectedButtons, pcb3d, newId } = await resolveImportSelection();
+    if (parsedPcb && pendingPcbFile) {
+      emitPcbImportResult(appendMode, newId, parsedPcb, pendingPcbFile, selectedPorts, selectedButtons, pcb3d);
+    } else if (pcb3d) {
+      cb.onImportComplete({
+        appendMode,
+        pcb: {
+          id: newId,
+          name: pcb3d.name,
+          width: pcb3d.info.widthMm,
+          depth: pcb3d.info.depthMm,
+          height: Math.ceil(pcb3d.info.heightMm),
+          holeInset: 0,
+        },
+        pcb3d,
+        statusText: t("import.status3d", { w: pcb3d.info.widthMm, d: pcb3d.info.depthMm, h: pcb3d.info.heightMm }),
+      });
+    }
+    resetAndCollapse();
+  }
+
   runImportBtn.addEventListener("click", async () => {
     importErrorEl.style.display = "none";
     runImportBtn.disabled = true;
     runImportBtn.textContent = t("import.running");
-
     try {
-      const appendMode = importAppendInput.checked;
-
-      if (photoEditor.hasPhoto()) {
-        const photoSpec = photoEditor.buildSpec(cb.nextPcbId("photo"));
-        cb.onImportComplete({
-          appendMode,
-          pcb: photoSpec,
-          statusText: t("import.statusPhoto", {
-            name: photoSpec.name,
-            w: photoSpec.width,
-            d: photoSpec.depth,
-            h: photoSpec.height,
-            posts: photoSpec.holes?.length ?? 0,
-          }),
-        });
-        resetAndCollapse();
-        return;
-      }
-
-      if (pendingPreviewPromise) await pendingPreviewPromise;
-      if (previewError) throw previewError;
-
-      const isEagleBoard = parsedPreview?.isEagleBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".brd") ?? false;
-      const isKicadBoard =
-        parsedPreview?.isKicadBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".kicad_pcb") ?? false;
-      const parsedPcb = parsedPreview?.parsed ?? (pendingPcbFile ? (await parsePcbFile(pendingPcbFile)).parsed : null);
-      const selectedPorts = parsedPreview
-        ? parsedPreview.ports.filter((entry) => entry.enabled).map((entry) => entry.port)
-        : (parsedPcb?.usbPorts ?? []);
-      const selectedButtons = parsedPreview
-        ? parsedPreview.buttons.filter((entry) => entry.enabled).map((entry) => entry.button)
-        : (parsedPcb?.buttons ?? []);
-
-      let pcb3d: ImportedPcb3d | null = null;
-      if (pendingObjFile) {
-        pcb3d = await parseAndBuildPcb3d(
-          pendingObjFile,
-          parsedPcb && !isEagleBoard && !isKicadBoard
-            ? { minX: parsedPcb.originMinX, maxY: parsedPcb.originMaxY }
-            : undefined,
-        );
-      }
-
-      const newId = cb.nextPcbId(isEagleBoard ? "eagle" : isKicadBoard ? "kicad" : "eda");
-      if (parsedPcb && pendingPcbFile) {
-        const name = pendingPcbFile.name.replace(/\.(json|brd|kicad_pcb)$/i, "");
-        const pcbH = pcb3d ? Math.ceil(pcb3d.info.heightMm) : 18;
-        cb.onImportComplete({
-          appendMode,
-          pcb: {
-            id: newId,
-            name,
-            width: parsedPcb.width,
-            depth: parsedPcb.depth,
-            height: pcbH,
-            holeInset: 0,
-            holes: parsedPcb.holes,
-            ports: selectedPorts,
-            ...(selectedButtons.length > 0 ? { buttons: selectedButtons } : {}),
-          },
-          pcb3d,
-          statusText: t("import.statusPcb", { posts: parsedPcb.holes.length, ports: selectedPorts.length }),
-        });
-      } else if (pcb3d) {
-        cb.onImportComplete({
-          appendMode,
-          pcb: {
-            id: newId,
-            name: pcb3d.name,
-            width: pcb3d.info.widthMm,
-            depth: pcb3d.info.depthMm,
-            height: Math.ceil(pcb3d.info.heightMm),
-            holeInset: 0,
-          },
-          pcb3d,
-          statusText: t("import.status3d", {
-            w: pcb3d.info.widthMm,
-            d: pcb3d.info.depthMm,
-            h: pcb3d.info.heightMm,
-          }),
-        });
-      }
-      resetAndCollapse();
+      await executeImportRun();
     } catch (err) {
       importErrorEl.textContent = localizeError(err);
       importErrorEl.style.display = "block";

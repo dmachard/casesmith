@@ -1,0 +1,224 @@
+import type { Manifold } from "manifold-3d";
+import { computeVentElements } from "../enclosureElements";
+import { getLidScrewPositions } from "../enclosureMetrics";
+import { getTextExclusionBox } from "../ttfFont";
+import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
+import { boxAt, diffAll, extrude2D, extrudeProfileRing, getApi, safeDelete, unionAll } from "../manifoldPrimitives";
+
+export function collectLidPatternExclusions(model: EnclosureModel): { cx: number; cy: number; w: number; h: number }[] {
+  const { width, depth } = model;
+  const cx = width / 2;
+  const cy = depth / 2;
+  const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
+  for (const f of model.features) {
+    if (f.kind === "lid-cutout" || f.kind === "lid-button") {
+      exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
+    } else if (f.kind === "text" && f.face === "lid") {
+      const { w, h } = getTextExclusionBox(f);
+      exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w, h });
+    } else if (f.kind === "svg" && f.face === "lid") {
+      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+      exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w: rawW + 2, h: rawH + 2 });
+    }
+  }
+  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
+    for (const [sx, sy] of getLidScrewPositions(model)) {
+      exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
+    }
+  }
+  const lidVent = computeVentElements(model).find((v) => v.id === "vent_lid");
+  if (lidVent) {
+    exclusions.push({
+      cx: lidVent.box.cx - cx,
+      cy: depth - lidVent.box.cy - cy,
+      w: lidVent.box.w + 4,
+      h: lidVent.box.d + 4,
+    });
+  }
+  return exclusions;
+}
+
+/** Computes shared snap-fit latch dimensions for left/right lip walls, or `null` if the wall is too short. */
+export function getSnapLatchMetrics(
+  model: EnclosureModel,
+  plateD: number,
+  lipHeight: number,
+): {
+  tabW: number;
+  slitW: number;
+  beadOut: number;
+  beadH: number;
+  beadCenterD: number;
+  grooveW: number;
+  grooveDepth: number;
+  grooveH: number;
+} | null {
+  if (model.lidClosure !== "snap" || !model.snapLatches || lipHeight < 1.5) return null;
+  const r = model.cornerRadius ?? 0;
+  const straightD = plateD - 2 * Math.max(r, model.wallThickness + 1);
+  if (straightD < 14) return null;
+  const tabW = Math.min(12, Math.max(6, Math.floor(straightD * 0.45)));
+  const beadOut = 0.35;
+  const beadH = Math.min(0.9, lipHeight * 0.45);
+  const beadCenterD = Math.max(beadH / 2 + 0.45, lipHeight * 0.6);
+  const grooveDepth = Math.min(0.55, model.wallThickness * 0.4);
+  if (grooveDepth <= beadOut + 0.05) return null;
+  return {
+    tabW,
+    slitW: 1.0,
+    beadOut,
+    beadH,
+    beadCenterD,
+    grooveW: tabW + 1.0,
+    grooveDepth,
+    grooveH: beadH + 0.4,
+  };
+}
+
+function extrudeBevelTrap(
+  x0: number,
+  cy: number,
+  z0: number,
+  spanY: number,
+  innerOverlap: number,
+  outDepth: number,
+  halfH: number,
+  xSign: 1 | -1,
+): Manifold {
+  const { CrossSection } = getApi();
+  const bevel = Math.min(outDepth, Math.max(0.1, halfH - 0.08));
+  const rawPts: [number, number][] = [
+    [-innerOverlap * xSign, -halfH],
+    [outDepth * xSign, -halfH + bevel],
+    [outDepth * xSign, halfH - bevel],
+    [-innerOverlap * xSign, halfH],
+  ];
+  const pts = xSign < 0 ? [...rawPts].reverse() : rawPts;
+  const cs = CrossSection.ofPolygons([pts]);
+  let extruded: Manifold | null = null;
+  let rotated: Manifold | null = null;
+  try {
+    extruded = extrude2D(cs, spanY);
+    rotated = extruded.rotate([90, 0, 0]);
+    return rotated.translate([x0, cy + spanY / 2, z0]);
+  } finally {
+    safeDelete(rotated, extruded);
+  }
+}
+
+/** Cuts relief slits and adds 45-deg outward locking beads on left/right snap-lid lip walls. */
+export function addSnapLatchesToLip(
+  adds: Manifold[],
+  cuts: Manifold[],
+  params: {
+    model: EnclosureModel;
+    plateW: number;
+    plateD: number;
+    wallX: number;
+    clearance: number;
+    z0: number;
+    lipHeight: number;
+    lipWall?: number;
+  },
+): void {
+  const m = getSnapLatchMetrics(params.model, params.plateD, params.lipHeight);
+  if (!m) return;
+  const lipWall = params.lipWall ?? 1.6;
+  const cy = params.plateD / 2;
+  const leftX = params.wallX + params.clearance;
+  const rightX = params.plateW - params.wallX - params.clearance;
+  const slitZ0 = params.z0 + Math.min(0.4, params.lipHeight * 0.2);
+  const slitH = params.lipHeight - (slitZ0 - params.z0) + 0.2;
+  const beadZ = params.z0 + m.beadCenterD;
+  const slitOffset = m.tabW / 2 + m.slitW / 2;
+
+  for (const [edgeX, lipCx, xSign] of [
+    [leftX, leftX + lipWall / 2, -1],
+    [rightX, rightX - lipWall / 2, 1],
+  ] as const) {
+    cuts.push(
+      boxAt(lipCx, cy - slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
+      boxAt(lipCx, cy + slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
+    );
+    adds.push(extrudeBevelTrap(edgeX, cy, beadZ, m.tabW, 0.25, m.beadOut, m.beadH / 2, xSign));
+  }
+}
+
+/** Cuts matching 45-deg locking grooves into left/right inner box walls when `snapLatches` is enabled. */
+export function addSnapLatchGrooves(
+  cuts: Manifold[],
+  model: EnclosureModel,
+  effectiveHeight: number,
+  lipHeight: number,
+): void {
+  const m = getSnapLatchMetrics(model, model.depth, lipHeight);
+  if (!m) return;
+  const cy = model.depth / 2;
+  const grooveZ = effectiveHeight - m.beadCenterD;
+  if (grooveZ - m.grooveH / 2 <= model.floorThickness + 0.5) return;
+  cuts.push(
+    extrudeBevelTrap(model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, -1),
+    extrudeBevelTrap(model.width - model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, 1),
+  );
+}
+
+/**
+ * Shared try/catch CSG finalizer for lid builders: unions `adds`, subtracts `cuts`,
+ * returns `{ solid, volume }`, and frees all intermediates on error.
+ */
+export function addInnerLip(
+  adds: Manifold[],
+  params: {
+    plateW: number;
+    plateD: number;
+    wallX: number;
+    wallY: number;
+    clearance: number;
+    cornerRadius: number;
+    z0: number;
+    lipHeight: number;
+    lipWall?: number;
+    minSpan?: number;
+    shape?: ProfileShape;
+    angleDeg?: number;
+    flat?: CylinderFlatSpec;
+  },
+): void {
+  if (params.lipHeight <= 0) return;
+  const lipWall = params.lipWall ?? 1.6;
+  const minSpan = params.minSpan ?? 1;
+  const lipOuterW = params.plateW - 2 * (params.wallX + params.clearance);
+  const lipOuterD = params.plateD - 2 * (params.wallY + params.clearance);
+  if (lipOuterW <= lipWall * 2 + minSpan || lipOuterD <= lipWall * 2 + minSpan) return;
+  const lipR = Math.max(0, params.cornerRadius - params.wallX - params.clearance);
+  adds.push(
+    extrudeProfileRing(
+      params.plateW / 2,
+      params.plateD / 2,
+      lipOuterW,
+      lipOuterD,
+      lipOuterW - 2 * lipWall,
+      lipOuterD - 2 * lipWall,
+      lipR,
+      Math.max(0, lipR - lipWall),
+      params.z0,
+      params.lipHeight,
+      params.shape ?? "rounded",
+      params.angleDeg ?? 0,
+      params.flat,
+    ),
+  );
+}
+
+export function finalizeLid(lid: Manifold, adds: Manifold[], cuts: Manifold[]): { solid: Manifold; volume: number } {
+  let result = lid;
+  try {
+    result = unionAll(result, adds);
+    result = diffAll(result, cuts);
+    return { solid: result, volume: result.volume() };
+  } catch (err) {
+    safeDelete(result, ...adds, ...cuts);
+    throw err;
+  }
+}

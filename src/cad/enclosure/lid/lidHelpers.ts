@@ -1,19 +1,17 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "../enclosureButtons";
-import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
-import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
+import { isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
+import { type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import {
   getCylinderFlatSpec,
-  getLidScrewPositions,
   getThreadMetrics,
   isDomedLidActive,
   isStackableActive,
   STACKABLE,
 } from "../enclosureMetrics";
 import { buildWallPattern2D } from "../wallPatterns";
-import { getTextExclusionBox } from "../ttfFont";
+import { collectLidPatternExclusions } from "./lidSnapAndFinish";
 import {
-  boxAt,
   cylAt,
   diffAll,
   extrude2D,
@@ -58,6 +56,21 @@ export const LID = {
   minSlopeAngleDeg: 0.1,
 } as const;
 
+function computeLidPatternBounds(model: EnclosureModel): {
+  availW: number;
+  availD: number;
+  clipRadius: number;
+  profileShape: ProfileShape;
+} | null {
+  const { width, depth, wallThickness, cornerRadius = 0, profileShape = "rounded" } = model;
+  const isCyl = profileShape === "cylinder";
+  const margin = isCyl ? wallThickness + 2.5 : Math.max(wallThickness + 3, cornerRadius + 3);
+  const availW = isCyl ? (Math.min(width, depth) / 2 - margin) * 2 : width - 2 * margin;
+  const availD = isCyl ? availW : depth - 2 * margin;
+  if (availW < 10 || availD < 10) return null;
+  return { availW, availD, clipRadius: isCyl ? 0 : Math.max(0, cornerRadius - margin), profileShape };
+}
+
 export function addLidPatternIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
@@ -68,60 +81,25 @@ export function addLidPatternIfEnabled(
   if (!model.lidFlutes || isDomedLidActive(model)) return;
   const grooveDepth = Math.min(0.6, thickness * 0.25);
   if (grooveDepth < 0.15) return;
-  const { width, depth, wallThickness, cornerRadius = 0, profileShape = "rounded" } = model;
-  const isCyl = profileShape === "cylinder";
-  const margin = isCyl ? wallThickness + 2.5 : Math.max(wallThickness + 3, cornerRadius + 3);
-  const availW = isCyl ? (Math.min(width, depth) / 2 - margin) * 2 : width - 2 * margin;
-  const availD = isCyl ? availW : depth - 2 * margin;
-  if (availW < 10 || availD < 10) return;
+  const bounds = computeLidPatternBounds(model);
+  if (!bounds) return;
 
-  const cx = width / 2;
-  const cy = depth / 2;
-  const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
-  for (const f of model.features) {
-    if (f.kind === "lid-cutout" || f.kind === "lid-button") {
-      exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
-    } else if (f.kind === "text" && f.face === "lid") {
-      const { w, h } = getTextExclusionBox(f);
-      exclusions.push({
-        cx: f.u - cx,
-        cy: depth - f.v - cy,
-        w,
-        h,
-      });
-    } else if (f.kind === "svg" && f.face === "lid") {
-      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-      exclusions.push({
-        cx: f.u - cx,
-        cy: depth - f.v - cy,
-        w: rawW + 2,
-        h: rawH + 2,
-      });
-    }
-  }
-  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
-    for (const [sx, sy] of getLidScrewPositions(model)) {
-      exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
-    }
-  }
-  const lidVent = computeVentElements(model).find((v) => v.id === "vent_lid");
-  if (lidVent) {
-    exclusions.push({
-      cx: lidVent.box.cx - cx,
-      cy: depth - lidVent.box.cy - cy,
-      w: lidVent.box.w + 4,
-      h: lidVent.box.d + 4,
-    });
-  }
-  const clipProfile = makeProfile2D(availW, availD, isCyl ? 0 : Math.max(0, cornerRadius - margin), profileShape);
+  const clipProfile = makeProfile2D(bounds.availW, bounds.availD, bounds.clipRadius, bounds.profileShape);
   let pat2d;
   try {
-    pat2d = buildWallPattern2D(availW, availD, model.lidPattern ?? "flutes", exclusions, clipProfile);
+    pat2d = buildWallPattern2D(
+      bounds.availW,
+      bounds.availD,
+      model.lidPattern ?? "flutes",
+      collectLidPatternExclusions(model),
+      clipProfile,
+    );
   } finally {
     safeDelete(clipProfile);
   }
   if (!pat2d) return;
+  const cx = model.width / 2;
+  const cy = model.depth / 2;
   const mode = model.lidPatternMode ?? "engrave";
   if (mode === "emboss") {
     adds.push(extrude2D(pat2d, grooveDepth + 0.2, mirrorY ? -grooveDepth : thickness - 0.2, [cx, cy]));
@@ -307,6 +285,35 @@ export function getSplitRibPinPositions(
   ];
 }
 
+function appendLidRibSolids(
+  model: EnclosureModel,
+  adds: Manifold[],
+  cx: number,
+  cy: number,
+  spanW: number,
+  spanD: number,
+  z0: number,
+  h: number,
+): void {
+  const ribW = 1.8;
+  const { CrossSection } = getApi();
+  const pushRib = (w: number, d: number, x: number, y: number) =>
+    adds.push(extrude2D(CrossSection.square([w, d], true), h, z0, [x, y]));
+
+  if (model.profileShape === "cylinder") {
+    const maxLen =
+      model.lidClosure === "thread"
+        ? Math.max(0, (getThreadMetrics(model).neckInnerR - 1.5) * 2)
+        : Math.min(spanW, spanD);
+    if (maxLen < 8) return;
+    pushRib(maxLen, ribW, cx, cy);
+    pushRib(ribW, maxLen, cx, cy);
+    return;
+  }
+  for (const dy of spanD >= 90 ? [-spanD * 0.22, spanD * 0.22] : [0]) pushRib(spanW, ribW, cx, cy + dy);
+  for (const dx of spanW >= 90 ? [-spanW * 0.22, spanW * 0.22] : [0]) pushRib(ribW, spanD, cx + dx, cy);
+}
+
 /** Adds underside stiffening ribs (1.8×2.0 mm) inset inside the cavity so they clear walls, lips, and corner posts. */
 export function addLidRibsIfEnabled(
   model: EnclosureModel,
@@ -320,36 +327,15 @@ export function addLidRibsIfEnabled(
   skipWhenSplit = true,
   standaloneZ0?: number,
 ): void {
-  if (!model.lidRibs || model.lidClosure === "open" || model.lidClosure === "slide" || isDomedLidActive(model)) return;
-  if (skipWhenSplit && isSplitSnapLid(model)) return;
+  const closed = model.lidClosure !== "open" && model.lidClosure !== "slide";
+  if (!model.lidRibs || !closed || isDomedLidActive(model) || (skipWhenSplit && isSplitSnapLid(model))) return;
   const { spanW, spanD } = getRibLayout(model, plateW, plateD);
   if (spanW < 8 || spanD < 8) return;
 
-  const ribW = 1.8;
   const ribH = 2.0;
-  const z0 = standaloneZ0 !== undefined ? standaloneZ0 : mirrorY ? thickness - 0.2 : -ribH;
+  const z0 = standaloneZ0 ?? (mirrorY ? thickness - 0.2 : -ribH);
   const h = standaloneZ0 !== undefined ? ribH : ribH + 0.2;
-  const { CrossSection } = getApi();
-  const pushRib = (w: number, d: number, x: number, y: number) => {
-    adds.push(extrude2D(CrossSection.square([w, d], true), h, z0, [x, y]));
-  };
-
-  if (model.profileShape === "cylinder") {
-    const maxLen =
-      model.lidClosure === "thread"
-        ? Math.max(0, (getThreadMetrics(model).neckInnerR - 1.5) * 2)
-        : Math.min(spanW, spanD);
-    if (maxLen < 8) return;
-    pushRib(maxLen, ribW, cx, cy);
-    pushRib(ribW, maxLen, cx, cy);
-    return;
-  }
-
-  const yOffsets = spanD >= 90 ? [-spanD * 0.22, spanD * 0.22] : [0];
-  for (const dy of yOffsets) pushRib(spanW, ribW, cx, cy + dy);
-
-  const xOffsets = spanW >= 90 ? [-spanW * 0.22, spanW * 0.22] : [0];
-  for (const dx of xOffsets) pushRib(ribW, spanD, cx + dx, cy);
+  appendLidRibSolids(model, adds, cx, cy, spanW, spanD, z0, h);
 }
 
 export function makeLidPlate(
@@ -426,6 +412,42 @@ export function applyLidStandoffs(lid: Manifold, model: EnclosureModel, thicknes
   }
 }
 
+function makeCutoutProfile2D(f: Extract<EnclosureModel["features"][number], { kind: "lid-cutout" }>) {
+  if (f.shape === "round") return getApi().CrossSection.circle(f.width / 2, 32);
+  if (f.shape === "slot") return makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1);
+  return getApi().CrossSection.square([f.width, f.height], true);
+}
+
+function appendLidCutoutSolid(
+  f: Extract<EnclosureModel["features"][number], { kind: "lid-cutout" }>,
+  model: EnclosureModel,
+  thickness: number,
+  depthCut: number,
+  mirrorY: boolean,
+  out: Manifold[],
+  adds?: Manifold[],
+): void {
+  const ly = mirrorY ? model.depth - f.y : f.y;
+  const prof = makeCutoutProfile2D(f);
+  const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
+  const fromPlusZ = mirrorY ? f.side === "inner" : f.side !== "inner";
+  if (mode === "emboss" && adds) {
+    const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+    adds.push(extrude2D(prof, reliefH + 0.2, fromPlusZ ? thickness - 0.2 : -reliefH, [f.x, ly]));
+  } else if (mode === "pocket" && f.depth && f.depth > 0) {
+    const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
+    out.push(extrude2D(prof, pocketD + 0.5, fromPlusZ ? thickness - pocketD : -0.5, [f.x, ly]));
+  } else {
+    out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
+  }
+}
+
+function routeLidOverlaySolids(solids: Manifold[], mode: string | undefined, out: Manifold[], adds?: Manifold[]): void {
+  if (mode !== "emboss") out.push(...solids);
+  else if (adds) adds.push(...solids);
+  else safeDelete(...solids);
+}
+
 export function collectLidCutouts(
   model: EnclosureModel,
   thickness: number,
@@ -437,37 +459,11 @@ export function collectLidCutouts(
   const out: Manifold[] = [];
   for (const f of model.features) {
     if (f.kind === "lid-cutout" && f.width > 0 && f.height > 0) {
-      const ly = mirrorY ? model.depth - f.y : f.y;
-      const prof =
-        f.shape === "round"
-          ? getApi().CrossSection.circle(f.width / 2, 32)
-          : f.shape === "slot"
-            ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
-            : getApi().CrossSection.square([f.width, f.height], true);
-      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
-      const fromInner = f.side === "inner";
-      const fromPlusZ = mirrorY ? fromInner : !fromInner;
-      if (mode === "emboss" && adds) {
-        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
-        const z0 = fromPlusZ ? thickness - 0.2 : -reliefH;
-        adds.push(extrude2D(prof, reliefH + 0.2, z0, [f.x, ly]));
-      } else if (mode === "pocket" && f.depth && f.depth > 0) {
-        const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
-        const z0 = fromPlusZ ? thickness - pocketD : -0.5;
-        out.push(extrude2D(prof, pocketD + 0.5, z0, [f.x, ly]));
-      } else {
-        out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
-      }
-    } else if (!skipText && f.kind === "text" && f.face === "lid") {
-      const solids = makeTextCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
-      if (f.mode === "emboss" && adds) adds.push(...solids);
-      else if (f.mode !== "emboss") out.push(...solids);
-      else for (const s of solids) s.delete();
-    } else if (!skipText && f.kind === "svg" && f.face === "lid") {
-      const solids = makeSvgCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
-      if (f.mode === "emboss" && adds) adds.push(...solids);
-      else if (f.mode !== "emboss") out.push(...solids);
-      else for (const s of solids) s.delete();
+      appendLidCutoutSolid(f, model, thickness, depthCut, mirrorY, out, adds);
+    } else if (!skipText && (f.kind === "text" || f.kind === "svg") && f.face === "lid") {
+      const opts = { lidThickness: thickness, mirrorLidY: mirrorY };
+      const solids = f.kind === "text" ? makeTextCutters(f, model, opts) : makeSvgCutters(f, model, opts);
+      routeLidOverlaySolids(solids, f.mode, out, adds);
     }
   }
   return out;
@@ -477,50 +473,6 @@ export function collectLidCutouts(
  * Appends an inward alignment/snap lip ring onto `adds` when the inner cavity
  * leaves enough span for `lipWall` on both axes.
  */
-export function addInnerLip(
-  adds: Manifold[],
-  params: {
-    plateW: number;
-    plateD: number;
-    wallX: number;
-    wallY: number;
-    clearance: number;
-    cornerRadius: number;
-    z0: number;
-    lipHeight: number;
-    lipWall?: number;
-    minSpan?: number;
-    shape?: ProfileShape;
-    angleDeg?: number;
-    flat?: CylinderFlatSpec;
-  },
-): void {
-  if (params.lipHeight <= 0) return;
-  const lipWall = params.lipWall ?? 1.6;
-  const minSpan = params.minSpan ?? 1;
-  const lipOuterW = params.plateW - 2 * (params.wallX + params.clearance);
-  const lipOuterD = params.plateD - 2 * (params.wallY + params.clearance);
-  if (lipOuterW <= lipWall * 2 + minSpan || lipOuterD <= lipWall * 2 + minSpan) return;
-  const lipR = Math.max(0, params.cornerRadius - params.wallX - params.clearance);
-  adds.push(
-    extrudeProfileRing(
-      params.plateW / 2,
-      params.plateD / 2,
-      lipOuterW,
-      lipOuterD,
-      lipOuterW - 2 * lipWall,
-      lipOuterD - 2 * lipWall,
-      lipR,
-      Math.max(0, lipR - lipWall),
-      params.z0,
-      params.lipHeight,
-      params.shape ?? "rounded",
-      params.angleDeg ?? 0,
-      params.flat,
-    ),
-  );
-}
-
 export function addLidVentIfEnabled(
   model: EnclosureModel,
   cuts: Manifold[],
@@ -539,145 +491,13 @@ export function addLidVentIfEnabled(
   }
 }
 
-/** Computes shared snap-fit latch dimensions for left/right lip walls, or `null` if the wall is too short. */
-export function getSnapLatchMetrics(
-  model: EnclosureModel,
-  plateD: number,
-  lipHeight: number,
-): {
-  tabW: number;
-  slitW: number;
-  beadOut: number;
-  beadH: number;
-  beadCenterD: number;
-  grooveW: number;
-  grooveDepth: number;
-  grooveH: number;
-} | null {
-  if (model.lidClosure !== "snap" || !model.snapLatches || lipHeight < 1.5) return null;
-  const r = model.cornerRadius ?? 0;
-  const straightD = plateD - 2 * Math.max(r, model.wallThickness + 1);
-  if (straightD < 14) return null;
-  const tabW = Math.min(12, Math.max(6, Math.floor(straightD * 0.45)));
-  const beadOut = 0.35;
-  const beadH = Math.min(0.9, lipHeight * 0.45);
-  const beadCenterD = Math.max(beadH / 2 + 0.45, lipHeight * 0.6);
-  const grooveDepth = Math.min(0.55, model.wallThickness * 0.4);
-  if (grooveDepth <= beadOut + 0.05) return null;
-  return {
-    tabW,
-    slitW: 1.0,
-    beadOut,
-    beadH,
-    beadCenterD,
-    grooveW: tabW + 1.0,
-    grooveDepth,
-    grooveH: beadH + 0.4,
-  };
-}
-
-function extrudeBevelTrap(
-  x0: number,
-  cy: number,
-  z0: number,
-  spanY: number,
-  innerOverlap: number,
-  outDepth: number,
-  halfH: number,
-  xSign: 1 | -1,
-): Manifold {
-  const { CrossSection } = getApi();
-  const bevel = Math.min(outDepth, Math.max(0.1, halfH - 0.08));
-  const rawPts: [number, number][] = [
-    [-innerOverlap * xSign, -halfH],
-    [outDepth * xSign, -halfH + bevel],
-    [outDepth * xSign, halfH - bevel],
-    [-innerOverlap * xSign, halfH],
-  ];
-  const pts = xSign < 0 ? [...rawPts].reverse() : rawPts;
-  const cs = CrossSection.ofPolygons([pts]);
-  let extruded: Manifold | null = null;
-  let rotated: Manifold | null = null;
-  try {
-    extruded = extrude2D(cs, spanY);
-    rotated = extruded.rotate([90, 0, 0]);
-    return rotated.translate([x0, cy + spanY / 2, z0]);
-  } finally {
-    safeDelete(rotated, extruded);
-  }
-}
-
-/** Cuts relief slits and adds 45-deg outward locking beads on left/right snap-lid lip walls. */
-export function addSnapLatchesToLip(
-  adds: Manifold[],
-  cuts: Manifold[],
-  params: {
-    model: EnclosureModel;
-    plateW: number;
-    plateD: number;
-    wallX: number;
-    clearance: number;
-    z0: number;
-    lipHeight: number;
-    lipWall?: number;
-  },
-): void {
-  const m = getSnapLatchMetrics(params.model, params.plateD, params.lipHeight);
-  if (!m) return;
-  const lipWall = params.lipWall ?? 1.6;
-  const cy = params.plateD / 2;
-  const leftX = params.wallX + params.clearance;
-  const rightX = params.plateW - params.wallX - params.clearance;
-  const slitZ0 = params.z0 + Math.min(0.4, params.lipHeight * 0.2);
-  const slitH = params.lipHeight - (slitZ0 - params.z0) + 0.2;
-  const beadZ = params.z0 + m.beadCenterD;
-  const slitOffset = m.tabW / 2 + m.slitW / 2;
-
-  for (const [edgeX, lipCx, xSign] of [
-    [leftX, leftX + lipWall / 2, -1],
-    [rightX, rightX - lipWall / 2, 1],
-  ] as const) {
-    cuts.push(
-      boxAt(lipCx, cy - slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
-      boxAt(lipCx, cy + slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
-    );
-    adds.push(extrudeBevelTrap(edgeX, cy, beadZ, m.tabW, 0.25, m.beadOut, m.beadH / 2, xSign));
-  }
-}
-
-/** Cuts matching 45-deg locking grooves into left/right inner box walls when `snapLatches` is enabled. */
-export function addSnapLatchGrooves(
-  cuts: Manifold[],
-  model: EnclosureModel,
-  effectiveHeight: number,
-  lipHeight: number,
-): void {
-  const m = getSnapLatchMetrics(model, model.depth, lipHeight);
-  if (!m) return;
-  const cy = model.depth / 2;
-  const grooveZ = effectiveHeight - m.beadCenterD;
-  if (grooveZ - m.grooveH / 2 <= model.floorThickness + 0.5) return;
-  cuts.push(
-    extrudeBevelTrap(model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, -1),
-    extrudeBevelTrap(model.width - model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, 1),
-  );
-}
-
-/**
- * Shared try/catch CSG finalizer for lid builders: unions `adds`, subtracts `cuts`,
- * returns `{ solid, volume }`, and frees all intermediates on error.
- */
-export function finalizeLid(lid: Manifold, adds: Manifold[], cuts: Manifold[]): { solid: Manifold; volume: number } {
-  let result = lid;
-  try {
-    result = unionAll(result, adds);
-    result = diffAll(result, cuts);
-    return { solid: result, volume: result.volume() };
-  } catch (err) {
-    safeDelete(result, ...adds, ...cuts);
-    throw err;
-  }
-}
+export {
+  addInnerLip,
+  getSnapLatchMetrics,
+  addSnapLatchesToLip,
+  addSnapLatchGrooves,
+  finalizeLid,
+} from "./lidSnapAndFinish";
 
 /** Applies the standard mirrored-Y lid vent cutout centered on the plate. */
 export function addCenteredLidVent(model: EnclosureModel, cuts: Manifold[], thickness: number): void {

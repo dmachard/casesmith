@@ -1,0 +1,208 @@
+import * as THREE from "three";
+import {
+  getConsoleSlopeMetrics,
+  getLidScrewPositions,
+  hasLid,
+  isSplitSnapLid,
+  type EnclosureModel,
+} from "../../cad/enclosure/enclosure";
+import { t, type I18nKey } from "../i18n";
+import {
+  collectAssemblyInserts,
+  collectAssemblyScrews,
+  makeBrassInsertMesh,
+  makeScrewMesh,
+  meshDataToThreeGroup,
+  type AssemblyScrewSpec,
+} from "./sceneHelpers";
+
+type RawMeshData = { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array };
+
+export function buildLidAssemblyGroup(
+  lidMeshData: RawMeshData,
+  buttonsMeshData: RawMeshData | null,
+  lidLipMeshData: RawMeshData | null,
+  model: EnclosureModel,
+  lidColor: number,
+  lidThickness: number,
+  exploded: boolean,
+): {
+  lidGroup: THREE.Group;
+  lidMesh: THREE.Mesh | null;
+  buttonsGroup: THREE.Group | null;
+  lidLipGroup: THREE.Group | null;
+} {
+  const opacity = exploded ? 0.72 : 1;
+  const lidGroup = meshDataToThreeGroup(lidMeshData, lidColor, opacity);
+  const lidMesh = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+  let buttonsGroup: THREE.Group | null = null;
+  if (buttonsMeshData) {
+    buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
+    lidGroup.add(buttonsGroup);
+  }
+  let lidLipGroup: THREE.Group | null = null;
+  if (lidLipMeshData) {
+    lidLipGroup = meshDataToThreeGroup(lidLipMeshData, lidColor, opacity);
+    const slope = getConsoleSlopeMetrics(model);
+    const lidPlateD = slope.angleDeg > 0.1 ? slope.slopeLen : model.depth;
+    lidLipGroup.rotation.x = Math.PI;
+    lidLipGroup.position.set(0, lidPlateD, lidThickness + 2);
+    lidGroup.add(lidLipGroup);
+  }
+  return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
+}
+
+export function buildDinPivotGroup(
+  dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
+  model: EnclosureModel,
+  exploded: boolean,
+): THREE.Group {
+  const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
+  const dinPivot = new THREE.Group();
+  // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview
+  dinGroup.rotation.x = -Math.PI / 2;
+  dinPivot.add(dinGroup);
+  dinPivot.rotation.z = Math.PI / 2;
+  dinPivot.position.set(model.width / 2 + 10, model.depth / 2, exploded ? -12 : 0);
+  return dinPivot;
+}
+
+export function buildScrewGuidesGroup(model: EnclosureModel): THREE.Group | null {
+  if (model.lidClosure !== "screws") return null;
+  const lift = 15;
+  const guidesGroup = new THREE.Group();
+  const dashMat = new THREE.LineDashedMaterial({ color: 0xf59e0b, dashSize: 2, gapSize: 1.5 });
+  for (const [sx, sy] of getLidScrewPositions(model)) {
+    const lineGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(sx, sy, model.height),
+      new THREE.Vector3(sx, sy, model.height + lift),
+    ]);
+    const line = new THREE.Line(lineGeom, dashMat);
+    line.computeLineDistances();
+    guidesGroup.add(line);
+  }
+  return guidesGroup;
+}
+
+export function buildAssemblyScrewsGroup(
+  model: EnclosureModel,
+  lidT: number,
+  hasPlacements: boolean,
+): { group: THREE.Group; items: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] } | null {
+  const screwSpecs = collectAssemblyScrews(model, lidT, hasPlacements);
+  if (screwSpecs.length === 0) return null;
+  const sGroup = new THREE.Group();
+  const items: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] = [];
+  const screwMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.28 });
+  const screwEdgeMat = new THREE.LineBasicMaterial({ color: 0x334155 });
+  for (const sp of screwSpecs) {
+    const mesh = makeScrewMesh(sp.spec, sp.length, sp.dir, screwMat, screwEdgeMat);
+    mesh.position.set(sp.x, sp.y, sp.z);
+    sGroup.add(mesh);
+    items.push({ mesh, spec: sp });
+  }
+  sGroup.visible = false;
+  return { group: sGroup, items };
+}
+
+export function buildAssemblyInsertsGroup(model: EnclosureModel): THREE.Group | null {
+  const insertSpecs = collectAssemblyInserts(model);
+  if (insertSpecs.length === 0) return null;
+  const iGroup = new THREE.Group();
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.78, roughness: 0.26 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+  for (const ins of insertSpecs) {
+    const mesh = makeBrassInsertMesh(ins.boreR, ins.height, brassMat, darkMat);
+    mesh.position.set(ins.x, ins.y, ins.zTop);
+    iGroup.add(mesh);
+  }
+  return iGroup;
+}
+
+export function renderPrintWarningsBanner(
+  printWarningEl: HTMLElement,
+  warnings: string[],
+  model: EnclosureModel,
+  t: (key: I18nKey) => string,
+  onSplitLid: () => void,
+): void {
+  if (warnings.length === 0) {
+    printWarningEl.style.display = "none";
+    return;
+  }
+  printWarningEl.replaceChildren();
+  for (let i = 0; i < warnings.length; i++) {
+    const k = warnings[i]!;
+    if (i > 0) printWarningEl.appendChild(document.createElement("br"));
+    printWarningEl.appendChild(document.createTextNode(`⚠ ${t(`warn.${k}` as I18nKey)}`));
+    if (k === "lidEmbossOverhang" && model.lidClosure === "snap") {
+      const splitBtn = document.createElement("button");
+      splitBtn.type = "button";
+      splitBtn.className = "small";
+      splitBtn.style.marginLeft = "8px";
+      splitBtn.textContent = t("warn.splitLidAction");
+      splitBtn.addEventListener("click", onSplitLid);
+      printWarningEl.appendChild(splitBtn);
+    }
+  }
+  printWarningEl.style.display = "block";
+}
+
+function hexToCss(hex: number): string {
+  return `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
+}
+
+/** Synchronizes the Settings color swatches and Box/Lid `<input type="color">` pickers with project colors. */
+export function syncColorControls(boxColor: number, lidColor: number): void {
+  const boxCss = hexToCss(boxColor);
+  const lidCss = hexToCss(lidColor);
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== boxCss) el.value = boxCss;
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== lidCss) el.value = lidCss;
+  }
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
+    swatch.classList.toggle(
+      "active",
+      Number(swatch.dataset.box) === boxColor && Number(swatch.dataset.lid) === lidColor,
+    );
+  });
+}
+
+/** Toggles visibility/enabled state of individual STL part options in the export dropdown. */
+export function updateExportSelectOptions(selectEl: HTMLSelectElement, visibility: Record<string, boolean>): void {
+  for (const [val, visible] of Object.entries(visibility)) {
+    const opt = selectEl.querySelector<HTMLOptionElement>(`option[value="${val}"]`);
+    if (!opt) continue;
+    opt.hidden = !visible;
+    opt.disabled = !visible;
+  }
+}
+
+export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin";
+
+export function resolveStlExportFilename(model: EnclosureModel, part: StlExportPart): string {
+  const { width: w, depth: d, height: h } = model;
+  const names: Record<StlExportPart, string> = {
+    box: t("export.boxFile", { w, d, h }),
+    lid: t("export.lidFile", { w, d }),
+    lidLip: t("export.lidLipFile"),
+    din: t("export.dinFile"),
+    buttons: t("export.buttonsFile", { w, d }),
+    hingePin: t("export.hingePinFile", { w, d }),
+    feet: t("export.feetFile", { w, d }),
+  };
+  return names[part];
+}
+
+export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, part: StlExportPart): boolean {
+  const lidParts = new Set<StlExportPart>(["lid", "lidLip", "buttons", "hingePin"]);
+  if (lidParts.has(part) && !hasLid(model)) return false;
+  if (part === "lidLip" && !isSplitSnapLid(model)) return false;
+  if (part === "feet" && !feetEnabled) return false;
+  if (part === "hingePin" && !(model.lidClosure === "hinge" && model.hingeStyle === "pin")) return false;
+  return true;
+}

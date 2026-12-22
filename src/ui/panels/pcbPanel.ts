@@ -52,6 +52,14 @@ export function setMovingPcb(id: string | null) {
   enterMovingPcbTool(id);
 }
 
+function buildPcbRowTags(pcb: (typeof state.doc.pcbs)[number]): string[] {
+  const tags: string[] = [];
+  if (pcb.rotationDeg) tags.push(`${pcb.rotationDeg}°`);
+  if (pcb.flippedFace) tags.push(t("circuits.mirrorTag"));
+  if (pcb.manualPos) tags.push(t("circuits.movedTag"));
+  return tags;
+}
+
 // --- Circuits & Layouts Panel ---
 /** Renders the imported PCB list, hover actions, multi-board layout toggles, and selected PCB inspector. */
 export function renderPcbList() {
@@ -69,15 +77,10 @@ export function renderPcbList() {
   pcbListSection.style.display = "flex";
   for (const pcb of state.doc.pcbs) {
     const isSelected = pcb.id === state.selectedPcbId;
-    const tags = [
-      ...(pcb.rotationDeg ? [`${pcb.rotationDeg}°`] : []),
-      ...(pcb.flippedFace ? [t("circuits.mirrorTag")] : []),
-      ...(pcb.manualPos ? [t("circuits.movedTag")] : []),
-    ];
     const row = createListRow({
       title: pcb.name,
       meta: `${pcb.width} × ${pcb.depth} × ${pcb.height} mm`,
-      tags,
+      tags: buildPcbRowTags(pcb),
       selected: isSelected,
       onClick: () => {
         if (activeMovingPcbId && activeMovingPcbId !== pcb.id) setMovingPcb(null);

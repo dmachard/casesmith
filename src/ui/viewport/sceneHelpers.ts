@@ -196,6 +196,35 @@ function unrotatePort(port: PcbPort, origW: number, origD: number, rotDeg: numbe
   return { ...port, wall, pos };
 }
 
+function addPcbPorts(
+  group: THREE.Group,
+  ports: readonly PcbPort[],
+  origW: number,
+  origD: number,
+  rotDeg: number,
+  thickness: number,
+): void {
+  if (ports.length === 0) return;
+  const portMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.35, metalness: 0.65 });
+  for (const rawPort of ports) {
+    const port = unrotatePort(rawPort, origW, origD, rotDeg);
+    const portDepth = port.shape === "rect" ? 13 : 6;
+    const isFrontBack = port.wall === "front" || port.wall === "back";
+    const portGeo = new THREE.BoxGeometry(
+      isFrontBack ? port.width : portDepth,
+      isFrontBack ? portDepth : port.width,
+      port.height,
+    );
+    const portMesh = new THREE.Mesh(portGeo, portMat);
+    portMesh.name = "pcb-port";
+    const zBottom = Math.max(thickness, thickness + port.centerAbovePcb - port.height / 2);
+    const px = port.wall === "left" ? portDepth / 2 - 1 : port.wall === "right" ? origW - portDepth / 2 + 1 : port.pos;
+    const py = port.wall === "front" ? portDepth / 2 - 1 : port.wall === "back" ? origD - portDepth / 2 + 1 : port.pos;
+    portMesh.position.set(px, py, zBottom + port.height / 2);
+    group.add(portMesh);
+  }
+}
+
 /** Builds an extruded PCB preview with mounting holes. */
 export function makePcbGroup(
   name: string,
@@ -208,25 +237,7 @@ export function makePcbGroup(
   ports: readonly PcbPort[] = [],
 ): THREE.Group {
   const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
-  if (ports.length > 0) {
-    const portMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.35, metalness: 0.65 });
-    for (const rawPort of ports) {
-      const port = unrotatePort(rawPort, origW, origD, rotDeg);
-      const portDepth = port.shape === "rect" ? 13 : 6;
-      const sx = port.wall === "front" || port.wall === "back" ? port.width : portDepth;
-      const sy = port.wall === "front" || port.wall === "back" ? portDepth : port.width;
-      const portGeo = new THREE.BoxGeometry(sx, sy, port.height);
-      const portMesh = new THREE.Mesh(portGeo, portMat);
-      portMesh.name = "pcb-port";
-      const zBottom = Math.max(thickness, thickness + port.centerAbovePcb - port.height / 2);
-      const px =
-        port.wall === "left" ? portDepth / 2 - 1 : port.wall === "right" ? origW - portDepth / 2 + 1 : port.pos;
-      const py =
-        port.wall === "front" ? portDepth / 2 - 1 : port.wall === "back" ? origD - portDepth / 2 + 1 : port.pos;
-      portMesh.position.set(px, py, zBottom + port.height / 2);
-      group.add(portMesh);
-    }
-  }
+  addPcbPorts(group, ports, origW, origD, rotDeg, thickness);
   const label = name.replace(/[_-]+/g, " ").trim();
   if (!label) return group;
 
@@ -379,27 +390,32 @@ export function buildPcb3dFromText(
   let maxZ = -Infinity;
   let meshVertexCount = 0;
 
-  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
-    const cached = upgradedMaterials.get(m);
-    if (cached) return cached;
-
-    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
+  const resolveUpgradedStyle = (m: THREE.Material, baseColor: THREE.Color) => {
     const srgb = { r: 0, g: 0, b: 0 };
     baseColor.getRGB(srgb, THREE.SRGBColorSpace);
     const isBoardSubstrate =
       m.name === "mtl1" ||
       (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
-    if (isBoardSubstrate) baseColor.setHex(0x143e73);
-
     const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
-    if (!isBoardSubstrate && lum < 0.28) baseColor.setHex(0x2a303a);
-
-    const isWhitePlastic = !isBoardSubstrate && lum > 0.88 && Math.abs(srgb.r - srgb.b) < 0.08;
-    const isSilverMetal = !isBoardSubstrate && !isWhitePlastic && lum > 0.62 && Math.abs(srgb.r - srgb.b) < 0.08;
-    const next = new THREE.MeshStandardMaterial({
-      color: baseColor,
+    if (isBoardSubstrate) baseColor.setHex(0x143e73);
+    else if (lum < 0.28) baseColor.setHex(0x2a303a);
+    const isNeutral = !isBoardSubstrate && Math.abs(srgb.r - srgb.b) < 0.08;
+    const isSilverMetal = isNeutral && lum > 0.62 && lum <= 0.88;
+    return {
       roughness: isBoardSubstrate ? 0.35 : isSilverMetal ? 0.32 : 0.45,
       metalness: isSilverMetal ? 0.28 : 0.05,
+    };
+  };
+
+  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
+    const cached = upgradedMaterials.get(m);
+    if (cached) return cached;
+    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
+    const { roughness, metalness } = resolveUpgradedStyle(m, baseColor);
+    const next = new THREE.MeshStandardMaterial({
+      color: baseColor,
+      roughness,
+      metalness,
       flatShading: true,
       side: THREE.DoubleSide,
     });
@@ -481,111 +497,10 @@ export async function parseAndBuildPcb3d(
  * Compute world position and XYZ Euler rotation for a swivel lid so that its
  * local pivot socket `(inset, inset, 0)` stays centered on `(px, py, z)`.
  */
-export function getSwivelLidTransform(
-  socketX: number,
-  px: number,
-  py: number,
-  z: number,
-  theta: number,
-  socketY = socketX,
-): { position: [number, number, number]; rotation: [number, number, number] } {
-  const c = Math.cos(theta);
-  const s = Math.sin(theta);
-  return {
-    rotation: [Math.PI, 0, theta],
-    position: [px - (socketX * c - socketY * s), py + (socketX * s + socketY * c), z],
-  };
-}
-
-/**
- * Compute world position and XYZ Euler rotation for a hinged lid so that its
- * rear pin axis `(0, -yOffset, pivotZ)` stays pinned to `(0, depth + yOffset, height + lidT - pivotZ)`
- * while swinging open by `angleRad` (0 = closed, Math.PI / 4 = 45 deg open).
- */
-export function getHingeLidTransform(
-  depth: number,
-  height: number,
-  lidT: number,
-  yOffset: number,
-  pivotZ: number,
-  angleRad: number,
-): { position: [number, number, number]; rotation: [number, number, number] } {
-  const rx = Math.PI - angleRad;
-  const c = Math.cos(rx);
-  const s = Math.sin(rx);
-  return {
-    rotation: [rx, 0, 0],
-    position: [0, depth + yOffset - (-yOffset * c - pivotZ * s), height + lidT - pivotZ - (-yOffset * s + pivotZ * c)],
-  };
-}
-
-function easeInOutQuad(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
-
-/** Returns the normalized open factor `[0, 1]` for the assembly demo animation over a 4.8s cycle. */
-export function demoOpenFactorAt(elapsedMs: number): number {
-  const cycle = elapsedMs % 4800;
-  if (cycle < 1600) return easeInOutQuad(cycle / 1600);
-  if (cycle < 2400) return 1;
-  if (cycle < 4000) return easeInOutQuad(1 - (cycle - 2400) / 1600);
-  return 0;
-}
-
-/**
- * Splits assembly open progress into lid and PCB factors so sliding/swinging lids
- * clear the enclosure before internal PCBs lift upward.
- */
-export function getAssemblyAnimationFactors(
-  openFactor: number,
-  lidClosure: string | undefined,
-  hasVisiblePcb: boolean,
-  hasLidScrews = false,
-): { lidF: number; pcbF: number; screwF: number } {
-  const f = Math.max(0, Math.min(1, openFactor));
-  const screwF = Math.min(1, f / 0.25);
-  const restF = hasLidScrews ? Math.max(0, (f - 0.25) / 0.75) : f;
-  if (!hasVisiblePcb) return { lidF: restF, pcbF: restF, screwF };
-  if (lidClosure === "slide") {
-    return {
-      lidF: Math.min(1, restF / 0.45),
-      pcbF: Math.max(0, (restF - 0.45) / 0.55),
-      screwF,
-    };
-  }
-  if (lidClosure === "swivel" || lidClosure === "hinge") {
-    return {
-      lidF: Math.min(1, restF / 0.5),
-      pcbF: Math.max(0, (restF - 0.35) / 0.65),
-      screwF,
-    };
-  }
-  return { lidF: restF, pcbF: restF, screwF };
-}
-
-/**
- * Computes a tight isometric camera position and orbit target around the enclosure
- * so the box fills ~60–65% of the viewport regardless of its dimensions.
- */
-export function computeFitCameraPose(
-  width: number,
-  depth: number,
-  height: number,
-  fovDeg: number,
-  aspect: number,
-): { position: [number, number, number]; target: [number, number, number] } {
-  const target: [number, number, number] = [width / 2, depth / 2, height / 2];
-  const radius = Math.hypot(width, depth, height + 18) / 2;
-  const halfFov = (fovDeg * Math.PI) / 360;
-  const hHalfFov = Math.atan(Math.tan(halfFov) * Math.max(0.5, aspect));
-  const minHalfFov = Math.min(halfFov, hHalfFov);
-  const dist = (radius / Math.sin(minHalfFov)) * 1.12;
-  const dx = 1.15;
-  const dy = -1.05;
-  const dz = 0.92;
-  const len = Math.hypot(dx, dy, dz);
-  return {
-    target,
-    position: [target[0] + (dx / len) * dist, target[1] + (dy / len) * dist, target[2] + (dz / len) * dist],
-  };
-}
+export {
+  getSwivelLidTransform,
+  getHingeLidTransform,
+  demoOpenFactorAt,
+  getAssemblyAnimationFactors,
+  computeFitCameraPose,
+} from "./sceneAnimation";

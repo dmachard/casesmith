@@ -26,8 +26,8 @@ export default tseslint.config(
     },
     rules: {
       "@typescript-eslint/no-floating-promises": "error",
-      "max-lines": ["warn", { max: 400, skipBlankLines: true, skipComments: true }],
-      complexity: ["warn", 15],
+      "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
+      complexity: ["error", 15],
     },
   },
   {
@@ -44,6 +44,12 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+  {
+    files: ["src/ui/locales/*.ts", "src/cad/enclosure/strokeFont.ts"],
+    rules: {
+      "max-lines": "off",
     },
   },
   {

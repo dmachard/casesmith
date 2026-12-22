@@ -167,40 +167,149 @@ export function getMountingTabMetrics(model: EnclosureModel): MountingTabMetrics
   };
 }
 
-/** Returns 3D-printability warning keys for combinations that require supports or risk fragile/detached parts. */
-export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[] {
-  const out: BoxAutoElement[] = [];
-  if (model.mountingTabs) {
-    const { isFrontBack, count, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
-    const screw = model.mountingTabScrewSize ?? "M4";
-    for (const tab of tabs) {
-      const box = tab.radial
-        ? (() => {
-            const rad = (tab.radial.angleDeg * Math.PI) / 180;
-            const ac = Math.abs(Math.cos(rad));
-            const as = Math.abs(Math.sin(rad));
-            return {
-              cx: tab.radial.tx,
-              cy: tab.radial.ty,
-              z0: 0,
-              w: ac * tab.radial.tabLen + as * tabD,
-              d: as * tab.radial.tabLen + ac * tabD,
-              h: tabH,
-            };
-          })()
-        : isFrontBack
-          ? { cx: tab.pos, cy: tab.perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
-          : { cx: tab.perpC, cy: tab.pos, z0: 0, w: tabW + 2, d: tabD, h: tabH };
-      out.push({
-        id: tab.id,
+function collectMountingTabElements(model: EnclosureModel): BoxAutoElement[] {
+  if (!model.mountingTabs) return [];
+  const { isFrontBack, count, tabW, tabD, tabH, tabs } = getMountingTabMetrics(model);
+  const screw = model.mountingTabScrewSize ?? "M4";
+  return tabs.map((tab) => {
+    const box = tab.radial
+      ? (() => {
+          const rad = (tab.radial.angleDeg * Math.PI) / 180;
+          const ac = Math.abs(Math.cos(rad));
+          const as = Math.abs(Math.sin(rad));
+          return {
+            cx: tab.radial.tx,
+            cy: tab.radial.ty,
+            z0: 0,
+            w: ac * tab.radial.tabLen + as * tabD,
+            d: as * tab.radial.tabLen + ac * tabD,
+            h: tabH,
+          };
+        })()
+      : isFrontBack
+        ? { cx: tab.pos, cy: tab.perpC, z0: 0, w: tabD, d: tabW + 2, h: tabH }
+        : { cx: tab.perpC, cy: tab.pos, z0: 0, w: tabW + 2, d: tabD, h: tabH };
+    return {
+      id: tab.id,
+      kind: "mount",
+      label: "Wall mounting tabs",
+      faceLabel: screw,
+      sizeText: `${model.mountingTabLinked === false ? 1 : count}× ${screw}`,
+      box,
+    };
+  });
+}
+
+function collectFeetElements(model: EnclosureModel): BoxAutoElement[] {
+  if (!model.hollow || !model.feet) return [];
+  const { footH, footR, footRadii, positions, footIds } = getFeetMetrics(model);
+  return positions.map(([fx, fy], i) => {
+    const r = footRadii[i] ?? footR;
+    return {
+      id: footIds[i] ?? "__feet__",
+      kind: "mount",
+      label: "Snap-in feet",
+      faceLabel: "Floor",
+      sizeText: `Ø${r1(r * 2)}×${r1(footH)}`,
+      box: { cx: fx, cy: fy, z0: -footH, w: r * 2, d: r * 2, h: footH },
+    };
+  });
+}
+
+function collectHandleElements(model: EnclosureModel, effectiveHeight: number): BoxAutoElement[] {
+  if (!model.hollow || !model.handles) return [];
+  const { valid, handleW, handleH, handlePos } = getHandleMetrics(model, effectiveHeight);
+  if (!valid) return [];
+  if (model.handleStyle === "frontNotch") {
+    const isBack = model.handlePlacement === "back";
+    return [
+      {
+        id: "__handles__",
         kind: "mount",
-        label: "Wall mounting tabs",
-        faceLabel: screw,
-        sizeText: `${model.mountingTabLinked === false ? 1 : count}× ${screw}`,
-        box,
-      });
-    }
+        label: isBack ? "Back notch pull" : "Front notch pull",
+        faceLabel: isBack ? "Back" : "Front",
+        sizeText: `${r1(handleW)}×${r1(handleH)}`,
+        box: {
+          cx: handlePos,
+          cy: isBack ? model.depth - model.wallThickness / 2 : model.wallThickness / 2,
+          z0: effectiveHeight - handleH,
+          w: handleW,
+          d: model.wallThickness + 1,
+          h: handleH,
+        },
+      },
+    ];
   }
+  const excluded = new Set(model.excludedElementIds ?? []);
+  const isFrontBack = model.handlePlacement === "frontBack";
+  const faces = isFrontBack
+    ? ([
+        { wall: "front", faceLabel: "Front", coord: model.wallThickness / 2 },
+        { wall: "back", faceLabel: "Back", coord: model.depth - model.wallThickness / 2 },
+      ] as const)
+    : ([
+        { wall: "left", faceLabel: "Left", coord: model.wallThickness / 2 },
+        { wall: "right", faceLabel: "Right", coord: model.width - model.wallThickness / 2 },
+      ] as const);
+  const out: BoxAutoElement[] = [];
+  for (const face of faces) {
+    const elId = model.handleLinked === false ? `__handle_${face.wall}__` : "__handles__";
+    if (model.handleLinked === false && excluded.has(elId)) continue;
+    const wm = getHandleMetrics(model, effectiveHeight, face.wall);
+    out.push({
+      id: elId,
+      kind: "mount",
+      label: "Side handles",
+      faceLabel: face.faceLabel,
+      sizeText: `${r1(wm.handleW)}×${r1(wm.handleH)}`,
+      box: isFrontBack
+        ? {
+            cx: wm.handlePos,
+            cy: face.coord,
+            z0: wm.handleZ - (wm.handleH + 3) / 2,
+            w: wm.handleW + 3,
+            d: model.wallThickness + 1,
+            h: wm.handleH + 3,
+          }
+        : {
+            cx: face.coord,
+            cy: wm.handlePos,
+            z0: wm.handleZ - (wm.handleH + 3) / 2,
+            w: model.wallThickness + 1,
+            d: wm.handleW + 3,
+            h: wm.handleH + 3,
+          },
+    });
+  }
+  return out;
+}
+
+function collectHingeElements(model: EnclosureModel, effectiveHeight: number): BoxAutoElement[] {
+  if (!model.hollow || model.lidClosure !== "hinge" || model.width < 24) return [];
+  const { hingeStyle, barrelR, yOffset, pivotZ, armGap, armThick, pinKnuckleW, clipArmW } = getHingeMetrics(model);
+  const outerPad = hingeStyle === "pin" ? pinKnuckleW : hingeStyle === "clip" ? clipArmW : armThick;
+  return getHingePositions(model).map((hPos) => {
+    const totalSpan = hPos.barrelSpan + 2 * (armGap + outerPad);
+    return {
+      id: "__hinges__",
+      kind: "mount",
+      label: "Hinge",
+      faceLabel: "Back",
+      sizeText: `${r1(totalSpan)} mm`,
+      box: {
+        cx: hPos.cx,
+        cy: model.depth + yOffset,
+        z0: effectiveHeight + pivotZ - barrelR,
+        w: totalSpan,
+        d: barrelR * 2,
+        h: barrelR * 2,
+      },
+    };
+  });
+}
+
+function collectFloorMountElements(model: EnclosureModel): BoxAutoElement[] {
+  const out: BoxAutoElement[] = [];
   if (model.dinRailClip) {
     out.push({
       id: "__din__",
@@ -230,152 +339,40 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
       });
     }
   }
+  return out;
+}
+
+function collectSnapLatchElements(model: EnclosureModel, effectiveHeight: number): BoxAutoElement[] {
+  if (!model.hollow || model.lidClosure !== "snap" || !model.snapLatches) return [];
+  const latchLen = Math.min(20, Math.max(10, model.depth * 0.22));
+  return [
+    { faceLabel: "Left", cx: 0.35 },
+    { faceLabel: "Right", cx: model.width - 0.35 },
+  ].map((side) => ({
+    id: "__latches__",
+    kind: "mount" as const,
+    label: "Snap latches",
+    faceLabel: side.faceLabel,
+    sizeText: `${r1(latchLen)} mm`,
+    box: { cx: side.cx, cy: model.depth / 2, z0: effectiveHeight - 2, w: 1.6, d: latchLen, h: 2 },
+  }));
+}
+
+/** Returns 3D-printability warning keys for combinations that require supports or risk fragile/detached parts. */
+export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[] {
   const shape = model.profileShape ?? "rounded";
   const slope = getConsoleSlopeMetrics(model);
   const isSloped = slope.angleDeg > 0.1;
   const effectiveHeight = isSloped ? slope.backH : model.height;
-
-  if (model.hollow && model.feet) {
-    const { footH, footR, footRadii, positions, footIds } = getFeetMetrics(model);
-    for (let i = 0; i < positions.length; i++) {
-      const [fx, fy] = positions[i];
-      const r = footRadii[i] ?? footR;
-      out.push({
-        id: footIds[i] ?? "__feet__",
-        kind: "mount",
-        label: "Snap-in feet",
-        faceLabel: "Floor",
-        sizeText: `Ø${r1(r * 2)}×${r1(footH)}`,
-        box: { cx: fx, cy: fy, z0: -footH, w: r * 2, d: r * 2, h: footH },
-      });
-    }
+  const out: BoxAutoElement[] = [
+    ...collectMountingTabElements(model),
+    ...collectFloorMountElements(model),
+    ...collectFeetElements(model),
+  ];
+  if (!isSloped && shape !== "cylinder") {
+    out.push(...collectHandleElements(model, effectiveHeight), ...collectSnapLatchElements(model, effectiveHeight));
   }
-
-  if (model.hollow && model.handles && !isSloped && shape !== "cylinder") {
-    const { valid, handleW, handleH, handlePos } = getHandleMetrics(model, effectiveHeight);
-    if (valid) {
-      if (model.handleStyle === "frontNotch") {
-        const isBack = model.handlePlacement === "back";
-        out.push({
-          id: "__handles__",
-          kind: "mount",
-          label: isBack ? "Back notch pull" : "Front notch pull",
-          faceLabel: isBack ? "Back" : "Front",
-          sizeText: `${r1(handleW)}×${r1(handleH)}`,
-          box: {
-            cx: handlePos,
-            cy: isBack ? model.depth - model.wallThickness / 2 : model.wallThickness / 2,
-            z0: effectiveHeight - handleH,
-            w: handleW,
-            d: model.wallThickness + 1,
-            h: handleH,
-          },
-        });
-      } else if (model.handlePlacement === "frontBack") {
-        const excluded = new Set(model.excludedElementIds ?? []);
-        const fbFaces: { wall: "front" | "back"; faceLabel: string; cy: number }[] = [
-          { wall: "front", faceLabel: "Front", cy: model.wallThickness / 2 },
-          { wall: "back", faceLabel: "Back", cy: model.depth - model.wallThickness / 2 },
-        ];
-        for (const face of fbFaces) {
-          const elId = model.handleLinked === false ? `__handle_${face.wall}__` : "__handles__";
-          if (model.handleLinked === false && excluded.has(elId)) continue;
-          const wm = getHandleMetrics(model, effectiveHeight, face.wall);
-          out.push({
-            id: elId,
-            kind: "mount",
-            label: "Side handles",
-            faceLabel: face.faceLabel,
-            sizeText: `${r1(wm.handleW)}×${r1(wm.handleH)}`,
-            box: {
-              cx: wm.handlePos,
-              cy: face.cy,
-              z0: wm.handleZ - (wm.handleH + 3) / 2,
-              w: wm.handleW + 3,
-              d: model.wallThickness + 1,
-              h: wm.handleH + 3,
-            },
-          });
-        }
-      } else {
-        const excluded = new Set(model.excludedElementIds ?? []);
-        const sideFaces: { wall: "left" | "right"; faceLabel: string; cx: number }[] = [
-          { wall: "left", faceLabel: "Left", cx: model.wallThickness / 2 },
-          { wall: "right", faceLabel: "Right", cx: model.width - model.wallThickness / 2 },
-        ];
-        for (const side of sideFaces) {
-          const elId = model.handleLinked === false ? `__handle_${side.wall}__` : "__handles__";
-          if (model.handleLinked === false && excluded.has(elId)) continue;
-          const wm = getHandleMetrics(model, effectiveHeight, side.wall);
-          out.push({
-            id: elId,
-            kind: "mount",
-            label: "Side handles",
-            faceLabel: side.faceLabel,
-            sizeText: `${r1(wm.handleW)}×${r1(wm.handleH)}`,
-            box: {
-              cx: side.cx,
-              cy: wm.handlePos,
-              z0: wm.handleZ - (wm.handleH + 3) / 2,
-              w: model.wallThickness + 1,
-              d: wm.handleW + 3,
-              h: wm.handleH + 3,
-            },
-          });
-        }
-      }
-    }
-  }
-
-  if (model.hollow && model.lidClosure === "hinge" && !isSloped && model.width >= 24) {
-    const { hingeStyle, barrelR, yOffset, pivotZ, armGap, armThick, pinKnuckleW, clipArmW } = getHingeMetrics(model);
-    const outerPad = hingeStyle === "pin" ? pinKnuckleW : hingeStyle === "clip" ? clipArmW : armThick;
-    const hinges = getHingePositions(model);
-    const bridgeH = barrelR * 2;
-    for (const hPos of hinges) {
-      const totalSpan = hPos.barrelSpan + 2 * (armGap + outerPad);
-      out.push({
-        id: "__hinges__",
-        kind: "mount",
-        label: "Hinge",
-        faceLabel: "Back",
-        sizeText: `${r1(totalSpan)} mm`,
-        box: {
-          cx: hPos.cx,
-          cy: model.depth + yOffset,
-          z0: effectiveHeight + pivotZ - barrelR,
-          w: totalSpan,
-          d: barrelR * 2,
-          h: bridgeH,
-        },
-      });
-    }
-  }
-
-  if (model.hollow && !isSloped && model.lidClosure === "snap" && model.snapLatches && shape !== "cylinder") {
-    const latchLen = Math.min(20, Math.max(10, model.depth * 0.22));
-    const latchSides: { faceLabel: string; cx: number }[] = [
-      { faceLabel: "Left", cx: 0.35 },
-      { faceLabel: "Right", cx: model.width - 0.35 },
-    ];
-    for (const side of latchSides) {
-      out.push({
-        id: "__latches__",
-        kind: "mount",
-        label: "Snap latches",
-        faceLabel: side.faceLabel,
-        sizeText: `${r1(latchLen)} mm`,
-        box: {
-          cx: side.cx,
-          cy: model.depth / 2,
-          z0: effectiveHeight - 2,
-          w: 1.6,
-          d: latchLen,
-          h: 2,
-        },
-      });
-    }
-  }
+  if (!isSloped) out.push(...collectHingeElements(model, effectiveHeight));
   return out;
 }
 

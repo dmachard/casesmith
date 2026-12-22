@@ -1,6 +1,5 @@
 import {
   type BoxAutoElement,
-  getHandleMetrics,
   getSlideEntryWall,
   type EnclosureFeature,
   computeDividerElements,
@@ -11,13 +10,10 @@ import {
   isFootElementId,
   isHandleElementId,
   isTabElementId,
-  type ScrewSize,
   hasLid,
 } from "../../cad/enclosure/enclosure";
 import {
   isLidAutoElementId,
-  moveAutoElement,
-  patchBoxConfig,
   removeAutoElement,
   resetAllAutoElements,
   resetLidAutoElements,
@@ -28,6 +24,7 @@ import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
+import { renderAutoElInspector } from "./elementsInspector";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import {
   tabCountBox,
@@ -63,31 +60,34 @@ export function isMovableRib(el: BoxAutoElement): boolean {
   return false;
 }
 
+const EXACT_RIB_MOVE_AXIS: Record<string, "x" | "y" | "xy" | "xz" | "yz"> = {
+  __handle_front__: "xz",
+  __handle_back__: "xz",
+  __handle_left__: "yz",
+  __handle_right__: "yz",
+  vent_lid: "xy",
+  vent_front: "xz",
+  vent_back: "xz",
+  vent_left: "yz",
+  vent_right: "yz",
+};
+
+const Y_AXIS_PREFIXES = ["rib_floor_x_", "rib_left_", "rib_right_", "div_y_"];
+
 /** Returns the allowed drag axis(es) for an auto element ("x", "y", "xy", "xz", or "yz"). */
 export function getRibMoveAxis(id: string): "x" | "y" | "xy" | "xz" | "yz" {
+  const exact = EXACT_RIB_MOVE_AXIS[id];
+  if (exact) return exact;
   if (id === "__handles__") {
-    if (state.model.handleStyle === "frontNotch") return "x";
-    return state.model.handlePlacement === "frontBack" ? "xz" : "yz";
+    return state.model.handleStyle === "frontNotch" ? "x" : state.model.handlePlacement === "frontBack" ? "xz" : "yz";
   }
-  if (id === "__handle_front__" || id === "__handle_back__") return "xz";
-  if (id === "__handle_left__" || id === "__handle_right__") return "yz";
   if (isTabElementId(id)) return (state.model.mountingTabPlacement ?? "sides") === "frontBack" ? "x" : "y";
-  if (isFootElementId(id)) return "xy";
-  if (id.startsWith("lid_screw_") || id === "vent_lid") return "xy";
-  if (id === "vent_front" || id === "vent_back") return "xz";
-  if (id === "vent_left" || id === "vent_right") return "yz";
+  if (isFootElementId(id) || id.startsWith("lid_screw_")) return "xy";
   if (id === "lid_slide_lock") {
     const entry = getSlideEntryWall(state.model);
     return entry === "left" || entry === "right" ? "y" : "x";
   }
-  if (
-    id.startsWith("rib_floor_x_") ||
-    id.startsWith("rib_left_") ||
-    id.startsWith("rib_right_") ||
-    id.startsWith("div_y_")
-  )
-    return "y";
-  return "x";
+  return Y_AXIS_PREFIXES.some((p) => id.startsWith(p)) ? "y" : "x";
 }
 
 /** Returns auto-generated wall/lid port cutouts (excluding user-placed custom holes). */
@@ -108,20 +108,6 @@ export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-
   );
   renderBoxElements();
   actions.rebuild3D();
-}
-
-function appendMoveTogetherSwitch(container: HTMLElement, isLinked: boolean, onToggle: (next: boolean) => void): void {
-  const linkBtn = document.createElement("button");
-  linkBtn.type = "button";
-  linkBtn.className = isLinked ? "opt-row clickable selected" : "opt-row clickable";
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "o-title";
-  titleSpan.textContent = t("elem.handleLinked");
-  const sw = document.createElement("span");
-  sw.className = "switch";
-  linkBtn.append(titleSpan, sw);
-  linkBtn.addEventListener("click", () => onToggle(!isLinked));
-  container.appendChild(linkBtn);
 }
 
 type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
@@ -224,21 +210,30 @@ function createElementRow(
   return row;
 }
 
-/** Renders both enclosure and lid auto-element lists, tab counters, reset buttons, and active selection inspectors. */
-export function renderBoxElements() {
-  const hasBox = hasActiveEnclosure();
-  boxElementsSection.style.display = hasBox ? "flex" : "none";
-  if (!hasBox) {
-    tabCountBox.textContent = "0";
-    boxElemInspectorSection.style.display = "none";
-    renderLidElements([]);
-    return;
+function collectMountListItems(): ElementListItem[] {
+  const items: ElementListItem[] = [];
+  const seenMountIds = new Set<string>();
+  for (const mountEl of computeMountAutoElements(state.model)) {
+    const isSurfaced =
+      isHandleElementId(mountEl.id) ||
+      isTabElementId(mountEl.id) ||
+      isFootElementId(mountEl.id) ||
+      mountEl.id === "__hinges__";
+    if (!isSurfaced || seenMountIds.has(mountEl.id)) continue;
+    seenMountIds.add(mountEl.id);
+    const loc = localizeAutoElement(mountEl);
+    const tag =
+      mountEl.id === "__handles__" && state.model.handleStyle !== "frontNotch"
+        ? state.model.handlePlacement === "frontBack"
+          ? t("elem.handleWallsFrontBack")
+          : t("elem.handleWallsSides")
+        : loc.faceLabel;
+    items.push({ id: mountEl.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag, el: mountEl });
   }
+  return items;
+}
 
-  const autoPorts = getAutoPortFeatures();
-  const boxPorts = autoPorts.filter((f) => f.kind !== "lid-cutout");
-  const lidPorts = autoPorts.filter((f) => f.kind === "lid-cutout");
-  const lidButtons = state.model.features.filter((f): f is LidButtonFeature => f.kind === "lid-button");
+function collectBoxListItems(boxPorts: Extract<EnclosureFeature, { kind: "wall-cutout" }>[]): ElementListItem[] {
   const faceNames: Record<string, string> = {
     front: t("elem.wall.front"),
     back: t("elem.wall.back"),
@@ -248,55 +243,26 @@ export function renderBoxElements() {
   };
   const items: ElementListItem[] = [];
   for (const f of boxPorts) {
-    const face = faceNames[f.wall] ?? f.wall;
     const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-    const title = f.shape === "slot" ? t("elem.autoUsb") : t("elem.autoPort");
-    items.push({ id: f.id, kind: "port", title, meta: dim, tag: face, feature: f });
-  }
-  for (const v of computeVentElements(state.model)) {
-    if (v.onLid) continue;
-    const loc = localizeAutoElement(v);
-    items.push({ id: v.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: v });
-  }
-  for (const r of computeReinforcementElements(state.model)) {
-    const loc = localizeAutoElement(r);
-    items.push({ id: r.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: r });
-  }
-  for (const d of computeDividerElements(state.model)) {
-    const loc = localizeAutoElement(d);
-    items.push({ id: d.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el: d });
-  }
-  const mountEls = computeMountAutoElements(state.model);
-  const seenMountIds = new Set<string>();
-  for (const mountEl of mountEls) {
-    // Only surface handles, mounting tabs, snap-in feet, and hinges here (din/keyhole/gasket keep opt rows below)
-    if (
-      !isHandleElementId(mountEl.id) &&
-      !isTabElementId(mountEl.id) &&
-      !isFootElementId(mountEl.id) &&
-      mountEl.id !== "__hinges__"
-    ) {
-      continue;
-    }
-    // Deduplicate grouped/mirrored mount elements so clicking never selects two identical rows
-    if (seenMountIds.has(mountEl.id)) continue;
-    seenMountIds.add(mountEl.id);
-    const loc = localizeAutoElement(mountEl);
-    const tag =
-      mountEl.id === "__handles__" && state.model.handleStyle !== "frontNotch"
-        ? state.model.handlePlacement === "frontBack"
-          ? t("elem.handleWallsFrontBack")
-          : t("elem.handleWallsSides")
-        : loc.faceLabel;
     items.push({
-      id: mountEl.id,
-      kind: "autoEl",
-      title: loc.label,
-      meta: loc.sizeText,
-      tag,
-      el: mountEl,
+      id: f.id,
+      kind: "port",
+      title: f.shape === "slot" ? t("elem.autoUsb") : t("elem.autoPort"),
+      meta: dim,
+      tag: faceNames[f.wall] ?? f.wall,
+      feature: f,
     });
   }
+  const autoGroups = [
+    ...computeVentElements(state.model).filter((v) => !v.onLid),
+    ...computeReinforcementElements(state.model),
+    ...computeDividerElements(state.model),
+  ];
+  for (const el of autoGroups) {
+    const loc = localizeAutoElement(el);
+    items.push({ id: el.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el });
+  }
+  items.push(...collectMountListItems());
   if (state.model.keyholeMounts) {
     items.push({
       id: "__keyhole__",
@@ -312,6 +278,27 @@ export function renderBoxElements() {
   if (state.model.dinRailClip) {
     items.push({ id: "__din__", kind: "opt", title: t("elem.dinClip"), meta: t("elem.dinClipMeta"), tag: "2× M3" });
   }
+  return items;
+}
+
+/** Renders both enclosure and lid auto-element lists, tab counters, reset buttons, and active selection inspectors. */
+export function renderBoxElements() {
+  const hasBox = hasActiveEnclosure();
+  boxElementsSection.style.display = hasBox ? "flex" : "none";
+  if (!hasBox) {
+    tabCountBox.textContent = "0";
+    boxElemInspectorSection.style.display = "none";
+    renderLidElements([]);
+    return;
+  }
+
+  const autoPorts = getAutoPortFeatures();
+  const boxPorts = autoPorts.filter(
+    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
+  );
+  const lidPorts = autoPorts.filter((f) => f.kind === "lid-cutout");
+  const lidButtons = state.model.features.filter((f): f is LidButtonFeature => f.kind === "lid-button");
+  const items = collectBoxListItems(boxPorts);
 
   tabCountBox.textContent = String(items.length);
   const { suppressedIds, featureOverrides, ribPositionOverrides } = state.doc.autoElementEdits;
@@ -355,7 +342,7 @@ export function renderBoxElements() {
       if (sel.kind === "port") {
         renderAutoPortInspector(boxElemInspectorEl, sel.feature);
       } else if (sel.kind === "autoEl") {
-        renderAutoElInspector(boxElemInspectorEl, sel.el);
+        renderAutoElInspector(boxElemInspectorEl, sel.el, isMovableRib(sel.el), getRibMoveAxis(sel.el.id));
       }
       boxElemInspectorSection.style.display = boxElemInspectorEl.children.length > 0 ? "flex" : "none";
     }
@@ -420,212 +407,36 @@ function renderAutoPortInspector(
   );
 }
 
-function renderAutoElInspector(container: HTMLElement, el: BoxAutoElement) {
-  if (el.id === "__handles__" || el.id.startsWith("__handle_")) {
-    const hm = getHandleMetrics(state.model);
-    const styleRow = document.createElement("div");
-    styleRow.className = "seg-bar";
-    styleRow.style.width = "100%";
-    for (const [styleVal, key] of [
-      ["side", "box.opt.handleSide"],
-      ["frontNotch", "box.opt.handleNotch"],
-    ] as const) {
-      const b = document.createElement("button");
-      b.type = "button";
-      const active = state.model.handleStyle === styleVal || (styleVal === "side" && !state.model.handleStyle);
-      b.className = active ? "seg-btn selected" : "seg-btn";
-      b.textContent = t(key);
-      b.addEventListener("click", () => {
-        if (active) return;
-        actions.dispatchProject(patchBoxConfig("Change handle style", { handleStyle: styleVal }));
-        actions.recomputeProposals(true);
-      });
-      styleRow.appendChild(b);
-    }
-    container.appendChild(styleRow);
-    // Wall placement switcher (Left/Right vs Front/Back for slots; Front vs Back for U-notch)
-    const wallRow = document.createElement("div");
-    wallRow.className = "seg-bar";
-    wallRow.style.width = "100%";
-    const isNotch = state.model.handleStyle === "frontNotch";
-    const wallOpts = isNotch
-      ? ([
-          ["front", "elem.wall.front"],
-          ["back", "elem.wall.back"],
-        ] as const)
-      : ([
-          ["sides", "elem.handleWallsSides"],
-          ["frontBack", "elem.handleWallsFrontBack"],
-        ] as const);
-    const activePlacement = state.model.handlePlacement ?? (isNotch ? "front" : "sides");
-    for (const [val, labelKey] of wallOpts) {
-      const b = document.createElement("button");
-      b.type = "button";
-      const isAct = activePlacement === val;
-      b.className = isAct ? "seg-btn selected" : "seg-btn";
-      b.textContent = t(labelKey);
-      b.addEventListener("click", () => {
-        if (isAct) return;
-        actions.dispatchProject(patchBoxConfig("Change handle wall placement", { handlePlacement: val }));
-        actions.recomputeProposals(true);
-      });
-      wallRow.appendChild(b);
-    }
-    container.appendChild(wallRow);
-    if (!isNotch) {
-      appendMoveTogetherSwitch(container, state.doc.handleLinked !== false, (next) => {
-        actions.dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: next }));
-        actions.recomputeProposals(true);
-      });
-    }
-    container.appendChild(
-      createRectDimRow({
-        width: hm.handleW,
-        height: hm.handleH,
-        min: 5,
-        max: 120,
-        step: 1,
-        onChange: (handleWidth, handleHeight) => {
-          actions.dispatchProject(patchBoxConfig("Change handle size", { handleWidth, handleHeight }));
-          actions.recomputeProposals(true);
-        },
-      }),
-    );
-    return;
-  }
-
-  if (isTabElementId(el.id)) {
-    appendMoveTogetherSwitch(container, state.doc.mountingTabLinked !== false, (next) => {
-      actions.dispatchProject(patchBoxConfig("Toggle mounting tab link", { mountingTabLinked: next }));
-      actions.recomputeProposals(true);
+function collectLidListItems(
+  lidPorts: AutoPortFeature[],
+  lidButtons: LidButtonFeature[],
+): Extract<ElementListItem, { kind: "port" | "button" | "autoEl" }>[] {
+  const items: Extract<ElementListItem, { kind: "port" | "button" | "autoEl" }>[] = [];
+  for (const f of lidPorts) {
+    items.push({
+      id: f.id,
+      kind: "port",
+      title: t("elem.autoLidCutout"),
+      meta: f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`,
+      tag: t("elem.wall.lid"),
+      feature: f,
     });
-    return;
   }
-
-  if (isFootElementId(el.id)) {
-    appendMoveTogetherSwitch(container, state.doc.feetLinked !== false, (next) => {
-      actions.dispatchProject(patchBoxConfig("Toggle feet link", { feetLinked: next }));
-      actions.recomputeProposals(true);
+  for (const b of lidButtons) {
+    items.push({
+      id: b.id,
+      kind: "button",
+      title: t("elem.lidButton"),
+      meta: b.shape === "round" ? `Ø${b.width} mm` : `${b.width}×${b.height} mm`,
+      tag: t("elem.wall.lid"),
+      feature: b,
     });
-    return;
   }
-
-  if (el.kind === "screw") {
-    const sizeRow = document.createElement("div");
-    sizeRow.style.display = "flex";
-    sizeRow.style.alignItems = "center";
-    sizeRow.style.justifyContent = "space-between";
-    sizeRow.style.gap = "8px";
-    sizeRow.appendChild(createListHint(t("lid.diameter")));
-    const seg = document.createElement("div");
-    seg.className = "seg-bar";
-    seg.style.width = "auto";
-    for (const sz of ["M2", "M2.5", "M3", "M4", "M5"] as ScrewSize[]) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = state.doc.screwSize === sz ? "seg-btn selected" : "seg-btn";
-      b.textContent = sz;
-      b.addEventListener("click", () => {
-        if (state.doc.screwSize === sz) return;
-        actions.dispatchProject(patchBoxConfig("Change screw size", { screwSize: sz }));
-        actions.recomputeProposals(true);
-      });
-      seg.appendChild(b);
-    }
-    sizeRow.appendChild(seg);
-    container.appendChild(sizeRow);
+  for (const el of computeLidElements(state.model)) {
+    const loc = localizeAutoElement(el);
+    items.push({ id: el.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el });
   }
-
-  if (isMovableRib(el)) {
-    const axis = getRibMoveAxis(el.id);
-    const makeCoordInput = (ax: "x" | "y" | "z", key: string, curVal: number) => {
-      const maxCoord =
-        ax === "z"
-          ? state.model.height - el.box.h / 2 - 2
-          : (ax === "x" ? state.model.width : state.model.depth) - state.model.wallThickness - 4;
-      const minCoord = ax === "z" ? state.model.floorThickness + el.box.h / 2 + 2 : state.model.wallThickness + 4;
-      return createScalarMmRow({
-        label: t("elem.positionAxis", { axis: ax.toUpperCase() }),
-        value: Math.round(curVal * 10) / 10,
-        min: minCoord,
-        max: maxCoord,
-        inputMin: Math.ceil(minCoord),
-        inputMax: Math.floor(maxCoord),
-        step: 1,
-        widthPx: 64,
-        onChange: (nextPos) => {
-          actions.dispatchProject(moveAutoElement({ [key]: nextPos }));
-          actions.recomputeProposals(true);
-        },
-      });
-    };
-
-    if (axis === "xy") {
-      const xyRow = document.createElement("div");
-      xyRow.style.display = "flex";
-      xyRow.style.gap = "8px";
-      xyRow.style.flexWrap = "wrap";
-      xyRow.append(makeCoordInput("x", `${el.id}_x`, el.box.cx), makeCoordInput("y", `${el.id}_y`, el.box.cy));
-      container.appendChild(xyRow);
-      if (el.id === "vent_lid") {
-        container.appendChild(
-          createScalarMmRow({
-            label: t("lid.ventLength"),
-            value: state.doc.lidVentLength,
-            min: 6,
-            max: 120,
-            step: 1,
-            widthPx: 64,
-            onChange: (v) => {
-              actions.dispatchProject(patchBoxConfig("Change lid vent length", { lidVentLength: v }));
-              actions.recomputeProposals(true);
-            },
-          }),
-        );
-      }
-    } else if (axis === "xz" || axis === "yz") {
-      if (el.id.startsWith("vent_")) {
-        container.append(
-          createScalarMmRow({
-            label: t("box.ventCount"),
-            value: state.doc.wallVentCount,
-            min: 1,
-            max: 30,
-            step: 1,
-            widthPx: 64,
-            unit: "",
-            onChange: (v) => {
-              actions.dispatchProject(patchBoxConfig("Change wall vent count", { wallVentCount: Math.round(v) }));
-              actions.recomputeProposals(true);
-            },
-          }),
-          createScalarMmRow({
-            label: t("box.ventHeight"),
-            value: state.doc.wallVentHeight,
-            min: 4,
-            max: 80,
-            step: 0.5,
-            widthPx: 64,
-            onChange: (v) => {
-              actions.dispatchProject(patchBoxConfig("Change wall vent height", { wallVentHeight: v }));
-              actions.recomputeProposals(true);
-            },
-          }),
-        );
-      } else {
-        const wallRow = document.createElement("div");
-        wallRow.style.display = "flex";
-        wallRow.style.gap = "8px";
-        wallRow.style.flexWrap = "wrap";
-        const hAxis = axis === "xz" ? "x" : "y";
-        const hVal = axis === "xz" ? el.box.cx : el.box.cy;
-        wallRow.append(makeCoordInput(hAxis, el.id, hVal), makeCoordInput("z", `${el.id}_z`, el.box.z0 + el.box.h / 2));
-        container.appendChild(wallRow);
-      }
-    } else {
-      container.appendChild(makeCoordInput(axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
-    }
-  }
+  return items;
 }
 
 function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFeature[] = []) {
@@ -637,33 +448,7 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
     return;
   }
 
-  const items: Extract<ElementListItem, { kind: "port" | "button" | "autoEl" }>[] = [];
-  for (const f of lidPorts) {
-    const dim = f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-    items.push({
-      id: f.id,
-      kind: "port",
-      title: t("elem.autoLidCutout"),
-      meta: dim,
-      tag: t("elem.wall.lid"),
-      feature: f,
-    });
-  }
-  for (const b of lidButtons) {
-    const dim = b.shape === "round" ? `Ø${b.width} mm` : `${b.width}×${b.height} mm`;
-    items.push({
-      id: b.id,
-      kind: "button",
-      title: t("elem.lidButton"),
-      meta: dim,
-      tag: t("elem.wall.lid"),
-      feature: b,
-    });
-  }
-  for (const el of computeLidElements(state.model)) {
-    const loc = localizeAutoElement(el);
-    items.push({ id: el.id, kind: "autoEl", title: loc.label, meta: loc.sizeText, tag: loc.faceLabel, el });
-  }
+  const items = collectLidListItems(lidPorts, lidButtons);
 
   tabCountLid.textContent = String(items.length);
   const { suppressedIds, featureOverrides, ribPositionOverrides } = state.doc.autoElementEdits;
@@ -701,7 +486,7 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
   } else if (sel.kind === "button") {
     renderLidButtonInspector(lidElemInspectorEl, sel.feature);
   } else {
-    renderAutoElInspector(lidElemInspectorEl, sel.el);
+    renderAutoElInspector(lidElemInspectorEl, sel.el, isMovableRib(sel.el), getRibMoveAxis(sel.el.id));
   }
   lidElemInspectorSection.style.display = lidElemInspectorEl.children.length > 0 ? "flex" : "none";
 }

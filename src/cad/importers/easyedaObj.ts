@@ -90,6 +90,28 @@ function parseAsciiFloat(text: string, start: number, end: number): number {
   return Number(text.slice(start, end));
 }
 
+function readAsciiTokenEnd(text: string, start: number, lineEnd: number): [number, number] {
+  let c = start;
+  while (c < lineEnd && text.charCodeAt(c) <= 32) c++;
+  const tokStart = c;
+  while (c < lineEnd && text.charCodeAt(c) > 32) c++;
+  return [tokStart, c];
+}
+
+function parseObjVertexLine(text: string, lineStart: number, lineEnd: number): [number, number, number] | null {
+  if (lineEnd - lineStart < 7 || text.charCodeAt(lineStart) !== 118 || text.charCodeAt(lineStart + 1) !== 32) {
+    return null;
+  }
+  const [x0, x1] = readAsciiTokenEnd(text, lineStart + 2, lineEnd);
+  const [y0, y1] = readAsciiTokenEnd(text, x1, lineEnd);
+  const [z0, z1] = readAsciiTokenEnd(text, y1, lineEnd);
+  if (x0 >= x1 || y0 >= y1 || z0 >= z1) return null;
+  const x = parseAsciiFloat(text, x0, x1);
+  const y = parseAsciiFloat(text, y0, y1);
+  const z = parseAsciiFloat(text, z0, z1);
+  return Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z) ? null : [x, y, z];
+}
+
 /** Scans Wavefront `.obj` vertex coordinates without string allocations to infer unit scale and 3D bounding box. */
 export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
   let minX = Infinity;
@@ -105,48 +127,22 @@ export function analyzeEasyEdaObj(objText: string): ObjBoundsInfo {
   while (lineStart < len) {
     const nl = objText.indexOf("\n", lineStart);
     const lineEnd = nl === -1 ? len : nl;
-
-    // Fast 2-char filter: only process `"v "` vertex lines (charCode 118 = 'v', 32 = ' ')
-    if (lineEnd - lineStart >= 7 && objText.charCodeAt(lineStart) === 118 && objText.charCodeAt(lineStart + 1) === 32) {
-      let cursor = lineStart + 2;
-      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
-      const xStart = cursor;
-      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
-      const xEnd = cursor;
-
-      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
-      const yStart = cursor;
-      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
-      const yEnd = cursor;
-
-      while (cursor < lineEnd && objText.charCodeAt(cursor) <= 32) cursor++;
-      const zStart = cursor;
-      while (cursor < lineEnd && objText.charCodeAt(cursor) > 32) cursor++;
-      const zEnd = cursor;
-
-      if (xStart < xEnd && yStart < yEnd && zStart < zEnd) {
-        const x = parseAsciiFloat(objText, xStart, xEnd);
-        const y = parseAsciiFloat(objText, yStart, yEnd);
-        const z = parseAsciiFloat(objText, zStart, zEnd);
-        if (!Number.isNaN(x) && !Number.isNaN(y) && !Number.isNaN(z)) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-          count++;
-        }
-      }
+    const v = parseObjVertexLine(objText, lineStart, lineEnd);
+    if (v) {
+      minX = Math.min(minX, v[0]);
+      maxX = Math.max(maxX, v[0]);
+      minY = Math.min(minY, v[1]);
+      maxY = Math.max(maxY, v[1]);
+      minZ = Math.min(minZ, v[2]);
+      maxZ = Math.max(maxZ, v[2]);
+      count++;
     }
-
     lineStart = nl === -1 ? len : nl + 1;
   }
 
   if (count === 0) {
     throw new CadError("ERR_OBJ_NO_VERTICES", "No 3D vertices found in the .obj file.");
   }
-
   return boundsInfoFromBox(minX, maxX, minY, maxY, minZ, maxZ);
 }
 
@@ -233,128 +229,142 @@ async function inflateRaw(compressed: Uint8Array, maxOutputBytes: number): Promi
   }
 }
 
-/** Extracts the primary `.obj` mesh and optional `.mtl` material text from a ZIP archive in memory. */
-export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedObjZip> {
-  const bytes = new Uint8Array(buffer);
-  if (bytes.length > MAX_ZIP_ARCHIVE_BYTES) throw zipTooLarge();
-  const dv = new DataView(buffer);
-
-  // Search for a valid end-of-central-directory record from the end.
+function locateZipCentralDirectory(
+  bytes: Uint8Array,
+  dv: DataView,
+): {
+  eocdPos: number;
+  entryCount: number;
+  cdOffset: number;
+  cdEnd: number;
+} {
   let eocdPos = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
-    if (dv.getUint32(i, true) !== 0x06054b50) continue;
-    const commentLength = dv.getUint16(i + 20, true);
-    if (i + 22 + commentLength === bytes.length) {
+    if (dv.getUint32(i, true) === 0x06054b50 && i + 22 + dv.getUint16(i + 20, true) === bytes.length) {
       eocdPos = i;
       break;
     }
   }
   if (eocdPos === -1) throw invalidZip();
-
-  const diskNumber = dv.getUint16(eocdPos + 4, true);
-  const centralDirectoryDisk = dv.getUint16(eocdPos + 6, true);
-  const diskEntryCount = dv.getUint16(eocdPos + 8, true);
   const entryCount = dv.getUint16(eocdPos + 10, true);
   const cdSize = dv.getUint32(eocdPos + 12, true);
-  let cdOffset = dv.getUint32(eocdPos + 16, true);
+  const cdOffset = dv.getUint32(eocdPos + 16, true);
   const cdEnd = cdOffset + cdSize;
-  if (
-    diskNumber !== 0 ||
-    centralDirectoryDisk !== 0 ||
-    diskEntryCount !== entryCount ||
+  const invalid =
+    dv.getUint16(eocdPos + 4, true) !== 0 ||
+    dv.getUint16(eocdPos + 6, true) !== 0 ||
+    dv.getUint16(eocdPos + 8, true) !== entryCount ||
     entryCount === 0xffff ||
     cdSize === 0xffffffff ||
     cdOffset === 0xffffffff ||
     !hasZipRange(bytes, cdOffset, cdSize) ||
-    cdEnd > eocdPos
+    cdEnd > eocdPos;
+  if (invalid) throw invalidZip();
+  return { eocdPos, entryCount, cdOffset, cdEnd };
+}
+
+function readZipEntryMeta(bytes: Uint8Array, dv: DataView, cdOffset: number, cdEnd: number) {
+  if (!hasZipRange(bytes, cdOffset, 46) || cdOffset + 46 > cdEnd || dv.getUint32(cdOffset, true) !== 0x02014b50) {
+    throw invalidZip();
+  }
+  const flags = dv.getUint16(cdOffset + 8, true);
+  const method = dv.getUint16(cdOffset + 10, true);
+  const compSize = dv.getUint32(cdOffset + 20, true);
+  const uncompressedSize = dv.getUint32(cdOffset + 24, true);
+  const nameLen = dv.getUint16(cdOffset + 28, true);
+  const extraLen = dv.getUint16(cdOffset + 30, true);
+  const commentLen = dv.getUint16(cdOffset + 32, true);
+  const startDisk = dv.getUint16(cdOffset + 34, true);
+  const localHeaderOffset = dv.getUint32(cdOffset + 42, true);
+  const recordLength = 46 + nameLen + extraLen + commentLen;
+  if (
+    startDisk !== 0 ||
+    compSize === 0xffffffff ||
+    uncompressedSize === 0xffffffff ||
+    localHeaderOffset === 0xffffffff ||
+    !hasZipRange(bytes, cdOffset, recordLength) ||
+    cdOffset + recordLength > cdEnd
   ) {
     throw invalidZip();
   }
+  return { flags, method, compSize, uncompressedSize, nameLen, localHeaderOffset, recordLength };
+}
 
+async function readZipEntryBytes(
+  bytes: Uint8Array,
+  dv: DataView,
+  meta: ReturnType<typeof readZipEntryMeta>,
+  cdStart: number,
+  remainingBytes: number,
+): Promise<Uint8Array> {
+  const { flags, method, compSize, uncompressedSize, localHeaderOffset } = meta;
+  if ((flags & 0x41) !== 0) throw invalidZip();
+  if (uncompressedSize > remainingBytes) throw zipTooLarge();
+  if (
+    !hasZipRange(bytes, localHeaderOffset, 30) ||
+    dv.getUint32(localHeaderOffset, true) !== 0x04034b50 ||
+    dv.getUint16(localHeaderOffset + 8, true) !== method
+  ) {
+    throw invalidZip();
+  }
+  const localFlags = dv.getUint16(localHeaderOffset + 6, true);
+  const lhNameLen = dv.getUint16(localHeaderOffset + 26, true);
+  const lhExtraLen = dv.getUint16(localHeaderOffset + 28, true);
+  const localDataOffset = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+  if (
+    (localFlags & 0x41) !== 0 ||
+    !hasZipRange(bytes, localHeaderOffset + 30, lhNameLen + lhExtraLen) ||
+    !hasZipRange(bytes, localDataOffset, compSize) ||
+    localDataOffset + compSize > cdStart
+  ) {
+    throw invalidZip();
+  }
+  const rawSlice = bytes.subarray(localDataOffset, localDataOffset + compSize);
+  let contentBytes: Uint8Array;
+  if (method === 0) {
+    if (compSize !== uncompressedSize) throw invalidZip();
+    contentBytes = rawSlice;
+  } else if (method === 8) {
+    contentBytes = await inflateRaw(rawSlice, remainingBytes);
+  } else {
+    throw new CadError("ERR_ZIP_METHOD", `Unsupported ZIP compression method (${method}).`, { method });
+  }
+  if (contentBytes.byteLength !== uncompressedSize) throw invalidZip();
+  return contentBytes;
+}
+
+/** Extracts the primary `.obj` mesh and optional `.mtl` material text from a ZIP archive in memory. */
+export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedObjZip> {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length > MAX_ZIP_ARCHIVE_BYTES) throw zipTooLarge();
+  const dv = new DataView(buffer);
+  const { entryCount, cdOffset: cdStart, cdEnd } = locateZipCentralDirectory(bytes, dv);
   const decoder = new TextDecoder("utf-8");
 
+  let cdOffset = cdStart;
   let objText: string | undefined;
   let mtlText: string | undefined;
   let objName = "PCB 3D";
   let extractedBytes = 0;
 
   for (let i = 0; i < entryCount; i++) {
-    if (!hasZipRange(bytes, cdOffset, 46) || cdOffset + 46 > cdEnd || dv.getUint32(cdOffset, true) !== 0x02014b50) {
-      throw invalidZip();
-    }
-    const flags = dv.getUint16(cdOffset + 8, true);
-    const method = dv.getUint16(cdOffset + 10, true);
-    const compSize = dv.getUint32(cdOffset + 20, true);
-    const uncompressedSize = dv.getUint32(cdOffset + 24, true);
-    const nameLen = dv.getUint16(cdOffset + 28, true);
-    const extraLen = dv.getUint16(cdOffset + 30, true);
-    const commentLen = dv.getUint16(cdOffset + 32, true);
-    const startDisk = dv.getUint16(cdOffset + 34, true);
-    const localHeaderOffset = dv.getUint32(cdOffset + 42, true);
-    const recordLength = 46 + nameLen + extraLen + commentLen;
-    if (
-      startDisk !== 0 ||
-      compSize === 0xffffffff ||
-      uncompressedSize === 0xffffffff ||
-      localHeaderOffset === 0xffffffff ||
-      !hasZipRange(bytes, cdOffset, recordLength) ||
-      cdOffset + recordLength > cdEnd
-    ) {
-      throw invalidZip();
-    }
-    const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
-    cdOffset += recordLength;
-
+    const meta = readZipEntryMeta(bytes, dv, cdOffset, cdEnd);
+    const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + meta.nameLen));
+    cdOffset += meta.recordLength;
     const lower = fileName.toLowerCase();
     if (!lower.endsWith(".obj") && !lower.endsWith(".mtl")) continue;
-    if ((flags & 0x41) !== 0) throw invalidZip();
-    if (uncompressedSize > MAX_ZIP_EXTRACTED_BYTES - extractedBytes) throw zipTooLarge();
 
-    if (
-      !hasZipRange(bytes, localHeaderOffset, 30) ||
-      dv.getUint32(localHeaderOffset, true) !== 0x04034b50 ||
-      dv.getUint16(localHeaderOffset + 8, true) !== method
-    ) {
-      throw invalidZip();
-    }
-    const localFlags = dv.getUint16(localHeaderOffset + 6, true);
-    const lhNameLen = dv.getUint16(localHeaderOffset + 26, true);
-    const lhExtraLen = dv.getUint16(localHeaderOffset + 28, true);
-    const localDataOffset = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
-    if (
-      (localFlags & 0x41) !== 0 ||
-      !hasZipRange(bytes, localHeaderOffset + 30, lhNameLen + lhExtraLen) ||
-      !hasZipRange(bytes, localDataOffset, compSize) ||
-      localDataOffset + compSize > dv.getUint32(eocdPos + 16, true)
-    ) {
-      throw invalidZip();
-    }
-    const rawSlice = bytes.subarray(localDataOffset, localDataOffset + compSize);
-
-    let contentBytes: Uint8Array;
-    if (method === 0) {
-      if (compSize !== uncompressedSize) throw invalidZip();
-      contentBytes = rawSlice;
-    } else if (method === 8) {
-      contentBytes = await inflateRaw(rawSlice, MAX_ZIP_EXTRACTED_BYTES - extractedBytes);
-    } else {
-      throw new CadError("ERR_ZIP_METHOD", `Unsupported ZIP compression method (${method}).`, { method });
-    }
-    if (contentBytes.byteLength !== uncompressedSize) throw invalidZip();
+    const contentBytes = await readZipEntryBytes(bytes, dv, meta, cdStart, MAX_ZIP_EXTRACTED_BYTES - extractedBytes);
     extractedBytes += contentBytes.byteLength;
-
     const text = decoder.decode(contentBytes);
     if (lower.endsWith(".obj")) {
       objText = text;
       objName = fileName.replace(/^.*\//, "").replace(/\.obj$/i, "");
-    } else if (lower.endsWith(".mtl")) {
+    } else {
       mtlText = text;
     }
   }
 
-  if (!objText) {
-    throw new CadError("ERR_ZIP_NO_OBJ", "No .obj file found inside the ZIP archive.");
-  }
-
+  if (!objText) throw new CadError("ERR_ZIP_NO_OBJ", "No .obj file found inside the ZIP archive.");
   return { name: objName, objText, mtlText };
 }

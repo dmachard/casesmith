@@ -60,6 +60,24 @@ function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
   ];
 }
 
+function applyCylinderFlats(cs: CrossSection, radius: number, flat: CylinderFlatSpec): CrossSection {
+  const { CrossSection } = getApi();
+  const dFlat = Math.min(flat.depth, Math.max(0, radius * 0.75));
+  const limit = radius - dFlat;
+  if (limit <= 2) return cs;
+  const xMin = flat.sides.includes("left") ? -limit : -radius - 1;
+  const xMax = flat.sides.includes("right") ? limit : radius + 1;
+  const hasFront = flat.mirrorY ? flat.sides.includes("back") : flat.sides.includes("front");
+  const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
+  const yMin = hasFront ? -limit : -radius - 1;
+  const yMax = hasBack ? limit : radius + 1;
+  const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
+  const clipped = cs.intersect(clip);
+  clip.delete();
+  cs.delete();
+  return clipped;
+}
+
 /** Builds a centered 2D `CrossSection` (`rounded`, `octagon`, or `cylinder`) of size `w × d` mm. */
 export function makeProfile2D(
   w: number,
@@ -71,26 +89,9 @@ export function makeProfile2D(
 ): CrossSection {
   const { CrossSection } = getApi();
   if (shape === "cylinder") {
-    let cs = CrossSection.circle(Math.min(w, d) / 2, 64);
-    if (flat && flat.sides.length > 0 && flat.depth > 0) {
-      const R = Math.min(w, d) / 2;
-      const dFlat = Math.min(flat.depth, Math.max(0, R * 0.75));
-      const limit = R - dFlat;
-      if (limit > 2) {
-        const xMin = flat.sides.includes("left") ? -limit : -R - 1;
-        const xMax = flat.sides.includes("right") ? limit : R + 1;
-        const hasFront = flat.mirrorY ? flat.sides.includes("back") : flat.sides.includes("front");
-        const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
-        const yMin = hasFront ? -limit : -R - 1;
-        const yMax = hasBack ? limit : R + 1;
-        const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
-        const clipped = cs.intersect(clip);
-        clip.delete();
-        cs.delete();
-        cs = clipped;
-      }
-    }
-    return cs;
+    const radius = Math.min(w, d) / 2;
+    const cs = CrossSection.circle(radius, 64);
+    return flat && flat.sides.length > 0 && flat.depth > 0 ? applyCylinderFlats(cs, radius, flat) : cs;
   }
   if (shape === "octagon") {
     return CrossSection.ofPolygons([octagonPolygon(w, d, r > 0 ? r : undefined)]);
@@ -525,71 +526,4 @@ export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
     view.setUint16(off + 48, 0, true);
   });
   return buf;
-}
-
-/**
- * Builds a watertight helical trapezoidal screw-thread ridge around `+Z` centered at `(cx, cy)`.
- * Positive `depth` protrudes radially outward (male thread or female cutter).
- */
-export function makeHelicalThread(
-  cx: number,
-  cy: number,
-  zStart: number,
-  rRoot: number,
-  depth: number,
-  pitch: number,
-  turns: number,
-  halfRoot: number,
-  halfCrest: number,
-  segsPerTurn = 36,
-): Manifold {
-  const { Manifold, Mesh } = getApi();
-  const steps = Math.max(8, Math.round(turns * segsPerTurn));
-  const maxTheta = turns * Math.PI * 2;
-  const fadeTheta = Math.min(Math.PI * 0.5, maxTheta * 0.25);
-  const verts: number[] = [];
-  const tris: number[] = [];
-
-  for (let i = 0; i <= steps; i++) {
-    const theta = (i / steps) * maxTheta;
-    const taper = fadeTheta > 0 ? Math.min(1, theta / fadeTheta, (maxTheta - theta) / fadeTheta) : 1;
-    const d = depth * Math.max(0.08, taper);
-    const rOut = rRoot + d;
-    const zC = zStart + (theta / (Math.PI * 2)) * pitch;
-    const c = Math.cos(theta);
-    const s = Math.sin(theta);
-    verts.push(
-      cx + rRoot * c,
-      cy + rRoot * s,
-      zC - halfRoot,
-      cx + rOut * c,
-      cy + rOut * s,
-      zC - halfCrest,
-      cx + rOut * c,
-      cy + rOut * s,
-      zC + halfCrest,
-      cx + rRoot * c,
-      cy + rRoot * s,
-      zC + halfRoot,
-    );
-  }
-
-  for (let i = 0; i < steps; i++) {
-    const b0 = i * 4;
-    const b1 = (i + 1) * 4;
-    for (let k = 0; k < 4; k++) {
-      const kn = (k + 1) % 4;
-      tris.push(b0 + k, b1 + k, b1 + kn, b0 + k, b1 + kn, b0 + kn);
-    }
-  }
-  tris.push(0, 1, 2, 0, 2, 3);
-  const last = steps * 4;
-  tris.push(last, last + 3, last + 2, last, last + 2, last + 1);
-
-  const mesh = new Mesh({
-    numProp: 3,
-    vertProperties: new Float32Array(verts),
-    triVerts: new Uint32Array(tris),
-  });
-  return new Manifold(mesh);
 }

@@ -186,6 +186,12 @@ function addCylinderRings(env: FluteEnv, radius: number): void {
   }
 }
 
+function getCylinderTileDepth(env: FluteEnv, sag: number, wallThickness: number): { depth: number; z0: number } {
+  if (env.patternMode === "emboss") return { depth: env.grooveDepth + sag + 0.3, z0: -(sag + 0.3) };
+  if (env.patternMode === "cutout") return { depth: wallThickness + sag + 2.0, z0: -(wallThickness + 1.0) };
+  return { depth: env.grooveDepth + sag + 0.8, z0: -(env.grooveDepth + 0.4) };
+}
+
 function addCylinderPatternTiles(env: FluteEnv, radius: number, pattern: WallPattern): void {
   const { model, effectiveHeight, adds, cuts } = env.ctx;
   const { width, depth, wallThickness } = model;
@@ -214,18 +220,7 @@ function addCylinderPatternTiles(env: FluteEnv, radius: number, pattern: WallPat
     safeDelete(pat2d);
     pat2d = scaled;
   }
-  const tileCutDepth =
-    env.patternMode === "emboss"
-      ? env.grooveDepth + sag + 0.3
-      : env.patternMode === "cutout"
-        ? wallThickness + sag + 2.0
-        : env.grooveDepth + sag + 0.8;
-  const tileZ0 =
-    env.patternMode === "emboss"
-      ? -(sag + 0.3)
-      : env.patternMode === "cutout"
-        ? -(wallThickness + 1.0)
-        : -(env.grooveDepth + 0.4);
+  const { depth: tileCutDepth, z0: tileZ0 } = getCylinderTileDepth(env, sag, wallThickness);
   const tileProto = extrude2D(pat2d, tileCutDepth, tileZ0);
   try {
     for (let i = 0; i < count; i++) {

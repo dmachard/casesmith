@@ -23,6 +23,63 @@ import {
   unionAll,
 } from "../manifoldPrimitives";
 
+function addFrontNotchHandle(ctx: EnclosureBuildCtx, handleW: number, handleH: number, handlePos: number): void {
+  const { model, effectiveHeight, cuts } = ctx;
+  const { depth, wallThickness } = model;
+  const isBack = model.handlePlacement === "back";
+  // Skip front wall notch when a hinged enclosure uses the center front snap-latch (prevents floating catch)
+  if (!isBack && model.lidClosure === "hinge" && model.hingeLatch) return;
+  const { CrossSection } = getApi();
+  const halfW = handleW / 2;
+  const flare = Math.min(8, handleH * 0.45);
+  const rBot = Math.min(halfW * 0.65, handleH * 0.45);
+  const zBot = effectiveHeight - handleH;
+  const cx = handlePos;
+  const pts: [number, number][] = [];
+  const sampleCubic = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]) => {
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      const u = 1 - t;
+      pts.push([
+        u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+        u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+      ]);
+    }
+  };
+  pts.push([cx - halfW - flare, effectiveHeight + 1]);
+  pts.push([cx - halfW - flare, effectiveHeight]);
+  sampleCubic(
+    [cx - halfW - flare, effectiveHeight],
+    [cx - halfW - flare * 0.25, effectiveHeight],
+    [cx - halfW, effectiveHeight - handleH * 0.25],
+    [cx - halfW, zBot + rBot],
+  );
+  sampleCubic(
+    [cx - halfW, zBot + rBot],
+    [cx - halfW, zBot],
+    [cx - halfW + rBot * 0.35, zBot],
+    [cx - halfW + rBot, zBot],
+  );
+  pts.push([cx + halfW - rBot, zBot]);
+  sampleCubic(
+    [cx + halfW - rBot, zBot],
+    [cx + halfW - rBot * 0.35, zBot],
+    [cx + halfW, zBot],
+    [cx + halfW, zBot + rBot],
+  );
+  sampleCubic(
+    [cx + halfW, zBot + rBot],
+    [cx + halfW, effectiveHeight - handleH * 0.25],
+    [cx + halfW + flare * 0.25, effectiveHeight],
+    [cx + halfW + flare, effectiveHeight],
+  );
+  pts.push([cx + halfW + flare, effectiveHeight + 1]);
+  const cs = CrossSection.ofPolygons([pts]);
+  const raw = extrude2D(cs, wallThickness + 2, 0);
+  const yTranslate = isBack ? depth + 1 : wallThickness + 1;
+  cuts.push(rotateAndTranslate(raw, [90, 0, 0], [0, yTranslate, 0]));
+}
+
 export function addSideHandles(ctx: EnclosureBuildCtx): void {
   const { model, shape, isSloped, effectiveHeight, adds, cuts } = ctx;
   const { width, depth, wallThickness } = model;
@@ -31,58 +88,7 @@ export function addSideHandles(ctx: EnclosureBuildCtx): void {
   if (!valid) return;
 
   if (model.handleStyle === "frontNotch") {
-    const isBack = model.handlePlacement === "back";
-    // Skip front wall notch when a hinged enclosure uses the center front snap-latch (prevents floating catch)
-    if (!isBack && model.lidClosure === "hinge" && model.hingeLatch) return;
-    const { CrossSection } = getApi();
-    const halfW = handleW / 2;
-    const flare = Math.min(8, handleH * 0.45);
-    const rBot = Math.min(halfW * 0.65, handleH * 0.45);
-    const zBot = effectiveHeight - handleH;
-    const cx = handlePos;
-    const pts: [number, number][] = [];
-    const sampleCubic = (p0: [number, number], p1: [number, number], p2: [number, number], p3: [number, number]) => {
-      for (let i = 1; i <= 8; i++) {
-        const t = i / 8;
-        const u = 1 - t;
-        pts.push([
-          u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-          u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
-        ]);
-      }
-    };
-    pts.push([cx - halfW - flare, effectiveHeight + 1]);
-    pts.push([cx - halfW - flare, effectiveHeight]);
-    sampleCubic(
-      [cx - halfW - flare, effectiveHeight],
-      [cx - halfW - flare * 0.25, effectiveHeight],
-      [cx - halfW, effectiveHeight - handleH * 0.25],
-      [cx - halfW, zBot + rBot],
-    );
-    sampleCubic(
-      [cx - halfW, zBot + rBot],
-      [cx - halfW, zBot],
-      [cx - halfW + rBot * 0.35, zBot],
-      [cx - halfW + rBot, zBot],
-    );
-    pts.push([cx + halfW - rBot, zBot]);
-    sampleCubic(
-      [cx + halfW - rBot, zBot],
-      [cx + halfW - rBot * 0.35, zBot],
-      [cx + halfW, zBot],
-      [cx + halfW, zBot + rBot],
-    );
-    sampleCubic(
-      [cx + halfW, zBot + rBot],
-      [cx + halfW, effectiveHeight - handleH * 0.25],
-      [cx + halfW + flare * 0.25, effectiveHeight],
-      [cx + halfW + flare, effectiveHeight],
-    );
-    pts.push([cx + halfW + flare, effectiveHeight + 1]);
-    const cs = CrossSection.ofPolygons([pts]);
-    const raw = extrude2D(cs, wallThickness + 2, 0);
-    const yTranslate = isBack ? depth + 1 : wallThickness + 1;
-    cuts.push(rotateAndTranslate(raw, [90, 0, 0], [0, yTranslate, 0]));
+    addFrontNotchHandle(ctx, handleW, handleH, handlePos);
     return;
   }
 
@@ -273,6 +279,34 @@ export function addScrewBosses(ctx: EnclosureBuildCtx): void {
   }
 }
 
+function getWallStandoffPlacement(
+  wall: import("../enclosureTypes").WallSide,
+  isOuter: boolean,
+  pos: number,
+  model: import("../enclosureTypes").EnclosureModel,
+  overlap: number,
+): { baseX: number; baseY: number; rotVec: [number, number, number] } {
+  const wt = model.wallThickness;
+  const specMap: Record<
+    import("../enclosureTypes").WallSide,
+    { baseX: number; baseY: number; rotVec: [number, number, number] }
+  > = {
+    front: { baseX: pos, baseY: isOuter ? overlap : wt - overlap, rotVec: isOuter ? [90, 0, 0] : [-90, 0, 0] },
+    back: {
+      baseX: pos,
+      baseY: isOuter ? model.depth - overlap : model.depth - wt + overlap,
+      rotVec: isOuter ? [-90, 0, 0] : [90, 0, 0],
+    },
+    left: { baseX: isOuter ? overlap : wt - overlap, baseY: pos, rotVec: isOuter ? [0, -90, 0] : [0, 90, 0] },
+    right: {
+      baseX: isOuter ? model.width - overlap : model.width - wt + overlap,
+      baseY: pos,
+      rotVec: isOuter ? [0, 90, 0] : [0, -90, 0],
+    },
+  };
+  return specMap[wall];
+}
+
 function addWallStandoff(
   f: Extract<import("../enclosureTypes").EnclosureFeature, { kind: "standoff" }>,
   model: import("../enclosureTypes").EnclosureModel,
@@ -280,54 +314,13 @@ function addWallStandoff(
   cuts: import("manifold-3d").Manifold[],
 ): void {
   const wall = f.face as import("../enclosureTypes").WallSide;
-  const isOuter = f.side === "outer";
   const overlap = 0.25;
   const len = f.height + overlap;
   const pos = f.pos ?? (wall === "front" || wall === "back" ? model.width / 2 : model.depth / 2);
   const z = f.z ?? model.height / 2;
-  const wt = model.wallThickness;
+  const { baseX, baseY, rotVec } = getWallStandoffPlacement(wall, f.side === "outer", pos, model, overlap);
 
-  // Build cylinder along +Z (0..len), then rotate so it points into +X, -X, +Y, or -Y from the wall face
   const rawBoss = cylAt(0, 0, 0, f.outerDiameter / 2, len, 24);
-  const dir: [number, number, number] =
-    wall === "front"
-      ? isOuter
-        ? [0, -1, 0]
-        : [0, 1, 0]
-      : wall === "back"
-        ? isOuter
-          ? [0, 1, 0]
-          : [0, -1, 0]
-        : wall === "left"
-          ? isOuter
-            ? [-1, 0, 0]
-            : [1, 0, 0]
-          : isOuter
-            ? [1, 0, 0]
-            : [-1, 0, 0];
-  const baseX =
-    wall === "left"
-      ? isOuter
-        ? overlap
-        : wt - overlap
-      : wall === "right"
-        ? isOuter
-          ? model.width - overlap
-          : model.width - wt + overlap
-        : pos;
-  const baseY =
-    wall === "front"
-      ? isOuter
-        ? overlap
-        : wt - overlap
-      : wall === "back"
-        ? isOuter
-          ? model.depth - overlap
-          : model.depth - wt + overlap
-        : pos;
-  const rotVec: [number, number, number] =
-    dir[1] === 1 ? [-90, 0, 0] : dir[1] === -1 ? [90, 0, 0] : dir[0] === 1 ? [0, 90, 0] : [0, -90, 0];
-
   const bossRot = rawBoss.rotate(rotVec);
   safeDelete(rawBoss);
   adds.push(bossRot.translate([baseX, baseY, z]));
@@ -343,6 +336,36 @@ function addWallStandoff(
   }
 }
 
+function addFloorStandoff(
+  f: Extract<import("../enclosureTypes").EnclosureFeature, { kind: "standoff" }>,
+  model: import("../enclosureTypes").EnclosureModel,
+  floorZ: number,
+  adds: import("manifold-3d").Manifold[],
+  cuts: import("manifold-3d").Manifold[],
+): void {
+  if (f.side === "outer") {
+    adds.push(cylAt(f.x, f.y, -f.height, f.outerDiameter / 2, f.height + 0.2, 24));
+    if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
+      const holeDepth = Math.max(0.6, f.height - 0.1);
+      cuts.push(cylAt(f.x, f.y, -f.height - 0.1, f.holeDiameter / 2, holeDepth + 0.3, 20));
+    }
+    return;
+  }
+  if (model.heatSetInserts && f.holeDiameter > 0 && f.height >= 3) {
+    const size = f.holeDiameter <= 2.3 ? "M2" : f.holeDiameter <= 3.4 ? "M3" : "M4";
+    const spec = getScrewSpec(size, true);
+    const boreDepth = Math.min(8, f.height - 0.8);
+    adds.push(cylAt(f.x, f.y, floorZ, Math.max(f.outerDiameter / 2, spec.bossRadius), f.height));
+    cuts.push(cylAt(f.x, f.y, floorZ + f.height - boreDepth, spec.pilotRadius, boreDepth + 1));
+    cuts.push(insertEntryChamfer(f.x, f.y, floorZ + f.height, spec.pilotRadius));
+    return;
+  }
+  adds.push(cylAt(f.x, f.y, floorZ, f.outerDiameter / 2, f.height));
+  if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
+    cuts.push(cylAt(f.x, f.y, floorZ, f.holeDiameter / 2, f.height + 1));
+  }
+}
+
 export function addStandoffs(ctx: EnclosureBuildCtx): void {
   const { model, adds, cuts } = ctx;
   const floorZ = model.hollow ? model.floorThickness : model.height;
@@ -351,30 +374,8 @@ export function addStandoffs(ctx: EnclosureBuildCtx): void {
     if (!(f.outerDiameter > 0 && f.height > 0)) continue;
     if (f.face === "front" || f.face === "back" || f.face === "left" || f.face === "right") {
       addWallStandoff(f, model, adds, cuts);
-      continue;
-    }
-    if (f.side === "outer") {
-      const overlap = 0.2;
-      adds.push(cylAt(f.x, f.y, -f.height, f.outerDiameter / 2, f.height + overlap, 24));
-      if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
-        const holeDepth = Math.max(0.6, f.height - 0.1);
-        cuts.push(cylAt(f.x, f.y, -f.height - 0.1, f.holeDiameter / 2, holeDepth + 0.3, 20));
-      }
-      continue;
-    }
-    if (model.heatSetInserts && f.holeDiameter > 0 && f.height >= 3) {
-      // Calibrated heat-set bore at the standoff top; PCB screw size inferred from the PCB hole diameter.
-      const size = f.holeDiameter <= 2.3 ? "M2" : f.holeDiameter <= 3.4 ? "M3" : "M4";
-      const spec = getScrewSpec(size, true);
-      const boreDepth = Math.min(8, f.height - 0.8);
-      adds.push(cylAt(f.x, f.y, floorZ, Math.max(f.outerDiameter / 2, spec.bossRadius), f.height));
-      cuts.push(cylAt(f.x, f.y, floorZ + f.height - boreDepth, spec.pilotRadius, boreDepth + 1));
-      cuts.push(insertEntryChamfer(f.x, f.y, floorZ + f.height, spec.pilotRadius));
-      continue;
-    }
-    adds.push(cylAt(f.x, f.y, floorZ, f.outerDiameter / 2, f.height));
-    if (f.holeDiameter > 0 && f.holeDiameter < f.outerDiameter) {
-      cuts.push(cylAt(f.x, f.y, floorZ, f.holeDiameter / 2, f.height + 1));
+    } else {
+      addFloorStandoff(f, model, floorZ, adds, cuts);
     }
   }
 }

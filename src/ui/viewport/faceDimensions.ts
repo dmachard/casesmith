@@ -100,6 +100,43 @@ function detectFaceKind(hit: FaceSurfaceHit, model: EnclosureModel): FaceKind {
   return hit.normal.x < 0 ? "left" : "right";
 }
 
+function computeCylinderFaceDimensions(
+  face: FaceKind,
+  model: EnclosureModel,
+  lidOffset: { x: number; y: number },
+  lidTopWorldZ: number,
+): FaceDimensionsResult & { face: FaceKind } {
+  const { width: w, depth: d, height: h } = model;
+  const isHorizontal = face === "lid" || face === "top" || face === "bottom";
+  const ox = face === "lid" ? lidOffset.x : 0;
+  const oy = face === "lid" ? lidOffset.y : 0;
+  const z = isHorizontal ? (face === "lid" ? lidTopWorldZ : face === "top" ? h : 0) : 0;
+  const axes = [
+    makeOffsetAxis(
+      "customWidth",
+      "Ø",
+      w,
+      new THREE.Vector3(ox, oy + d / 2, z),
+      new THREE.Vector3(ox + w, oy + d / 2, z),
+      new THREE.Vector3(0, -1, 0),
+      d / 2 + DIM_OFFSET_MM,
+    ),
+  ];
+  if (!isHorizontal) {
+    axes.push(
+      makeOffsetAxis(
+        "customHeight",
+        "H",
+        h,
+        new THREE.Vector3(w, d / 2, 0),
+        new THREE.Vector3(w, d / 2, h),
+        new THREE.Vector3(1, 0, 0),
+      ),
+    );
+  }
+  return { face, axes };
+}
+
 /** Computes the two primary dimension edge segments and config keys for a clicked enclosure/lid face. */
 export function computeFaceDimensions(
   hit: FaceSurfaceHit,
@@ -108,52 +145,10 @@ export function computeFaceDimensions(
   lidTopWorldZ: number,
 ): FaceDimensionsResult & { face: FaceKind } {
   const face = detectFaceKind(hit, model);
-  const { width: w, depth: d, height: h } = model;
-  const isCyl = model.profileShape === "cylinder";
-
-  if (isCyl) {
-    const ox = face === "lid" ? lidOffset.x : 0;
-    const oy = face === "lid" ? lidOffset.y : 0;
-    if (face === "lid" || face === "top" || face === "bottom") {
-      const z = face === "lid" ? lidTopWorldZ : face === "top" ? h : 0;
-      return {
-        face,
-        axes: [
-          makeOffsetAxis(
-            "customWidth",
-            "Ø",
-            w,
-            new THREE.Vector3(ox, oy + d / 2, z),
-            new THREE.Vector3(ox + w, oy + d / 2, z),
-            new THREE.Vector3(0, -1, 0),
-            d / 2 + DIM_OFFSET_MM,
-          ),
-        ],
-      };
-    }
-    return {
-      face,
-      axes: [
-        makeOffsetAxis(
-          "customWidth",
-          "Ø",
-          w,
-          new THREE.Vector3(0, d / 2, 0),
-          new THREE.Vector3(w, d / 2, 0),
-          new THREE.Vector3(0, -1, 0),
-          d / 2 + DIM_OFFSET_MM,
-        ),
-        makeOffsetAxis(
-          "customHeight",
-          "H",
-          h,
-          new THREE.Vector3(w, d / 2, 0),
-          new THREE.Vector3(w, d / 2, h),
-          new THREE.Vector3(1, 0, 0),
-        ),
-      ],
-    };
+  if (model.profileShape === "cylinder") {
+    return computeCylinderFaceDimensions(face, model, lidOffset, lidTopWorldZ);
   }
+  const { width: w, depth: d, height: h } = model;
 
   if (face === "lid" || face === "top" || face === "bottom") {
     const ox = face === "lid" ? lidOffset.x : 0;

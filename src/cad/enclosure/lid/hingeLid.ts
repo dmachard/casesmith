@@ -19,6 +19,75 @@ import {
 import { addCenteredLidVent, addLidSurfaceFinish, finalizeLid, LID, makeLidPlate } from "./lidHelpers";
 import { addSlideThumbNotchIfEnabled } from "./slideLid";
 
+function addClipHingeEars(
+  model: EnclosureModel,
+  adds: Manifold[],
+  thickness: number,
+  m: ReturnType<typeof getHingeMetrics>,
+): void {
+  const { barrelR, clipPinR, clipArmW, armGap, yOffset, pivotZ } = m;
+  const bridgeLen = 2 + yOffset;
+  const chamfer = 0.35;
+  for (const { cx, barrelSpan } of getHingePositions(model)) {
+    const armHalfSpan = barrelSpan / 2 + armGap + clipArmW / 2;
+    for (const sign of [-1, 1] as const) {
+      const armX = cx + sign * armHalfSpan;
+      const xStart = armX - clipArmW / 2;
+      const xEnd = armX + clipArmW / 2;
+      adds.push(extrude2D(makeProfile2D(clipArmW, bridgeLen, 0.8), thickness, 0, [armX, (2 - yOffset) / 2]));
+      if (sign === -1) {
+        adds.push(
+          xCylAt(xStart, -yOffset, pivotZ, barrelR - chamfer, barrelR, chamfer, 32),
+          xCylAt(xStart + chamfer, -yOffset, pivotZ, barrelR, barrelR, clipArmW - chamfer, 32),
+        );
+      } else {
+        adds.push(
+          xCylAt(xStart, -yOffset, pivotZ, barrelR, barrelR, clipArmW - chamfer, 32),
+          xCylAt(xEnd - chamfer, -yOffset, pivotZ, barrelR, barrelR - chamfer, chamfer, 32),
+        );
+      }
+    }
+    const barLen = barrelSpan + 2 * (armGap + 0.4);
+    adds.push(xCylAt(cx - barLen / 2, -yOffset, pivotZ, clipPinR, clipPinR, barLen, 28));
+  }
+}
+
+function addHingeEars(
+  model: EnclosureModel,
+  adds: Manifold[],
+  cuts: Manifold[],
+  thickness: number,
+  m: ReturnType<typeof getHingeMetrics>,
+): void {
+  const { hingeStyle, barrelR, pinHoleR, pegBaseR, pegTipR, pegLen, armThick, armGap, yOffset, pivotZ, earR } = m;
+  const bridgeLen = 2 + yOffset;
+  if (hingeStyle === "clip") {
+    addClipHingeEars(model, adds, thickness, m);
+    return;
+  }
+  if (hingeStyle === "pin") {
+    for (const { cx, barrelSpan } of getHingePositions(model)) {
+      adds.push(extrude2D(makeProfile2D(barrelSpan, bridgeLen, 0.8), thickness, 0, [cx, (2 - yOffset) / 2]));
+      adds.push(xCylAt(cx - barrelSpan / 2, -yOffset, pivotZ, barrelR, barrelR, barrelSpan, 24));
+      cuts.push(xCylAt(cx - barrelSpan / 2 - 0.2, -yOffset, pivotZ, pinHoleR, pinHoleR, barrelSpan + 0.4, 24));
+    }
+    return;
+  }
+  for (const { cx, barrelSpan } of getHingePositions(model)) {
+    const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
+    for (const sign of [-1, 1] as const) {
+      const armX = cx + sign * armHalfSpan;
+      // Flat bridge from lid back edge to pivot axis (z in [0, opts.thickness], flush top & bottom)
+      adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), thickness, 0, [armX, (2 - yOffset) / 2]));
+      // Rounded ear centered at lid mid-plane so both top (z=0) and bottom (z=opts.thickness) sit flat
+      adds.push(xCylAt(armX - armThick / 2, -yOffset, pivotZ, earR, earR, armThick, 24));
+      // Short tapered snap-in peg along X centered at pivotZ (inside [0, opts.thickness])
+      const pegStartX = armX - sign * (armThick / 2 - 0.2);
+      adds.push(xCylAt(pegStartX, -yOffset, pivotZ, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
+    }
+  }
+}
+
 export function buildHingeLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -28,20 +97,10 @@ export function buildHingeLid(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
+  const m = getHingeMetrics(model);
   const {
-    hingeStyle,
     hingeLatchStyle,
     hingeLatchEdge,
-    barrelR,
-    pinHoleR,
-    clipPinR,
-    clipArmW,
-    pegBaseR,
-    pegTipR,
-    pegLen,
-    armThick,
-    armGap,
-    yOffset,
     latchW,
     latchCatchW,
     latchCatchD,
@@ -53,66 +112,14 @@ export function buildHingeLid(
     latchPocketW,
     latchPocketD,
     latchPocketWall,
-    pivotZ,
-    earR,
-  } = getHingeMetrics(model);
+  } = m;
 
   const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
     addCenteredLidVent(model, cuts, opts.thickness);
-    const bridgeLen = 2 + yOffset;
-    if (hingeStyle === "clip") {
-      // Match outer ear radius to C-cradle barrelR for a continuous, uniform cylinder silhouette
-      const bracketEarR = barrelR;
-      const chamfer = 0.35;
-      for (const { cx, barrelSpan } of getHingePositions(model)) {
-        const armHalfSpan = barrelSpan / 2 + armGap + clipArmW / 2;
-        for (const sign of [-1, 1] as const) {
-          const armX = cx + sign * armHalfSpan;
-          const xStart = armX - clipArmW / 2;
-          const xEnd = armX + clipArmW / 2;
-          adds.push(extrude2D(makeProfile2D(clipArmW, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
-          // Chamfered outer end on each bracket ear for a clean finished look
-          if (sign === -1) {
-            adds.push(
-              xCylAt(xStart, -yOffset, pivotZ, bracketEarR - chamfer, bracketEarR, chamfer, 32),
-              xCylAt(xStart + chamfer, -yOffset, pivotZ, bracketEarR, bracketEarR, clipArmW - chamfer, 32),
-            );
-          } else {
-            adds.push(
-              xCylAt(xStart, -yOffset, pivotZ, bracketEarR, bracketEarR, clipArmW - chamfer, 32),
-              xCylAt(xEnd - chamfer, -yOffset, pivotZ, bracketEarR, bracketEarR - chamfer, chamfer, 32),
-            );
-          }
-        }
-        // Integral cylindrical bar running between the 2 brackets; snaps into the box C-cradle
-        const barLen = barrelSpan + 2 * (armGap + 0.4);
-        adds.push(xCylAt(cx - barLen / 2, -yOffset, pivotZ, clipPinR, clipPinR, barLen, 28));
-      }
-    } else if (hingeStyle === "pin") {
-      for (const { cx, barrelSpan } of getHingePositions(model)) {
-        // Center knuckle fitting between the 2 outer base knuckles with armGap clearance on each side
-        adds.push(extrude2D(makeProfile2D(barrelSpan, bridgeLen, 0.8), opts.thickness, 0, [cx, (2 - yOffset) / 2]));
-        adds.push(xCylAt(cx - barrelSpan / 2, -yOffset, pivotZ, barrelR, barrelR, barrelSpan, 24));
-        cuts.push(xCylAt(cx - barrelSpan / 2 - 0.2, -yOffset, pivotZ, pinHoleR, pinHoleR, barrelSpan + 0.4, 24));
-      }
-    } else {
-      for (const { cx, barrelSpan } of getHingePositions(model)) {
-        const armHalfSpan = barrelSpan / 2 + armGap + armThick / 2;
-        for (const sign of [-1, 1] as const) {
-          const armX = cx + sign * armHalfSpan;
-          // Flat bridge from lid back edge to pivot axis (z in [0, opts.thickness], flush top & bottom)
-          adds.push(extrude2D(makeProfile2D(armThick, bridgeLen, 0.8), opts.thickness, 0, [armX, (2 - yOffset) / 2]));
-          // Rounded ear centered at lid mid-plane so both top (z=0) and bottom (z=opts.thickness) sit flat
-          adds.push(xCylAt(armX - armThick / 2, -yOffset, pivotZ, earR, earR, armThick, 24));
-          // Short tapered snap-in peg along X centered at pivotZ (inside [0, opts.thickness])
-          const pegStartX = armX - sign * (armThick / 2 - 0.2);
-          adds.push(xCylAt(pegStartX, -yOffset, pivotZ, pegBaseR, pegTipR, sign === -1 ? pegLen : -pegLen, 20));
-        }
-      }
-    }
+    addHingeEars(model, adds, cuts, opts.thickness, m);
     const latchShape: ProfileShape = hingeLatchEdge === "chamfer" ? "octagon" : "rounded";
     const latchRadius = (rVal: number) => (hingeLatchEdge === "square" ? 0 : rVal);
     if (model.hingeLatch && hingeLatchStyle === "pocket") {

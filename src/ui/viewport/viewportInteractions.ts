@@ -150,6 +150,17 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     return raycaster.ray.intersectPlane(plane, out) ? { y: out.y, z: out.z } : null;
   };
 
+  const raycastLidOpeningFallback = (): ViewportSurfaceHit | null => {
+    if ((state.tool.mode !== "placing" && state.tool.mode !== "idle") || !state.showLid) return null;
+    const lidOffset = deps.sceneManager.getLidVisualOffset();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -getLidTopWorldZ());
+    const pt = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(plane, pt)) return null;
+    const inX = pt.x >= lidOffset.x && pt.x <= lidOffset.x + state.model.width;
+    const inY = pt.y >= lidOffset.y && pt.y <= lidOffset.y + state.model.depth;
+    return inX && inY ? { point: pt, normal: new THREE.Vector3(0, 0, 1), onLid: true } : null;
+  };
+
   const raycastEnclosure: EnclosureRaycaster = (e) => {
     const targets: THREE.Object3D[] = [];
     const boxMesh = deps.sceneManager.getBoxMesh();
@@ -162,27 +173,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     raycaster.setFromCamera(pointerNdc, camera);
     const hit = raycaster.intersectObjects(targets, false)[0];
     if (hit?.face) {
-      const onLid = hit.object === lidMesh;
       const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
-      return { point: hit.point, normal: worldNormal, onLid };
+      return { point: hit.point, normal: worldNormal, onLid: hit.object === lidMesh };
     }
-    // Keep placement and selection active over through-holes cut in the lid (cursor ray misses the mesh)
-    if ((state.tool.mode === "placing" || state.tool.mode === "idle") && state.showLid && lidMesh) {
-      const lidOffset = deps.sceneManager.getLidVisualOffset();
-      const lidZ = getLidTopWorldZ();
-      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -lidZ);
-      const pt = new THREE.Vector3();
-      if (
-        raycaster.ray.intersectPlane(plane, pt) &&
-        pt.x >= lidOffset.x &&
-        pt.x <= lidOffset.x + state.model.width &&
-        pt.y >= lidOffset.y &&
-        pt.y <= lidOffset.y + state.model.depth
-      ) {
-        return { point: pt, normal: new THREE.Vector3(0, 0, 1), onLid: true };
-      }
-    }
-    return null;
+    return lidMesh ? raycastLidOpeningFallback() : null;
   };
 
   const findPcbAtPointer = (e: MouseEvent): string | null => {
@@ -239,51 +233,58 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   };
   actions.setEditMode3d = setEditMode3d;
 
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      if (state.tool.mode !== "idle") {
-        faceDims.clear();
-        cancelActiveTool();
-      } else if (state.editMode3d) {
-        setEditMode3d(false);
-      } else if (state.selectedBoxElemId || state.selectedCustomId || state.selectedPcbId) {
-        faceDims.clear();
-        placement.refreshCustomHighlight();
-        clearAllSelections();
-      } else {
-        faceDims.clear();
-      }
-      return;
+  const handleEscapeKey = () => {
+    if (state.tool.mode !== "idle") {
+      faceDims.clear();
+      cancelActiveTool();
+    } else if (state.editMode3d) {
+      setEditMode3d(false);
+    } else if (state.selectedBoxElemId || state.selectedCustomId || state.selectedPcbId) {
+      faceDims.clear();
+      placement.refreshCustomHighlight();
+      clearAllSelections();
+    } else {
+      faceDims.clear();
     }
+  };
+
+  const handleDeleteKey = (e: KeyboardEvent): boolean => {
+    if (state.tool.mode !== "idle") return false;
+    if (state.selectedCustomId) {
+      e.preventDefault();
+      const id = state.selectedCustomId;
+      state.selectedCustomId = null;
+      actions.dispatchProject(deleteCustomFeature(id));
+      deps.recomputeProposals(true);
+      renderCustomHoles();
+      return true;
+    }
+    if (state.selectedBoxElemId) {
+      e.preventDefault();
+      const id = state.selectedBoxElemId;
+      state.selectedBoxElemId = null;
+      updateSelectionBadge(null, null);
+      actions.dispatchProject(removeAutoElement(id, "Delete element"));
+      deps.recomputeProposals(true);
+      renderBoxElements();
+      return true;
+    }
+    return false;
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return handleEscapeKey();
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
-    if ((e.key === "Delete" || e.key === "Backspace") && state.tool.mode === "idle") {
-      if (state.selectedCustomId) {
-        e.preventDefault();
-        const id = state.selectedCustomId;
-        state.selectedCustomId = null;
-        actions.dispatchProject(deleteCustomFeature(id));
-        deps.recomputeProposals(true);
-        renderCustomHoles();
-        return;
-      }
-      if (state.selectedBoxElemId) {
-        e.preventDefault();
-        const id = state.selectedBoxElemId;
-        state.selectedBoxElemId = null;
-        updateSelectionBadge(null, null);
-        actions.dispatchProject(removeAutoElement(id, "Delete element"));
-        deps.recomputeProposals(true);
-        renderBoxElements();
-        return;
-      }
-    }
-    if (state.tool.mode !== "placing" && state.tool.mode !== "movingPcb") return;
-    if (e.key === "r" || e.key === "R") {
+    if ((e.key === "Delete" || e.key === "Backspace") && handleDeleteKey(e)) return;
+    if (e.key !== "r" && e.key !== "R") return;
+    if (state.tool.mode === "movingPcb") {
       e.preventDefault();
-      if (state.tool.mode === "movingPcb") rotateMovingPcb();
-      else placement.rotateCurrentPlacement();
+      rotateMovingPcb();
+    } else if (state.tool.mode === "placing") {
+      e.preventDefault();
+      placement.rotateCurrentPlacement();
     }
   });
 
