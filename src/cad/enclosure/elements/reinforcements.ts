@@ -503,8 +503,10 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   const sizeOverrides = model.elementSizeOverrides ?? {};
   const out: BoxAutoElement[] = [];
 
-  const getDivH = (id: string) => (sizeOverrides[`${id}_h`] != null ? r1(clamp(sizeOverrides[`${id}_h`], 3, maxDivH)) : divH);
-  const getDivT = (id: string) => (sizeOverrides[`${id}_t`] != null ? r1(clamp(sizeOverrides[`${id}_t`], 0.8, 4)) : divT);
+  const getDivH = (id: string) =>
+    sizeOverrides[`${id}_h`] != null ? r1(clamp(sizeOverrides[`${id}_h`], 3, maxDivH)) : divH;
+  const getDivT = (id: string) =>
+    sizeOverrides[`${id}_t`] != null ? r1(clamp(sizeOverrides[`${id}_t`], 0.8, 4)) : divT;
 
   const getLinePos = (axis: "x" | "y", idx: number): number => {
     const isX = axis === "x";

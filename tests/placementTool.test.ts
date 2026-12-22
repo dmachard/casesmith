@@ -379,7 +379,7 @@ describe("3D tool state machine & placement tool", () => {
     expect(box!.h).toBeCloseTo(35, 1);
   });
 
-  it("refreshes highlight and badges on camera orbit change when an auto element is selected", () => {
+  it("does not trigger shadow map re-render on camera orbit change when an auto element is selected", () => {
     const scene = new THREE.Scene();
     let onChange: (() => void) | undefined;
     const shadowMap = { needsUpdate: false };
@@ -406,7 +406,7 @@ describe("3D tool state machine & placement tool", () => {
     state.selectedBoxElemId = "div_x_0";
     shadowMap.needsUpdate = false;
     onChange?.();
-    expect(shadowMap.needsUpdate).toBe(true);
+    expect(shadowMap.needsUpdate).toBe(false);
     state.model.dividers = false;
   });
 

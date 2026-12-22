@@ -111,7 +111,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   viewport.controls?.addEventListener?.("change", () => {
     if (state.tool.mode !== "idle" || (!state.selectedCustomId && !state.selectedBoxElemId)) return;
     if (typeof document !== "undefined" && document.activeElement?.classList.contains("dim-badge-input")) return;
-    refreshCustomHighlight();
+    guides.reposition();
   });
 
   const customHighlightGroup = new THREE.Group();
@@ -473,7 +473,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         },
         { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
       );
-      renderer.shadowMap.needsUpdate = true;
       return;
     }
     if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
@@ -516,7 +515,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
             showDimensionTarget(guides, target, lidOffset);
           }
         }
-        renderer.shadowMap.needsUpdate = true;
         return;
       }
     }
@@ -568,7 +566,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       const target = buildAutoPortDimensionTarget(targetFeature, box, state.model, refreshCustomHighlight);
       showDimensionTarget(guides, target, lidOffset);
     }
-    renderer.shadowMap.needsUpdate = true;
   }
 
   function setHoverHighlight(

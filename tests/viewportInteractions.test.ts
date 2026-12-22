@@ -881,4 +881,91 @@ describe("viewport interactions", () => {
     canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
     expect(mocks.setMovingRib).toHaveBeenCalledWith(expect.objectContaining({ id: "__handles__" }));
   });
+
+  it("ignores selection click when pointer orbited far and returned near start, or on pointercancel", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      features: [],
+    };
+    projectStore.replace(createDefaultProjectConfig());
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "h_orbit",
+        label: "Hole",
+        sizeText: "Ø10 mm",
+        faceLabel: "Front",
+        feature: {
+          id: "h_orbit",
+          kind: "wall-cutout",
+          wall: "front",
+          pos: 40,
+          z: 17.5,
+          width: 10,
+          height: 10,
+          shape: "round",
+        },
+      }),
+    );
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 60, 35));
+    boxMesh.position.set(40, 30, 17.5);
+    boxMesh.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -100, 17.5);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 17.5);
+    camera.updateMatrixWorld(true);
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        getCustomFeatureBox3D: () => null,
+        refreshCustomHighlight: vi.fn(),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => boxMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    // Orbit 15 px away and return to start point -> must NOT select
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointermove")?.({ button: 0, clientX: 115, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedCustomId).toBeNull();
+
+    // 9 px drag (exceeds 8 px threshold) -> must NOT select
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointermove")?.({ button: 0, clientX: 109, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 109, clientY: 100 });
+    expect(state.selectedCustomId).toBeNull();
+
+    // pointercancel clears pointerDownXY
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointercancel")?.({ button: 0 });
+    expect(state.pointerDownXY).toBeNull();
+  });
 });

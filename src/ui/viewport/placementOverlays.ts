@@ -8,6 +8,7 @@ import {
 import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import { createEditableDimBadgeRenderer } from "./editableDimBadges";
+import { deoverlapBadges } from "./badgeLayout";
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
 import { buildTtfTextPolygons, measureTextBox } from "../../cad/enclosure/ttfFont";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, pane3d } from "../dom";
@@ -380,8 +381,11 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   const allBadges = [...badges, sizeBadgeA, sizeBadgeB];
   let editingBadgeIdx = -1;
 
+  const badgeWorldPos = new Map<HTMLElement, THREE.Vector3>();
+
   function hide() {
     editingBadgeIdx = -1;
+    badgeWorldPos.clear();
     dimLines.visible = false;
     for (const b of allBadges) {
       b.style.display = "none";
@@ -402,6 +406,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   }
 
   function positionBadge(el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) {
+    badgeWorldPos.set(el, worldPos.clone());
     const projected = worldPos.clone().project(camera);
     if (projected.z > 1) {
       el.style.display = "none";
@@ -414,6 +419,24 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     el.textContent = text;
     el.classList.toggle("centered", centered);
     el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
+  }
+
+  /** Cheaply re-projects existing badges during camera orbit without rebuilding DOM or listeners. */
+  function reposition() {
+    if (badgeWorldPos.size === 0) return;
+    const visible: HTMLElement[] = [];
+    for (const [el, worldPos] of badgeWorldPos) {
+      const projected = worldPos.clone().project(camera);
+      if (projected.z > 1) {
+        el.style.display = "none";
+        continue;
+      }
+      el.style.left = `${((projected.x + 1) / 2) * pane3d.clientWidth}px`;
+      el.style.top = `${((-projected.y + 1) / 2) * pane3d.clientHeight}px`;
+      el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
+      visible.push(el);
+    }
+    deoverlapBadges(visible, pane3d.clientWidth, pane3d.clientHeight);
   }
 
   function appendArrowHeads(pts: THREE.Vector3[], a: THREE.Vector3, b: THREE.Vector3, normal?: THREE.Vector3) {
@@ -551,6 +574,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
 
   return {
     hide,
+    reposition,
     setLines,
     positionBadge,
     updatePlacementDimensions,

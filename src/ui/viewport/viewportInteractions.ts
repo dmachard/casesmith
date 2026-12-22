@@ -298,7 +298,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     viewport.setTouchOrbitEnabled?.(!touchEditMode);
   });
 
+  let maxPointerDragDist = 0;
+
   renderer.domElement.addEventListener("pointermove", (e) => {
+    if (state.pointerDownXY) {
+      const moveDist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
+      if (moveDist > maxPointerDragDist) maxPointerDragDist = moveDist;
+    }
     if (state.tool.mode === "movingRib") {
       return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
     }
@@ -313,6 +319,11 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     placement.setHoverHighlight?.(null);
   });
 
+  renderer.domElement.addEventListener("pointercancel", () => {
+    state.pointerDownXY = null;
+    maxPointerDragDist = 0;
+  });
+
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (handlePcbDragStart(e, raycastHorizontalPlane, viewport, placement)) return;
     if (
@@ -323,6 +334,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       e.button === 0
     ) {
       state.pointerDownXY = [e.clientX, e.clientY];
+      maxPointerDragDist = 0;
       if (touchEditMode) {
         if (state.tool.mode === "movingRib") {
           handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
@@ -345,9 +357,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   renderer.domElement.addEventListener("pointerup", (e) => {
     if (state.tool.mode === "movingPcb" && state.tool.drag && e.button === 0) return handlePcbDragEnd(viewport, deps);
     if (!state.pointerDownXY || e.button !== 0) return;
-    const dist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
+    const dist = Math.max(
+      maxPointerDragDist,
+      Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]),
+    );
     state.pointerDownXY = null;
-    if (dist > 5 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
+    maxPointerDragDist = 0;
+    if (dist > 8 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
       return; // User orbited the camera
     }
 
