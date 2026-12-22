@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   applyEdgeDistance,
   applyFeatureSize,
+  clampFeatureToBox,
   computeEdgeDistances,
   findHoveredEdge,
   measureDistance3D,
@@ -156,5 +157,165 @@ describe("3D Measurement & Real-Time Dimensions", () => {
     };
     expect((applyFeatureSize(rect, "width", 30) as typeof rect).width).toBe(30);
     expect((applyFeatureSize(rect, "height", 16) as typeof rect).height).toBe(16);
+  });
+
+  it("clamps edge distances inside the face bounds so elements never leave the box", () => {
+    const box = { width: 80, depth: 60, height: 35 };
+    const wallRect: EnclosureFeature = {
+      id: "wc_guard",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 17.5,
+      width: 12,
+      height: 10,
+      shape: "rect",
+    };
+    const overTop = applyEdgeDistance(wallRect, "maxZ", 200, box) as typeof wallRect;
+    expect(overTop.z).toBe(5); // 0 + 10/2 (stays flush inside bottom edge, never negative!)
+    const overBottom = applyEdgeDistance(wallRect, "minZ", 200, box) as typeof wallRect;
+    expect(overBottom.z).toBe(30); // 35 - 10/2
+    const overLeft = applyEdgeDistance(wallRect, "minX", 500, box) as typeof wallRect;
+    expect(overLeft.pos).toBe(74); // 80 - 12/2
+
+    const lidRect: EnclosureFeature = {
+      id: "lc_guard",
+      kind: "lid-cutout",
+      x: 40,
+      y: 30,
+      width: 20,
+      height: 10,
+      shape: "rect",
+    };
+    const overRight = applyEdgeDistance(lidRect, "maxX", 500, box) as typeof lidRect;
+    expect(overRight.x).toBe(10); // 20/2
+    const overBack = applyEdgeDistance(lidRect, "maxY", 500, box) as typeof lidRect;
+    expect(overBack.y).toBe(5); // 10/2
+    const negDist = applyEdgeDistance(lidRect, "minX", -10, box) as typeof lidRect;
+    expect(negDist.x).toBe(10); // clamped to 0 + 20/2
+  });
+
+  it("clamps resized width, height, and diameter to fit inside the box face", () => {
+    const box = { width: 80, depth: 60, height: 35, wallThickness: 2.4 };
+    const lidRect: EnclosureFeature = {
+      id: "lc_big",
+      kind: "lid-cutout",
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 12,
+      shape: "rect",
+    };
+    const bigW = applyFeatureSize(lidRect, "width", 500, box) as typeof lidRect;
+    expect(bigW.width).toBeCloseTo(box.width, 1);
+    expect(bigW.x).toBeCloseTo(box.width / 2, 1);
+
+    const bigH = applyFeatureSize(lidRect, "height", 500, box) as typeof lidRect;
+    expect(bigH.height).toBeCloseTo(box.depth, 1);
+    expect(bigH.y).toBeCloseTo(box.depth / 2, 1);
+
+    const wallRect: EnclosureFeature = {
+      id: "wc_big",
+      kind: "wall-cutout",
+      wall: "right",
+      pos: 5,
+      z: 5,
+      width: 10,
+      height: 10,
+      shape: "rect",
+    };
+    const bigWallH = applyFeatureSize(wallRect, "height", 999, box) as typeof wallRect;
+    expect(bigWallH.height).toBeCloseTo(box.height, 1);
+    expect(bigWallH.z).toBeCloseTo(box.height / 2, 1);
+
+    const roundHole: EnclosureFeature = { id: "h_big", kind: "hole", x: 5, y: 5, diameter: 6 };
+    const bigD = applyFeatureSize(roundHole, "diameter", 999, box) as typeof roundHole;
+    expect(bigD.diameter).toBeCloseTo(Math.min(box.width, box.depth), 1);
+    expect(bigD.x).toBeGreaterThanOrEqual(bigD.diameter / 2);
+  });
+
+  it("clamps existing out-of-bounds features inside the box without changing in-bounds ones", () => {
+    const box = { width: 80, depth: 60, height: 35 };
+
+    // Screenshot bug: H=35 on height=35 box with bottom=3 => z=20.5 poked 3 mm out the top
+    const overflowWall: EnclosureFeature = {
+      id: "wc_overflow",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 20.5,
+      width: 10,
+      height: 35,
+      shape: "rect",
+    };
+    const fixedWall = clampFeatureToBox(overflowWall, box) as typeof overflowWall;
+    expect(fixedWall.height).toBe(35);
+    expect(fixedWall.z).toBe(17.5);
+    expect(fixedWall.pos).toBe(40);
+
+    // Oversized wall cutout on side wall
+    const bigSide: EnclosureFeature = {
+      id: "wc_side",
+      kind: "wall-cutout",
+      wall: "right",
+      pos: 5,
+      z: 50,
+      width: 90,
+      height: 50,
+      shape: "rect",
+    };
+    const fixedSide = clampFeatureToBox(bigSide, box) as typeof bigSide;
+    expect(fixedSide.width).toBe(60);
+    expect(fixedSide.height).toBe(35);
+    expect(fixedSide.pos).toBe(30);
+    expect(fixedSide.z).toBe(17.5);
+
+    // Hole / lid cutout / standoff
+    const outHole: EnclosureFeature = { id: "h_out", kind: "hole", x: 1, y: 59, diameter: 10 };
+    const fixedHole = clampFeatureToBox(outHole, box) as typeof outHole;
+    expect(fixedHole.x).toBe(5);
+    expect(fixedHole.y).toBe(55);
+
+    const outLid: EnclosureFeature = {
+      id: "lc_out",
+      kind: "lid-cutout",
+      x: 78,
+      y: 2,
+      width: 20,
+      height: 10,
+      shape: "rect",
+    };
+    const fixedLid = clampFeatureToBox(outLid, box) as typeof outLid;
+    expect(fixedLid.x).toBe(70);
+    expect(fixedLid.y).toBe(5);
+
+    const outStandoff: EnclosureFeature = {
+      id: "st_out",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      pos: 2,
+      z: 34,
+    };
+    const fixedStandoff = clampFeatureToBox(outStandoff, box) as typeof outStandoff;
+    expect(fixedStandoff.pos).toBe(4);
+    expect(fixedStandoff.z).toBe(31);
+
+    // In-bounds feature returns equivalent unchanged object
+    const valid: EnclosureFeature = {
+      id: "wc_ok",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 17.5,
+      width: 12,
+      height: 10,
+      shape: "rect",
+    };
+    expect(clampFeatureToBox(valid, box)).toBe(valid);
   });
 });

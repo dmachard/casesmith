@@ -48,8 +48,11 @@ export function snapToCenter(val: number, center: number, bypass = false): numbe
   return !bypass && Math.abs(val - center) <= 2.0 ? Math.round(center * 10) / 10 : val;
 }
 
-function clampTextSpan(val: number, half: number, minEdge: number, maxEdge: number): number {
-  return half * 2 < maxEdge - minEdge ? Math.max(minEdge + half, Math.min(maxEdge - half, val)) : val;
+function clampItemSpan(val: number, half: number, minEdge: number, maxEdge: number): number {
+  const min = minEdge + half;
+  const max = maxEdge - half;
+  if (min >= max) return (minEdge + maxEdge) / 2;
+  return Math.max(min, Math.min(max, val));
 }
 
 function snapPlacementPoint(
@@ -64,8 +67,8 @@ function snapPlacementPoint(
   const { width, depth, height } = state.model;
   let hw = 0;
   let hh = 0;
-  const isText = state.tool.mode === "placing" && state.tool.item.kind === "text";
-  if (isText && state.tool.mode === "placing") {
+  const hasItem = state.tool.mode === "placing";
+  if (hasItem && state.tool.mode === "placing") {
     const item = state.tool.item;
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
     hw = (swapped ? item.height : item.width) / 2;
@@ -74,23 +77,23 @@ function snapPlacementPoint(
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;
     const oy = onLid ? lidOffset.y : 0;
-    if (isText) {
-      out.x = clampTextSpan(out.x, hw, ox, width + ox);
-      out.y = clampTextSpan(out.y, hh, oy, depth + oy);
+    if (hasItem) {
+      out.x = clampItemSpan(out.x, hw, ox, width + ox);
+      out.y = clampItemSpan(out.y, hh, oy, depth + oy);
     }
     out.x = snapToCenter(out.x, width / 2 + ox, bypass);
     out.y = snapToCenter(out.y, depth / 2 + oy, bypass);
   } else if (Math.abs(n.x) >= Math.abs(n.y)) {
-    if (isText) {
-      out.y = clampTextSpan(out.y, hw, 0, depth);
-      out.z = clampTextSpan(out.z, hh, 0, height);
+    if (hasItem) {
+      out.y = clampItemSpan(out.y, hw, 0, depth);
+      out.z = clampItemSpan(out.z, hh, 0, height);
     }
     out.y = snapToCenter(out.y, depth / 2, bypass);
     out.z = snapToCenter(out.z, height / 2, bypass);
   } else {
-    if (isText) {
-      out.x = clampTextSpan(out.x, hw, 0, width);
-      out.z = clampTextSpan(out.z, hh, 0, height);
+    if (hasItem) {
+      out.x = clampItemSpan(out.x, hw, 0, width);
+      out.z = clampItemSpan(out.z, hh, 0, height);
     }
     out.x = snapToCenter(out.x, width / 2, bypass);
     out.z = snapToCenter(out.z, height / 2, bypass);

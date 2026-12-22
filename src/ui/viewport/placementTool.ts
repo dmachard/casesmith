@@ -54,7 +54,7 @@ import {
   type PlacingItem,
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
-import { applyEdgeDistance, applyFeatureSize } from "../../cad/enclosure/measure";
+import { applyEdgeDistance, applyFeatureSize, clampFeatureToBox } from "../../cad/enclosure/measure";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
@@ -341,7 +341,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function getCustomFeatureBox3D(f: EnclosureFeature): FeatureBox3D | null {
-    return computeFeatureBox3D(f, deps.getLidVisualOffset());
+    return computeFeatureBox3D(state.model ? clampFeatureToBox(f, state.model) : f, deps.getLidVisualOffset());
   }
 
   function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
@@ -489,9 +489,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
     let targetFeature: EnclosureFeature | undefined;
     if (state.selectedCustomId) {
-      targetFeature = state.doc.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
+      const raw = state.doc.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
+      targetFeature = raw ? clampFeatureToBox(raw, state.model) : undefined;
     } else if (state.selectedBoxElemId) {
-      targetFeature = state.model.features.find((f) => f.id === state.selectedBoxElemId);
+      const raw = state.model.features.find((f) => f.id === state.selectedBoxElemId);
+      targetFeature = raw ? clampFeatureToBox(raw, state.model) : undefined;
     }
     if (!targetFeature) {
       if (state.tool.mode === "idle") guides.hide();
@@ -519,17 +521,18 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (state.tool.mode === "idle" && state.selectedCustomId) {
       const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
       if (selectedItem) {
+        const clampedFeature = clampFeatureToBox(selectedItem.feature, state.model);
         guides.showEditableFeatureDimensions(
-          selectedItem.feature,
+          clampedFeature,
           box,
           deps.getLidVisualOffset(),
           (edge, dist) => {
-            const nextFeat = applyEdgeDistance(selectedItem.feature, edge, dist, state.model);
+            const nextFeat = applyEdgeDistance(clampedFeature, edge, dist, state.model);
             actions.dispatchProject(upsertCustomFeature({ ...selectedItem, feature: nextFeat }, "Edit dimension"));
             actions.recomputeProposals(true);
           },
           (dim, value) => {
-            const nextFeat = applyFeatureSize(selectedItem.feature, dim, value);
+            const nextFeat = applyFeatureSize(clampedFeature, dim, value, state.model);
             const sizeText =
               nextFeat.kind === "hole"
                 ? `Ø${nextFeat.diameter} mm`
@@ -582,7 +585,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
           }
         },
         (dim, value) => {
-          const nextFeat = applyFeatureSize(portFeat, dim, value);
+          const nextFeat = applyFeatureSize(portFeat, dim, value, state.model);
           if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
             actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
             actions.recomputeProposals(true);

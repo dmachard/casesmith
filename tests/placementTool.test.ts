@@ -352,4 +352,30 @@ describe("3D tool state machine & placement tool", () => {
       state.model.cylinderFlatDepth = prevFlatD;
     }
   });
+
+  it("clamps out-of-bounds features in getCustomFeatureBox3D so hover/selection highlights stay inside the box", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    const tool = makeTool();
+    const box = tool.getCustomFeatureBox3D({
+      id: "wc_hover_overflow",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 20.5,
+      width: 10,
+      height: 35,
+      shape: "rect",
+    });
+    expect(box).not.toBeNull();
+    expect(box!.center.z).toBeCloseTo(17.5, 1);
+    expect(box!.h).toBeCloseTo(35, 1);
+  });
 });

@@ -53,7 +53,15 @@ vi.mock("../src/ui/panels/pcbPanel", () => ({
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 import { initViewportInteractions } from "../src/ui/viewport/viewportInteractions";
-import { cancelActiveTool, enterMovingPcbTool, projectStore, startPcbDrag, state } from "../src/ui/state";
+import { handlePlacementMove } from "../src/ui/viewport/viewportPlacement";
+import {
+  cancelActiveTool,
+  enterMovingPcbTool,
+  enterPlacingTool,
+  projectStore,
+  startPcbDrag,
+  state,
+} from "../src/ui/state";
 
 describe("viewport interactions", () => {
   beforeEach(() => {
@@ -633,5 +641,54 @@ describe("viewport interactions", () => {
     windowListeners.get("keydown")?.({ key: "Escape" });
     expect(state.editMode3d).toBe(false);
     expect(editModeBadgeEl.style.display).toBe("none");
+  });
+
+  it("clamps the placement ghost and dimensions inside the box wall bounds", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    enterPlacingTool({ kind: "hole", label: "Rect", width: 10, height: 35, shape: "rect" }, null);
+    const ghostGroup = new THREE.Group();
+    const updatePlacementDimensions = vi.fn();
+    handlePlacementMove(
+      { altKey: false } as PointerEvent,
+      () => ({
+        point: new THREE.Vector3(40, 0, 29),
+        normal: new THREE.Vector3(0, -1, 0),
+        onLid: false,
+      }),
+      {
+        placement: { ghostGroup, hidePlacementGuides: vi.fn(), updatePlacementDimensions },
+        sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
+      } as never,
+    );
+    // Ghost with height=35 on a wall of height=35 must stay centered at z=17.5 (never poking above the box)
+    expect(ghostGroup.position.z).toBeCloseTo(17.5, 1);
+    const passedPt = updatePlacementDimensions.mock.calls[0][0] as THREE.Vector3;
+    expect(passedPt.z).toBeCloseTo(17.5, 1);
+
+    // Smaller rect (10×10) near the top-right corner clamps cleanly inside [5, 75] × [5, 30]
+    enterPlacingTool({ kind: "hole", label: "Rect", width: 10, height: 10, shape: "rect" }, null);
+    updatePlacementDimensions.mockClear();
+    handlePlacementMove(
+      { altKey: false } as PointerEvent,
+      () => ({
+        point: new THREE.Vector3(79, 0, 34),
+        normal: new THREE.Vector3(0, -1, 0),
+        onLid: false,
+      }),
+      {
+        placement: { ghostGroup, hidePlacementGuides: vi.fn(), updatePlacementDimensions },
+        sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
+      } as never,
+    );
+    expect(ghostGroup.position.x).toBeCloseTo(75, 1);
+    expect(ghostGroup.position.z).toBeCloseTo(30, 1);
   });
 });

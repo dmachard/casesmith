@@ -9,6 +9,7 @@ import {
   serializeProjectConfig,
   type ProjectFileData,
 } from "./cad/project/project";
+import { clampFeatureToBox } from "./cad/enclosure/measure";
 import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
@@ -129,9 +130,12 @@ function applyProposal(prop: EnclosureProposal) {
     Object.keys(ribPositionOverrides).length > 0 ? { ...ribPositionOverrides } : undefined;
   state.model.features = state.model.features
     .filter((f) => !suppressedSet.has(f.id))
-    .map((f) => (featureOverrides[f.id] ? structuredClone(featureOverrides[f.id]) : f));
+    .map((f) => (featureOverrides[f.id] ? clampFeatureToBox(structuredClone(featureOverrides[f.id]), state.model) : f));
   if (state.doc.customHoles.length > 0) {
-    state.model.features = [...state.model.features, ...state.doc.customHoles.map((h) => h.feature)];
+    state.model.features = [
+      ...state.model.features,
+      ...state.doc.customHoles.map((h) => clampFeatureToBox(h.feature, state.model)),
+    ];
   }
   syncBoxInputs();
   renderConfigSelectors();
