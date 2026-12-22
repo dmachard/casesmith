@@ -14,7 +14,12 @@ import { cancelActiveTool, state } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
-  actions.dispatchProject(upsertCustomFeature(item, isEditing ? "Move custom feature" : "Add custom feature"));
+  const lockedDims =
+    isEditing && state.tool.mode === "placing" && state.tool.editing?.kind === "custom"
+      ? state.tool.editing.backup.lockedDims
+      : undefined;
+  const saved = lockedDims && lockedDims.length > 0 ? { ...item, lockedDims } : item;
+  actions.dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
 function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean, point?: THREE.Vector3): THREE.Vector3 {
@@ -93,6 +98,36 @@ function snapPlacementPoint(
   return out;
 }
 
+function clampPointToLockedDims(
+  pt: THREE.Vector3,
+  n: THREE.Vector3,
+  onLid: boolean,
+  lidOffset: { x: number; y: number },
+): THREE.Vector3 {
+  if (state.tool.mode !== "placing" || state.tool.editing?.kind !== "custom") return pt;
+  const { feature: orig, lockedDims } = state.tool.editing.backup;
+  if (!lockedDims || lockedDims.length === 0) return pt;
+  const locked = new Set(lockedDims);
+  const lockH = locked.has("minX") || locked.has("maxX");
+  const lockV = locked.has("minY") || locked.has("maxY");
+  const lockZ = locked.has("minZ") || locked.has("maxZ");
+  const out = pt.clone();
+  if (Math.abs(n.z) > 0.7) {
+    const ox = onLid ? lidOffset.x : 0;
+    const oy = onLid ? lidOffset.y : 0;
+    const flatMirror = onLid && state.lidViewMode === "flat";
+    if (lockH && "x" in orig) out.x = orig.x + ox;
+    if (lockV && "y" in orig) out.y = flatMirror ? state.model.depth - orig.y : orig.y + oy;
+  } else if (Math.abs(n.x) > 0.7) {
+    if (lockV && "pos" in orig && orig.pos !== undefined) out.y = orig.pos;
+    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
+  } else {
+    if (lockH && "pos" in orig && orig.pos !== undefined) out.x = orig.pos;
+    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
+  }
+  return out;
+}
+
 export function handlePlacementMove(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -104,7 +139,13 @@ export function handlePlacementMove(
     return;
   }
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  const pt = snapPlacementPoint(res.point, n, res.onLid, deps.sceneManager.getLidVisualOffset(), e.altKey);
+  const lidOffset = deps.sceneManager.getLidVisualOffset();
+  const pt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
+    n,
+    res.onLid,
+    lidOffset,
+  );
   deps.placement.ghostGroup.visible = true;
   deps.placement.ghostGroup.position.copy(pt).addScaledVector(n, 0.25);
   // Align ghost top with +Z on the 4 vertical walls (and +Y on the lid) to match the 3D engraving exactly
@@ -128,7 +169,12 @@ export function handlePlacementCommit(
   const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  const pt = snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey);
+  const pt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
+    n,
+    res.onLid,
+    lidOffset,
+  );
   const isFlatLid = res.onLid && state.lidViewMode === "flat";
   const hitData = {
     x: res.onLid ? pt.x - lidOffset.x : pt.x,

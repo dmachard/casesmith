@@ -137,6 +137,8 @@ describe("3D tool state machine & placement tool", () => {
     tool.startEditingItem(customItem);
     expect(state.model.features).toHaveLength(0);
     expect(state.tool.mode).toBe("placing");
+    expect(tool.ghostGroup.visible).toBe(true);
+    expect(tool.ghostGroup.position.x).toBeCloseTo(20, 1);
 
     rotateToolPlacement();
     expect(state.tool).toMatchObject({

@@ -87,9 +87,16 @@ describe("Face dimensions overlay & inline editing", () => {
     });
 
     ctrl.showForHit({ point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false });
-    expect(badge1.style.display).toBe("block");
+    expect(badge1.style.display).toBe("inline-flex");
     expect(badge1.classList.contains("editable")).toBe(true);
     expect(badge1.textContent).toContain("100");
+    // Lock blocks inline editing until unlocked
+    badge1.querySelector<HTMLButtonElement>(".dim-lock-btn")!.click();
+    expect(badge1.classList.contains("locked")).toBe(true);
+    badge1.dispatchEvent(new MouseEvent("dblclick"));
+    expect(badge1.querySelector("input")).toBeNull();
+    badge1.querySelector<HTMLButtonElement>(".dim-lock-btn")!.click();
+    expect(badge1.classList.contains("locked")).toBe(false);
 
     badge1.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     const input = badge1.querySelector("input");

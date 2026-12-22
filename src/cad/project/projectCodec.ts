@@ -190,6 +190,8 @@ function parsePcbSpec(raw: unknown): PcbSpec {
   return spec;
 }
 
+const ALLOWED_LOCK_KEYS = new Set(["minX", "maxX", "minY", "maxY", "minZ", "maxZ", "width", "height", "diameter"]);
+
 function parseSavedCustomItem(raw: unknown): SavedCustomItem {
   if (
     !isRecord(raw) ||
@@ -201,13 +203,18 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
   ) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout in project file.");
   }
-  return {
+  const item: SavedCustomItem = {
     id: raw.id,
     label: raw.label,
     sizeText: raw.sizeText,
     faceLabel: raw.faceLabel,
     feature: parseEnclosureFeature(raw.feature),
   };
+  if (Array.isArray(raw.lockedDims)) {
+    const valid = raw.lockedDims.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
+    if (valid.length > 0) item.lockedDims = valid;
+  }
+  return item;
 }
 
 function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
@@ -339,6 +346,12 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     customWidth: readOptionalRange(obj.customWidth, 20, 300),
     customDepth: readOptionalRange(obj.customDepth, 20, 300),
     customHeight: readOptionalRange(obj.customHeight, 12, 300),
+    lockedFaceDims: Array.isArray(obj.lockedFaceDims)
+      ? obj.lockedFaceDims.filter(
+          (k): k is "customWidth" | "customDepth" | "customHeight" =>
+            k === "customWidth" || k === "customDepth" || k === "customHeight",
+        )
+      : undefined,
     enclosureWidth: readOptionalRange(obj.enclosureWidth, 20, 300),
     enclosureDepth: readOptionalRange(obj.enclosureDepth, 20, 300),
     multiLayout: readEnum(obj.multiLayout, MULTI_LAYOUTS, def.multiLayout),

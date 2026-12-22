@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import {
   computeDividerElements,
   computeLidElements,
@@ -137,6 +138,46 @@ export function updateSelectionBadge(text: string | null, mode: "hover" | "selec
   selectionBadgeEl.style.display = "block";
 }
 
+function findCustomByRay(e: MouseEvent, deps: ViewportInteractionsDeps): SavedCustomItem | null {
+  const camera = deps.getCamera?.();
+  const domEl = deps.getDomElement?.();
+  if (!camera || !domEl) return null;
+  const rect = domEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const ndc = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(ndc, camera);
+  let best: SavedCustomItem | null = null;
+  let bestCamDist = Infinity;
+  const plane = new THREE.Plane();
+  const pt = new THREE.Vector3();
+  const pad = 1.5;
+  for (const item of state.doc.customHoles) {
+    const box = deps.placement.getCustomFeatureBox3D(item.feature);
+    if (!box) continue;
+    if (box.onLid && !state.showLid) continue;
+    plane.setFromNormalAndCoplanarPoint(box.normal, box.center);
+    if (!rc.ray.intersectPlane(plane, pt)) continue;
+    const delta = pt.clone().sub(box.center);
+    const inBounds =
+      Math.abs(box.normal.z) > 0.7
+        ? Math.abs(delta.x) <= box.w / 2 + pad && Math.abs(delta.y) <= box.h / 2 + pad
+        : Math.abs(box.normal.y) > 0.7
+          ? Math.abs(delta.x) <= box.w / 2 + pad && Math.abs(delta.z) <= box.h / 2 + pad
+          : Math.abs(delta.y) <= box.w / 2 + pad && Math.abs(delta.z) <= box.h / 2 + pad;
+    if (!inBounds) continue;
+    const camDist = rc.ray.origin.distanceTo(pt);
+    if (camDist < bestCamDist) {
+      bestCamDist = camDist;
+      best = item;
+    }
+  }
+  return best;
+}
+
 export function handleIdleHover(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -148,7 +189,11 @@ export function handleIdleHover(
     return;
   }
   const hit = raycastEnclosure(e);
-  const target = hit ? pickIdleTarget(hit, deps) : null;
+  let target = hit ? pickIdleTarget(hit, deps) : null;
+  if (!target) {
+    const rayItem = findCustomByRay(e, deps);
+    if (rayItem) target = { kind: "custom", item: rayItem };
+  }
   rendererDom.style.cursor = target ? "pointer" : "";
   if (!target) {
     deps.placement.setHoverHighlight?.(null);
@@ -182,19 +227,24 @@ export function handleIdleClick(
 ): void {
   if (!state.editMode3d) return;
   const hit = raycastEnclosure(e);
+  const target =
+    (hit ? pickIdleTarget(hit, deps) : null) ??
+    (() => {
+      const rayItem = findCustomByRay(e, deps);
+      return rayItem ? ({ kind: "custom", item: rayItem } as const) : null;
+    })();
+  if (target?.kind === "custom") {
+    faceDims.clear();
+    clearPcbSelection(deps);
+    state.selectedBoxElemId = null;
+    state.selectedCustomId = target.item.id;
+    updateSelectionBadge(formatTargetBadge(target), "selected");
+    deps.switchSidebarTab("custom");
+    renderBoxElements();
+    renderCustomHoles();
+    return;
+  }
   if (hit) {
-    const target = pickIdleTarget(hit, deps);
-    if (target?.kind === "custom") {
-      faceDims.clear();
-      clearPcbSelection(deps);
-      state.selectedBoxElemId = null;
-      state.selectedCustomId = target.item.id;
-      updateSelectionBadge(formatTargetBadge(target), "selected");
-      deps.switchSidebarTab("custom");
-      renderBoxElements();
-      renderCustomHoles();
-      return;
-    }
     if (target?.kind === "autoPort") {
       faceDims.clear();
       clearPcbSelection(deps);
@@ -239,6 +289,19 @@ export function handleIdleClick(
   }
 }
 
+function isFullyPositionLocked(item: SavedCustomItem): boolean {
+  const locked = new Set(item.lockedDims ?? []);
+  const lockX = locked.has("minX") || locked.has("maxX");
+  const lockY = locked.has("minY") || locked.has("maxY");
+  const lockZ = locked.has("minZ") || locked.has("maxZ");
+  const f = item.feature;
+  const onWall =
+    f.kind === "wall-cutout" ||
+    (f.kind === "standoff" && (f.face === "front" || f.face === "back" || f.face === "left" || f.face === "right"));
+  if (onWall) return (lockX || lockY) && lockZ;
+  return lockX && lockY;
+}
+
 export function handleDoubleClick(
   e: MouseEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -250,32 +313,46 @@ export function handleDoubleClick(
 
   const hit = raycastEnclosure(e);
   if (!state.editMode3d) {
-    // Enter 3D edit mode only on double-click of an empty face (never accidentally move an element)
+    // Allow double-click to move an element only if it is already selected (and not position-locked);
+    // otherwise enter 3D edit mode only on double-click of an empty face.
+    const bestItem =
+      (hit ? findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) : null) ??
+      findCustomByRay(e, deps);
+    if (bestItem) {
+      if (bestItem.id === state.selectedCustomId) {
+        if (!isFullyPositionLocked(bestItem)) deps.placement.startEditingItem(bestItem);
+      }
+      return;
+    }
     if (hit) {
-      const hitsElement =
-        findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) ||
+      const hitsOtherElement =
         findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) ||
         (() => {
           const el = findNearestAutoElementHit(hit, deps);
           return el && isMovableRib(el) ? el : null;
         })();
-      if (hitsElement) return;
+      if (hitsOtherElement) return;
       if (onEmptyFace) onEmptyFace(hit);
     }
     return;
   }
 
   // 1. In 3D edit mode, double-click on a cutout, engraved text, or auto enclosure port -> select and start 3D move
-  if (hit) {
-    const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
-    if (bestItem) {
-      deps.switchSidebarTab("custom");
-      state.selectedBoxElemId = null;
-      state.selectedCustomId = bestItem.id;
-      deps.placement.startEditingItem(bestItem);
+  const bestItemInEdit =
+    (hit ? findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) : null) ??
+    findCustomByRay(e, deps);
+  if (bestItemInEdit) {
+    deps.switchSidebarTab("custom");
+    state.selectedBoxElemId = null;
+    state.selectedCustomId = bestItemInEdit.id;
+    if (isFullyPositionLocked(bestItemInEdit)) {
+      renderCustomHoles();
       return;
     }
-
+    deps.placement.startEditingItem(bestItemInEdit);
+    return;
+  }
+  if (hit) {
     const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
     if (bestAuto) {
       deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");

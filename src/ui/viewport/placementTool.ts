@@ -55,7 +55,7 @@ import {
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { applyEdgeDistance, applyFeatureSize } from "../../cad/enclosure/measure";
-import { upsertCustomFeature } from "../../cad/project/projectStore";
+import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
 
@@ -326,7 +326,16 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
 
     if (!placingItem) return;
+    const origBox = getCustomFeatureBox3D(f);
     enterPlacingTool(placingItem, { kind: "custom", backup: item });
+    if (origBox) {
+      ghostGroup.visible = true;
+      ghostGroup.position.copy(origBox.center).addScaledVector(origBox.normal, 0.25);
+      if (Math.abs(origBox.normal.z) > 0.9) ghostGroup.up.set(0, 1, 0);
+      else ghostGroup.up.set(0, 0, 1);
+      ghostGroup.lookAt(origBox.center.clone().add(origBox.normal));
+      guides.updatePlacementDimensions(origBox.center, origBox.normal, origBox.onLid);
+    }
     renderCustomHoles();
     deps.rebuild3D();
   }
@@ -538,8 +547,48 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
             );
             actions.recomputeProposals(true);
           },
+          selectedItem.lockedDims,
+          (key) => {
+            const cur = new Set(selectedItem.lockedDims ?? []);
+            if (cur.has(key)) cur.delete(key);
+            else cur.add(key);
+            const nextLocked = Array.from(cur);
+            actions.dispatchProject(
+              upsertCustomFeature(
+                { ...selectedItem, lockedDims: nextLocked.length > 0 ? nextLocked : undefined },
+                "Toggle dimension lock",
+              ),
+            );
+            refreshCustomHighlight();
+          },
         );
       }
+    } else if (
+      state.tool.mode === "idle" &&
+      !state.selectedCustomId &&
+      state.selectedBoxElemId &&
+      (targetFeature.kind === "wall-cutout" || targetFeature.kind === "lid-cutout")
+    ) {
+      const portFeat = targetFeature;
+      guides.showEditableFeatureDimensions(
+        portFeat,
+        box,
+        deps.getLidVisualOffset(),
+        (edge, dist) => {
+          const nextFeat = applyEdgeDistance(portFeat, edge, dist, state.model);
+          if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
+            actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Edit port dimension"));
+            actions.recomputeProposals(true);
+          }
+        },
+        (dim, value) => {
+          const nextFeat = applyFeatureSize(portFeat, dim, value);
+          if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
+            actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
+            actions.recomputeProposals(true);
+          }
+        },
+      );
     }
     renderer.shadowMap.needsUpdate = true;
   }

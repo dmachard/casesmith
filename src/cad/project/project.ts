@@ -36,6 +36,7 @@ export interface SavedCustomItem {
   sizeText: string;
   faceLabel: string;
   feature: EnclosureFeature;
+  lockedDims?: readonly string[];
 }
 
 export interface SavedPcb3dSource {
@@ -89,6 +90,7 @@ export interface ProjectConfig {
   customWidth: number;
   customDepth: number;
   customHeight?: number;
+  lockedFaceDims?: readonly ("customWidth" | "customDepth" | "customHeight")[];
   /** Minimum outer width override in mm when PCBs drive the layout. */
   enclosureWidth?: number;
   /** Minimum outer depth override in mm when PCBs drive the layout. */
@@ -203,6 +205,7 @@ type OptionalSerializeKeys =
   | "customWidth"
   | "customDepth"
   | "customHeight"
+  | "lockedFaceDims"
   | "enclosureWidth"
   | "enclosureDepth"
   | "keyholeMounts"

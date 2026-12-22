@@ -202,8 +202,137 @@ describe("viewport interactions", () => {
     expect(startEditingItem).toHaveBeenCalledOnce();
   });
 
+  it("selects a custom hole by direct raycast even when the mesh ray misses the empty opening", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = true;
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    state.showLid = true;
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 28,
+      wallThickness: 2,
+      floorThickness: 2,
+      hollow: true,
+      features: [],
+    };
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "hole_ray",
+        label: "Cutout",
+        sizeText: "20×14 mm",
+        faceLabel: "Lid",
+        feature: { id: "hole_ray", kind: "lid-cutout", x: 40, y: 30, width: 20, height: 14, shape: "rect" },
+      }),
+    );
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, 30, 120);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(40, 30, 0);
+    camera.updateMatrixWorld(true);
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        startEditingItem: vi.fn(),
+        getCustomFeatureBox3D: () => ({
+          center: new THREE.Vector3(40, 30, 30),
+          normal: new THREE.Vector3(0, 0, 1),
+          w: 20,
+          h: 14,
+          onLid: true,
+        }),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => null,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedCustomId).toBe("hole_ray");
+  });
+
+  it("blocks double-click move only when both position axes are locked", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = false;
+    state.selectedCustomId = "hole_locked_mv";
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "hole_locked_mv",
+        label: "Locked",
+        sizeText: "10×10 mm",
+        faceLabel: "Lid",
+        feature: { id: "hole_locked_mv", kind: "lid-cutout", x: 40, y: 30, width: 10, height: 10, shape: "rect" },
+        lockedDims: ["minX", "maxY"],
+      }),
+    );
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const startEditingItem = vi.fn();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, 30, 120);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(40, 30, 0);
+    camera.updateMatrixWorld(true);
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        startEditingItem,
+        getCustomFeatureBox3D: () => ({
+          center: new THREE.Vector3(40, 30, 30),
+          normal: new THREE.Vector3(0, 0, 1),
+          w: 10,
+          h: 10,
+          onLid: true,
+        }),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => null,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(startEditingItem).not.toHaveBeenCalled();
+  });
+
   it("enters 3D move mode on double-click of a movable auto element like front vent", () => {
     cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = true;
     state.model = {
       width: 80,
       depth: 60,

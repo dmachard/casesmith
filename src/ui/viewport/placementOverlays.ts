@@ -384,7 +384,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     dimLines.visible = false;
     for (const b of allBadges) {
       b.style.display = "none";
-      b.classList.remove("editable");
+      b.classList.remove("editable", "locked");
       b.onclick = null;
       b.textContent = "";
     }
@@ -412,7 +412,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     el.style.top = `${y}px`;
     el.textContent = text;
     el.classList.toggle("centered", centered);
-    el.style.display = "block";
+    el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
   }
 
   function appendArrowHeads(pts: THREE.Vector3[], a: THREE.Vector3, b: THREE.Vector3, normal?: THREE.Vector3) {
@@ -536,11 +536,45 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     ]);
   }
 
-  function bindEditableBadge(el: HTMLElement, idx: number, dist: number, label: string, onCommit: (v: number) => void) {
+  const LOCK_SVG_CLOSED =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+  const LOCK_SVG_OPEN =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.6-1.4"/></svg>';
+
+  function bindEditableBadge(
+    el: HTMLElement,
+    idx: number,
+    dist: number,
+    label: string,
+    onCommit: (v: number) => void,
+    locked = false,
+    onToggleLock?: () => void,
+  ) {
     el.classList.add("editable");
+    el.style.display = "inline-flex";
+    el.classList.toggle("locked", locked);
+    el.textContent = "";
+    const valSpan = document.createElement("span");
+    valSpan.textContent = label;
+    el.appendChild(valSpan);
+    if (onToggleLock) {
+      const lockBtn = document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.className = "dim-lock-btn";
+      lockBtn.title = locked ? "Unlock" : "Lock";
+      lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
+      for (const evt of ["pointerdown", "mousedown", "dblclick"] as const) {
+        lockBtn.addEventListener(evt, (e) => e.stopPropagation());
+      }
+      lockBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onToggleLock();
+      });
+      el.appendChild(lockBtn);
+    }
     el.onclick = (ev) => {
       ev.stopPropagation();
-      if (editingBadgeIdx === idx) return;
+      if (locked || editingBadgeIdx === idx) return;
       editingBadgeIdx = idx;
       el.textContent = "";
       const input = document.createElement("input");
@@ -581,6 +615,8 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     lidOffset: { x: number; y: number },
     onEdit: (edge: EdgeKey, newDist: number) => void,
     onEditSize?: (dim: SizeKey, newValue: number) => void,
+    lockedDims?: readonly string[],
+    onToggleLock?: (key: string) => void,
   ) {
     if (f.kind === "text" || f.kind === "svg") return;
     const hw = box.w / 2;
@@ -639,10 +675,20 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
       segs.map(([a, b, d, cent]) => [a, b, d, cent]),
       box.normal,
     );
+    const lockedSet = new Set(lockedDims ?? []);
+    const toggle = (key: string) => (onToggleLock ? () => onToggleLock(key) : undefined);
     for (let i = 0; i < segs.length; i++) {
       const dist = segs[i][2];
       const edge = segs[i][4];
-      bindEditableBadge(badges[i], i, dist, `${dist.toFixed(1)} mm`, (v) => onEdit(edge, v));
+      bindEditableBadge(
+        badges[i],
+        i,
+        dist,
+        `${dist.toFixed(1)} mm`,
+        (v) => onEdit(edge, v),
+        lockedSet.has(edge),
+        toggle(edge),
+      );
     }
     sizeBadgeA.style.display = "none";
     sizeBadgeB.style.display = "none";
@@ -650,28 +696,84 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     if (box.isRound) {
       const label = `Ø ${box.w.toFixed(1)} mm`;
       positionBadge(sizeBadgeA, c, label, false);
-      bindEditableBadge(sizeBadgeA, 4, box.w, label, (v) => onEditSize("diameter", v));
+      bindEditableBadge(
+        sizeBadgeA,
+        4,
+        box.w,
+        label,
+        (v) => onEditSize("diameter", v),
+        lockedSet.has("diameter"),
+        toggle("diameter"),
+      );
     } else if (Math.abs(box.normal.z) > 0.7) {
       const labelW = `L ${box.w.toFixed(1)} mm`;
       const labelH = `H ${box.h.toFixed(1)} mm`;
       positionBadge(sizeBadgeA, new THREE.Vector3(c.x - hw * 0.55, c.y - hh, c.z), labelW, false);
       positionBadge(sizeBadgeB, new THREE.Vector3(c.x + hw, c.y + hh * 0.55, c.z), labelH, false);
-      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
-      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+      bindEditableBadge(
+        sizeBadgeA,
+        4,
+        box.w,
+        labelW,
+        (v) => onEditSize("width", v),
+        lockedSet.has("width"),
+        toggle("width"),
+      );
+      bindEditableBadge(
+        sizeBadgeB,
+        5,
+        box.h,
+        labelH,
+        (v) => onEditSize("height", v),
+        lockedSet.has("height"),
+        toggle("height"),
+      );
     } else if (Math.abs(box.normal.x) > 0.7) {
       const labelW = `L ${box.w.toFixed(1)} mm`;
       const labelH = `H ${box.h.toFixed(1)} mm`;
       positionBadge(sizeBadgeA, new THREE.Vector3(c.x, c.y - hw * 0.55, c.z - hh), labelW, false);
       positionBadge(sizeBadgeB, new THREE.Vector3(c.x, c.y + hw, c.z + hh * 0.55), labelH, false);
-      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
-      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+      bindEditableBadge(
+        sizeBadgeA,
+        4,
+        box.w,
+        labelW,
+        (v) => onEditSize("width", v),
+        lockedSet.has("width"),
+        toggle("width"),
+      );
+      bindEditableBadge(
+        sizeBadgeB,
+        5,
+        box.h,
+        labelH,
+        (v) => onEditSize("height", v),
+        lockedSet.has("height"),
+        toggle("height"),
+      );
     } else {
       const labelW = `L ${box.w.toFixed(1)} mm`;
       const labelH = `H ${box.h.toFixed(1)} mm`;
       positionBadge(sizeBadgeA, new THREE.Vector3(c.x - hw * 0.55, c.y, c.z - hh), labelW, false);
       positionBadge(sizeBadgeB, new THREE.Vector3(c.x + hw, c.y, c.z + hh * 0.55), labelH, false);
-      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
-      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+      bindEditableBadge(
+        sizeBadgeA,
+        4,
+        box.w,
+        labelW,
+        (v) => onEditSize("width", v),
+        lockedSet.has("width"),
+        toggle("width"),
+      );
+      bindEditableBadge(
+        sizeBadgeB,
+        5,
+        box.h,
+        labelH,
+        (v) => onEditSize("height", v),
+        lockedSet.has("height"),
+        toggle("height"),
+      );
     }
   }
 

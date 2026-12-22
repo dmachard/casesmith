@@ -462,5 +462,10 @@ export function syncBoxInputs() {
   boxWidthInput.value = String(r1(state.model.width));
   boxDepthInput.value = String(r1(state.model.depth));
   boxHeightInput.value = String(r1(state.model.height));
+  const lockedFace = new Set(doc.lockedFaceDims ?? []);
+  boxWidthInput.disabled = lockedFace.has("customWidth");
+  boxDepthInput.disabled = lockedFace.has("customDepth");
+  boxHeightInput.disabled = lockedFace.has("customHeight");
+  resetBoxHeightBtn.disabled = lockedFace.has("customHeight");
   showEl(resetBoxHeightBtn, !isFree && doc.customHeight !== undefined, "inline-flex");
 }

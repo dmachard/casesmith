@@ -10,6 +10,7 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
+import { syncBoxInputs } from "../panels/boxConfigSync";
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
@@ -42,6 +43,8 @@ export interface ViewportInteractionsDeps {
   switchSidebarTab: (tab: "box" | "lid" | "custom") => void;
   recomputeProposals: (autoApply: boolean) => void;
   rebuild3D: () => void;
+  getCamera?: () => THREE.Camera;
+  getDomElement?: () => HTMLElement;
 }
 
 export interface ViewportSurfaceHit {
@@ -90,7 +93,20 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
       deps.recomputeProposals(true);
     },
+    getLockedKeys: () => state.doc.lockedFaceDims ?? [],
+    onToggleLock: (key) => {
+      const cur = new Set(state.doc.lockedFaceDims ?? []);
+      if (cur.has(key)) cur.delete(key);
+      else cur.add(key);
+      const next = Array.from(cur);
+      actions.dispatchProject(
+        patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: next.length > 0 ? next : undefined }),
+      );
+      syncBoxInputs();
+    },
   });
+  deps.getCamera = () => camera;
+  deps.getDomElement = () => renderer.domElement;
   controls?.addEventListener?.("change", () => faceDims.refresh());
   onToolChange(({ next }) => {
     if (next.mode !== "idle") faceDims.clear();
@@ -136,8 +152,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
       return { point: hit.point, normal: worldNormal, onLid };
     }
-    // Keep placement active over through-holes cut in the lid (cursor ray misses the mesh)
-    if (state.tool.mode === "placing" && state.showLid && lidMesh) {
+    // Keep placement and selection active over through-holes cut in the lid (cursor ray misses the mesh)
+    if ((state.tool.mode === "placing" || state.tool.mode === "idle") && state.showLid && lidMesh) {
       const lidOffset = deps.sceneManager.getLidVisualOffset();
       const lidZ = getLidTopWorldZ();
       const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -lidZ);
