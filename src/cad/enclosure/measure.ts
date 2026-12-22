@@ -1,4 +1,8 @@
 import { r1 } from "../math";
+import type { EnclosureFeature } from "./enclosureTypes";
+
+export type EdgeKey = "minX" | "maxX" | "minY" | "maxY" | "minZ" | "maxZ";
+export type SizeKey = "diameter" | "width" | "height";
 
 export interface Point3D {
   x: number;
@@ -230,4 +234,75 @@ export function computeEdgeDistances(
       centered: Math.abs(point.z - box.height / 2) < 1.0,
     },
   };
+}
+
+/** Returns a cloned `EnclosureFeature` repositioned so its edge sits `dist` mm from the given box face edge. */
+export function applyEdgeDistance(
+  f: EnclosureFeature,
+  edge: EdgeKey,
+  dist: number,
+  box: { width: number; depth: number; height: number },
+): EnclosureFeature {
+  const d = Math.max(0, dist);
+  if (f.kind === "lid-cutout" || f.kind === "lid-button" || f.kind === "cutout") {
+    const hw = f.width / 2;
+    const hh = f.height / 2;
+    if (edge === "minX") return { ...f, x: r1(d + hw) };
+    if (edge === "maxX") return { ...f, x: r1(box.width - d - hw) };
+    if (edge === "minY") return { ...f, y: r1(d + hh) };
+    if (edge === "maxY") return { ...f, y: r1(box.depth - d - hh) };
+    return f;
+  }
+  if (f.kind === "hole") {
+    const hr = f.diameter / 2;
+    if (edge === "minX") return { ...f, x: r1(d + hr) };
+    if (edge === "maxX") return { ...f, x: r1(box.width - d - hr) };
+    if (edge === "minY") return { ...f, y: r1(d + hr) };
+    if (edge === "maxY") return { ...f, y: r1(box.depth - d - hr) };
+    return f;
+  }
+  if (f.kind === "standoff") {
+    const hr = f.outerDiameter / 2;
+    if (f.face === "front" || f.face === "back" || f.face === "left" || f.face === "right") {
+      if (edge === "minZ") return { ...f, z: r1(d + hr) };
+      if (edge === "maxZ") return { ...f, z: r1(box.height - d - hr) };
+      const span = f.face === "front" || f.face === "back" ? box.width : box.depth;
+      if (edge === "minX" || edge === "minY") return { ...f, pos: r1(d + hr) };
+      if (edge === "maxX" || edge === "maxY") return { ...f, pos: r1(span - d - hr) };
+      return f;
+    }
+    if (edge === "minX") return { ...f, x: r1(d + hr) };
+    if (edge === "maxX") return { ...f, x: r1(box.width - d - hr) };
+    if (edge === "minY") return { ...f, y: r1(d + hr) };
+    if (edge === "maxY") return { ...f, y: r1(box.depth - d - hr) };
+    return f;
+  }
+  if (f.kind === "wall-cutout") {
+    const hw = f.width / 2;
+    const hh = f.height / 2;
+    const span = f.wall === "front" || f.wall === "back" ? box.width : box.depth;
+    if (edge === "minZ") return { ...f, z: r1(d + hh) };
+    if (edge === "maxZ") return { ...f, z: r1(box.height - d - hh) };
+    if (edge === "minX" || edge === "minY") return { ...f, pos: r1(d + hw) };
+    if (edge === "maxX" || edge === "maxY") return { ...f, pos: r1(span - d - hw) };
+  }
+  return f;
+}
+
+/** Returns a cloned `EnclosureFeature` resized to `valueMm` (clamped to >= 1 mm). */
+export function applyFeatureSize(f: EnclosureFeature, dim: SizeKey, valueMm: number): EnclosureFeature {
+  const v = Math.max(1, r1(valueMm));
+  if (f.kind === "hole") return dim === "diameter" ? { ...f, diameter: v } : f;
+  if (f.kind === "standoff") return dim === "diameter" ? { ...f, outerDiameter: v } : f;
+  if (f.kind === "cutout") {
+    if (dim === "width") return { ...f, width: v };
+    if (dim === "height") return { ...f, height: v };
+    return f;
+  }
+  if (f.kind === "lid-cutout" || f.kind === "wall-cutout") {
+    if (f.shape === "round" || dim === "diameter") return { ...f, width: v, height: v };
+    if (dim === "width") return { ...f, width: v };
+    if (dim === "height") return { ...f, height: v };
+  }
+  return f;
 }

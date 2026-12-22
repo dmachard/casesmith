@@ -405,7 +405,7 @@ export const fr: Record<I18nKey, string> = {
   "view.edit": "Éditer",
   "view.rotate90": "Pivoter 90° (R)",
   "view.cancel": "Annuler",
-  "view.orbitHint": "Glisser : pivoter · Clic droit : déplacer · Molette : zoomer",
+  "view.orbitHint": "Glisser : pivoter · Clic droit : déplacer · Molette : zoomer · Double-clic face : éditer",
 
   // Status & Loading
   "status.loadingEngine": "Chargement du moteur 3D…",

@@ -6,7 +6,7 @@ import {
   type WallSide,
 } from "../../cad/enclosure/enclosure";
 import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
-import { computeEdgeDistances } from "../../cad/enclosure/measure";
+import { computeEdgeDistances, type EdgeKey, type SizeKey } from "../../cad/enclosure/measure";
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
 import { buildTtfTextPolygons, measureTextBox } from "../../cad/enclosure/ttfFont";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, pane3d } from "../dom";
@@ -295,10 +295,10 @@ export function buildFeatureHighlightGroup(
   box: FeatureBox3D,
   colors: { fill: number; wire: number; opacity: number } = { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
 ): THREE.Group {
-  const pad = 1.8;
+  const pad = 0;
   const holder = new THREE.Group();
   if (box.isRound) {
-    const r = box.w / 2 + 0.5;
+    const r = box.w / 2;
     const fill = new THREE.Mesh(
       new THREE.CircleGeometry(r, 32),
       new THREE.MeshBasicMaterial({
@@ -310,9 +310,14 @@ export function buildFeatureHighlightGroup(
         depthTest: false,
       }),
     );
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r, r + 1.1, 32),
-      new THREE.MeshBasicMaterial({ color: colors.wire, side: THREE.DoubleSide, depthTest: false }),
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    const ring = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: colors.wire, depthTest: false }),
     );
     fill.renderOrder = 11;
     ring.renderOrder = 12;
@@ -334,14 +339,9 @@ export function buildFeatureHighlightGroup(
       new THREE.EdgesGeometry(geom),
       new THREE.LineBasicMaterial({ color: colors.wire, depthTest: false }),
     );
-    const outerBorder = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.PlaneGeometry(box.w + pad + 1.2, box.h + pad + 1.2)),
-      new THREE.LineBasicMaterial({ color: 0xf97316, depthTest: false }),
-    );
     fill.renderOrder = 11;
     border.renderOrder = 12;
-    outerBorder.renderOrder = 12;
-    holder.add(fill, border, outerBorder);
+    holder.add(fill, border);
   }
   holder.position.copy(box.center).addScaledVector(box.normal, 0.35);
   if (Math.abs(box.normal.z) > 0.9) holder.up.set(0, 1, 0);
@@ -360,12 +360,34 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   dimLines.frustumCulled = false;
   scene.add(dimLines);
 
+  const badges = [dimBadge1, dimBadge2, dimBadge3, dimBadge4];
+  const makeSizeBadge = () => {
+    if (typeof document === "undefined") {
+      return {
+        style: { display: "none" },
+        classList: { add() {}, remove() {}, toggle() {} },
+        onclick: null,
+      } as unknown as HTMLElement;
+    }
+    const el = document.createElement("div");
+    el.className = "dim-badge";
+    pane3d.appendChild(el);
+    return el;
+  };
+  const sizeBadgeA = makeSizeBadge();
+  const sizeBadgeB = makeSizeBadge();
+  const allBadges = [...badges, sizeBadgeA, sizeBadgeB];
+  let editingBadgeIdx = -1;
+
   function hide() {
+    editingBadgeIdx = -1;
     dimLines.visible = false;
-    dimBadge1.style.display = "none";
-    dimBadge2.style.display = "none";
-    dimBadge3.style.display = "none";
-    dimBadge4.style.display = "none";
+    for (const b of allBadges) {
+      b.style.display = "none";
+      b.classList.remove("editable");
+      b.onclick = null;
+      b.textContent = "";
+    }
   }
 
   function setLines(points: THREE.Vector3[]) {
@@ -393,8 +415,35 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     el.style.display = "block";
   }
 
-  function showFourBadges(segs: [THREE.Vector3, THREE.Vector3, number, boolean][]) {
-    const badges = [dimBadge1, dimBadge2, dimBadge3, dimBadge4];
+  function appendArrowHeads(pts: THREE.Vector3[], a: THREE.Vector3, b: THREE.Vector3, normal?: THREE.Vector3) {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    if (len < 2.5) return;
+    dir.divideScalar(len);
+    const n =
+      normal && Math.abs(dir.dot(normal)) < 0.9
+        ? normal
+        : Math.abs(dir.z) < 0.9
+          ? new THREE.Vector3(0, 0, 1)
+          : new THREE.Vector3(1, 0, 0);
+    const perp = new THREE.Vector3().crossVectors(dir, n).normalize();
+    const s = Math.min(1.6, len * 0.22);
+    const w = s * 0.45;
+    const tipA = a.clone().addScaledVector(dir, s);
+    const tipB = b.clone().addScaledVector(dir, -s);
+    pts.push(
+      a,
+      tipA.clone().addScaledVector(perp, w),
+      a,
+      tipA.clone().addScaledVector(perp, -w),
+      b,
+      tipB.clone().addScaledVector(perp, w),
+      b,
+      tipB.clone().addScaledVector(perp, -w),
+    );
+  }
+
+  function showFourBadges(segs: [THREE.Vector3, THREE.Vector3, number, boolean][], normal?: THREE.Vector3) {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < 4; i++) {
       const seg = segs[i];
@@ -404,6 +453,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
       }
       const [a, b, dist, centered] = seg;
       pts.push(a, b);
+      appendArrowHeads(pts, a, b, normal);
       positionBadge(badges[i], a.clone().lerp(b, 0.5), `${dist.toFixed(1)} mm`, centered);
     }
     setLines(pts);
@@ -486,7 +536,153 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     ]);
   }
 
-  return { hide, setLines, positionBadge, updatePlacementDimensions, updatePcbDragDimensions };
+  function bindEditableBadge(el: HTMLElement, idx: number, dist: number, label: string, onCommit: (v: number) => void) {
+    el.classList.add("editable");
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      if (editingBadgeIdx === idx) return;
+      editingBadgeIdx = idx;
+      el.textContent = "";
+      const input = document.createElement("input");
+      input.type = "number";
+      input.className = "dim-badge-input";
+      input.min = "0";
+      input.step = "0.5";
+      input.value = String(Math.round(dist * 10) / 10);
+      for (const evt of ["pointerdown", "mousedown", "click", "dblclick"] as const) {
+        input.addEventListener(evt, (e) => e.stopPropagation());
+      }
+      let done = false;
+      const finish = (commit: boolean) => {
+        if (done) return;
+        done = true;
+        editingBadgeIdx = -1;
+        const val = Number(input.value);
+        el.textContent = label;
+        if (commit && Number.isFinite(val) && val >= 0) {
+          onCommit(val);
+        }
+      };
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") finish(true);
+        else if (e.key === "Escape") finish(false);
+      });
+      input.addEventListener("blur", () => finish(true));
+      el.appendChild(input);
+      input.focus();
+      input.select();
+    };
+  }
+
+  function showEditableFeatureDimensions(
+    f: EnclosureFeature,
+    box: FeatureBox3D,
+    lidOffset: { x: number; y: number },
+    onEdit: (edge: EdgeKey, newDist: number) => void,
+    onEditSize?: (dim: SizeKey, newValue: number) => void,
+  ) {
+    if (f.kind === "text" || f.kind === "svg") return;
+    const hw = box.w / 2;
+    const hh = box.h / 2;
+    const c = box.center.clone().addScaledVector(box.normal, 0.35);
+    let segs: [THREE.Vector3, THREE.Vector3, number, boolean, EdgeKey][];
+    if (Math.abs(box.normal.z) > 0.7) {
+      const ox = box.onLid ? lidOffset.x : 0;
+      const oy = box.onLid ? lidOffset.y : 0;
+      const flatMirror = box.onLid && state.lidViewMode === "flat";
+      const localY = flatMirror ? state.model.depth - c.y : c.y - oy;
+      const localX = c.x - ox;
+      const dL = Math.max(0, localX - hw);
+      const dR = Math.max(0, state.model.width - (localX + hw));
+      const dY0 = Math.max(0, localY - hh);
+      const dY1 = Math.max(0, state.model.depth - (localY + hh));
+      const cX = Math.abs(dL - dR) < 0.2;
+      const cY = Math.abs(dY0 - dY1) < 0.2;
+      const edgeY0 = flatMirror ? state.model.depth : oy;
+      const edgeY1 = flatMirror ? 0 : state.model.depth + oy;
+      const signY = flatMirror ? -1 : 1;
+      segs = [
+        [new THREE.Vector3(c.x - hw, c.y, c.z), new THREE.Vector3(ox, c.y, c.z), dL, cX, "minX"],
+        [new THREE.Vector3(c.x + hw, c.y, c.z), new THREE.Vector3(ox + state.model.width, c.y, c.z), dR, cX, "maxX"],
+        [new THREE.Vector3(c.x, c.y - signY * hh, c.z), new THREE.Vector3(c.x, edgeY0, c.z), dY0, cY, "minY"],
+        [new THREE.Vector3(c.x, c.y + signY * hh, c.z), new THREE.Vector3(c.x, edgeY1, c.z), dY1, cY, "maxY"],
+      ];
+    } else if (Math.abs(box.normal.x) > 0.7) {
+      const dF = Math.max(0, c.y - hw);
+      const dB = Math.max(0, state.model.depth - (c.y + hw));
+      const dBot = Math.max(0, c.z - hh);
+      const dTop = Math.max(0, state.model.height - (c.z + hh));
+      const c1 = Math.abs(dF - dB) < 0.2;
+      const c2 = Math.abs(dBot - dTop) < 0.2;
+      segs = [
+        [new THREE.Vector3(c.x, c.y - hw, c.z), new THREE.Vector3(c.x, 0, c.z), dF, c1, "minY"],
+        [new THREE.Vector3(c.x, c.y + hw, c.z), new THREE.Vector3(c.x, state.model.depth, c.z), dB, c1, "maxY"],
+        [new THREE.Vector3(c.x, c.y, c.z - hh), new THREE.Vector3(c.x, c.y, 0), dBot, c2, "minZ"],
+        [new THREE.Vector3(c.x, c.y, c.z + hh), new THREE.Vector3(c.x, c.y, state.model.height), dTop, c2, "maxZ"],
+      ];
+    } else {
+      const dL = Math.max(0, c.x - hw);
+      const dR = Math.max(0, state.model.width - (c.x + hw));
+      const dBot = Math.max(0, c.z - hh);
+      const dTop = Math.max(0, state.model.height - (c.z + hh));
+      const c1 = Math.abs(dL - dR) < 0.2;
+      const c2 = Math.abs(dBot - dTop) < 0.2;
+      segs = [
+        [new THREE.Vector3(c.x - hw, c.y, c.z), new THREE.Vector3(0, c.y, c.z), dL, c1, "minX"],
+        [new THREE.Vector3(c.x + hw, c.y, c.z), new THREE.Vector3(state.model.width, c.y, c.z), dR, c1, "maxX"],
+        [new THREE.Vector3(c.x, c.y, c.z - hh), new THREE.Vector3(c.x, c.y, 0), dBot, c2, "minZ"],
+        [new THREE.Vector3(c.x, c.y, c.z + hh), new THREE.Vector3(c.x, c.y, state.model.height), dTop, c2, "maxZ"],
+      ];
+    }
+    showFourBadges(
+      segs.map(([a, b, d, cent]) => [a, b, d, cent]),
+      box.normal,
+    );
+    for (let i = 0; i < segs.length; i++) {
+      const dist = segs[i][2];
+      const edge = segs[i][4];
+      bindEditableBadge(badges[i], i, dist, `${dist.toFixed(1)} mm`, (v) => onEdit(edge, v));
+    }
+    sizeBadgeA.style.display = "none";
+    sizeBadgeB.style.display = "none";
+    if (!onEditSize) return;
+    if (box.isRound) {
+      const label = `Ø ${box.w.toFixed(1)} mm`;
+      positionBadge(sizeBadgeA, c, label, false);
+      bindEditableBadge(sizeBadgeA, 4, box.w, label, (v) => onEditSize("diameter", v));
+    } else if (Math.abs(box.normal.z) > 0.7) {
+      const labelW = `L ${box.w.toFixed(1)} mm`;
+      const labelH = `H ${box.h.toFixed(1)} mm`;
+      positionBadge(sizeBadgeA, new THREE.Vector3(c.x - hw * 0.55, c.y - hh, c.z), labelW, false);
+      positionBadge(sizeBadgeB, new THREE.Vector3(c.x + hw, c.y + hh * 0.55, c.z), labelH, false);
+      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
+      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+    } else if (Math.abs(box.normal.x) > 0.7) {
+      const labelW = `L ${box.w.toFixed(1)} mm`;
+      const labelH = `H ${box.h.toFixed(1)} mm`;
+      positionBadge(sizeBadgeA, new THREE.Vector3(c.x, c.y - hw * 0.55, c.z - hh), labelW, false);
+      positionBadge(sizeBadgeB, new THREE.Vector3(c.x, c.y + hw, c.z + hh * 0.55), labelH, false);
+      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
+      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+    } else {
+      const labelW = `L ${box.w.toFixed(1)} mm`;
+      const labelH = `H ${box.h.toFixed(1)} mm`;
+      positionBadge(sizeBadgeA, new THREE.Vector3(c.x - hw * 0.55, c.y, c.z - hh), labelW, false);
+      positionBadge(sizeBadgeB, new THREE.Vector3(c.x + hw, c.y, c.z + hh * 0.55), labelH, false);
+      bindEditableBadge(sizeBadgeA, 4, box.w, labelW, (v) => onEditSize("width", v));
+      bindEditableBadge(sizeBadgeB, 5, box.h, labelH, (v) => onEditSize("height", v));
+    }
+  }
+
+  return {
+    hide,
+    setLines,
+    positionBadge,
+    updatePlacementDimensions,
+    updatePcbDragDimensions,
+    showEditableFeatureDimensions,
+  };
 }
 
 /**

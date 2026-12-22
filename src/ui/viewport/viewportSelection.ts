@@ -248,12 +248,27 @@ export function handleDoubleClick(
 ): void {
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
 
-  // 1. Double-click on a cutout, engraved text, or auto enclosure port -> select and start 3D move
   const hit = raycastEnclosure(e);
+  if (!state.editMode3d) {
+    // Enter 3D edit mode only on double-click of an empty face (never accidentally move an element)
+    if (hit) {
+      const hitsElement =
+        findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) ||
+        findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) ||
+        (() => {
+          const el = findNearestAutoElementHit(hit, deps);
+          return el && isMovableRib(el) ? el : null;
+        })();
+      if (hitsElement) return;
+      if (onEmptyFace) onEmptyFace(hit);
+    }
+    return;
+  }
+
+  // 1. In 3D edit mode, double-click on a cutout, engraved text, or auto enclosure port -> select and start 3D move
   if (hit) {
     const bestItem = findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement);
     if (bestItem) {
-      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab("custom");
       state.selectedBoxElemId = null;
       state.selectedCustomId = bestItem.id;
@@ -263,7 +278,6 @@ export function handleDoubleClick(
 
     const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
     if (bestAuto) {
-      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
       state.selectedCustomId = null;
       state.selectedBoxElemId = bestAuto.id;
@@ -273,7 +287,6 @@ export function handleDoubleClick(
 
     const bestElem = findNearestAutoElementHit(hit, deps);
     if (bestElem && isMovableRib(bestElem)) {
-      if (!state.editMode3d) actions.setEditMode3d?.(true);
       deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
       state.selectedCustomId = null;
       state.selectedBoxElemId = bestElem.id;
@@ -285,13 +298,12 @@ export function handleDoubleClick(
   // 2. Double-click on a PCB -> select and start 3D move
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
-    if (!state.editMode3d) actions.setEditMode3d?.(true);
     deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
     return;
   }
 
-  // 3. Double-click on an empty enclosure face -> activate 3D edit mode & show face dimensions
+  // 3. Double-click on an empty enclosure face -> show face dimensions
   if (hit && onEmptyFace) {
     onEmptyFace(hit);
   }

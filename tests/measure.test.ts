@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
+  applyEdgeDistance,
+  applyFeatureSize,
   computeEdgeDistances,
   findHoveredEdge,
   measureDistance3D,
   snapPointToSegments,
 } from "../src/cad/enclosure/measure";
+import type { EnclosureFeature } from "../src/cad/enclosure/enclosureTypes";
 
 describe("3D Measurement & Real-Time Dimensions", () => {
   it("computes exact 3D distance and X/Y/Z deltas between 2 points", () => {
@@ -76,5 +79,82 @@ describe("3D Measurement & Real-Time Dimensions", () => {
     expect(edge!.b.x).toBeCloseTo(30, 3);
 
     expect(findHoveredEdge({ x: 8, y: 10, z: 5 }, segs, 2.5)).toBeNull();
+  });
+
+  it("repositions a lid cutout, floor standoff, and wall cutout from an edge distance", () => {
+    const box = { width: 100, depth: 60, height: 30 };
+    const lidRect: EnclosureFeature = {
+      id: "lc1",
+      kind: "lid-cutout",
+      x: 50,
+      y: 30,
+      width: 20,
+      height: 10,
+      shape: "rect",
+    };
+    const movedLeft = applyEdgeDistance(lidRect, "minX", 15, box) as typeof lidRect;
+    expect(movedLeft.x).toBe(25); // 15 + 20/2
+    const movedRight = applyEdgeDistance(lidRect, "maxX", 10, box) as typeof lidRect;
+    expect(movedRight.x).toBe(80); // 100 - 10 - 10
+    const movedFront = applyEdgeDistance(lidRect, "minY", 5, box) as typeof lidRect;
+    expect(movedFront.y).toBe(10); // 5 + 10/2
+    const movedBack = applyEdgeDistance(lidRect, "maxY", 8, box) as typeof lidRect;
+    expect(movedBack.y).toBe(47); // 60 - 8 - 5
+
+    const wallHole: EnclosureFeature = {
+      id: "wc1",
+      kind: "wall-cutout",
+      wall: "right",
+      pos: 30,
+      z: 15,
+      width: 12,
+      height: 8,
+      shape: "rect",
+    };
+    const movedWallTop = applyEdgeDistance(wallHole, "maxZ", 4, box) as typeof wallHole;
+    expect(movedWallTop.z).toBe(22); // 30 - 4 - 4
+    const movedWallBack = applyEdgeDistance(wallHole, "maxY", 6, box) as typeof wallHole;
+    expect(movedWallBack.pos).toBe(48); // 60 - 6 - 6
+  });
+
+  it("resizes round holes, standoffs, and rectangular cutouts via applyFeatureSize", () => {
+    const hole: EnclosureFeature = { id: "h1", kind: "hole", x: 20, y: 20, diameter: 8 };
+    expect((applyFeatureSize(hole, "diameter", 12) as typeof hole).diameter).toBe(12);
+
+    const standoff: EnclosureFeature = {
+      id: "s1",
+      kind: "standoff",
+      x: 20,
+      y: 20,
+      outerDiameter: 6,
+      holeDiameter: 2.2,
+      height: 4,
+    };
+    expect((applyFeatureSize(standoff, "diameter", 8) as typeof standoff).outerDiameter).toBe(8);
+
+    const lidRound: EnclosureFeature = {
+      id: "lr1",
+      kind: "lid-cutout",
+      x: 20,
+      y: 20,
+      width: 10,
+      height: 10,
+      shape: "round",
+    };
+    const resizedRound = applyFeatureSize(lidRound, "diameter", 14) as typeof lidRound;
+    expect(resizedRound.width).toBe(14);
+    expect(resizedRound.height).toBe(14);
+
+    const rect: EnclosureFeature = {
+      id: "rc1",
+      kind: "lid-cutout",
+      x: 20,
+      y: 20,
+      width: 20,
+      height: 12,
+      shape: "rect",
+    };
+    expect((applyFeatureSize(rect, "width", 30) as typeof rect).width).toBe(30);
+    expect((applyFeatureSize(rect, "height", 16) as typeof rect).height).toBe(16);
   });
 });

@@ -54,6 +54,9 @@ import {
   type PlacingItem,
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
+import { applyEdgeDistance, applyFeatureSize } from "../../cad/enclosure/measure";
+import { upsertCustomFeature } from "../../cad/project/projectStore";
+import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
 
 export interface PlacementToolDeps {
@@ -100,6 +103,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   scene.add(ghostGroup);
 
   const guides = createDimensionGuides(viewport, deps.getLidVisualOffset);
+  viewport.controls?.addEventListener?.("change", () => {
+    if (state.tool.mode !== "idle" || !state.selectedCustomId) return;
+    if (typeof document !== "undefined" && document.activeElement?.classList.contains("dim-badge-input")) return;
+    refreshCustomHighlight();
+  });
 
   const customHighlightGroup = new THREE.Group();
   scene.add(customHighlightGroup);
@@ -369,6 +377,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function refreshCustomHighlight() {
+    if (state.tool.mode === "idle") guides.hide();
     while (customHighlightGroup.children.length > 0) {
       const c = customHighlightGroup.children[0];
       customHighlightGroup.remove(c);
@@ -475,7 +484,10 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     } else if (state.selectedBoxElemId) {
       targetFeature = state.model.features.find((f) => f.id === state.selectedBoxElemId);
     }
-    if (!targetFeature) return;
+    if (!targetFeature) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
     if (targetFeature.kind === "text") {
       const font = targetFeature.font ?? "sans";
       if (!isTtfFontLoaded(font)) {
@@ -485,10 +497,50 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       }
     }
     const box = getCustomFeatureBox3D(targetFeature);
-    if (!box) return;
-    if (box.onLid && (!state.showLid || !hasLid(state.model))) return;
+    if (!box) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
+    if (box.onLid && (!state.showLid || !hasLid(state.model))) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
 
     customHighlightGroup.add(buildFeatureHighlightGroup(box));
+    if (state.tool.mode === "idle" && state.selectedCustomId) {
+      const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
+      if (selectedItem) {
+        guides.showEditableFeatureDimensions(
+          selectedItem.feature,
+          box,
+          deps.getLidVisualOffset(),
+          (edge, dist) => {
+            const nextFeat = applyEdgeDistance(selectedItem.feature, edge, dist, state.model);
+            actions.dispatchProject(upsertCustomFeature({ ...selectedItem, feature: nextFeat }, "Edit dimension"));
+            actions.recomputeProposals(true);
+          },
+          (dim, value) => {
+            const nextFeat = applyFeatureSize(selectedItem.feature, dim, value);
+            const sizeText =
+              nextFeat.kind === "hole"
+                ? `Ø${nextFeat.diameter} mm`
+                : nextFeat.kind === "standoff"
+                  ? `Ø${nextFeat.outerDiameter} / Ø${nextFeat.holeDiameter} × ${nextFeat.height} mm`
+                  : nextFeat.kind === "cutout"
+                    ? `${nextFeat.width}×${nextFeat.height} mm`
+                    : nextFeat.kind === "lid-cutout" || nextFeat.kind === "wall-cutout"
+                      ? nextFeat.shape === "round"
+                        ? `Ø${nextFeat.width} mm`
+                        : `${nextFeat.width}×${nextFeat.height} mm`
+                      : selectedItem.sizeText;
+            actions.dispatchProject(
+              upsertCustomFeature({ ...selectedItem, feature: nextFeat, sizeText }, "Resize feature"),
+            );
+            actions.recomputeProposals(true);
+          },
+        );
+      }
+    }
     renderer.shadowMap.needsUpdate = true;
   }
 
