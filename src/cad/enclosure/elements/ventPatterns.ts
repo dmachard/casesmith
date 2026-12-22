@@ -1,6 +1,37 @@
 import type { CrossSection } from "manifold-3d";
-import type { VentPattern } from "../enclosureTypes";
+import type { EnclosureFeature, VentPattern } from "../enclosureTypes";
 import { getApi, makeProfile2D, safeDelete } from "../manifoldPrimitives";
+import { measureTextBox } from "../ttfFont";
+
+export function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" | "svg" }>): {
+  uMin: number;
+  uMax: number;
+  vMin: number;
+  vMax: number;
+} {
+  let w: number;
+  let h: number;
+  if (f.kind === "svg") {
+    w = (f.aspect >= 1 ? f.size : f.size * f.aspect) + 1;
+    h = (f.aspect >= 1 ? f.size / f.aspect : f.size) + 1;
+  } else {
+    const { width, height } = measureTextBox(f.text, f.fontSize, f.font ?? "sans");
+    const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
+    w = width + strokeW;
+    h = height + strokeW;
+  }
+  const rad = ((f.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const rotW = w * cos + h * sin;
+  const rotH = w * sin + h * cos;
+  return {
+    uMin: f.u - rotW / 2,
+    uMax: f.u + rotW / 2,
+    vMin: f.v - rotH / 2,
+    vMax: f.v + rotH / 2,
+  };
+}
 
 type CellAllowedFn = (dx: number, dy: number, halfSpan: number) => boolean;
 

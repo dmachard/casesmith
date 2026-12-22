@@ -47,7 +47,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/ui/locales/*.ts"],
+    files: ["src/ui/locales/*.ts", "src/cad/enclosure/strokeFont.ts"],
     rules: {
       "max-lines": "off",
     },

@@ -1,11 +1,5 @@
 import * as THREE from "three";
-import {
-  getConsoleSlopeMetrics,
-  getFeetMetrics,
-  getPrintWarnings,
-  hasLid,
-  isSplitSnapLid,
-} from "../../cad/enclosure/enclosure";
+import { getFeetMetrics, getPrintWarnings, hasLid, isSplitSnapLid } from "../../cad/enclosure/enclosure";
 import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
@@ -39,9 +33,13 @@ import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
   buildAssemblyInsertsGroup,
   buildAssemblyScrewsGroup,
+  buildDinPivotGroup,
+  buildLidAssemblyGroup,
   buildScrewGuidesGroup,
   renderPrintWarningsBanner,
+  syncColorControls,
 } from "./sceneHardware";
+export { syncColorControls };
 import { applyLidDisplay } from "./lidDisplay";
 import { createSectionController } from "./sceneSection";
 import { actions } from "../actions";
@@ -236,24 +234,20 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     animateLidBtn.style.display = lidAvailable ? "" : "none";
     if (!lidAvailable) cancelLidAnimation(false);
     if (lidMeshData) {
-      const lidGroup = meshDataToThreeGroup(lidMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
-      lidGroupObj = lidGroup;
-      lidMeshObj = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
-      if (buttonsMeshData) {
-        const buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
-        buttonsGroupObj = buttonsGroup;
-        lidGroup.add(buttonsGroup);
-      }
-      if (lidLipMeshData) {
-        const lidLipGroup = meshDataToThreeGroup(lidLipMeshData, state.doc.lidColor, state.lidExploded ? 0.72 : 1);
-        const slope = getConsoleSlopeMetrics(state.model);
-        const lidPlateD = slope.angleDeg > 0.1 ? slope.slopeLen : state.model.depth;
-        lidLipGroup.rotation.x = Math.PI;
-        lidLipGroup.position.set(0, lidPlateD, (state.model.lidThickness ?? state.doc.lidThickness) + 2);
-        lidLipGroupObj = lidLipGroup;
-        lidGroup.add(lidLipGroup);
-      }
-      root.add(lidGroup);
+      const built = buildLidAssemblyGroup(
+        lidMeshData,
+        buttonsMeshData,
+        lidLipMeshData,
+        state.model,
+        state.doc.lidColor,
+        state.model.lidThickness ?? state.doc.lidThickness,
+        state.lidExploded,
+      );
+      lidGroupObj = built.lidGroup;
+      lidMeshObj = built.lidMesh;
+      buttonsGroupObj = built.buttonsGroup;
+      lidLipGroupObj = built.lidLipGroup;
+      root.add(built.lidGroup);
 
       const guidesGroup = buildScrewGuidesGroup(state.model);
       if (guidesGroup) {
@@ -264,13 +258,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
 
     if (dinMeshData) {
-      const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
-      const dinPivot = new THREE.Group();
-      // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview
-      dinGroup.rotation.x = -Math.PI / 2;
-      dinPivot.add(dinGroup);
-      dinPivot.rotation.z = Math.PI / 2;
-      dinPivot.position.set(state.model.width / 2 + 10, state.model.depth / 2, state.lidExploded ? -12 : 0);
+      const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
       dinGroupObj = dinPivot;
       root.add(dinPivot);
     }
@@ -544,28 +532,4 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     setPcbVisualOffset: (pcbId, x, y) => pcbVisualGroups.get(pcbId)?.position.set(x, y, 0),
     resetPcbVisualOffset: (pcbId) => pcbVisualGroups.get(pcbId)?.position.set(0, 0, 0),
   };
-}
-
-function hexToCss(hex: number): string {
-  return `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
-}
-
-/** Synchronizes the Settings color swatches and Box/Lid `<input type="color">` pickers with project colors. */
-export function syncColorControls(boxColor: number, lidColor: number): void {
-  const boxCss = hexToCss(boxColor);
-  const lidCss = hexToCss(lidColor);
-  for (const id of ["box-color-input", "settings-box-color"]) {
-    const el = document.getElementById(id) as HTMLInputElement | null;
-    if (el && el.value.toLowerCase() !== boxCss) el.value = boxCss;
-  }
-  for (const id of ["lid-color-input", "settings-lid-color"]) {
-    const el = document.getElementById(id) as HTMLInputElement | null;
-    if (el && el.value.toLowerCase() !== lidCss) el.value = lidCss;
-  }
-  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
-    swatch.classList.toggle(
-      "active",
-      Number(swatch.dataset.box) === boxColor && Number(swatch.dataset.lid) === lidColor,
-    );
-  });
 }

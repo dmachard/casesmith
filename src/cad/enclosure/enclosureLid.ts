@@ -22,11 +22,11 @@ import {
   extrude2D,
   extrudeProfileRing,
   insertEntryChamfer,
-  makeHelicalThread,
   makeProfile2D,
   safeDelete,
   unionAll,
 } from "./manifoldPrimitives";
+import { makeHelicalThread } from "./helicalThread";
 
 import {
   addCenteredLidVent,

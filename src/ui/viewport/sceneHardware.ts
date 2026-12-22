@@ -1,13 +1,65 @@
 import * as THREE from "three";
-import { getLidScrewPositions, type EnclosureModel } from "../../cad/enclosure/enclosure";
+import { getConsoleSlopeMetrics, getLidScrewPositions, type EnclosureModel } from "../../cad/enclosure/enclosure";
 import type { I18nKey } from "../i18n";
 import {
   collectAssemblyInserts,
   collectAssemblyScrews,
   makeBrassInsertMesh,
   makeScrewMesh,
+  meshDataToThreeGroup,
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
+
+type RawMeshData = { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array };
+
+export function buildLidAssemblyGroup(
+  lidMeshData: RawMeshData,
+  buttonsMeshData: RawMeshData | null,
+  lidLipMeshData: RawMeshData | null,
+  model: EnclosureModel,
+  lidColor: number,
+  lidThickness: number,
+  exploded: boolean,
+): {
+  lidGroup: THREE.Group;
+  lidMesh: THREE.Mesh | null;
+  buttonsGroup: THREE.Group | null;
+  lidLipGroup: THREE.Group | null;
+} {
+  const opacity = exploded ? 0.72 : 1;
+  const lidGroup = meshDataToThreeGroup(lidMeshData, lidColor, opacity);
+  const lidMesh = (lidGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+  let buttonsGroup: THREE.Group | null = null;
+  if (buttonsMeshData) {
+    buttonsGroup = meshDataToThreeGroup(buttonsMeshData, 0x1e293b, 1);
+    lidGroup.add(buttonsGroup);
+  }
+  let lidLipGroup: THREE.Group | null = null;
+  if (lidLipMeshData) {
+    lidLipGroup = meshDataToThreeGroup(lidLipMeshData, lidColor, opacity);
+    const slope = getConsoleSlopeMetrics(model);
+    const lidPlateD = slope.angleDeg > 0.1 ? slope.slopeLen : model.depth;
+    lidLipGroup.rotation.x = Math.PI;
+    lidLipGroup.position.set(0, lidPlateD, lidThickness + 2);
+    lidGroup.add(lidLipGroup);
+  }
+  return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
+}
+
+export function buildDinPivotGroup(
+  dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
+  model: EnclosureModel,
+  exploded: boolean,
+): THREE.Group {
+  const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
+  const dinPivot = new THREE.Group();
+  // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview
+  dinGroup.rotation.x = -Math.PI / 2;
+  dinPivot.add(dinGroup);
+  dinPivot.rotation.z = Math.PI / 2;
+  dinPivot.position.set(model.width / 2 + 10, model.depth / 2, exploded ? -12 : 0);
+  return dinPivot;
+}
 
 export function buildScrewGuidesGroup(model: EnclosureModel): THREE.Group | null {
   if (model.lidClosure !== "screws") return null;
@@ -88,4 +140,28 @@ export function renderPrintWarningsBanner(
     }
   }
   printWarningEl.style.display = "block";
+}
+
+function hexToCss(hex: number): string {
+  return `#${(hex & 0xffffff).toString(16).padStart(6, "0")}`;
+}
+
+/** Synchronizes the Settings color swatches and Box/Lid `<input type="color">` pickers with project colors. */
+export function syncColorControls(boxColor: number, lidColor: number): void {
+  const boxCss = hexToCss(boxColor);
+  const lidCss = hexToCss(lidColor);
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== boxCss) el.value = boxCss;
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (el && el.value.toLowerCase() !== lidCss) el.value = lidCss;
+  }
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((swatch) => {
+    swatch.classList.toggle(
+      "active",
+      Number(swatch.dataset.box) === boxColor && Number(swatch.dataset.lid) === lidColor,
+    );
+  });
 }

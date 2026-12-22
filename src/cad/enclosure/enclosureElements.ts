@@ -9,7 +9,6 @@ import {
 } from "./enclosureTypes";
 import { clamp, getSlideGrooveMetrics, getSlideLockScrewPos, hasLid, r1, resolveLidScrews } from "./enclosureMetrics";
 import { extrude2D, makeProfile2D, rotateAndTranslate } from "./manifoldPrimitives";
-import { measureTextBox } from "./ttfFont";
 
 import {
   getWallEffectiveHeight,
@@ -27,7 +26,7 @@ export {
   KEYHOLE_CUTOUT,
   type PrintWarningKey,
 };
-import { buildVentPatternCrossSection } from "./elements/ventPatterns";
+import { buildVentPatternCrossSection, getTextBounds2D } from "./elements/ventPatterns";
 import { computeDividerElements, computeReinforcementElements } from "./elements/reinforcements";
 export { computeDividerElements, computeReinforcementElements };
 
@@ -124,36 +123,6 @@ export function getWallVentCenterZ(
   const minZ = model.floorThickness + layout.slotH / 2 + 2;
   const maxZ = Math.max(minZ, effectiveHeight - topMargin - layout.slotH / 2);
   return r1(clamp(ov, minZ, maxZ));
-}
-
-function getTextBounds2D(f: Extract<EnclosureFeature, { kind: "text" | "svg" }>): {
-  uMin: number;
-  uMax: number;
-  vMin: number;
-  vMax: number;
-} {
-  let w: number;
-  let h: number;
-  if (f.kind === "svg") {
-    w = (f.aspect >= 1 ? f.size : f.size * f.aspect) + 1;
-    h = (f.aspect >= 1 ? f.size / f.aspect : f.size) + 1;
-  } else {
-    const { width, height } = measureTextBox(f.text, f.fontSize, f.font ?? "sans");
-    const strokeW = Math.max(f.font === "bold" ? 0.85 : 0.6, f.fontSize * (f.font === "bold" ? 0.21 : 0.14));
-    w = width + strokeW;
-    h = height + strokeW;
-  }
-  const rad = ((f.rotation ?? 0) * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(rad));
-  const sin = Math.abs(Math.sin(rad));
-  const rotW = w * cos + h * sin;
-  const rotH = w * sin + h * cos;
-  return {
-    uMin: f.u - rotW / 2,
-    uMax: f.u + rotW / 2,
-    vMin: f.v - rotH / 2,
-    vMax: f.v + rotH / 2,
-  };
 }
 
 /** Filters candidate X positions of side-wall ventilation slots to avoid colliding with ports or engraved text. */

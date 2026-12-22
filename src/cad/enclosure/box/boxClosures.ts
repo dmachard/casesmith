@@ -22,11 +22,11 @@ import {
   extrudeProfileRing,
   extrudeWallRail,
   getApi,
-  makeHelicalThread,
   rotateAndTranslate,
   unionAll,
   xCylAt,
 } from "../manifoldPrimitives";
+import { makeHelicalThread } from "../helicalThread";
 
 function addHingeFrontLatchBox(ctx: EnclosureBuildCtx): void {
   const { model, effectiveHeight, adds, cuts } = ctx;
