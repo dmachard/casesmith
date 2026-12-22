@@ -239,10 +239,13 @@ export interface FaceDimensionControllerDeps {
   isFreeBox: () => boolean;
   getLidVisualOffset: () => { x: number; y: number };
   getLidTopWorldZ: () => number;
+  getLidSwivelTransform?: () => { pivotX: number; pivotY: number; angle: number } | null;
   setDimGuideLines: (points: THREE.Vector3[]) => void;
   positionBadge: (el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) => void;
   hideGuides: () => void;
   onCommitDimension: (key: DimensionKey, value: number) => void;
+  getLockedKeys?: () => readonly string[];
+  onToggleLock?: (key: DimensionKey) => void;
 }
 
 export interface FaceDimensionController {
@@ -250,6 +253,7 @@ export interface FaceDimensionController {
   refresh: () => void;
   clear: () => void;
   isActive: () => boolean;
+  isOnLid: () => boolean;
 }
 
 function clampDim(key: DimensionKey, raw: number): number {
@@ -258,10 +262,28 @@ function clampDim(key: DimensionKey, raw: number): number {
   return Math.round(Math.max(min, Math.min(max, raw)) * 10) / 10;
 }
 
-/** Manages clickable 3D face dimension badges with inline double-click numeric editing. */
+const LOCK_SVG_CLOSED =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+const LOCK_SVG_OPEN =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.6-1.4"/></svg>';
+
+/** Manages clickable 3D face dimension badges with inline double-click numeric editing and lock toggles. */
 export function createFaceDimensionController(deps: FaceDimensionControllerDeps): FaceDimensionController {
   let activeHit: FaceSurfaceHit | null = null;
   let editingBadgeIdx: number | null = null;
+  const localLocked = new Set<DimensionKey>();
+  const isLocked = (key: DimensionKey) =>
+    deps.getLockedKeys ? deps.getLockedKeys().includes(key) : localLocked.has(key);
+  const toggleLock = (key: DimensionKey) => {
+    if (deps.onToggleLock) {
+      deps.onToggleLock(key);
+    } else if (localLocked.has(key)) {
+      localLocked.delete(key);
+    } else {
+      localLocked.add(key);
+    }
+    render();
+  };
 
   const stopEvt = (e: Event) => e.stopPropagation();
 
@@ -270,6 +292,7 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
     editingBadgeIdx = null;
     for (const badge of deps.badges) {
       badge.classList?.toggle?.("editable", false);
+      badge.classList?.toggle?.("locked", false);
       badge.removeAttribute?.("title");
     }
     deps.hideGuides();
@@ -282,7 +305,22 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
   function render(): void {
     if (!activeHit) return;
     const model = deps.getModel();
-    const { axes } = computeFaceDimensions(activeHit, model, deps.getLidVisualOffset(), deps.getLidTopWorldZ());
+    const { face, axes } = computeFaceDimensions(activeHit, model, deps.getLidVisualOffset(), deps.getLidTopWorldZ());
+    const swivel = face === "lid" ? deps.getLidSwivelTransform?.() : null;
+    if (swivel && Math.abs(swivel.angle) > 1e-4) {
+      const cos = Math.cos(-swivel.angle);
+      const sin = Math.sin(-swivel.angle);
+      const rotPt = (p: THREE.Vector3) => {
+        const dx = p.x - swivel.pivotX;
+        const dy = p.y - swivel.pivotY;
+        return new THREE.Vector3(swivel.pivotX + dx * cos - dy * sin, swivel.pivotY + dx * sin + dy * cos, p.z);
+      };
+      for (const ax of axes) {
+        ax.a = rotPt(ax.a);
+        ax.b = rotPt(ax.b);
+        ax.segments = ax.segments.map(rotPt);
+      }
+    }
     deps.setDimGuideLines(axes.flatMap((ax) => ax.segments));
     deps.badges.forEach((badge, i) => {
       const ax = axes[i];
@@ -294,11 +332,36 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
       if (editingBadgeIdx === i) return;
       const mid = ax.a.clone().lerp(ax.b, 0.5);
       const prefix = ax.label === "Ø" ? "Ø " : "";
-      deps.positionBadge(badge, mid, `${prefix}${ax.value.toFixed(1)} mm`, ax.centered);
+      const text = `${prefix}${ax.value.toFixed(1)} mm`;
+      deps.positionBadge(badge, mid, text, ax.centered);
       const editable = isAxisEditable(ax.key);
+      const locked = isLocked(ax.key);
       badge.classList.toggle("editable", editable);
-      if (editable) badge.dataset.dimKey = ax.key;
-      else delete badge.dataset.dimKey;
+      badge.classList.toggle("locked", locked);
+      if (editable) {
+        badge.dataset.dimKey = ax.key;
+        if (typeof document !== "undefined") {
+          badge.style.display = "inline-flex";
+          badge.textContent = "";
+          const valSpan = document.createElement("span");
+          valSpan.textContent = text;
+          const lockBtn = document.createElement("button");
+          lockBtn.type = "button";
+          lockBtn.className = "dim-lock-btn";
+          lockBtn.title = locked ? "Unlock" : "Lock";
+          lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
+          for (const evt of ["pointerdown", "mousedown", "dblclick"] as const) {
+            lockBtn.addEventListener(evt, stopEvt);
+          }
+          lockBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            toggleLock(ax.key);
+          });
+          badge.append(valSpan, lockBtn);
+        }
+      } else {
+        delete badge.dataset.dimKey;
+      }
     });
   }
 
@@ -311,7 +374,7 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
       deps.getLidTopWorldZ(),
     );
     const ax = axes[idx];
-    if (!ax || !isAxisEditable(ax.key)) return;
+    if (!ax || !isAxisEditable(ax.key) || isLocked(ax.key)) return;
 
     editingBadgeIdx = idx;
     const badge = deps.badges[idx];
@@ -376,5 +439,6 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
     },
     clear,
     isActive: () => activeHit !== null,
+    isOnLid: () => Boolean(activeHit?.onLid),
   };
 }

@@ -14,7 +14,12 @@ import { cancelActiveTool, state } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
-  actions.dispatchProject(upsertCustomFeature(item, isEditing ? "Move custom feature" : "Add custom feature"));
+  const lockedDims =
+    isEditing && state.tool.mode === "placing" && state.tool.editing?.kind === "custom"
+      ? state.tool.editing.backup.lockedDims
+      : undefined;
+  const saved = lockedDims && lockedDims.length > 0 ? { ...item, lockedDims } : item;
+  actions.dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
 function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean, point?: THREE.Vector3): THREE.Vector3 {
@@ -43,8 +48,11 @@ export function snapToCenter(val: number, center: number, bypass = false): numbe
   return !bypass && Math.abs(val - center) <= 2.0 ? Math.round(center * 10) / 10 : val;
 }
 
-function clampTextSpan(val: number, half: number, minEdge: number, maxEdge: number): number {
-  return half * 2 < maxEdge - minEdge ? Math.max(minEdge + half, Math.min(maxEdge - half, val)) : val;
+function clampItemSpan(val: number, half: number, minEdge: number, maxEdge: number): number {
+  const min = minEdge + half;
+  const max = maxEdge - half;
+  if (min >= max) return (minEdge + maxEdge) / 2;
+  return Math.max(min, Math.min(max, val));
 }
 
 function snapPlacementPoint(
@@ -59,8 +67,8 @@ function snapPlacementPoint(
   const { width, depth, height } = state.model;
   let hw = 0;
   let hh = 0;
-  const isText = state.tool.mode === "placing" && state.tool.item.kind === "text";
-  if (isText && state.tool.mode === "placing") {
+  const hasItem = state.tool.mode === "placing";
+  if (hasItem && state.tool.mode === "placing") {
     const item = state.tool.item;
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
     hw = (swapped ? item.height : item.width) / 2;
@@ -69,28 +77,67 @@ function snapPlacementPoint(
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;
     const oy = onLid ? lidOffset.y : 0;
-    if (isText) {
-      out.x = clampTextSpan(out.x, hw, ox, width + ox);
-      out.y = clampTextSpan(out.y, hh, oy, depth + oy);
+    if (hasItem) {
+      out.x = clampItemSpan(out.x, hw, ox, width + ox);
+      out.y = clampItemSpan(out.y, hh, oy, depth + oy);
     }
     out.x = snapToCenter(out.x, width / 2 + ox, bypass);
     out.y = snapToCenter(out.y, depth / 2 + oy, bypass);
   } else if (Math.abs(n.x) >= Math.abs(n.y)) {
-    if (isText) {
-      out.y = clampTextSpan(out.y, hw, 0, depth);
-      out.z = clampTextSpan(out.z, hh, 0, height);
+    if (hasItem) {
+      out.y = clampItemSpan(out.y, hw, 0, depth);
+      out.z = clampItemSpan(out.z, hh, 0, height);
     }
     out.y = snapToCenter(out.y, depth / 2, bypass);
     out.z = snapToCenter(out.z, height / 2, bypass);
   } else {
-    if (isText) {
-      out.x = clampTextSpan(out.x, hw, 0, width);
-      out.z = clampTextSpan(out.z, hh, 0, height);
+    if (hasItem) {
+      out.x = clampItemSpan(out.x, hw, 0, width);
+      out.z = clampItemSpan(out.z, hh, 0, height);
     }
     out.x = snapToCenter(out.x, width / 2, bypass);
     out.z = snapToCenter(out.z, height / 2, bypass);
   }
   return out;
+}
+
+function clampPointToLockedDims(
+  pt: THREE.Vector3,
+  n: THREE.Vector3,
+  onLid: boolean,
+  lidOffset: { x: number; y: number },
+): THREE.Vector3 {
+  if (state.tool.mode !== "placing" || state.tool.editing?.kind !== "custom") return pt;
+  const { feature: orig, lockedDims } = state.tool.editing.backup;
+  if (!lockedDims || lockedDims.length === 0) return pt;
+  const locked = new Set(lockedDims);
+  const lockH = locked.has("minX") || locked.has("maxX");
+  const lockV = locked.has("minY") || locked.has("maxY");
+  const lockZ = locked.has("minZ") || locked.has("maxZ");
+  const out = pt.clone();
+  if (Math.abs(n.z) > 0.7) {
+    const ox = onLid ? lidOffset.x : 0;
+    const oy = onLid ? lidOffset.y : 0;
+    const flatMirror = onLid && state.lidViewMode === "flat";
+    if (lockH && "x" in orig) out.x = orig.x + ox;
+    if (lockV && "y" in orig) out.y = flatMirror ? state.model.depth - orig.y : orig.y + oy;
+  } else if (Math.abs(n.x) > 0.7) {
+    if (lockV && "pos" in orig && orig.pos !== undefined) out.y = orig.pos;
+    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
+  } else {
+    if (lockH && "pos" in orig && orig.pos !== undefined) out.x = orig.pos;
+    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
+  }
+  return out;
+}
+
+function isBlockedCrossFaceMove(n: THREE.Vector3, onLid: boolean, deps: ViewportInteractionsDeps): boolean {
+  if (state.tool.mode !== "placing" || state.tool.editing?.kind !== "custom") return false;
+  const { feature: orig, lockedDims } = state.tool.editing.backup;
+  if (!lockedDims || lockedDims.length === 0) return false;
+  const origBox = deps.placement.getCustomFeatureBox3D?.(orig);
+  if (!origBox) return false;
+  return onLid !== origBox.onLid || n.dot(origBox.normal) < 0.7;
 }
 
 export function handlePlacementMove(
@@ -104,7 +151,14 @@ export function handlePlacementMove(
     return;
   }
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  const pt = snapPlacementPoint(res.point, n, res.onLid, deps.sceneManager.getLidVisualOffset(), e.altKey);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
+  const lidOffset = deps.sceneManager.getLidVisualOffset();
+  const pt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
+    n,
+    res.onLid,
+    lidOffset,
+  );
   deps.placement.ghostGroup.visible = true;
   deps.placement.ghostGroup.position.copy(pt).addScaledVector(n, 0.25);
   // Align ghost top with +Z on the 4 vertical walls (and +Y on the lid) to match the 3D engraving exactly
@@ -128,7 +182,13 @@ export function handlePlacementCommit(
   const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  const pt = snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
+  const pt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
+    n,
+    res.onLid,
+    lidOffset,
+  );
   const isFlatLid = res.onLid && state.lidViewMode === "flat";
   const hitData = {
     x: res.onLid ? pt.x - lidOffset.x : pt.x,

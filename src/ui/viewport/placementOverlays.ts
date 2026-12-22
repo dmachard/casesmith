@@ -7,6 +7,8 @@ import {
 } from "../../cad/enclosure/enclosure";
 import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
+import { createEditableDimBadgeRenderer } from "./editableDimBadges";
+import { deoverlapBadges } from "./badgeLayout";
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
 import { buildTtfTextPolygons, measureTextBox } from "../../cad/enclosure/ttfFont";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, pane3d } from "../dom";
@@ -295,10 +297,10 @@ export function buildFeatureHighlightGroup(
   box: FeatureBox3D,
   colors: { fill: number; wire: number; opacity: number } = { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
 ): THREE.Group {
-  const pad = 1.8;
+  const pad = 0;
   const holder = new THREE.Group();
   if (box.isRound) {
-    const r = box.w / 2 + 0.5;
+    const r = box.w / 2;
     const fill = new THREE.Mesh(
       new THREE.CircleGeometry(r, 32),
       new THREE.MeshBasicMaterial({
@@ -310,9 +312,14 @@ export function buildFeatureHighlightGroup(
         depthTest: false,
       }),
     );
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r, r + 1.1, 32),
-      new THREE.MeshBasicMaterial({ color: colors.wire, side: THREE.DoubleSide, depthTest: false }),
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    const ring = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: colors.wire, depthTest: false }),
     );
     fill.renderOrder = 11;
     ring.renderOrder = 12;
@@ -334,14 +341,9 @@ export function buildFeatureHighlightGroup(
       new THREE.EdgesGeometry(geom),
       new THREE.LineBasicMaterial({ color: colors.wire, depthTest: false }),
     );
-    const outerBorder = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.PlaneGeometry(box.w + pad + 1.2, box.h + pad + 1.2)),
-      new THREE.LineBasicMaterial({ color: 0xf97316, depthTest: false }),
-    );
     fill.renderOrder = 11;
     border.renderOrder = 12;
-    outerBorder.renderOrder = 12;
-    holder.add(fill, border, outerBorder);
+    holder.add(fill, border);
   }
   holder.position.copy(box.center).addScaledVector(box.normal, 0.35);
   if (Math.abs(box.normal.z) > 0.9) holder.up.set(0, 1, 0);
@@ -360,12 +362,37 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   dimLines.frustumCulled = false;
   scene.add(dimLines);
 
+  const badges = [dimBadge1, dimBadge2, dimBadge3, dimBadge4];
+  const makeSizeBadge = () => {
+    if (typeof document === "undefined") {
+      return {
+        style: { display: "none" },
+        classList: { add() {}, remove() {}, toggle() {} },
+        onclick: null,
+      } as unknown as HTMLElement;
+    }
+    const el = document.createElement("div");
+    el.className = "dim-badge";
+    pane3d.appendChild(el);
+    return el;
+  };
+  const sizeBadgeA = makeSizeBadge();
+  const sizeBadgeB = makeSizeBadge();
+  const allBadges = [...badges, sizeBadgeA, sizeBadgeB];
+  let editingBadgeIdx = -1;
+
+  const badgeWorldPos = new Map<HTMLElement, THREE.Vector3>();
+
   function hide() {
+    editingBadgeIdx = -1;
+    badgeWorldPos.clear();
     dimLines.visible = false;
-    dimBadge1.style.display = "none";
-    dimBadge2.style.display = "none";
-    dimBadge3.style.display = "none";
-    dimBadge4.style.display = "none";
+    for (const b of allBadges) {
+      b.style.display = "none";
+      b.classList.remove("editable", "locked");
+      b.onclick = null;
+      b.textContent = "";
+    }
   }
 
   function setLines(points: THREE.Vector3[]) {
@@ -379,6 +406,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   }
 
   function positionBadge(el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) {
+    badgeWorldPos.set(el, worldPos.clone());
     const projected = worldPos.clone().project(camera);
     if (projected.z > 1) {
       el.style.display = "none";
@@ -390,11 +418,56 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     el.style.top = `${y}px`;
     el.textContent = text;
     el.classList.toggle("centered", centered);
-    el.style.display = "block";
+    el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
   }
 
-  function showFourBadges(segs: [THREE.Vector3, THREE.Vector3, number, boolean][]) {
-    const badges = [dimBadge1, dimBadge2, dimBadge3, dimBadge4];
+  /** Cheaply re-projects existing badges during camera orbit without rebuilding DOM or listeners. */
+  function reposition() {
+    if (badgeWorldPos.size === 0) return;
+    const visible: HTMLElement[] = [];
+    for (const [el, worldPos] of badgeWorldPos) {
+      const projected = worldPos.clone().project(camera);
+      if (projected.z > 1) {
+        el.style.display = "none";
+        continue;
+      }
+      el.style.left = `${((projected.x + 1) / 2) * pane3d.clientWidth}px`;
+      el.style.top = `${((-projected.y + 1) / 2) * pane3d.clientHeight}px`;
+      el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
+      visible.push(el);
+    }
+    deoverlapBadges(visible, pane3d.clientWidth, pane3d.clientHeight);
+  }
+
+  function appendArrowHeads(pts: THREE.Vector3[], a: THREE.Vector3, b: THREE.Vector3, normal?: THREE.Vector3) {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    if (len < 2.5) return;
+    dir.divideScalar(len);
+    const n =
+      normal && Math.abs(dir.dot(normal)) < 0.9
+        ? normal
+        : Math.abs(dir.z) < 0.9
+          ? new THREE.Vector3(0, 0, 1)
+          : new THREE.Vector3(1, 0, 0);
+    const perp = new THREE.Vector3().crossVectors(dir, n).normalize();
+    const s = Math.min(1.6, len * 0.22);
+    const w = s * 0.45;
+    const tipA = a.clone().addScaledVector(dir, s);
+    const tipB = b.clone().addScaledVector(dir, -s);
+    pts.push(
+      a,
+      tipA.clone().addScaledVector(perp, w),
+      a,
+      tipA.clone().addScaledVector(perp, -w),
+      b,
+      tipB.clone().addScaledVector(perp, w),
+      b,
+      tipB.clone().addScaledVector(perp, -w),
+    );
+  }
+
+  function showFourBadges(segs: [THREE.Vector3, THREE.Vector3, number, boolean][], normal?: THREE.Vector3) {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < 4; i++) {
       const seg = segs[i];
@@ -404,6 +477,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
       }
       const [a, b, dist, centered] = seg;
       pts.push(a, b);
+      appendArrowHeads(pts, a, b, normal);
       positionBadge(badges[i], a.clone().lerp(b, 0.5), `${dist.toFixed(1)} mm`, centered);
     }
     setLines(pts);
@@ -486,7 +560,27 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     ]);
   }
 
-  return { hide, setLines, positionBadge, updatePlacementDimensions, updatePcbDragDimensions };
+  const { showEditableFeatureDimensions } = createEditableDimBadgeRenderer({
+    badges,
+    sizeBadgeA,
+    sizeBadgeB,
+    getEditingBadgeIdx: () => editingBadgeIdx,
+    setEditingBadgeIdx: (idx) => {
+      editingBadgeIdx = idx;
+    },
+    positionBadge,
+    showFourBadges,
+  });
+
+  return {
+    hide,
+    reposition,
+    setLines,
+    positionBadge,
+    updatePlacementDimensions,
+    updatePcbDragDimensions,
+    showEditableFeatureDimensions,
+  };
 }
 
 /**

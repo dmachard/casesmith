@@ -400,6 +400,43 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     roundedBoth3.solid.delete();
   });
 
+  it("applies per-divider height and thickness overrides independently in computeDividerElements and CSG", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 2,
+      hollow: true,
+      dividers: true,
+      dividerDir: "vertical",
+      dividerCount: 3,
+      dividerThickness: 1.5,
+      features: [],
+    };
+    const full = buildEnclosure(base);
+    const shortenedOne = buildEnclosure({
+      ...base,
+      elementSizeOverrides: { div_x_0_h: 12, div_x_0_t: 2.5 },
+    });
+    const bothShort = buildEnclosure({
+      ...base,
+      elementSizeOverrides: { div_x_0_h: 12, div_x_1_h: 12 },
+    });
+    expect(full.solid.status()).toBe("NoError");
+    expect(shortenedOne.solid.status()).toBe("NoError");
+    expect(bothShort.solid.status()).toBe("NoError");
+    // Shortening only one divider removes less volume than shortening both
+    expect(shortenedOne.volume).toBeGreaterThan(bothShort.volume + 500);
+    // And shortening one still leaves it distinct from full height
+    expect(shortenedOne.volume).not.toBeCloseTo(full.volume, 0);
+
+    full.solid.delete();
+    shortenedOne.solid.delete();
+    bothShort.solid.delete();
+  });
+
   it("cuts 4 floor sockets and builds a printable 4-foot snap-in export STL when feet is enabled", () => {
     const base: EnclosureModel = {
       width: 80,

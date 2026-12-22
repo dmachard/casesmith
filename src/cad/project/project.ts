@@ -36,6 +36,7 @@ export interface SavedCustomItem {
   sizeText: string;
   faceLabel: string;
   feature: EnclosureFeature;
+  lockedDims?: readonly string[];
 }
 
 export interface SavedPcb3dSource {
@@ -49,6 +50,8 @@ export interface AutoElementEdits {
   suppressedIds: string[];
   featureOverrides: Record<string, EnclosureFeature>;
   ribPositionOverrides: Record<string, number>;
+  sizeOverrides?: Record<string, number>;
+  lockedAutoDims?: Record<string, string[]>;
 }
 
 /** Single source of truth for serializable enclosure & circuit document settings. */
@@ -89,6 +92,7 @@ export interface ProjectConfig {
   customWidth: number;
   customDepth: number;
   customHeight?: number;
+  lockedFaceDims?: readonly ("customWidth" | "customDepth" | "customHeight")[];
   /** Minimum outer width override in mm when PCBs drive the layout. */
   enclosureWidth?: number;
   /** Minimum outer depth override in mm when PCBs drive the layout. */
@@ -113,6 +117,7 @@ export interface ProjectConfig {
   gasketGroove: boolean;
   reinforced: boolean;
   reinforcedExterior: boolean;
+  ribWidth?: number;
   wallFlutes: boolean;
   wallPattern: WallPattern;
   wallPatternMode: TextMode;
@@ -146,6 +151,7 @@ export interface ProjectConfig {
   dividerDir: DividerDirection;
   dividerCount: number;
   dividerThickness: number;
+  dividerHeight?: number;
   dividerRounded: boolean;
   dividerScoop: boolean;
   verticalMount: boolean;
@@ -203,6 +209,7 @@ type OptionalSerializeKeys =
   | "customWidth"
   | "customDepth"
   | "customHeight"
+  | "lockedFaceDims"
   | "enclosureWidth"
   | "enclosureDepth"
   | "keyholeMounts"
@@ -212,6 +219,7 @@ type OptionalSerializeKeys =
   | "gasketGroove"
   | "reinforced"
   | "reinforcedExterior"
+  | "ribWidth"
   | "wallFlutes"
   | "wallPattern"
   | "wallPatternMode"
@@ -251,6 +259,7 @@ type OptionalSerializeKeys =
   | "dividerDir"
   | "dividerCount"
   | "dividerThickness"
+  | "dividerHeight"
   | "dividerRounded"
   | "dividerScoop"
   | "verticalMount"
@@ -333,6 +342,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     gasketGroove: false,
     reinforced: false,
     reinforcedExterior: false,
+    ribWidth: undefined,
     wallFlutes: false,
     wallPattern: "flutes",
     wallPatternMode: "engrave",
@@ -596,7 +606,9 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       wallVentCount: doc.wallVentCount,
       dividerRounded: doc.dividerRounded,
       dividerScoop: doc.dividerScoop,
+      dividerHeight: doc.dividerHeight,
       wallVentHeight: doc.wallVentHeight,
+      ribWidth: doc.ribWidth,
       wallVentPattern: doc.wallVentPattern,
       lidVentCount: doc.lidVentCount,
       lidVentLength: doc.lidVentLength,

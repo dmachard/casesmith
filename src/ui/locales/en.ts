@@ -403,7 +403,7 @@ export const en = {
   "view.edit": "Edit",
   "view.rotate90": "Rotate 90° (R)",
   "view.cancel": "Cancel",
-  "view.orbitHint": "Drag: rotate · Right-drag: pan · Wheel: zoom",
+  "view.orbitHint": "Drag: rotate · Right-drag: pan · Wheel: zoom · Double-click face: edit",
 
   // Status & Loading
   "status.loadingEngine": "Loading 3D engine…",

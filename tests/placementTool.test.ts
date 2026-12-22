@@ -137,6 +137,8 @@ describe("3D tool state machine & placement tool", () => {
     tool.startEditingItem(customItem);
     expect(state.model.features).toHaveLength(0);
     expect(state.tool.mode).toBe("placing");
+    expect(tool.ghostGroup.visible).toBe(true);
+    expect(tool.ghostGroup.position.x).toBeCloseTo(20, 1);
 
     rotateToolPlacement();
     expect(state.tool).toMatchObject({
@@ -349,5 +351,107 @@ describe("3D tool state machine & placement tool", () => {
       state.model.cylinderFlatSides = prevFlats;
       state.model.cylinderFlatDepth = prevFlatD;
     }
+  });
+
+  it("clamps out-of-bounds features in getCustomFeatureBox3D so hover/selection highlights stay inside the box", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    const tool = makeTool();
+    const box = tool.getCustomFeatureBox3D({
+      id: "wc_hover_overflow",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 20.5,
+      width: 10,
+      height: 35,
+      shape: "rect",
+    });
+    expect(box).not.toBeNull();
+    expect(box!.center.z).toBeCloseTo(17.5, 1);
+    expect(box!.h).toBeCloseTo(35, 1);
+  });
+
+  it("does not trigger shadow map re-render on camera orbit change when an auto element is selected", () => {
+    const scene = new THREE.Scene();
+    let onChange: (() => void) | undefined;
+    const shadowMap = { needsUpdate: false };
+    createPlacementTool(
+      {
+        scene,
+        camera: new THREE.PerspectiveCamera(),
+        controls: {
+          addEventListener: (event: string, fn: () => void) => {
+            if (event === "change") onChange = fn;
+          },
+        },
+        renderer: { domElement: { style: {} }, shadowMap },
+      } as never,
+      {
+        rebuild3D: vi.fn(),
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      },
+    );
+    state.model.dividers = true;
+    state.model.dividerDir = "vertical";
+    state.model.dividerCount = 3;
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = "div_x_0";
+    shadowMap.needsUpdate = false;
+    onChange?.();
+    expect(shadowMap.needsUpdate).toBe(false);
+    state.model.dividers = false;
+  });
+
+  it("places standoff selection/hover highlight on the top face of the standoff", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    const tool = makeTool();
+
+    const outerWallBox = tool.getCustomFeatureBox3D({
+      id: "st_outer_front",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      side: "outer",
+      pos: 40,
+      z: 15,
+    });
+    expect(outerWallBox).not.toBeNull();
+    // Front outer wall is at y=0, normal=(0,-1,0) => outer standoff top is at y=-6
+    expect(outerWallBox!.center.y).toBeCloseTo(-6, 2);
+
+    const innerFloorBox = tool.getCustomFeatureBox3D({
+      id: "st_inner_floor",
+      kind: "standoff",
+      x: 30,
+      y: 25,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 5,
+      face: "floor",
+      side: "inner",
+    });
+    expect(innerFloorBox).not.toBeNull();
+    // Floor top is z=2.4 => inner standoff top is at z=7.4
+    expect(innerFloorBox!.center.z).toBeCloseTo(7.4, 2);
   });
 });

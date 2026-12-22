@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getSwivelMetrics } from "../../cad/enclosure/enclosure";
 import { isVerticalPcbMount } from "../../cad/project/project";
 import { deleteCustomFeature, patchBoxConfig, removeAutoElement } from "../../cad/project/projectStore";
 import {
@@ -10,6 +11,7 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
+import { syncBoxInputs } from "../panels/boxConfigSync";
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
@@ -42,6 +44,8 @@ export interface ViewportInteractionsDeps {
   switchSidebarTab: (tab: "box" | "lid" | "custom") => void;
   recomputeProposals: (autoApply: boolean) => void;
   rebuild3D: () => void;
+  getCamera?: () => THREE.Camera;
+  getDomElement?: () => HTMLElement;
 }
 
 export interface ViewportSurfaceHit {
@@ -77,6 +81,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     isFreeBox: () => state.doc.freeBox,
     getLidVisualOffset: () => sceneManager.getLidVisualOffset(),
     getLidTopWorldZ: () => placement.getLidTopWorldZ(),
+    getLidSwivelTransform: () => {
+      if (state.model.lidClosure !== "swivel") return null;
+      const lidGroup = sceneManager.getLidMesh()?.parent;
+      if (!lidGroup || Math.abs(lidGroup.rotation.z) < 1e-4) return null;
+      const { px, py } = getSwivelMetrics(state.model);
+      return { pivotX: px, pivotY: py, angle: lidGroup.rotation.z };
+    },
     setDimGuideLines: (pts) => placement.setDimGuideLines(pts),
     positionBadge: (el, pos, text, centered) => placement.positionBadge(el, pos, text, centered),
     hideGuides: () => placement.hidePlacementGuides(),
@@ -90,8 +101,27 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
       deps.recomputeProposals(true);
     },
+    getLockedKeys: () => state.doc.lockedFaceDims ?? [],
+    onToggleLock: (key) => {
+      const cur = new Set(state.doc.lockedFaceDims ?? []);
+      if (cur.has(key)) cur.delete(key);
+      else cur.add(key);
+      const next = Array.from(cur);
+      actions.dispatchProject(
+        patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: next.length > 0 ? next : undefined }),
+      );
+      syncBoxInputs();
+    },
   });
-  controls?.addEventListener?.("change", () => faceDims.refresh());
+  deps.getCamera = () => camera;
+  deps.getDomElement = () => renderer.domElement;
+  controls?.addEventListener?.("change", () => {
+    if (faceDims.isOnLid() && !state.showLid) {
+      faceDims.clear();
+      return;
+    }
+    faceDims.refresh();
+  });
   onToolChange(({ next }) => {
     if (next.mode !== "idle") faceDims.clear();
   });
@@ -136,8 +166,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
       return { point: hit.point, normal: worldNormal, onLid };
     }
-    // Keep placement active over through-holes cut in the lid (cursor ray misses the mesh)
-    if (state.tool.mode === "placing" && state.showLid && lidMesh) {
+    // Keep placement and selection active over through-holes cut in the lid (cursor ray misses the mesh)
+    if ((state.tool.mode === "placing" || state.tool.mode === "idle") && state.showLid && lidMesh) {
       const lidOffset = deps.sceneManager.getLidVisualOffset();
       const lidZ = getLidTopWorldZ();
       const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -lidZ);
@@ -268,7 +298,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     viewport.setTouchOrbitEnabled?.(!touchEditMode);
   });
 
+  let maxPointerDragDist = 0;
+
   renderer.domElement.addEventListener("pointermove", (e) => {
+    if (state.pointerDownXY) {
+      const moveDist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
+      if (moveDist > maxPointerDragDist) maxPointerDragDist = moveDist;
+    }
     if (state.tool.mode === "movingRib") {
       return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
     }
@@ -283,6 +319,11 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     placement.setHoverHighlight?.(null);
   });
 
+  renderer.domElement.addEventListener("pointercancel", () => {
+    state.pointerDownXY = null;
+    maxPointerDragDist = 0;
+  });
+
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (handlePcbDragStart(e, raycastHorizontalPlane, viewport, placement)) return;
     if (
@@ -293,6 +334,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       e.button === 0
     ) {
       state.pointerDownXY = [e.clientX, e.clientY];
+      maxPointerDragDist = 0;
       if (touchEditMode) {
         if (state.tool.mode === "movingRib") {
           handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
@@ -315,9 +357,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   renderer.domElement.addEventListener("pointerup", (e) => {
     if (state.tool.mode === "movingPcb" && state.tool.drag && e.button === 0) return handlePcbDragEnd(viewport, deps);
     if (!state.pointerDownXY || e.button !== 0) return;
-    const dist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
+    const dist = Math.max(
+      maxPointerDragDist,
+      Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]),
+    );
     state.pointerDownXY = null;
-    if (dist > 5 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
+    maxPointerDragDist = 0;
+    if (dist > 8 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
       return; // User orbited the camera
     }
 

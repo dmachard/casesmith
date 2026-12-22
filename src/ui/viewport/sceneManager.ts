@@ -173,9 +173,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       viewport,
       openFactor,
       liftPcb,
-      deps.refreshCustomHighlight,
+      () => {},
     );
     if (nextOffset) lidVisualOffset = nextOffset;
+    deps.refreshCustomHighlight();
   }
 
   function toggleLidAnimation() {
@@ -484,6 +485,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       if (hasActiveEnclosure() && (mode === "flat" || prevMode === "flat")) {
         const fitW = mode === "flat" ? state.model.width * 2 + 16 : state.model.width;
         viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
+        deps.refreshCustomHighlight();
       }
     });
   }
@@ -494,6 +496,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (!hasActiveEnclosure()) return;
     const fitW = state.lidViewMode === "flat" ? state.model.width * 2 + 16 : state.model.width;
     viewport.fitToBox?.(fitW, state.model.depth, state.model.height);
+    deps.refreshCustomHighlight();
   });
 
   // Binary STL exports

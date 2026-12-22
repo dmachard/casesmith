@@ -54,6 +54,14 @@ import {
   type PlacingItem,
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
+import { clampFeatureToBox } from "../../cad/enclosure/measure";
+import {
+  buildAutoElementDimensionTarget,
+  buildAutoPortDimensionTarget,
+  buildCustomDimensionTarget,
+  showDimensionTarget,
+} from "./dimensionTarget";
+import { pickClosestAutoElement } from "./autoElementDimensions";
 import { localizeAutoElement, t } from "../i18n";
 
 export interface PlacementToolDeps {
@@ -100,6 +108,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   scene.add(ghostGroup);
 
   const guides = createDimensionGuides(viewport, deps.getLidVisualOffset);
+  viewport.controls?.addEventListener?.("change", () => {
+    if (state.tool.mode !== "idle" || (!state.selectedCustomId && !state.selectedBoxElemId)) return;
+    if (typeof document !== "undefined" && document.activeElement?.classList.contains("dim-badge-input")) return;
+    guides.reposition();
+  });
 
   const customHighlightGroup = new THREE.Group();
   scene.add(customHighlightGroup);
@@ -318,13 +331,36 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
 
     if (!placingItem) return;
+    const origBox = getCustomFeatureBox3D(f);
     enterPlacingTool(placingItem, { kind: "custom", backup: item });
+    if (origBox) {
+      ghostGroup.visible = true;
+      ghostGroup.position.copy(origBox.center).addScaledVector(origBox.normal, 0.25);
+      if (Math.abs(origBox.normal.z) > 0.9) ghostGroup.up.set(0, 1, 0);
+      else ghostGroup.up.set(0, 0, 1);
+      ghostGroup.lookAt(origBox.center.clone().add(origBox.normal));
+      guides.updatePlacementDimensions(origBox.center, origBox.normal, origBox.onLid);
+    }
     renderCustomHoles();
     deps.rebuild3D();
   }
 
   function getCustomFeatureBox3D(f: EnclosureFeature): FeatureBox3D | null {
-    return computeFeatureBox3D(f, deps.getLidVisualOffset());
+    const clamped = state.model ? clampFeatureToBox(f, state.model) : f;
+    const box = computeFeatureBox3D(clamped, deps.getLidVisualOffset());
+    if (box && clamped.kind === "standoff" && clamped.height > 0) {
+      const onWall =
+        clamped.face === "front" || clamped.face === "back" || clamped.face === "left" || clamped.face === "right";
+      if (onWall) {
+        const isOuter = clamped.side === "outer";
+        const dir = isOuter ? 1 : -1;
+        const baseOff = isOuter ? 0 : (state.model?.wallThickness ?? 2.4);
+        box.center.addScaledVector(box.normal, dir * (baseOff + clamped.height));
+      } else if (!box.onLid) {
+        box.center.z += (clamped.side === "outer" ? -1 : 1) * clamped.height;
+      }
+    }
+    return box;
   }
 
   function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
@@ -369,6 +405,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function refreshCustomHighlight() {
+    if (state.tool.mode === "idle") guides.hide();
     while (customHighlightGroup.children.length > 0) {
       const c = customHighlightGroup.children[0];
       customHighlightGroup.remove(c);
@@ -436,7 +473,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         },
         { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
       );
-      renderer.shadowMap.needsUpdate = true;
       return;
     }
     if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
@@ -465,17 +501,35 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
             { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
           );
         }
-        renderer.shadowMap.needsUpdate = true;
+        if (state.tool.mode === "idle" && typeof document !== "undefined") {
+          const visible = autoEls.filter((e) => !e.onLid || (state.showLid && hasLid(state.model)));
+          const primary = pickClosestAutoElement(visible, viewport.camera.position);
+          if (primary) {
+            const target = buildAutoElementDimensionTarget(
+              primary,
+              state.model,
+              lidOffset,
+              getLidTopWorldZ(),
+              refreshCustomHighlight,
+            );
+            showDimensionTarget(guides, target, lidOffset);
+          }
+        }
         return;
       }
     }
     let targetFeature: EnclosureFeature | undefined;
     if (state.selectedCustomId) {
-      targetFeature = state.doc.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
+      const raw = state.doc.customHoles.find((h) => h.id === state.selectedCustomId)?.feature;
+      targetFeature = raw ? clampFeatureToBox(raw, state.model) : undefined;
     } else if (state.selectedBoxElemId) {
-      targetFeature = state.model.features.find((f) => f.id === state.selectedBoxElemId);
+      const raw = state.model.features.find((f) => f.id === state.selectedBoxElemId);
+      targetFeature = raw ? clampFeatureToBox(raw, state.model) : undefined;
     }
-    if (!targetFeature) return;
+    if (!targetFeature) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
     if (targetFeature.kind === "text") {
       const font = targetFeature.font ?? "sans";
       if (!isTtfFontLoaded(font)) {
@@ -485,11 +539,33 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       }
     }
     const box = getCustomFeatureBox3D(targetFeature);
-    if (!box) return;
-    if (box.onLid && (!state.showLid || !hasLid(state.model))) return;
+    if (!box) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
+    if (box.onLid && (!state.showLid || !hasLid(state.model))) {
+      if (state.tool.mode === "idle") guides.hide();
+      return;
+    }
 
     customHighlightGroup.add(buildFeatureHighlightGroup(box));
-    renderer.shadowMap.needsUpdate = true;
+    if (state.tool.mode === "idle" && state.selectedCustomId) {
+      const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
+      if (selectedItem) {
+        const lidOffset = deps.getLidVisualOffset();
+        const target = buildCustomDimensionTarget(selectedItem, box, state.model, refreshCustomHighlight);
+        showDimensionTarget(guides, target, lidOffset);
+      }
+    } else if (
+      state.tool.mode === "idle" &&
+      !state.selectedCustomId &&
+      state.selectedBoxElemId &&
+      (targetFeature.kind === "wall-cutout" || targetFeature.kind === "lid-cutout")
+    ) {
+      const lidOffset = deps.getLidVisualOffset();
+      const target = buildAutoPortDimensionTarget(targetFeature, box, state.model, refreshCustomHighlight);
+      showDimensionTarget(guides, target, lidOffset);
+    }
   }
 
   function setHoverHighlight(

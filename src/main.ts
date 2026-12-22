@@ -9,6 +9,7 @@ import {
   serializeProjectConfig,
   type ProjectFileData,
 } from "./cad/project/project";
+import { clampFeatureToBox } from "./cad/enclosure/measure";
 import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
@@ -122,16 +123,21 @@ function applyProposal(prop: EnclosureProposal) {
   state.activePlacements = prop.placements;
   state.model = structuredClone(prop.model);
   // Apply manual deletions and moves made on auto ports, ribs, and vents
-  const { suppressedIds, featureOverrides, ribPositionOverrides } = state.doc.autoElementEdits;
+  const { suppressedIds, featureOverrides, ribPositionOverrides, sizeOverrides } = state.doc.autoElementEdits;
   const suppressedSet = new Set(suppressedIds);
   state.model.excludedElementIds = suppressedIds.length > 0 ? [...suppressedIds] : undefined;
   state.model.elementPositionOverrides =
     Object.keys(ribPositionOverrides).length > 0 ? { ...ribPositionOverrides } : undefined;
+  state.model.elementSizeOverrides =
+    sizeOverrides && Object.keys(sizeOverrides).length > 0 ? { ...sizeOverrides } : undefined;
   state.model.features = state.model.features
     .filter((f) => !suppressedSet.has(f.id))
-    .map((f) => (featureOverrides[f.id] ? structuredClone(featureOverrides[f.id]) : f));
+    .map((f) => (featureOverrides[f.id] ? clampFeatureToBox(structuredClone(featureOverrides[f.id]), state.model) : f));
   if (state.doc.customHoles.length > 0) {
-    state.model.features = [...state.model.features, ...state.doc.customHoles.map((h) => h.feature)];
+    state.model.features = [
+      ...state.model.features,
+      ...state.doc.customHoles.map((h) => clampFeatureToBox(h.feature, state.model)),
+    ];
   }
   syncBoxInputs();
   renderConfigSelectors();

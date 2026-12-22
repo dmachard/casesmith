@@ -236,16 +236,17 @@ export function computeMountAutoElements(model: EnclosureModel): BoxAutoElement[
   const effectiveHeight = isSloped ? slope.backH : model.height;
 
   if (model.hollow && model.feet) {
-    const { footH, footR, positions, footIds } = getFeetMetrics(model);
+    const { footH, footR, footRadii, positions, footIds } = getFeetMetrics(model);
     for (let i = 0; i < positions.length; i++) {
       const [fx, fy] = positions[i];
+      const r = footRadii[i] ?? footR;
       out.push({
         id: footIds[i] ?? "__feet__",
         kind: "mount",
         label: "Snap-in feet",
         faceLabel: "Floor",
-        sizeText: `Ø${r1(footR * 2)}×${r1(footH)}`,
-        box: { cx: fx, cy: fy, z0: -footH, w: footR * 2, d: footR * 2, h: footH },
+        sizeText: `Ø${r1(r * 2)}×${r1(footH)}`,
+        box: { cx: fx, cy: fy, z0: -footH, w: r * 2, d: r * 2, h: footH },
       });
     }
   }

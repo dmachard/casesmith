@@ -388,43 +388,59 @@ export function buildEnclosure(
       if (dividerEls.length > 0 && ctx.innerW > 6 && ctx.innerD > 6) {
         const { CrossSection } = getApi();
         const innerR = Math.max(0, r - wallThickness);
-        const divH = dividerEls[0].box.h;
         const divZ0 = dividerEls[0].box.z0;
+        const byHeight = new Map<number, typeof dividerEls>();
+        for (const el of dividerEls) {
+          const group = byHeight.get(el.box.h);
+          if (group) group.push(el);
+          else byHeight.set(el.box.h, [el]);
+        }
         let rawCav: ReturnType<typeof makeProfile2D> | null = null;
         let cavProf: ReturnType<typeof makeProfile2D> | null = null;
-        let divUnion: ReturnType<typeof CrossSection.union> | null = null;
-        let pockets: ReturnType<typeof CrossSection.union> | null = null;
-        let shrunk: ReturnType<typeof CrossSection.union> | null = null;
-        let roundedPockets: ReturnType<typeof CrossSection.union> | null = null;
-        let finalDivs: ReturnType<typeof CrossSection.union> | null = null;
-        const divRects: ReturnType<typeof CrossSection.square>[] = [];
         try {
-          for (const el of dividerEls) {
-            let sq: ReturnType<typeof CrossSection.square> | null = null;
+          rawCav = model.dividerRounded
+            ? makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg)
+            : makeProfile2D(ctx.innerW + 0.6, ctx.innerD + 0.6, Math.max(0, innerR + 0.3), shape, angleDeg);
+          cavProf = rawCav.translate([width / 2, depth / 2]);
+          for (const [divH, group] of byHeight) {
+            let divUnion: ReturnType<typeof CrossSection.union> | null = null;
+            let pockets: ReturnType<typeof CrossSection.union> | null = null;
+            let shrunk: ReturnType<typeof CrossSection.union> | null = null;
+            let roundedPockets: ReturnType<typeof CrossSection.union> | null = null;
+            let finalDivs: ReturnType<typeof CrossSection.union> | null = null;
+            const divRects: ReturnType<typeof CrossSection.square>[] = [];
             try {
-              sq = CrossSection.square([el.box.w, el.box.d], true);
-              divRects.push(sq.translate([el.box.cx, el.box.cy]));
+              for (const el of group) {
+                let sq: ReturnType<typeof CrossSection.square> | null = null;
+                try {
+                  sq = CrossSection.square([el.box.w, el.box.d], true);
+                  divRects.push(sq.translate([el.box.cx, el.box.cy]));
+                } finally {
+                  safeDelete(sq);
+                }
+              }
+              divUnion = CrossSection.union(divRects);
+              if (model.dividerRounded) {
+                const count = Math.max(2, model.dividerCount ?? 3);
+                const minCell = Math.min(ctx.innerW / count, ctx.innerD / count);
+                const rFillet = Math.min(2.5, Math.max(0.6, minCell * 0.25));
+                pockets = cavProf.subtract(divUnion);
+                shrunk = pockets.offset(-rFillet, "Round", 2, 16);
+                roundedPockets = shrunk.offset(rFillet, "Round", 2, 16);
+                finalDivs = cavProf.subtract(roundedPockets);
+              } else {
+                finalDivs = divUnion.intersect(cavProf);
+              }
+              adds.push(extrude2D(finalDivs, divH, divZ0));
             } finally {
-              safeDelete(sq);
+              for (const sq of divRects) safeDelete(sq);
+              safeDelete(finalDivs);
+              safeDelete(roundedPockets);
+              safeDelete(shrunk);
+              safeDelete(pockets);
+              safeDelete(divUnion);
             }
           }
-          divUnion = CrossSection.union(divRects);
-          if (model.dividerRounded) {
-            rawCav = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
-            cavProf = rawCav.translate([width / 2, depth / 2]);
-            const count = Math.max(2, model.dividerCount ?? 3);
-            const minCell = Math.min(ctx.innerW / count, ctx.innerD / count);
-            const rFillet = Math.min(2.5, Math.max(0.6, minCell * 0.25));
-            pockets = cavProf.subtract(divUnion);
-            shrunk = pockets.offset(-rFillet, "Round", 2, 16);
-            roundedPockets = shrunk.offset(rFillet, "Round", 2, 16);
-            finalDivs = cavProf.subtract(roundedPockets);
-          } else {
-            rawCav = makeProfile2D(ctx.innerW + 0.6, ctx.innerD + 0.6, Math.max(0, innerR + 0.3), shape, angleDeg);
-            cavProf = rawCav.translate([width / 2, depth / 2]);
-            finalDivs = divUnion.intersect(cavProf);
-          }
-          adds.push(extrude2D(finalDivs, divH, divZ0));
           if (model.dividerScoop) {
             const yLinesMap = new Map<number, { cy: number; d: number }>();
             for (const e of dividerEls) {
@@ -436,7 +452,8 @@ export function buildEnclosure(
             const yFronts = [wallThickness, ...yDivs.map((e) => e.cy + e.d / 2)];
             const yBacks = [...yDivs.map((e) => e.cy - e.d / 2), depth - wallThickness];
             const minRowD = Math.min(...yFronts.map((yf, i) => (yBacks[i] ?? depth - wallThickness) - yf));
-            const scoopR = Math.min(12, divH * 0.6, minRowD * 0.45);
+            const scoopH = Math.min(...dividerEls.map((e) => e.box.h));
+            const scoopR = Math.min(12, scoopH * 0.6, minRowD * 0.45);
             if (scoopR >= 2) {
               let sq: ReturnType<typeof CrossSection.square> | null = null;
               let sqBackRaw: ReturnType<typeof CrossSection.square> | null = null;
@@ -460,7 +477,7 @@ export function buildEnclosure(
                 scoopSecBack = sqBack.subtract(circBack);
                 innerRaw = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg);
                 innerProf = innerRaw.translate([width / 2, depth / 2]);
-                cavSolid = extrude2D(innerProf, divH, divZ0);
+                cavSolid = extrude2D(innerProf, scoopH, divZ0);
                 const pushScoopAt = (sec: NonNullable<typeof scoopSec>, yPos: number) => {
                   let rawPrism: ReturnType<typeof extrude2D> | null = null;
                   let placedPrism: ReturnType<typeof rotateAndTranslate> | null = null;
@@ -496,7 +513,7 @@ export function buildEnclosure(
             }
           }
         } finally {
-          safeDelete(finalDivs, roundedPockets, shrunk, pockets, divUnion, cavProf, rawCav, ...divRects);
+          safeDelete(cavProf, rawCav);
         }
       }
     }

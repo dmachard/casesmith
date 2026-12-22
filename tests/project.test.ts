@@ -261,9 +261,18 @@ describe("Casesmith Project Save / Load", () => {
       dividerDir: "both",
       dividerCount: 5,
       dividerThickness: 2.2,
+      dividerHeight: 18.5,
     };
 
     const proposal = buildProposalFromConfig(cfg);
+    expect(proposal.model.dividerHeight).toBe(18.5);
+    expect(
+      projectDataToConfig(
+        parseProject(
+          serializeProjectConfig(cfg, {}, { suppressedIds: [], featureOverrides: {}, ribPositionOverrides: {} }),
+        ),
+      ).dividerHeight,
+    ).toBe(18.5);
     expect(proposal.model.width).toBe(110);
     expect(proposal.model.depth).toBe(75);
     expect(proposal.model.height).toBe(35);
@@ -301,6 +310,36 @@ describe("Casesmith Project Save / Load", () => {
 
     expect(parsed.autoElementEdits).toEqual(edits);
     expect(projectDataToConfig(parsed).autoElementEdits).toEqual(edits);
+  });
+
+  it("round-trips valid lockedDims on custom holes and strips unknown keys", () => {
+    const cfg = createDefaultProjectConfig();
+    cfg.customHoles = [
+      {
+        id: "hole_locked",
+        label: "USB",
+        sizeText: "10×6 mm",
+        faceLabel: "Lid",
+        feature: { id: "hole_locked", kind: "lid-cutout", x: 30, y: 20, width: 10, height: 6, shape: "rect" },
+        lockedDims: ["minX", "width", "bogusKey"],
+      },
+    ];
+    const parsed = parseProject(
+      serializeProjectConfig(cfg, {}, { suppressedIds: [], featureOverrides: {}, ribPositionOverrides: {} }),
+    );
+    expect(parsed.customHoles[0].lockedDims).toEqual(["minX", "width"]);
+  });
+
+  it("round-trips lockedFaceDims and filters invalid keys", () => {
+    const cfg = createDefaultProjectConfig();
+    cfg.lockedFaceDims = ["customWidth", "customHeight"];
+    const raw = serializeProjectConfig(cfg, {}, { suppressedIds: [], featureOverrides: {}, ribPositionOverrides: {} });
+    const parsed = parseProject(raw);
+    expect(parsed.lockedFaceDims).toEqual(["customWidth", "customHeight"]);
+
+    const injected = JSON.parse(raw) as Record<string, unknown>;
+    injected.lockedFaceDims = ["customDepth", "unknownKey"];
+    expect(parseProject(JSON.stringify(injected)).lockedFaceDims).toEqual(["customDepth"]);
   });
 
   it("rejects malformed auto element overrides", () => {
@@ -789,5 +828,69 @@ describe("Casesmith Project Save / Load", () => {
       ),
     );
     expect(invalid.floorThickness).toBe(2);
+  });
+
+  it("round-trips and validates autoElementEdits.lockedAutoDims in project codec", () => {
+    const raw = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      autoElementEdits: {
+        suppressedIds: [],
+        featureOverrides: {},
+        ribPositionOverrides: {},
+        lockedAutoDims: {
+          __handles__: ["maxZ", "invalidKey", "minX"],
+          usb_0: ["maxX"],
+        },
+      },
+    });
+    const parsed = projectDataToConfig(parseProject(raw));
+    expect(parsed.autoElementEdits.lockedAutoDims).toEqual({
+      __handles__: ["maxZ", "minX"],
+      usb_0: ["maxX"],
+    });
+
+    const serialized = serializeProjectConfig(parsed);
+    const reparsed = projectDataToConfig(parseProject(serialized));
+    expect(reparsed.autoElementEdits.lockedAutoDims).toEqual({
+      __handles__: ["maxZ", "minX"],
+      usb_0: ["maxX"],
+    });
+
+    // Rejects malformed lockedAutoDims
+    expect(() =>
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          autoElementEdits: { lockedAutoDims: "bad" },
+        }),
+      ),
+    ).toThrow(/automatic element edits/i);
+
+    // Round-trips valid sizeOverrides and rejects invalid ones
+    const withSizes = projectDataToConfig(
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          autoElementEdits: { sizeOverrides: { __foot_0__: 18.5 } },
+        }),
+      ),
+    );
+    expect(withSizes.autoElementEdits.sizeOverrides).toEqual({ __foot_0__: 18.5 });
+    expect(() =>
+      parseProject(
+        JSON.stringify({
+          app: "casesmith",
+          version: 1,
+          pcbs: [],
+          autoElementEdits: { sizeOverrides: { __foot_0__: -4 } },
+        }),
+      ),
+    ).toThrow(/automatic element edits/i);
   });
 });

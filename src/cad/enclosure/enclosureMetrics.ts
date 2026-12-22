@@ -211,7 +211,12 @@ export function getFeetMetrics(model: EnclosureModel) {
   } else {
     for (let i = 0; i < positions.length; i++) footIds.push("__feet__");
   }
-  return { positions, footIds, socketR, stemR, footR, pocketDepth, footH };
+  const sizeOv = model.elementSizeOverrides;
+  const footRadii = footIds.map((id) => {
+    const ov = sizeOv?.[id];
+    return typeof ov === "number" && Number.isFinite(ov) ? clamp(ov, 6, 25) / 2 : footR;
+  });
+  return { positions, footIds, socketR, stemR, footR, footRadii, pocketDepth, footH };
 }
 
 /** Computes clamped tilt angle (0–35°), front/back wall heights, and inclined lid length for a sloped console box. */

@@ -140,10 +140,11 @@ export function addFeetPockets(ctx: EnclosureBuildCtx): void {
 
 function buildFeetSet(model: EnclosureModel, inPlace: boolean): { solid: Manifold; volume: number } | null {
   if (!(model.hollow && model.feet)) return null;
-  const { positions, stemR, footR, pocketDepth, footH } = getFeetMetrics(model);
+  const { positions, stemR, footR, footRadii, pocketDepth, footH } = getFeetMetrics(model);
   if (positions.length === 0) return null;
   const { Manifold } = getApi();
-  const spacing = footR * 2 + 4;
+  const maxR = Math.max(footR, ...footRadii);
+  const spacing = maxR * 2 + 4;
   const stemH = Math.max(0.5, pocketDepth - 0.15);
   const zBase = inPlace ? -footH : 0;
   const parts: Manifold[] = [];
@@ -151,7 +152,7 @@ function buildFeetSet(model: EnclosureModel, inPlace: boolean): { solid: Manifol
     for (let i = 0; i < positions.length; i++) {
       const gx = inPlace ? positions[i][0] : (i % 2) * spacing;
       const gy = inPlace ? positions[i][1] : Math.floor(i / 2) * spacing;
-      const pad = cylAt(gx, gy, zBase, footR, footH, 28);
+      const pad = cylAt(gx, gy, zBase, footRadii[i] ?? footR, footH, 28);
       let rawStem: Manifold | null = null;
       let stem: Manifold | null = null;
       try {

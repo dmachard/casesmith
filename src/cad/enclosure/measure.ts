@@ -1,4 +1,13 @@
 import { r1 } from "../math";
+export {
+  applyEdgeDistance,
+  applyFeatureSize,
+  applyFeatureSizeWithLocks,
+  clampFeatureToBox,
+  isEdgeEditBlocked,
+  type EdgeKey,
+  type SizeKey,
+} from "./featureBounds";
 
 export interface Point3D {
   x: number;
