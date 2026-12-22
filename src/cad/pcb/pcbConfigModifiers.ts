@@ -23,111 +23,91 @@ function resolveClampedOpt(val: number | undefined, min: number, max: number, fa
   return typeof val === "number" && Number.isFinite(val) ? clamp(val, min, max) : fallback;
 }
 
-function resolveShellOptDefaults(form: BoxForm, raw?: BuildThicknessOpts) {
+function definedOnly<T extends object>(raw: T | undefined): Partial<T> {
+  if (!raw) return {};
+  const out: Partial<T> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+const DEFAULT_OPT_VALUES = {
+  reinforced: false,
+  reinforcedExterior: false,
+  wallFlutes: false,
+  wallPattern: "flutes" as const,
+  wallVentPattern: "slots" as const,
+  lidVentPattern: "slots" as const,
+  baseChamfer: false,
+  baseChamferSize: 0.6,
+  lidChamfer: false,
+  lidChamferSize: 0.6,
+  lidFlutes: false,
+  lidBorder: false,
+  lidBorderMode: "emboss" as const,
+  lidRibs: false,
+  lidPattern: "flutes" as const,
+  feet: false,
+  feetHeight: 4,
+  feetCount: 4,
+  feetDiameter: 10,
+  feetLinked: true,
+  stackable: false,
+  domedLid: false,
+  magnetClosure: false,
+  magnetSize: "6x2" as const,
+  handles: false,
+  handleStyle: "side" as const,
+  handleLinked: true,
+  lidPryNotch: false,
+  dividers: false,
+  dividerDir: "vertical" as const,
+  dividerCount: 3,
+  dividerThickness: 1.5,
+  slideLockScrew: false,
+  slideOuter: false,
+  slideThumbNotch: false,
+  snapLatches: false,
+  hingeCount: 1 as const,
+  hingeLatch: false,
+  hingeStop: false,
+  clamshellScrews: false,
+  swivelMode: "screw" as const,
+  screwsInverted: false,
+  heatSetInserts: false,
+  cornerStyle: "rounded" as const,
+  keyholeMounts: false,
+  dinRailClip: false,
+  dinRailSize: 35 as const,
+  dinClipWidth: 20,
+  mountingTabScrewSize: "M4" as const,
+  mountingTabPlacement: "sides" as const,
+  mountingTabCount: 2 as const,
+  mountingTabLinked: true,
+  slopeAngleDeg: 20,
+};
+
+export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): ResolvedConfigOpts {
   const slopedFace = form === "box" && Boolean(raw?.slopedFace);
   const gasketGroove = Boolean(raw?.gasketGroove) && !slopedFace;
   return {
+    ...DEFAULT_OPT_VALUES,
+    ...definedOnly(raw),
     wallT: Math.max(gasketGroove ? 3 : 1.2, raw?.wall ?? 2),
     floorT: raw?.floor !== undefined ? Math.max(1.2, raw.floor) : undefined,
     lidT: Math.max(1.2, raw?.lid ?? 2.4),
-    reinforced: Boolean(raw?.reinforced),
-    reinforcedExterior: Boolean(raw?.reinforcedExterior),
-    wallFlutes: Boolean(raw?.wallFlutes),
-    wallPattern: raw?.wallPattern ?? "flutes",
-    wallVentPattern: raw?.wallVentPattern ?? "slots",
-    lidVentPattern: raw?.lidVentPattern ?? "slots",
-    baseChamfer: Boolean(raw?.baseChamfer),
-    baseChamferSize: raw?.baseChamferSize ?? 0.6,
-    cornerStyle: raw?.cornerStyle ?? "rounded",
-    cornerSize: raw?.cornerSize,
-    cylinderFlatSides: raw?.cylinderFlatSides,
-    cylinderFlatDepth: raw?.cylinderFlatDepth,
-    customWidth: raw?.customWidth,
-    customDepth: raw?.customDepth,
-    customHeight: raw?.customHeight,
-    enclosureWidth: raw?.enclosureWidth,
-    enclosureDepth: raw?.enclosureDepth,
+    magnetSize: raw?.magnetSize === "8x3" ? "8x3" : "6x2",
+    slideStyle: raw?.slideStyle ?? (raw?.slideOuter ? "outer" : "inner"),
+    hingeCount: raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1,
+    hingeStyle: resolveHingeStyle(raw?.hingeStyle),
+    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
+    hingeLatchStyle: raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab",
+    hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
+    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
     gasketGroove,
     verticalMount: Boolean(raw?.verticalMount) && !slopedFace,
     slopedFace,
-    slopeAngleDeg: raw?.slopeAngleDeg ?? 20,
-  };
-}
-
-function resolveLidOptDefaults(raw?: BuildThicknessOpts) {
-  return {
-    lidChamfer: Boolean(raw?.lidChamfer),
-    lidChamferSize: raw?.lidChamferSize ?? 0.6,
-    lidFlutes: Boolean(raw?.lidFlutes),
-    lidBorder: Boolean(raw?.lidBorder),
-    lidBorderMode: raw?.lidBorderMode ?? "emboss",
-    lidRibs: Boolean(raw?.lidRibs),
-    lidPattern: raw?.lidPattern ?? "flutes",
-    lidPryNotch: Boolean(raw?.lidPryNotch),
-    domedLid: Boolean(raw?.domedLid),
-    magnetClosure: Boolean(raw?.magnetClosure),
-    magnetSize: (raw?.magnetSize === "8x3" ? "8x3" : "6x2") as "6x2" | "8x3",
-    slideLockScrew: Boolean(raw?.slideLockScrew),
-    slideOuter: Boolean(raw?.slideOuter),
-    slideStyle: raw?.slideStyle ?? (raw?.slideOuter ? "outer" : "inner"),
-    slideThumbNotch: Boolean(raw?.slideThumbNotch),
-    snapLatches: Boolean(raw?.snapLatches),
-    clamshellScrews: Boolean(raw?.clamshellScrews),
-    swivelMode: raw?.swivelMode ?? "screw",
-    screwsInverted: Boolean(raw?.screwsInverted),
-    heatSetInserts: Boolean(raw?.heatSetInserts),
-  };
-}
-
-function resolveHingeOptDefaults(raw?: BuildThicknessOpts) {
-  return {
-    hingeCount: (raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
-    hingeStyle: resolveHingeStyle(raw?.hingeStyle),
-    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
-    hingeLatch: Boolean(raw?.hingeLatch),
-    hingeLatchStyle: (raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "tab" | "pocket",
-    hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
-    hingeStop: Boolean(raw?.hingeStop),
-    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
-  };
-}
-
-function resolveMountOptDefaults(raw?: BuildThicknessOpts) {
-  return {
-    feet: Boolean(raw?.feet),
-    feetHeight: raw?.feetHeight ?? 4,
-    feetCount: raw?.feetCount ?? 4,
-    feetDiameter: raw?.feetDiameter ?? 10,
-    feetLinked: raw?.feetLinked === undefined ? true : Boolean(raw.feetLinked),
-    stackable: Boolean(raw?.stackable),
-    handles: Boolean(raw?.handles),
-    handleStyle: raw?.handleStyle ?? "side",
-    handlePlacement: raw?.handlePlacement,
-    handleLinked: raw?.handleLinked === undefined ? true : Boolean(raw.handleLinked),
-    handleWidth: raw?.handleWidth,
-    handleHeight: raw?.handleHeight,
-    dividers: Boolean(raw?.dividers),
-    dividerDir: raw?.dividerDir ?? "vertical",
-    dividerCount: raw?.dividerCount ?? 3,
-    dividerThickness: raw?.dividerThickness ?? 1.5,
-    keyholeMounts: Boolean(raw?.keyholeMounts),
-    dinRailClip: Boolean(raw?.dinRailClip),
-    dinRailSize: raw?.dinRailSize ?? 35,
-    dinClipWidth: raw?.dinClipWidth ?? 20,
-    mountingTabs: raw?.mountingTabs,
-    mountingTabScrewSize: raw?.mountingTabScrewSize ?? "M4",
-    mountingTabPlacement: raw?.mountingTabPlacement ?? "sides",
-    mountingTabCount: raw?.mountingTabCount ?? 2,
-    mountingTabLinked: raw?.mountingTabLinked === undefined ? true : Boolean(raw.mountingTabLinked),
-  };
-}
-
-export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): ResolvedConfigOpts {
-  return {
-    ...resolveShellOptDefaults(form, raw),
-    ...resolveLidOptDefaults(raw),
-    ...resolveHingeOptDefaults(raw),
-    ...resolveMountOptDefaults(raw),
   };
 }
 

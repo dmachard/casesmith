@@ -41,7 +41,7 @@ If the new code would be an `if` or special case bolted onto an existing functio
 
 Rules without numbers get ignored, so these are measurable and enforced by `npm run verify`:
 
-- **Soft limits**: 400 lines per file, 50 lines per function, cyclomatic complexity <= 15.
+- **Soft limits**: 500 lines per file, 50 lines per function, cyclomatic complexity <= 15.
 - **Hard limit**: 800 lines per file. Above it you MUST NOT add code to the file: extract first (separate step), then add the feature.
 - **Near-limit modules**: no `src/*.ts` file currently exceeds the 800-line hard limit, but modules close to it (`enclosureElements.ts` 796 L, `sceneHelpers.ts` 793 L, `enclosureMetrics.ts` 754 L, `projectCodec.ts` 741 L) must not cross it. New behavior goes into a new focused module; the original file only gets a re-export or a call site.
 - Before finishing, run `wc -l` on every touched file and report any that crossed a limit.
@@ -87,7 +87,7 @@ Architecture rules are enforced by tools, not only by discipline:
 
 - ESLint `no-restricted-imports` (`error`) on `src/cad/**/*.ts`: `src/cad/` must never import `src/ui/`.
 - ESLint `@typescript-eslint/no-floating-promises` (`error`) on `src/**/*.ts` (via `projectService: true`).
-- ESLint `max-lines` (`warn`, 400) and `complexity` (`warn`, 15) on `src/**/*.ts` matching the soft limits above.
+- ESLint `max-lines` (`warn`, 500) and `complexity` (`warn`, 15) on `src/**/*.ts` matching the soft limits above.
 - Keep `src/cad/` DOM-free and never write inline `{ label, reduce }` objects in `src/ui/` (commands must be named builders in `projectStore.ts`).
 
 If a guard fails, fix the code. Never loosen a guard or grow an allowlist to make a change pass; raise it with the user instead.

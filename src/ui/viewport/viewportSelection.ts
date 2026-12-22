@@ -344,25 +344,70 @@ function handleDoubleClickOutsideEdit(
   deps: ViewportInteractionsDeps,
   onEmptyFace?: (hit: ViewportSurfaceHit) => void,
 ): void {
-  const bestItem =
-    (hit ? findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) : null) ??
-    findCustomByRay(e, deps);
+  const bestItem = findCustomHitOrRay(e, hit, deps);
   if (bestItem) {
     if (bestItem.id === state.selectedCustomId && !isFullyPositionLocked(bestItem)) {
       deps.placement.startEditingItem(bestItem);
     }
     return;
   }
-  const autoHit = findCloserAutoElementByRay(e, hit, deps) ?? (hit ? findNearestAutoElementHit(hit, deps) : null);
+  const autoHit = findAutoHitOrRay(e, hit, deps);
   if (autoHit && isMovableRib(autoHit) && autoHit.id === state.selectedBoxElemId) {
     actions.setMovingRib(autoHit);
     return;
   }
-  if (!hit) return;
-  const hitsOther =
-    findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) ||
-    (autoHit && isMovableRib(autoHit) ? autoHit : null);
-  if (!hitsOther && onEmptyFace) onEmptyFace(hit);
+  if (!hit || !onEmptyFace) return;
+  if (findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement)) return;
+  if (autoHit && isMovableRib(autoHit)) return;
+  onEmptyFace(hit);
+}
+
+function findCustomHitOrRay(
+  e: MouseEvent,
+  hit: ViewportSurfaceHit | null,
+  deps: ViewportInteractionsDeps,
+): SavedCustomItem | null {
+  return (
+    (hit ? findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) : null) ??
+    findCustomByRay(e, deps)
+  );
+}
+
+function findAutoHitOrRay(
+  e: MouseEvent,
+  hit: ViewportSurfaceHit | null,
+  deps: ViewportInteractionsDeps,
+): BoxAutoElement | null {
+  return findCloserAutoElementByRay(e, hit, deps) ?? (hit ? findNearestAutoElementHit(hit, deps) : null);
+}
+
+function tryDoubleClickMove(e: MouseEvent, hit: ViewportSurfaceHit | null, deps: ViewportInteractionsDeps): boolean {
+  const bestItem = findCustomHitOrRay(e, hit, deps);
+  if (bestItem) {
+    deps.switchSidebarTab("custom");
+    state.selectedBoxElemId = null;
+    state.selectedCustomId = bestItem.id;
+    if (isFullyPositionLocked(bestItem)) renderCustomHoles();
+    else deps.placement.startEditingItem(bestItem);
+    return true;
+  }
+  const bestAuto = hit ? findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) : null;
+  if (bestAuto) {
+    deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = bestAuto.id;
+    startEditingAutoPort(bestAuto);
+    return true;
+  }
+  const bestElem = findAutoHitOrRay(e, hit, deps);
+  if (bestElem && isMovableRib(bestElem)) {
+    deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = bestElem.id;
+    actions.setMovingRib(bestElem);
+    return true;
+  }
+  return false;
 }
 
 export function handleDoubleClick(
@@ -375,45 +420,12 @@ export function handleDoubleClick(
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
   const hit = raycastEnclosure(e);
   if (!state.editMode3d) return handleDoubleClickOutsideEdit(e, hit, deps, onEmptyFace);
-
-  const bestItemInEdit =
-    (hit ? findNearestFeatureHit(state.doc.customHoles, (item) => item.feature, hit, deps.placement) : null) ??
-    findCustomByRay(e, deps);
-  if (bestItemInEdit) {
-    deps.switchSidebarTab("custom");
-    state.selectedBoxElemId = null;
-    state.selectedCustomId = bestItemInEdit.id;
-    if (isFullyPositionLocked(bestItemInEdit)) return void renderCustomHoles();
-    deps.placement.startEditingItem(bestItemInEdit);
-    return;
-  }
-  if (hit) {
-    const bestAuto = findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement);
-    if (bestAuto) {
-      deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = bestAuto.id;
-      startEditingAutoPort(bestAuto);
-      return;
-    }
-  }
-  const bestElem = findCloserAutoElementByRay(e, hit, deps) ?? (hit ? findNearestAutoElementHit(hit, deps) : null);
-  if (bestElem && isMovableRib(bestElem)) {
-    deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = bestElem.id;
-    actions.setMovingRib(bestElem);
-    return;
-  }
+  if (tryDoubleClickMove(e, hit, deps)) return;
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
     deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
     return;
   }
-
-  // 3. Double-click on an empty enclosure face -> show face dimensions
-  if (hit && onEmptyFace) {
-    onEmptyFace(hit);
-  }
+  if (hit && onEmptyFace) onEmptyFace(hit);
 }
