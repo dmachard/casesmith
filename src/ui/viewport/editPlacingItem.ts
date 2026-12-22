@@ -1,0 +1,150 @@
+import type { EnclosureFeature } from "../../cad/enclosure/enclosure";
+import { measureTextBox } from "../../cad/enclosure/ttfFont";
+import type { SavedCustomItem } from "../../cad/project/project";
+import {
+  customDiamDepth,
+  customDiamInput,
+  customDiamRow,
+  customRectDepth,
+  customRectH,
+  customRectRow,
+  customRectW,
+  customSvgDepth,
+  customSvgModeBtns,
+  customSvgRow,
+  customSvgSize,
+  customTextAlignBtns,
+  customTextFontSelect,
+  customTextInput,
+  customTextModeBtns,
+  customTextRow,
+  customTextSize,
+} from "../dom";
+import { state, type PlacingItem } from "../state";
+
+function prepareTextEdit(f: Extract<EnclosureFeature, { kind: "text" }>): PlacingItem {
+  customTextInput.value = f.text;
+  customTextSize.value = String(f.fontSize);
+  state.currentTextAlign = f.align ?? "center";
+  for (const b of customTextAlignBtns) b.classList.toggle("selected", b.dataset.align === state.currentTextAlign);
+  state.currentTextMode = f.mode ?? "engrave";
+  for (const b of customTextModeBtns) b.classList.toggle("selected", b.dataset.mode === state.currentTextMode);
+  state.currentTextFont = f.font ?? "sans";
+  customTextFontSelect.value = state.currentTextFont;
+  customTextRow.style.display = "flex";
+  const dims = measureTextBox(f.text, f.fontSize, state.currentTextFont);
+  const rot = f.rotation ?? 0;
+  const swapped = Math.abs(rot) % 180 === 90;
+  return {
+    kind: "text",
+    text: f.text,
+    fontSize: f.fontSize,
+    width: Math.max(4, swapped ? dims.height : dims.width),
+    height: Math.max(4, swapped ? dims.width : dims.height),
+    rotation: rot,
+    align: state.currentTextAlign,
+    mode: state.currentTextMode,
+    font: state.currentTextFont,
+  };
+}
+
+function prepareSvgEdit(f: Extract<EnclosureFeature, { kind: "svg" }>): PlacingItem {
+  customSvgSize.value = String(f.size);
+  customSvgDepth.value = String(f.depth);
+  const mode = f.mode ?? "engrave";
+  for (const b of customSvgModeBtns) b.classList.toggle("selected", b.dataset.mode === mode);
+  customSvgRow.style.display = "flex";
+  const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+  const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+  const rot = f.rotation ?? 0;
+  const swapped = Math.abs(rot) % 180 === 90;
+  return {
+    kind: "svg",
+    name: f.name,
+    polygons: f.polygons,
+    aspect: f.aspect,
+    fillRule: f.fillRule ?? "EvenOdd",
+    size: f.size,
+    depth: f.depth,
+    width: Math.max(4, swapped ? rawH : rawW),
+    height: Math.max(4, swapped ? rawW : rawH),
+    rotation: rot,
+    mode,
+  };
+}
+
+function prepareCutoutEdit(
+  label: string,
+  f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
+): PlacingItem {
+  const mode = f.kind === "lid-cutout" ? f.mode : undefined;
+  const side = f.kind === "lid-cutout" ? f.side : undefined;
+  const extras = {
+    ...(f.depth ? { depth: f.depth } : {}),
+    ...(mode ? { mode } : {}),
+    ...(side ? { side } : {}),
+  };
+  if (f.shape === "rect" || f.shape === "slot") {
+    customRectW.value = String(f.width);
+    customRectH.value = String(f.height);
+    customRectDepth.value = String(f.depth ?? 0);
+    customRectRow.style.display = "flex";
+    return { kind: "hole", label, width: f.width, height: f.height, shape: f.shape, ...extras };
+  }
+  customDiamInput.value = String(f.width);
+  customDiamDepth.value = String(f.depth ?? 0);
+  customDiamRow.style.display = "flex";
+  return { kind: "hole", label, width: f.width, height: f.width, shape: "round", ...extras };
+}
+
+/** Syncs sidebar inputs for an existing custom feature and returns the corresponding `PlacingItem` to move it. */
+export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | null {
+  const f = item.feature;
+  customDiamRow.style.display = "none";
+  customRectRow.style.display = "none";
+  customTextRow.style.display = "none";
+  customSvgRow.style.display = "none";
+
+  if (f.kind === "text") return prepareTextEdit(f);
+  if (f.kind === "svg") return prepareSvgEdit(f);
+  if (f.kind === "standoff") {
+    return {
+      kind: "standoff",
+      outerDiameter: f.outerDiameter,
+      holeDiameter: f.holeDiameter,
+      standoffHeight: f.height,
+      side: f.side ?? "inner",
+      width: f.outerDiameter,
+      height: f.outerDiameter,
+    };
+  }
+  if (f.kind === "wall-cutout" || f.kind === "lid-cutout") return prepareCutoutEdit(item.label, f);
+  if (f.kind === "hole") {
+    customDiamInput.value = String(f.diameter);
+    customDiamDepth.value = String(f.depth ?? 0);
+    customDiamRow.style.display = "flex";
+    return {
+      kind: "hole",
+      label: item.label,
+      width: f.diameter,
+      height: f.diameter,
+      shape: "round",
+      ...(f.depth ? { depth: f.depth } : {}),
+    };
+  }
+  if (f.kind === "cutout") {
+    customRectW.value = String(f.width);
+    customRectH.value = String(f.height);
+    customRectDepth.value = String(f.depth ?? 0);
+    customRectRow.style.display = "flex";
+    return {
+      kind: "hole",
+      label: item.label,
+      width: f.width,
+      height: f.height,
+      shape: "rect",
+      ...(f.depth ? { depth: f.depth } : {}),
+    };
+  }
+  return null;
+}

@@ -141,27 +141,33 @@ function resolveLidSurfaceMods(opts: ResolvedConfigOpts): Partial<EnclosureModel
   };
 }
 
+function resolveHingeMods(isHinge: boolean, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  if (!isHinge) return {};
+  const hasLatch = Boolean(opts.hingeLatch);
+  return {
+    hingeCount: opts.hingeCount,
+    hingeStyle: opts.hingeStyle !== "snap" ? opts.hingeStyle : undefined,
+    hingePinDiameter: opts.hingeStyle === "pin" ? opts.hingePinDiameter : undefined,
+    hingeLatch: hasLatch ? true : undefined,
+    hingeLatchStyle: hasLatch && opts.hingeLatchStyle === "pocket" ? "pocket" : undefined,
+    hingeLatchEdge: hasLatch && opts.hingeLatchEdge !== "rounded" ? opts.hingeLatchEdge : undefined,
+    hingeStop: opts.hingeStop ? true : undefined,
+    hingeStopAngle: opts.hingeStop ? opts.hingeStopAngle : undefined,
+  };
+}
+
 function resolveLidClosureMods(model: EnclosureModel, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
   const c = model.lidClosure;
   const hasScrews = c === "screws" || (c === "clamshell" && model.clamshellScrews);
   const isSlide = c === "slide";
-  const isHinge = c === "hinge";
-  const hasLatch = isHinge && opts.hingeLatch;
   return {
     screwsInverted: hasScrews && opts.screwsInverted ? true : undefined,
     slideOuter: isSlide && opts.slideStyle === "outer" ? true : undefined,
     slideStyle: isSlide ? opts.slideStyle : undefined,
     slideThumbNotch: isSlide && opts.slideThumbNotch ? true : undefined,
     snapLatches: c === "snap" && opts.snapLatches ? true : undefined,
-    hingeCount: isHinge ? opts.hingeCount : undefined,
-    hingeStyle: isHinge && opts.hingeStyle !== "snap" ? opts.hingeStyle : undefined,
-    hingePinDiameter: isHinge && opts.hingeStyle === "pin" ? opts.hingePinDiameter : undefined,
-    hingeLatch: hasLatch ? true : undefined,
-    hingeLatchStyle: hasLatch && opts.hingeLatchStyle === "pocket" ? "pocket" : undefined,
-    hingeLatchEdge: hasLatch && opts.hingeLatchEdge !== "rounded" ? opts.hingeLatchEdge : undefined,
-    hingeStop: isHinge && opts.hingeStop ? true : undefined,
-    hingeStopAngle: isHinge && opts.hingeStop ? opts.hingeStopAngle : undefined,
     swivelMode: c === "swivel" ? opts.swivelMode : undefined,
+    ...resolveHingeMods(c === "hinge", opts),
   };
 }
 
@@ -186,9 +192,22 @@ function resolveFeetAndHandleMods(opts: ResolvedConfigOpts): Partial<EnclosureMo
   };
 }
 
+function resolveDividerAndTabMods(model: EnclosureModel, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  const hasTabs = Boolean(model.mountingTabs || opts.mountingTabs);
+  return {
+    dividers: opts.dividers || undefined,
+    dividerDir: opts.dividers ? opts.dividerDir : undefined,
+    dividerCount: opts.dividers ? opts.dividerCount : undefined,
+    dividerThickness: opts.dividers ? opts.dividerThickness : undefined,
+    mountingTabScrewSize: hasTabs ? opts.mountingTabScrewSize : undefined,
+    mountingTabPlacement: hasTabs ? opts.mountingTabPlacement : undefined,
+    mountingTabCount: hasTabs ? opts.mountingTabCount : undefined,
+    mountingTabLinked: hasTabs && opts.mountingTabLinked === false ? false : undefined,
+  };
+}
+
 function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
   const model = p.model;
-  const hasTabs = Boolean(model.mountingTabs || opts.mountingTabs);
   return {
     cylinderFlatSides: opts.cylinderFlatSides?.length ? opts.cylinderFlatSides : undefined,
     cylinderFlatDepth: opts.cylinderFlatDepth,
@@ -203,14 +222,7 @@ function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): 
     baseChamfer: opts.baseChamfer || undefined,
     baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
     ...resolveFeetAndHandleMods(opts),
-    dividers: opts.dividers || undefined,
-    dividerDir: opts.dividers ? opts.dividerDir : undefined,
-    dividerCount: opts.dividers ? opts.dividerCount : undefined,
-    dividerThickness: opts.dividers ? opts.dividerThickness : undefined,
-    mountingTabScrewSize: hasTabs ? opts.mountingTabScrewSize : undefined,
-    mountingTabPlacement: hasTabs ? opts.mountingTabPlacement : undefined,
-    mountingTabCount: hasTabs ? opts.mountingTabCount : undefined,
-    mountingTabLinked: hasTabs && opts.mountingTabLinked === false ? false : undefined,
+    ...resolveDividerAndTabMods(model, opts),
     slopeAngleDeg: model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,
     keyholeMounts: opts.keyholeMounts || undefined,
     gasketGroove: opts.gasketGroove || undefined,

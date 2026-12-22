@@ -170,6 +170,25 @@ function render1DRibGuides(
   placeBarLabelEl.textContent = `${label} : ${movingRib.axis.toUpperCase()} = ${pos.toFixed(1)} mm`;
 }
 
+function clampHorizontalRibPos(
+  movingRib: MovingRibState,
+  hit: { x: number; y: number },
+  isLid: boolean,
+  lidOffset: { x: number; y: number },
+  bypassSnap: boolean,
+): [number, number] {
+  const { cx, cy } = movingRib.el.box;
+  const { minX, maxX, minY, maxY } = computeHorizontalRibBounds(movingRib);
+  const rawX = Math.round(Math.max(minX, Math.min(maxX, isLid ? hit.x - lidOffset.x : hit.x)) * 10) / 10;
+  const rawY = Math.round(Math.max(minY, Math.min(maxY, isLid ? hit.y - lidOffset.y : hit.y)) * 10) / 10;
+  const locked = new Set(getLockedAutoDims(movingRib.id) ?? []);
+  const clampedX =
+    locked.has("minX") || locked.has("maxX") ? cx : snapToCenter(rawX, state.model.width / 2, bypassSnap);
+  const clampedY =
+    locked.has("minY") || locked.has("maxY") ? cy : snapToCenter(rawY, state.model.depth / 2, bypassSnap);
+  return [clampedX, clampedY];
+}
+
 export function handleRibDragMove(
   e: PointerEvent,
   raycastHorizontalPlane: HorizontalRaycaster,
@@ -183,7 +202,7 @@ export function handleRibDragMove(
     return handleWallRibDrag(e, movingRib, raycastWallPlane, raycastSideWallPlane, deps);
   }
   const { placement } = deps;
-  const { cx, cy, z0, h } = movingRib.el.box;
+  const { z0, h } = movingRib.el.box;
   const movingRibLabel = localizeAutoElement(movingRib.el).label;
   const isLid = Boolean(movingRib.el.onLid);
   const lidOffset = deps.sceneManager.getLidVisualOffset();
@@ -191,13 +210,7 @@ export function handleRibDragMove(
   const hit = raycastHorizontalPlane(e, zPlane);
   if (!hit) return;
 
-  const { minX, maxX, minY, maxY } = computeHorizontalRibBounds(movingRib);
-  const rawX = Math.round(Math.max(minX, Math.min(maxX, isLid ? hit.x - lidOffset.x : hit.x)) * 10) / 10;
-  const rawY = Math.round(Math.max(minY, Math.min(maxY, isLid ? hit.y - lidOffset.y : hit.y)) * 10) / 10;
-  const locked = new Set(getLockedAutoDims(movingRib.id) ?? []);
-  const clampedX = locked.has("minX") || locked.has("maxX") ? cx : snapToCenter(rawX, state.model.width / 2, e.altKey);
-  const clampedY = locked.has("minY") || locked.has("maxY") ? cy : snapToCenter(rawY, state.model.depth / 2, e.altKey);
-
+  const [clampedX, clampedY] = clampHorizontalRibPos(movingRib, hit, isLid, lidOffset, e.altKey);
   if (movingRib.axis === "xy") {
     updateMovingRibPos(clampedX, clampedY);
     placement.refreshCustomHighlight();

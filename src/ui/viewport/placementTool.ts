@@ -12,29 +12,12 @@ import {
   type EnclosureFeature,
 } from "../../cad/enclosure/enclosure";
 import type { SavedCustomItem } from "../../cad/project/project";
-import { ensureTtfFontLoaded, isTtfFontLoaded, measureTextBox } from "../../cad/enclosure/ttfFont";
+import { ensureTtfFontLoaded, isTtfFontLoaded } from "../../cad/enclosure/ttfFont";
 import {
-  customDiamInput,
-  customDiamDepth,
-  customDiamRow,
   customHoleBtn,
   customRectBtn,
-  customRectH,
-  customRectDepth,
-  customRectRow,
-  customRectW,
-  customTextAlignBtns,
   customTextBtn,
-  customTextInput,
-  customTextModeBtns,
-  customTextFontSelect,
-  customTextRow,
-  customTextSize,
   customSvgBtn,
-  customSvgDepth,
-  customSvgModeBtns,
-  customSvgRow,
-  customSvgSize,
   pane3d,
   placeBarEl,
   placeBarLabelEl,
@@ -55,6 +38,7 @@ import {
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { clampFeatureToBox } from "../../cad/enclosure/measure";
+import { prepareEditPlacingItem } from "./editPlacingItem";
 import {
   buildAutoElementDimensionTarget,
   buildAutoPortDimensionTarget,
@@ -155,14 +139,30 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     rebuildGhostGroup(ghostGroup, placing);
   }
 
-  onToolChange(({ prev, next, restoredBackup }) => {
-    if (restoredBackup?.kind === "autoPort") {
+  function syncRestoredBackup(restoredBackup: { kind: "autoPort" | "custom" } | null | undefined) {
+    if (!restoredBackup) return;
+    if (restoredBackup.kind === "autoPort") renderBoxElements();
+    else renderCustomHoles();
+    deps.rebuild3D();
+  }
+
+  function syncToolUiMode(mode: string, movingElLabel?: string) {
+    if (mode === "movingRib" && movingElLabel) {
+      pane3d.style.cursor = "";
+      renderer.domElement.style.cursor = "crosshair";
+      placeBarEl.style.display = "flex";
+      placeRotateBtn.style.display = "none";
+      placeBarLabelEl.textContent = t("status.placeElement", { name: movingElLabel });
       renderBoxElements();
-      deps.rebuild3D();
-    } else if (restoredBackup?.kind === "custom") {
-      renderCustomHoles();
-      deps.rebuild3D();
+    } else if (mode === "idle") {
+      pane3d.style.cursor = "";
+      renderer.domElement.style.cursor = "";
+      placeBarEl.style.display = "none";
     }
+  }
+
+  onToolChange(({ prev, next, restoredBackup }) => {
+    syncRestoredBackup(restoredBackup);
     if (next.mode !== "idle") setHoverHighlight(null);
 
     const placing = next.mode === "placing" ? next.item : null;
@@ -175,23 +175,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (placing) applyPlacingToolUi(placing);
     else if (prev.mode === "placing") hidePlacementGuides();
 
-    if (next.mode === "movingRib") {
-      pane3d.style.cursor = "";
-      renderer.domElement.style.cursor = "crosshair";
-      placeBarEl.style.display = "flex";
-      placeRotateBtn.style.display = "none";
-      placeBarLabelEl.textContent = t("status.placeElement", { name: localizeAutoElement(next.el).label });
-      renderBoxElements();
-    } else if (prev.mode === "movingRib") {
+    if (prev.mode === "movingRib" && next.mode !== "movingRib") {
       hidePlacementGuides();
       renderBoxElements();
     }
-
-    if (next.mode === "idle") {
-      pane3d.style.cursor = "";
-      renderer.domElement.style.cursor = "";
-      placeBarEl.style.display = "none";
-    }
+    syncToolUiMode(next.mode, next.mode === "movingRib" ? localizeAutoElement(next.el).label : undefined);
     refreshCustomHighlight();
   });
 
@@ -205,129 +193,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   function startEditingItem(item: SavedCustomItem) {
     const f = item.feature;
-    customDiamRow.style.display = "none";
-    customRectRow.style.display = "none";
-    customTextRow.style.display = "none";
-    customSvgRow.style.display = "none";
-
-    let placingItem: PlacingItem | null = null;
-    if (f.kind === "text") {
-      customTextInput.value = f.text;
-      customTextSize.value = String(f.fontSize);
-      state.currentTextAlign = f.align ?? "center";
-      for (const b of customTextAlignBtns) b.classList.toggle("selected", b.dataset.align === state.currentTextAlign);
-      state.currentTextMode = f.mode ?? "engrave";
-      for (const b of customTextModeBtns) b.classList.toggle("selected", b.dataset.mode === state.currentTextMode);
-      state.currentTextFont = f.font ?? "sans";
-      customTextFontSelect.value = state.currentTextFont;
-      customTextRow.style.display = "flex";
-      const dims = measureTextBox(f.text, f.fontSize, state.currentTextFont);
-      const rot = f.rotation ?? 0;
-      const swapped = Math.abs(rot) % 180 === 90;
-      placingItem = {
-        kind: "text",
-        text: f.text,
-        fontSize: f.fontSize,
-        width: Math.max(4, swapped ? dims.height : dims.width),
-        height: Math.max(4, swapped ? dims.width : dims.height),
-        rotation: rot,
-        align: state.currentTextAlign,
-        mode: state.currentTextMode,
-        font: state.currentTextFont,
-      };
-    } else if (f.kind === "standoff") {
-      placingItem = {
-        kind: "standoff",
-        outerDiameter: f.outerDiameter,
-        holeDiameter: f.holeDiameter,
-        standoffHeight: f.height,
-        side: f.side ?? "inner",
-        width: f.outerDiameter,
-        height: f.outerDiameter,
-      };
-    } else if (f.kind === "svg") {
-      customSvgSize.value = String(f.size);
-      customSvgDepth.value = String(f.depth);
-      const mode = f.mode ?? "engrave";
-      for (const b of customSvgModeBtns) b.classList.toggle("selected", b.dataset.mode === mode);
-      customSvgRow.style.display = "flex";
-      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-      const rot = f.rotation ?? 0;
-      const swapped = Math.abs(rot) % 180 === 90;
-      placingItem = {
-        kind: "svg",
-        name: f.name,
-        polygons: f.polygons,
-        aspect: f.aspect,
-        fillRule: f.fillRule ?? "EvenOdd",
-        size: f.size,
-        depth: f.depth,
-        width: Math.max(4, swapped ? rawH : rawW),
-        height: Math.max(4, swapped ? rawW : rawH),
-        rotation: rot,
-        mode,
-      };
-    } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
-      customRectW.value = String(f.width);
-      customRectH.value = String(f.height);
-      customRectDepth.value = String(f.depth ?? 0);
-      customRectRow.style.display = "flex";
-      const mode = f.kind === "lid-cutout" ? f.mode : undefined;
-      const side = f.kind === "lid-cutout" ? f.side : undefined;
-      placingItem = {
-        kind: "hole",
-        label: item.label,
-        width: f.width,
-        height: f.height,
-        shape: f.shape,
-        ...(f.depth ? { depth: f.depth } : {}),
-        ...(mode ? { mode } : {}),
-        ...(side ? { side } : {}),
-      };
-    } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
-      customDiamInput.value = String(f.width);
-      customDiamDepth.value = String(f.depth ?? 0);
-      customDiamRow.style.display = "flex";
-      const mode = f.kind === "lid-cutout" ? f.mode : undefined;
-      const side = f.kind === "lid-cutout" ? f.side : undefined;
-      placingItem = {
-        kind: "hole",
-        label: item.label,
-        width: f.width,
-        height: f.width,
-        shape: "round",
-        ...(f.depth ? { depth: f.depth } : {}),
-        ...(mode ? { mode } : {}),
-        ...(side ? { side } : {}),
-      };
-    } else if (f.kind === "hole") {
-      customDiamInput.value = String(f.diameter);
-      customDiamDepth.value = String(f.depth ?? 0);
-      customDiamRow.style.display = "flex";
-      placingItem = {
-        kind: "hole",
-        label: item.label,
-        width: f.diameter,
-        height: f.diameter,
-        shape: "round",
-        ...(f.depth ? { depth: f.depth } : {}),
-      };
-    } else if (f.kind === "cutout") {
-      customRectW.value = String(f.width);
-      customRectH.value = String(f.height);
-      customRectDepth.value = String(f.depth ?? 0);
-      customRectRow.style.display = "flex";
-      placingItem = {
-        kind: "hole",
-        label: item.label,
-        width: f.width,
-        height: f.height,
-        shape: "rect",
-        ...(f.depth ? { depth: f.depth } : {}),
-      };
-    }
-
+    const placingItem = prepareEditPlacingItem(item);
     if (!placingItem) return;
     const origBox = getCustomFeatureBox3D(f);
     enterPlacingTool(placingItem, { kind: "custom", backup: item });
@@ -507,6 +373,31 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     return raw ? clampFeatureToBox(raw, state.model) : undefined;
   }
 
+  function showFeatureDimensionGuides(
+    targetFeature: EnclosureFeature,
+    box: FeatureBox3D,
+    lidOffset: { x: number; y: number },
+  ): void {
+    if (state.selectedCustomId) {
+      const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
+      if (selectedItem) {
+        showDimensionTarget(
+          guides,
+          buildCustomDimensionTarget(selectedItem, box, state.model, refreshCustomHighlight),
+          lidOffset,
+        );
+      }
+      return;
+    }
+    if (targetFeature.kind === "wall-cutout" || targetFeature.kind === "lid-cutout") {
+      showDimensionTarget(
+        guides,
+        buildAutoPortDimensionTarget(targetFeature, box, state.model, refreshCustomHighlight),
+        lidOffset,
+      );
+    }
+  }
+
   function refreshCustomHighlight() {
     if (state.tool.mode === "idle") guides.hide();
     while (customHighlightGroup.children.length > 0) {
@@ -531,26 +422,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       return;
     }
     customHighlightGroup.add(buildFeatureHighlightGroup(box));
-    if (state.tool.mode !== "idle") return;
-    const lidOffset = deps.getLidVisualOffset();
-    if (state.selectedCustomId) {
-      const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
-      if (selectedItem) {
-        showDimensionTarget(
-          guides,
-          buildCustomDimensionTarget(selectedItem, box, state.model, refreshCustomHighlight),
-          lidOffset,
-        );
-      }
-      return;
-    }
-    if (targetFeature.kind === "wall-cutout" || targetFeature.kind === "lid-cutout") {
-      showDimensionTarget(
-        guides,
-        buildAutoPortDimensionTarget(targetFeature, box, state.model, refreshCustomHighlight),
-        lidOffset,
-      );
-    }
+    if (state.tool.mode === "idle") showFeatureDimensionGuides(targetFeature, box, deps.getLidVisualOffset());
   }
 
   function findMatchingAutoElements(id: string): BoxAutoElement[] {

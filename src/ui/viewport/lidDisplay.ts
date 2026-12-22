@@ -160,6 +160,52 @@ function applyOpenLidPose(
   return { x: 0, y: 0 };
 }
 
+function updateStackGhosts(stackGhostGroupObj: THREE.Group | null, stackPitchZ: number): void {
+  if (!stackGhostGroupObj) return;
+  for (const child of stackGhostGroupObj.children) {
+    const k = Number(child.userData.stackIndex ?? 0);
+    if (k > 0) child.position.z = k * stackPitchZ;
+  }
+}
+
+function updateAccessoryLifts(
+  refs: LidDisplayRefs,
+  viewport: ThreeViewport,
+  f: number,
+  liftPcb: boolean,
+  pcbLift: number,
+  pcbF: number,
+  lidT: number,
+): void {
+  if (refs.pcbGroupObj) refs.pcbGroupObj.position.z = pcbLift * pcbF;
+  if (refs.buttonsGroupObj) refs.buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
+  if (refs.lidLipGroupObj) refs.lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
+  const explodeF = liftPcb ? f : 0;
+  if (refs.dinGroupObj) refs.dinGroupObj.position.z = -12 * explodeF;
+  if (refs.feetGroupObj) {
+    refs.feetGroupObj.position.z = -6 * explodeF;
+    viewport.setGroundZ(
+      -getFeetMetrics(state.model).footH - 6 * explodeF,
+      state.model.width / 2,
+      state.model.depth / 2,
+    );
+  } else {
+    viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
+  }
+}
+
+function applyFlatLidPose(lidGroupObj: THREE.Group, lidT: number): { x: number; y: number } {
+  const isInnerSlide = state.model.lidClosure === "slide" && getSlideStyle(state.model) === "inner";
+  const gapX = state.model.width + 16;
+  if (isInnerSlide) {
+    lidGroupObj.rotation.set(Math.PI, 0, 0);
+    lidGroupObj.position.set(gapX, state.model.depth, lidT);
+  } else {
+    lidGroupObj.position.set(gapX, 0, 0);
+  }
+  return { x: gapX, y: 0 };
+}
+
 /**
  * Updates lid, PCB, screw, DIN, feet, and stack-ghost transforms for a given `openFactor` (0..1).
  * Returns the current lid visual XY offset (or `null` if no lid group exists).
@@ -175,46 +221,24 @@ export function applyLidDisplay(
     lidGroupObj,
     lidMeshObj,
     lidLipGroupObj,
-    dinGroupObj,
-    feetGroupObj,
-    buttonsGroupObj,
     lidGuidesGroupObj,
     pcbGroupObj,
     stackGhostGroupObj,
     assemblyScrews,
   } = refs;
-
   const f = Math.max(0, Math.min(1, openFactor));
   const stackActive = isStackableActive(state.model) && state.stackPreviewCount > 0;
   const stackPitchZ = state.model.height - STACKABLE.stepHeightMm + 12 * f;
   const stackTopOffset = stackActive ? state.stackPreviewCount * stackPitchZ : 0;
-  if (stackGhostGroupObj) {
-    for (const child of stackGhostGroupObj.children) {
-      const k = Number(child.userData.stackIndex ?? 0);
-      if (k > 0) child.position.z = k * stackPitchZ;
-    }
-  }
+  updateStackGhosts(stackGhostGroupObj, stackPitchZ);
+
   const hasVisiblePcb = liftPcb && state.showPcb && Boolean(pcbGroupObj);
   const hasLidScrews = assemblyScrews.some((s) => s.spec.group === "lid");
   const { lidF, pcbF, screwF } = getAssemblyAnimationFactors(f, state.model.lidClosure, hasVisiblePcb, hasLidScrews);
   const pcbLift = hasVisiblePcb ? state.model.height + 6 : 0;
   const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
   const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-  if (pcbGroupObj) pcbGroupObj.position.z = pcbLift * pcbF;
-  if (buttonsGroupObj) buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
-  if (lidLipGroupObj) lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
-  const explodeF = liftPcb ? f : 0;
-  if (dinGroupObj) dinGroupObj.position.z = -12 * explodeF;
-  if (feetGroupObj) {
-    feetGroupObj.position.z = -6 * explodeF;
-    viewport.setGroundZ(
-      -getFeetMetrics(state.model).footH - 6 * explodeF,
-      state.model.width / 2,
-      state.model.depth / 2,
-    );
-  } else {
-    viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
-  }
+  updateAccessoryLifts(refs, viewport, f, liftPcb, pcbLift, pcbF, lidT);
   updateScrewsDisplay(refs, f, liftPcb, hasVisiblePcb, lidLift, pcbLift, lidF, pcbF, screwF, stackTopOffset);
   if (!lidGroupObj) return null;
 
@@ -222,28 +246,15 @@ export function applyLidDisplay(
   lidGroupObj.position.set(0, 0, 0);
   lidGroupObj.rotation.set(0, 0, 0);
 
-  if (state.lidViewMode === "flat" && f <= 0.001) {
-    const isInnerSlide = state.model.lidClosure === "slide" && getSlideStyle(state.model) === "inner";
-    const gapX = state.model.width + 16;
-    if (isInnerSlide) {
-      lidGroupObj.rotation.set(Math.PI, 0, 0);
-      lidGroupObj.position.set(gapX, state.model.depth, lidT);
-    } else {
-      lidGroupObj.position.set(gapX, 0, 0);
-    }
-    setMeshFade(lidMeshObj, 0);
-    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid;
-    onAfterSync();
-    viewport.renderer.shadowMap.needsUpdate = true;
-    viewport.invalidate();
-    return { x: gapX, y: 0 };
-  }
-
-  const lidVisualOffset = applyOpenLidPose(lidGroupObj, lidT, lidLift, lidF, hasVisiblePcb);
-  if (stackTopOffset > 0) lidGroupObj.position.z += stackTopOffset;
-  setMeshFade(lidMeshObj, lidF);
-  setMeshFade(lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined, lidF);
-  if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && lidF > 0.5;
+  const isFlat = state.lidViewMode === "flat" && f <= 0.001;
+  const lidVisualOffset = isFlat
+    ? applyFlatLidPose(lidGroupObj, lidT)
+    : applyOpenLidPose(lidGroupObj, lidT, lidLift, lidF, hasVisiblePcb);
+  if (!isFlat && stackTopOffset > 0) lidGroupObj.position.z += stackTopOffset;
+  setMeshFade(lidMeshObj, isFlat ? 0 : lidF);
+  if (!isFlat)
+    setMeshFade(lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined, lidF);
+  if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && (isFlat || lidF > 0.5);
   onAfterSync();
   viewport.renderer.shadowMap.needsUpdate = true;
   viewport.invalidate();
