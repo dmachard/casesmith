@@ -357,6 +357,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   const dimLines = new THREE.LineSegments(dimLinesGeom, dimLinesMat);
   dimLines.visible = false;
   dimLines.renderOrder = 13;
+  dimLines.frustumCulled = false;
   scene.add(dimLines);
 
   function hide() {

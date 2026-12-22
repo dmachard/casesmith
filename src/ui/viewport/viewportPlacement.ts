@@ -289,13 +289,14 @@ export function handlePlacementCommit(
       placingHole.depth,
     );
     const mode = placingHole.mode;
+    const preservedSide = placingHole.side ?? (isFlatLid && mode && mode !== "cutout" ? "inner" : undefined);
     const baseFeature = created.feature;
     const feature =
       baseFeature.kind === "lid-cutout"
         ? {
             ...baseFeature,
             ...(mode ? { mode } : {}),
-            ...(isFlatLid && mode && mode !== "cutout" ? { side: "inner" as const } : {}),
+            ...(preservedSide ? { side: preservedSide } : {}),
           }
         : baseFeature.kind === "hole" || baseFeature.kind === "cutout"
           ? { ...baseFeature, ...(mode ? { mode } : {}) }

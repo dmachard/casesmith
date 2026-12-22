@@ -262,6 +262,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       customRectH.value = String(f.height);
       customRectDepth.value = String(f.depth ?? 0);
       customRectRow.style.display = "flex";
+      const mode = f.kind === "lid-cutout" ? f.mode : undefined;
+      const side = f.kind === "lid-cutout" ? f.side : undefined;
       placingItem = {
         kind: "hole",
         label: item.label,
@@ -269,11 +271,15 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         height: f.height,
         shape: f.shape,
         ...(f.depth ? { depth: f.depth } : {}),
+        ...(mode ? { mode } : {}),
+        ...(side ? { side } : {}),
       };
     } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
       customDiamInput.value = String(f.width);
       customDiamDepth.value = String(f.depth ?? 0);
       customDiamRow.style.display = "flex";
+      const mode = f.kind === "lid-cutout" ? f.mode : undefined;
+      const side = f.kind === "lid-cutout" ? f.side : undefined;
       placingItem = {
         kind: "hole",
         label: item.label,
@@ -281,6 +287,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         height: f.width,
         shape: "round",
         ...(f.depth ? { depth: f.depth } : {}),
+        ...(mode ? { mode } : {}),
+        ...(side ? { side } : {}),
       };
     } else if (f.kind === "hole") {
       customDiamInput.value = String(f.diameter);

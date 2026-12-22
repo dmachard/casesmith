@@ -24,6 +24,7 @@ export type PlacingItem =
       shape: "round" | "rect" | "slot";
       depth?: number;
       mode?: "cutout" | "pocket" | "emboss";
+      side?: "inner" | "outer";
     }
   | {
       kind: "text";
