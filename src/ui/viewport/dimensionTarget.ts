@@ -65,6 +65,10 @@ function applyUvSize(
   return { ...f, size: r1(Math.max(4, Math.min(120, value))) };
 }
 
+function clampUvCenter(val: number, half: number, span: number): number {
+  return r1(Math.max(half, Math.min(Math.max(half, span - half), val)));
+}
+
 function applyUvEdgeDistance(
   f: Extract<EnclosureFeature, { kind: "text" | "svg" }>,
   edge: EdgeKey,
@@ -75,21 +79,25 @@ function applyUvEdgeDistance(
   const d = Math.max(0, dist);
   const hw = box.w / 2;
   const hh = box.h / 2;
-  const clamp = (val: number, half: number, span: number) =>
-    r1(Math.max(half, Math.min(Math.max(half, span - half), val)));
   if (f.face === "lid") {
-    if (edge === "minX") return { ...f, u: clamp(d + hw, hw, model.width) };
-    if (edge === "maxX") return { ...f, u: clamp(model.width - d - hw, hw, model.width) };
-    if (edge === "minY") return { ...f, v: clamp(d + hh, hh, model.depth) };
-    if (edge === "maxY") return { ...f, v: clamp(model.depth - d - hh, hh, model.depth) };
-    return f;
+    const map: Partial<Record<EdgeKey, EnclosureFeature>> = {
+      minX: { ...f, u: clampUvCenter(d + hw, hw, model.width) },
+      maxX: { ...f, u: clampUvCenter(model.width - d - hw, hw, model.width) },
+      minY: { ...f, v: clampUvCenter(d + hh, hh, model.depth) },
+      maxY: { ...f, v: clampUvCenter(model.depth - d - hh, hh, model.depth) },
+    };
+    return map[edge] ?? f;
   }
   const span = f.face === "front" || f.face === "back" ? model.width : model.depth;
-  if (edge === "minZ") return { ...f, v: clamp(d + hh, hh, model.height) };
-  if (edge === "maxZ") return { ...f, v: clamp(model.height - d - hh, hh, model.height) };
-  if (edge === "minX" || edge === "minY") return { ...f, u: clamp(d + hw, hw, span) };
-  if (edge === "maxX" || edge === "maxY") return { ...f, u: clamp(span - d - hw, hw, span) };
-  return f;
+  const map: Partial<Record<EdgeKey, EnclosureFeature>> = {
+    minZ: { ...f, v: clampUvCenter(d + hh, hh, model.height) },
+    maxZ: { ...f, v: clampUvCenter(model.height - d - hh, hh, model.height) },
+    minX: { ...f, u: clampUvCenter(d + hw, hw, span) },
+    minY: { ...f, u: clampUvCenter(d + hw, hw, span) },
+    maxX: { ...f, u: clampUvCenter(span - d - hw, hw, span) },
+    maxY: { ...f, u: clampUvCenter(span - d - hw, hw, span) },
+  };
+  return map[edge] ?? f;
 }
 
 /** Builds a `DimensionTarget` for a user-placed custom feature (hole, rect, standoff, lid/wall cutout, text, svg). */
@@ -177,6 +185,33 @@ export function buildAutoPortDimensionTarget(
   };
 }
 
+const WALL_RIB_PREFIXES = ["rib_front_", "rib_back_", "rib_left_", "rib_right_"];
+
+function getAutoHiddenEdges(id: string, axis: string): EdgeKey[] | undefined {
+  if (WALL_RIB_PREFIXES.some((p) => id.startsWith(p))) return ["minZ", "maxZ"];
+  if (!id.startsWith("rib_floor_") && !id.startsWith("div_")) return undefined;
+  return axis === "x" ? ["minY", "maxY"] : axis === "y" ? ["minX", "maxX"] : undefined;
+}
+
+function dispatchAutoSizeEdit(
+  el: BoxAutoElement,
+  isDivider: boolean,
+  patch: ReturnType<typeof computeAutoElementSizeWithLocks>,
+): void {
+  if (!patch) return;
+  if (patch.positions) actions.dispatchProject(moveAutoElement(patch.positions));
+  if (el.id.startsWith("__foot_") && patch.patch.feetDiameter !== undefined) {
+    actions.dispatchProject(setAutoElementSizeOverride(el.id, patch.patch.feetDiameter));
+  } else if (isDivider && patch.patch.dividerHeight !== undefined) {
+    actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, patch.patch.dividerHeight));
+  } else if (isDivider && patch.patch.dividerThickness !== undefined) {
+    actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_t`, patch.patch.dividerThickness));
+  } else {
+    actions.dispatchProject(patchBoxConfig(`Resize ${el.kind}`, patch.patch));
+  }
+  actions.recomputeProposals(true);
+}
+
 /** Builds a `DimensionTarget` for any auto-generated element (handles, vents, feet, screws, tabs, ribs, dividers). */
 export function buildAutoElementDimensionTarget(
   el: BoxAutoElement,
@@ -190,21 +225,7 @@ export function buildAutoElementDimensionTarget(
   const lockedDims = getLockedAutoDims(el.id) ?? [];
   const sizeEditable = isResizableAutoElement(el);
   const blockedSizes = getBlockedAutoSizes(el, axis);
-  const isSpanningBar = el.id.startsWith("rib_floor_") || el.id.startsWith("div_");
-  const isWallRib =
-    el.id.startsWith("rib_front_") ||
-    el.id.startsWith("rib_back_") ||
-    el.id.startsWith("rib_left_") ||
-    el.id.startsWith("rib_right_");
-  const hiddenEdges: EdgeKey[] | undefined = isWallRib
-    ? ["minZ", "maxZ"]
-    : isSpanningBar
-      ? axis === "x"
-        ? ["minY", "maxY"]
-        : axis === "y"
-          ? ["minX", "maxX"]
-          : undefined
-      : undefined;
+  const hiddenEdges = getAutoHiddenEdges(el.id, axis);
   const isDivider = el.id.startsWith("div_");
   const sizeOverride = isDivider ? { width: axis === "y" ? el.box.d : el.box.w, height: el.box.h } : undefined;
   const feature: EnclosureFeature = {
@@ -233,19 +254,7 @@ export function buildAutoElementDimensionTarget(
     },
     onEditSize: (dim, value) => {
       if (!sizeEditable) return;
-      const res = computeAutoElementSizeWithLocks(el, axis, dim, value, model, lockedDims);
-      if (!res) return;
-      if (res.positions) actions.dispatchProject(moveAutoElement(res.positions));
-      if (el.id.startsWith("__foot_") && res.patch.feetDiameter !== undefined) {
-        actions.dispatchProject(setAutoElementSizeOverride(el.id, res.patch.feetDiameter));
-      } else if (isDivider && res.patch.dividerHeight !== undefined) {
-        actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, res.patch.dividerHeight));
-      } else if (isDivider && res.patch.dividerThickness !== undefined) {
-        actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_t`, res.patch.dividerThickness));
-      } else {
-        actions.dispatchProject(patchBoxConfig(`Resize ${el.kind}`, res.patch));
-      }
-      actions.recomputeProposals(true);
+      dispatchAutoSizeEdit(el, isDivider, computeAutoElementSizeWithLocks(el, axis, dim, value, model, lockedDims));
     },
     onToggleLock: (key) => {
       actions.dispatchProject(toggleAutoElementLock(el.id, key));
