@@ -55,6 +55,57 @@ function addPcbSelectionHighlight(
   perPcbGroup.add(hlMesh, hlWire);
 }
 
+function buildPcbInnerGroup(
+  pl: (typeof state.activePlacements)[number],
+  spec: (typeof state.doc.pcbs)[number] | undefined,
+  rotDeg: number,
+  origW: number,
+  origD: number,
+  pcbMat: THREE.Material,
+  edgeMat: THREE.LineBasicMaterial,
+): THREE.Group {
+  const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
+  const innerClone = mesh3d
+    ? mesh3d.group.clone(true)
+    : spec?.photoDataUrl
+      ? makePhotoPcbGroup(clonePcbSpec(spec), origW, origD, rotDeg, pcbMat, edgeMat)
+      : makePcbGroup(
+          spec?.name ?? pl.name,
+          resolvePreviewPcbHoles(spec, pl.width, pl.depth),
+          origW,
+          origD,
+          rotDeg,
+          pcbMat,
+          edgeMat,
+          spec?.ports ?? [],
+        );
+  if (mesh3d && !mesh3d.alignedToJson) {
+    innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
+  }
+  if (mesh3d && spec?.flippedFace) {
+    innerClone.scale.x = -1;
+    innerClone.position.x = origW - innerClone.position.x;
+  }
+  applyInnerRotation(innerClone, origW, origD, rotDeg);
+  return innerClone;
+}
+
+function placePcbRotWrapper(
+  pl: (typeof state.activePlacements)[number],
+  innerClone: THREE.Group,
+  zBase: number,
+): THREE.Group {
+  const rotWrapper = new THREE.Group();
+  rotWrapper.add(innerClone);
+  if (pl.vertical) {
+    rotWrapper.rotation.x = pl.flipped ? -Math.PI / 2 : Math.PI / 2;
+    rotWrapper.position.set(pl.x, pl.y, pl.flipped ? zBase + pl.depth : zBase);
+  } else {
+    rotWrapper.position.set(pl.x, pl.y, zBase);
+  }
+  return rotWrapper;
+}
+
 /** Builds a Three.js preview group for all active PCB placements (3D model, photo, or extruded slab + highlight). */
 export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>): THREE.Group | null {
   pcbVisualGroups.clear();
@@ -77,42 +128,17 @@ export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>):
     const zBase = pl.z ?? pcbZ;
     const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
     const rotDeg = (((spec?.rotationDeg ?? 0) % 360) + 360) % 360;
-    const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
     const swapped = rotDeg === 90 || rotDeg === 270;
-    const origW = swapped ? pl.depth : pl.width;
-    const origD = swapped ? pl.width : pl.depth;
-    const innerClone = mesh3d
-      ? mesh3d.group.clone(true)
-      : spec?.photoDataUrl
-        ? makePhotoPcbGroup(clonePcbSpec(spec), origW, origD, rotDeg, pcbMat, edgeMat)
-        : makePcbGroup(
-            spec?.name ?? pl.name,
-            resolvePreviewPcbHoles(spec, pl.width, pl.depth),
-            origW,
-            origD,
-            rotDeg,
-            pcbMat,
-            edgeMat,
-            spec?.ports ?? [],
-          );
-    if (mesh3d && !mesh3d.alignedToJson) {
-      innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
-    }
-    if (mesh3d && spec?.flippedFace) {
-      innerClone.scale.x = -1;
-      innerClone.position.x = origW - innerClone.position.x;
-    }
-    applyInnerRotation(innerClone, origW, origD, rotDeg);
-
-    const rotWrapper = new THREE.Group();
-    rotWrapper.add(innerClone);
-    if (pl.vertical) {
-      rotWrapper.rotation.x = pl.flipped ? -Math.PI / 2 : Math.PI / 2;
-      rotWrapper.position.set(pl.x, pl.y, pl.flipped ? zBase + pl.depth : zBase);
-    } else {
-      rotWrapper.position.set(pl.x, pl.y, zBase);
-    }
-    perPcbGroup.add(rotWrapper);
+    const innerClone = buildPcbInnerGroup(
+      pl,
+      spec,
+      rotDeg,
+      swapped ? pl.depth : pl.width,
+      swapped ? pl.width : pl.depth,
+      pcbMat,
+      edgeMat,
+    );
+    perPcbGroup.add(placePcbRotWrapper(pl, innerClone, zBase));
 
     if (state.selectedPcbId === pl.pcbId) {
       addPcbSelectionHighlight(perPcbGroup, pl, zBase, Math.max(pcbThick, spec?.height ?? 4));

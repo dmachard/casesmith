@@ -354,44 +354,12 @@ function expandStroke(pts: [number, number][], halfW: number, closed: boolean): 
   return polys;
 }
 
-/** Parses an SVG string into normalized `[-0.5..0.5]` 2D polygons for Manifold extrusion. */
-export function parseSvgPaths(svgText: string): SvgShapeData {
-  const cleaned = svgText.replace(/<!--[\s\S]*?-->/g, "").replace(/<(defs|clipPath|mask)[\s\S]*?<\/\1>/gi, "");
-
-  const svgTag = /<svg\b[^>]*>/i.exec(cleaned)?.[0];
-  if (!svgTag) {
-    throw new CadError("ERR_SVG_PARSE", "Invalid SVG: missing <svg> root element.");
-  }
-
-  let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
-  const rawPolys: [number, number][][] = [];
-
-  const addShape = (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed = false) => {
-    const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
-    const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
-    const strokeW = Math.max(0.5, numAttr(tag, "stroke-width", 1.5));
-    const hasFill = fillAttr !== "none";
-    const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
-
-    for (const sp of subpaths) {
-      if (hasFill && sp.pts.length >= 3) {
-        rawPolys.push(sp.pts);
-      } else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
-        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed));
-        fillRule = "NonZero";
-      }
-    }
-  };
-
-  for (const m of cleaned.matchAll(/<path\b[^>]*>/gi)) {
-    const d = getAttr(m[0], "d");
-    if (d) addShape(m[0], parsePathData(d));
-  }
+function appendSvgRectAndEllipseShapes(
+  cleaned: string,
+  addShape: (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed?: boolean) => void,
+): void {
   for (const m of cleaned.matchAll(/<rect\b[^>]*>/gi)) {
-    const x = numAttr(m[0], "x");
-    const y = numAttr(m[0], "y");
-    const w = numAttr(m[0], "width");
-    const h = numAttr(m[0], "height");
+    const [x, y, w, h] = [numAttr(m[0], "x"), numAttr(m[0], "y"), numAttr(m[0], "width"), numAttr(m[0], "height")];
     if (w > 0 && h > 0) {
       addShape(
         m[0],
@@ -411,8 +379,7 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
     }
   }
   for (const m of cleaned.matchAll(/<(circle|ellipse)\b[^>]*>/gi)) {
-    const cx = numAttr(m[0], "cx");
-    const cy = numAttr(m[0], "cy");
+    const [cx, cy] = [numAttr(m[0], "cx"), numAttr(m[0], "cy")];
     const rx = m[1].toLowerCase() === "circle" ? numAttr(m[0], "r") : numAttr(m[0], "rx");
     const ry = m[1].toLowerCase() === "circle" ? rx : numAttr(m[0], "ry");
     if (rx > 0 && ry > 0) {
@@ -423,9 +390,32 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
       addShape(m[0], [{ pts, closed: true }], true);
     }
   }
+}
+
+function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][][]; fillRule: "EvenOdd" | "NonZero" } {
+  let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
+  const rawPolys: [number, number][][] = [];
+  const addShape = (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed = false) => {
+    const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
+    const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
+    const strokeW = Math.max(0.5, numAttr(tag, "stroke-width", 1.5));
+    const hasFill = fillAttr !== "none";
+    const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
+    for (const sp of subpaths) {
+      if (hasFill && sp.pts.length >= 3) rawPolys.push(sp.pts);
+      else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
+        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed));
+        fillRule = "NonZero";
+      }
+    }
+  };
+  for (const m of cleaned.matchAll(/<path\b[^>]*>/gi)) {
+    const d = getAttr(m[0], "d");
+    if (d) addShape(m[0], parsePathData(d));
+  }
+  appendSvgRectAndEllipseShapes(cleaned, addShape);
   for (const m of cleaned.matchAll(/<(polygon|polyline)\b[^>]*>/gi)) {
-    const raw = getAttr(m[0], "points") ?? "";
-    const nums = raw.match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
+    const nums = (getAttr(m[0], "points") ?? "").match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
     const pts: [number, number][] = [];
     for (let k = 0; k + 1 < nums.length; k += 2) pts.push([nums[k], nums[k + 1]]);
     if (pts.length >= 2) {
@@ -433,7 +423,16 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
       addShape(m[0], [{ pts, closed }], closed);
     }
   }
+  return { rawPolys, fillRule };
+}
 
+/** Parses an SVG string into normalized `[-0.5..0.5]` 2D polygons for Manifold extrusion. */
+export function parseSvgPaths(svgText: string): SvgShapeData {
+  const cleaned = svgText.replace(/<!--[\s\S]*?-->/g, "").replace(/<(defs|clipPath|mask)[\s\S]*?<\/\1>/gi, "");
+  if (!/<svg\b[^>]*>/i.test(cleaned)) {
+    throw new CadError("ERR_SVG_PARSE", "Invalid SVG: missing <svg> root element.");
+  }
+  const { rawPolys, fillRule } = collectSvgShapePolygons(cleaned);
   if (rawPolys.length === 0) {
     throw new CadError("ERR_SVG_PARSE", "SVG contains no supported filled or stroked vector shapes.");
   }

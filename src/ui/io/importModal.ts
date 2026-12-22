@@ -383,6 +383,36 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     });
   }
 
+  function readSelectedImportFeatures(parsedPcb: PcbImportGeometry | null) {
+    return {
+      selectedPorts: parsedPreview
+        ? parsedPreview.ports.filter((e) => e.enabled).map((e) => e.port)
+        : (parsedPcb?.usbPorts ?? []),
+      selectedButtons: parsedPreview
+        ? parsedPreview.buttons.filter((e) => e.enabled).map((e) => e.button)
+        : (parsedPcb?.buttons ?? []),
+    };
+  }
+
+  function resolveObjOrigin(parsedPcb: PcbImportGeometry | null, isEagleBoard: boolean, isKicadBoard: boolean) {
+    if (!parsedPcb || isEagleBoard || isKicadBoard) return undefined;
+    return { minX: parsedPcb.originMinX, maxY: parsedPcb.originMaxY };
+  }
+
+  async function resolveImportSelection() {
+    if (pendingPreviewPromise) await pendingPreviewPromise;
+    if (previewError) throw previewError;
+    const fileName = pendingPcbFile?.name.toLowerCase() ?? "";
+    const isEagleBoard = parsedPreview?.isEagleBoard ?? fileName.endsWith(".brd");
+    const isKicadBoard = parsedPreview?.isKicadBoard ?? fileName.endsWith(".kicad_pcb");
+    const parsedPcb = parsedPreview?.parsed ?? (pendingPcbFile ? (await parsePcbFile(pendingPcbFile)).parsed : null);
+    const { selectedPorts, selectedButtons } = readSelectedImportFeatures(parsedPcb);
+    const objOrigin = resolveObjOrigin(parsedPcb, isEagleBoard, isKicadBoard);
+    const pcb3d = pendingObjFile ? await parseAndBuildPcb3d(pendingObjFile, objOrigin) : null;
+    const newId = cb.nextPcbId(isEagleBoard ? "eagle" : isKicadBoard ? "kicad" : "eda");
+    return { parsedPcb, selectedPorts, selectedButtons, pcb3d, newId };
+  }
+
   async function executeImportRun(): Promise<void> {
     const appendMode = importAppendInput.checked;
     if (photoEditor.hasPhoto()) {
@@ -401,25 +431,7 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       resetAndCollapse();
       return;
     }
-    if (pendingPreviewPromise) await pendingPreviewPromise;
-    if (previewError) throw previewError;
-
-    const isEagleBoard = parsedPreview?.isEagleBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".brd") ?? false;
-    const isKicadBoard =
-      parsedPreview?.isKicadBoard ?? pendingPcbFile?.name.toLowerCase().endsWith(".kicad_pcb") ?? false;
-    const parsedPcb = parsedPreview?.parsed ?? (pendingPcbFile ? (await parsePcbFile(pendingPcbFile)).parsed : null);
-    const selectedPorts = parsedPreview
-      ? parsedPreview.ports.filter((entry) => entry.enabled).map((entry) => entry.port)
-      : (parsedPcb?.usbPorts ?? []);
-    const selectedButtons = parsedPreview
-      ? parsedPreview.buttons.filter((entry) => entry.enabled).map((entry) => entry.button)
-      : (parsedPcb?.buttons ?? []);
-    const objOrigin =
-      parsedPcb && !isEagleBoard && !isKicadBoard
-        ? { minX: parsedPcb.originMinX, maxY: parsedPcb.originMaxY }
-        : undefined;
-    const pcb3d = pendingObjFile ? await parseAndBuildPcb3d(pendingObjFile, objOrigin) : null;
-    const newId = cb.nextPcbId(isEagleBoard ? "eagle" : isKicadBoard ? "kicad" : "eda");
+    const { parsedPcb, selectedPorts, selectedButtons, pcb3d, newId } = await resolveImportSelection();
     if (parsedPcb && pendingPcbFile) {
       emitPcbImportResult(appendMode, newId, parsedPcb, pendingPcbFile, selectedPorts, selectedButtons, pcb3d);
     } else if (pcb3d) {

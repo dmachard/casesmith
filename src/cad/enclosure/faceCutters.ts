@@ -299,6 +299,40 @@ function buildStrokeCapsule2D(ax: number, ay: number, bx: number, by: number, st
   }
 }
 
+function placeStrokeCapsule(
+  f: Extract<EnclosureFeature, { kind: "text" }>,
+  model: EnclosureModel,
+  mode: TextMode,
+  t: number,
+  d: number,
+  extH: number,
+  seg: [number, number, number, number],
+  buildCapsule2D: (ax: number, ay: number, bx: number, by: number) => CrossSection,
+  opts?: { lidThickness?: number; mirrorLidY?: boolean },
+): Manifold {
+  const [x1, y1, x2, y2] = seg;
+  if (f.face === "lid") {
+    const mirrorY = opts?.mirrorLidY ?? true;
+    const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
+    const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
+    const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+    return extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart);
+  }
+  const pick = (emboss: number, cutout: number, engrave: number) =>
+    mode === "emboss" ? emboss : mode === "cutout" ? cutout : engrave;
+  const mirrorX = f.face === "back" || f.face === "left";
+  const sx1 = mirrorX ? f.u - x1 : f.u + x1;
+  const sx2 = mirrorX ? f.u - x2 : f.u + x2;
+  const raw = extrude2D(buildCapsule2D(sx1, f.v + y1, sx2, f.v + y2), extH, 0);
+  const tr = {
+    front: { rotZ: 0, tx: 0, ty: pick(0.2, model.wallThickness + 1.0, d) },
+    back: { rotZ: 0, tx: 0, ty: pick(model.depth + d, model.depth + 0.5, model.depth + 0.2) },
+    left: { rotZ: 90, tx: pick(-d, -0.5, -0.2), ty: 0 },
+    right: { rotZ: 90, tx: pick(model.width - 0.2, model.width - model.wallThickness - 1.0, model.width - d), ty: 0 },
+  }[f.face];
+  return rotateAndTranslate(raw, [90, 0, tr.rotZ], [tr.tx, tr.ty, 0]);
+}
+
 /** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
 export function makeTextCutters(
   f: Extract<EnclosureFeature, { kind: "text" }>,
@@ -307,14 +341,12 @@ export function makeTextCutters(
 ): Manifold[] {
   const { CrossSection } = getApi();
   const { mode, t, d, extH } = getFaceExtrudeMetrics(f, model, opts);
-  const placeTextCrossSection = (cs: CrossSection): Manifold => placeFaceCrossSection(cs, f, model, opts);
-
   const ttfGroups = f.font ? buildTtfTextPolygons(f.text, f.fontSize, f.align ?? "center", f.font) : null;
   if (ttfGroups !== null) {
     const cutters: Manifold[] = [];
     try {
       for (const rings of ttfGroups) {
-        cutters.push(placeTextCrossSection(CrossSection.ofPolygons(rings, "NonZero")));
+        cutters.push(placeFaceCrossSection(CrossSection.ofPolygons(rings, "NonZero"), f, model, opts));
       }
       return cutters;
     } catch (error) {
@@ -328,45 +360,19 @@ export function makeTextCutters(
   const rad = ((f.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
+  const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection =>
+    buildStrokeCapsule2D(ax, ay, bx, by, strokeWidth);
 
   const cutters: Manifold[] = [];
   try {
     for (const [ox1, oy1, ox2, oy2] of segments) {
-      const x1 = ox1 * cos - oy1 * sin;
-      const y1 = ox1 * sin + oy1 * cos;
-      const x2 = ox2 * cos - oy2 * sin;
-      const y2 = ox2 * sin + oy2 * cos;
-      const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection =>
-        buildStrokeCapsule2D(ax, ay, bx, by, strokeWidth);
-
-      if (f.face === "lid") {
-        const mirrorY = opts?.mirrorLidY ?? true;
-        const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
-        const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
-        const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
-        cutters.push(extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart));
-      } else if (f.face === "front") {
-        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
-        const yOff = mode === "emboss" ? 0.2 : mode === "cutout" ? model.wallThickness + 1.0 : d;
-        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
-      } else if (f.face === "back") {
-        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
-        const yOff = mode === "emboss" ? model.depth + d : mode === "cutout" ? model.depth + 0.5 : model.depth + 0.2;
-        cutters.push(rotateAndTranslate(raw, [90, 0, 0], [0, yOff, 0]));
-      } else if (f.face === "left") {
-        const raw = extrude2D(buildCapsule2D(f.u - x1, f.v + y1, f.u - x2, f.v + y2), extH, 0);
-        const xOff = mode === "emboss" ? -d : mode === "cutout" ? -0.5 : -0.2;
-        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
-      } else {
-        const raw = extrude2D(buildCapsule2D(f.u + x1, f.v + y1, f.u + x2, f.v + y2), extH, 0);
-        const xOff =
-          mode === "emboss"
-            ? model.width - 0.2
-            : mode === "cutout"
-              ? model.width - model.wallThickness - 1.0
-              : model.width - d;
-        cutters.push(rotateAndTranslate(raw, [90, 0, 90], [xOff, 0, 0]));
-      }
+      const seg: [number, number, number, number] = [
+        ox1 * cos - oy1 * sin,
+        ox1 * sin + oy1 * cos,
+        ox2 * cos - oy2 * sin,
+        ox2 * sin + oy2 * cos,
+      ];
+      cutters.push(placeStrokeCapsule(f, model, mode, t, d, extH, seg, buildCapsule2D, opts));
     }
     return cutters;
   } catch (error) {

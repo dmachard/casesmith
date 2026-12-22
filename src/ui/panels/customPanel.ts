@@ -16,6 +16,47 @@ export { initCustomPanel } from "./customEditors";
  * Custom Cutouts & Text Engraving panel: renders user-placed cutouts/texts,
  * inline dimension/position inspectors, and placement tool toggles.
  */
+function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLElement {
+  const row = createListRow({
+    title: item.label,
+    meta: item.sizeText,
+    tags: [localizeFeatureFace(item.feature, item.faceLabel)],
+    selected: isSelected,
+    onClick: () => {
+      state.selectedBoxElemId = null;
+      state.selectedCustomId = isSelected ? null : item.id;
+      if (state.selectedCustomId) actions.setEditMode3d?.(true);
+      renderCustomHoles();
+    },
+  });
+  attachRowHoverActions(row, [
+    { icon: "✥", title: t("circuits.move3d"), onClick: () => actions.startEditingItem(item) },
+    {
+      icon: "✎",
+      title: t("elem.edit"),
+      onClick: () => {
+        state.selectedBoxElemId = null;
+        state.selectedCustomId = item.id;
+        actions.setEditMode3d?.(true);
+        renderCustomHoles();
+        customInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      },
+    },
+    {
+      icon: "✕",
+      title: t("elem.deleteBtn"),
+      del: true,
+      onClick: () => {
+        if (state.selectedCustomId === item.id) state.selectedCustomId = null;
+        actions.dispatchProject(deleteCustomFeature(item.id));
+        actions.recomputeProposals(true);
+        renderCustomHoles();
+      },
+    },
+  ]);
+  return row;
+}
+
 export function renderCustomHoles() {
   tabCountCustom.textContent = String(state.doc.pcbs.length + state.doc.customHoles.length);
   if (state.selectedCustomId && !state.doc.customHoles.some((h) => h.id === state.selectedCustomId)) {
@@ -29,45 +70,7 @@ export function renderCustomHoles() {
     return;
   }
   for (const item of state.doc.customHoles) {
-    const isSelected = item.id === state.selectedCustomId;
-    const row = createListRow({
-      title: item.label,
-      meta: item.sizeText,
-      tags: [localizeFeatureFace(item.feature, item.faceLabel)],
-      selected: isSelected,
-      onClick: () => {
-        state.selectedBoxElemId = null;
-        state.selectedCustomId = isSelected ? null : item.id;
-        if (state.selectedCustomId) actions.setEditMode3d?.(true);
-        renderCustomHoles();
-      },
-    });
-    attachRowHoverActions(row, [
-      { icon: "✥", title: t("circuits.move3d"), onClick: () => actions.startEditingItem(item) },
-      {
-        icon: "✎",
-        title: t("elem.edit"),
-        onClick: () => {
-          state.selectedBoxElemId = null;
-          state.selectedCustomId = item.id;
-          actions.setEditMode3d?.(true);
-          renderCustomHoles();
-          customInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        },
-      },
-      {
-        icon: "✕",
-        title: t("elem.deleteBtn"),
-        del: true,
-        onClick: () => {
-          if (state.selectedCustomId === item.id) state.selectedCustomId = null;
-          actions.dispatchProject(deleteCustomFeature(item.id));
-          actions.recomputeProposals(true);
-          renderCustomHoles();
-        },
-      },
-    ]);
-    customHolesListEl.appendChild(row);
+    customHolesListEl.appendChild(createCustomHoleRow(item, item.id === state.selectedCustomId));
   }
 
   actions.refreshCustomHighlight();
@@ -79,9 +82,137 @@ export function renderCustomHoles() {
   }
   customInspectorSection.style.display = "flex";
   customInspectorEl.replaceChildren();
+  renderSelectedCustomInspector(selected);
+}
 
+function appendModeBar(curMode: TextMode, onSelect: (m: TextMode) => void): void {
+  const modeBar = document.createElement("div");
+  modeBar.className = "seg-bar";
+  for (const [m, key] of [
+    ["engrave", "custom.modeEngrave"],
+    ["emboss", "custom.modeEmboss"],
+    ["cutout", "custom.modeCutout"],
+  ] as const) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `seg-btn${curMode === m ? " selected" : ""}`;
+    btn.textContent = t(key);
+    btn.addEventListener("click", () => onSelect(m));
+    modeBar.appendChild(btn);
+  }
+  customInspectorEl.appendChild(modeBar);
+}
+
+type FeatureUpdater = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => void;
+
+function appendTextInspectorControls(
+  selected: SavedCustomItem,
+  f: Extract<EnclosureFeature, { kind: "text" }>,
+  applyFeatureUpdate: FeatureUpdater,
+): void {
+  const ta = document.createElement("textarea");
+  ta.rows = 2;
+  ta.maxLength = 64;
+  ta.className = "pcb-name-input";
+  ta.style.resize = "vertical";
+  ta.value = f.text;
+  ta.addEventListener("change", () => {
+    const txt = ta.value.trim();
+    if (!txt) {
+      ta.value = f.text;
+      return;
+    }
+    applyFeatureUpdate({ ...f, text: txt }, `"${txt.replace(/\s+/g, " ").toUpperCase()}"`, `${f.fontSize} mm`);
+  });
+  customInspectorEl.appendChild(ta);
+
+  customInspectorEl.appendChild(
+    createScalarMmRow({
+      label: t("custom.size"),
+      value: f.fontSize,
+      min: 2,
+      max: 30,
+      step: 0.5,
+      onChange: (sz) => applyFeatureUpdate({ ...f, fontSize: sz }, selected.label, `${sz} mm`),
+      onRotate: () => {
+        const nextRot = ((f.rotation ?? 0) + 90) % 360;
+        applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
+      },
+    }),
+  );
+
+  appendModeBar(f.mode ?? "engrave", (m) => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
+
+  const fontSelect = document.createElement("select");
+  fontSelect.className = "text-input";
+  const resolvedFont =
+    f.font === "stencil" ? "allerta-stencil" : f.font === "sans" || f.font === "bold" || !f.font ? "inter" : f.font;
+  for (const opt of TEXT_FONT_OPTIONS) {
+    const el = document.createElement("option");
+    el.value = opt.id;
+    el.textContent = opt.label;
+    el.selected = resolvedFont === opt.id;
+    fontSelect.appendChild(el);
+  }
+  fontSelect.addEventListener("change", () => {
+    const fn = (fontSelect.value as TextFont) || "inter";
+    void ensureTtfFontLoaded(fn);
+    applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
+  });
+  customInspectorEl.appendChild(fontSelect);
+}
+
+function appendStandoffInspectorControls(
+  selected: SavedCustomItem,
+  f: Extract<EnclosureFeature, { kind: "standoff" }>,
+  applyFeatureUpdate: FeatureUpdater,
+): void {
+  const sizeText = (od: number, hd: number, h: number) => `Ø${od} / Ø${hd} × ${h} mm`;
+  customInspectorEl.append(
+    createScalarMmRow({
+      label: t("custom.stOuter"),
+      value: f.outerDiameter,
+      min: 3,
+      max: 20,
+      step: 0.5,
+      onChange: (outerDiameter) =>
+        applyFeatureUpdate({ ...f, outerDiameter }, selected.label, sizeText(outerDiameter, f.holeDiameter, f.height)),
+    }),
+    createScalarMmRow({
+      label: t("custom.stHole"),
+      value: f.holeDiameter,
+      min: 0,
+      max: 12,
+      step: 0.1,
+      onChange: (holeDiameter) =>
+        applyFeatureUpdate({ ...f, holeDiameter }, selected.label, sizeText(f.outerDiameter, holeDiameter, f.height)),
+    }),
+    createScalarMmRow({
+      label: t("custom.stHeight"),
+      value: f.height,
+      min: 1,
+      max: 40,
+      step: 0.5,
+      onChange: (height) =>
+        applyFeatureUpdate({ ...f, height }, selected.label, sizeText(f.outerDiameter, f.holeDiameter, height)),
+    }),
+  );
+  const sideBar = document.createElement("div");
+  sideBar.className = "seg-bar";
+  for (const s of ["inner", "outer"] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = (f.side ?? "inner") === s ? "seg-btn selected" : "seg-btn";
+    b.textContent = t(s === "inner" ? "custom.stInner" : "custom.stOuterSide");
+    b.addEventListener("click", () => applyFeatureUpdate({ ...f, side: s }, selected.label, selected.sizeText));
+    sideBar.appendChild(b);
+  }
+  customInspectorEl.appendChild(sideBar);
+}
+
+function renderSelectedCustomInspector(selected: SavedCustomItem): void {
   const f = selected.feature;
-  const applyFeatureUpdate = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => {
+  const applyFeatureUpdate: FeatureUpdater = (nextFeature, nextLabel, nextSizeText) => {
     const updated: SavedCustomItem = {
       ...selected,
       label: nextLabel,
@@ -93,121 +224,10 @@ export function renderCustomHoles() {
     renderCustomHoles();
   };
 
-  const appendModeBar = (curMode: TextMode, onSelect: (m: TextMode) => void) => {
-    const modeBar = document.createElement("div");
-    modeBar.className = "seg-bar";
-    for (const [m, key] of [
-      ["engrave", "custom.modeEngrave"],
-      ["emboss", "custom.modeEmboss"],
-      ["cutout", "custom.modeCutout"],
-    ] as const) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `seg-btn${curMode === m ? " selected" : ""}`;
-      btn.textContent = t(key);
-      btn.addEventListener("click", () => onSelect(m));
-      modeBar.appendChild(btn);
-    }
-    customInspectorEl.appendChild(modeBar);
-  };
-
   if (f.kind === "text") {
-    const ta = document.createElement("textarea");
-    ta.rows = 2;
-    ta.maxLength = 64;
-    ta.className = "pcb-name-input";
-    ta.style.resize = "vertical";
-    ta.value = f.text;
-    ta.addEventListener("change", () => {
-      const txt = ta.value.trim();
-      if (!txt) {
-        ta.value = f.text;
-        return;
-      }
-      applyFeatureUpdate({ ...f, text: txt }, `"${txt.replace(/\s+/g, " ").toUpperCase()}"`, `${f.fontSize} mm`);
-    });
-    customInspectorEl.appendChild(ta);
-
-    customInspectorEl.appendChild(
-      createScalarMmRow({
-        label: t("custom.size"),
-        value: f.fontSize,
-        min: 2,
-        max: 30,
-        step: 0.5,
-        onChange: (sz) => applyFeatureUpdate({ ...f, fontSize: sz }, selected.label, `${sz} mm`),
-        onRotate: () => {
-          const nextRot = ((f.rotation ?? 0) + 90) % 360;
-          applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
-        },
-      }),
-    );
-
-    appendModeBar(f.mode ?? "engrave", (m) => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
-
-    const fontSelect = document.createElement("select");
-    fontSelect.className = "text-input";
-    const resolvedFont =
-      f.font === "stencil" ? "allerta-stencil" : f.font === "sans" || f.font === "bold" || !f.font ? "inter" : f.font;
-    for (const opt of TEXT_FONT_OPTIONS) {
-      const el = document.createElement("option");
-      el.value = opt.id;
-      el.textContent = opt.label;
-      el.selected = resolvedFont === opt.id;
-      fontSelect.appendChild(el);
-    }
-    fontSelect.addEventListener("change", () => {
-      const fn = (fontSelect.value as TextFont) || "inter";
-      void ensureTtfFontLoaded(fn);
-      applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
-    });
-    customInspectorEl.appendChild(fontSelect);
+    appendTextInspectorControls(selected, f, applyFeatureUpdate);
   } else if (f.kind === "standoff") {
-    const sizeText = (od: number, hd: number, h: number) => `Ø${od} / Ø${hd} × ${h} mm`;
-    customInspectorEl.append(
-      createScalarMmRow({
-        label: t("custom.stOuter"),
-        value: f.outerDiameter,
-        min: 3,
-        max: 20,
-        step: 0.5,
-        onChange: (outerDiameter) =>
-          applyFeatureUpdate(
-            { ...f, outerDiameter },
-            selected.label,
-            sizeText(outerDiameter, f.holeDiameter, f.height),
-          ),
-      }),
-      createScalarMmRow({
-        label: t("custom.stHole"),
-        value: f.holeDiameter,
-        min: 0,
-        max: 12,
-        step: 0.1,
-        onChange: (holeDiameter) =>
-          applyFeatureUpdate({ ...f, holeDiameter }, selected.label, sizeText(f.outerDiameter, holeDiameter, f.height)),
-      }),
-      createScalarMmRow({
-        label: t("custom.stHeight"),
-        value: f.height,
-        min: 1,
-        max: 40,
-        step: 0.5,
-        onChange: (height) =>
-          applyFeatureUpdate({ ...f, height }, selected.label, sizeText(f.outerDiameter, f.holeDiameter, height)),
-      }),
-    );
-    const sideBar = document.createElement("div");
-    sideBar.className = "seg-bar";
-    for (const s of ["inner", "outer"] as const) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = (f.side ?? "inner") === s ? "seg-btn selected" : "seg-btn";
-      b.textContent = t(s === "inner" ? "custom.stInner" : "custom.stOuterSide");
-      b.addEventListener("click", () => applyFeatureUpdate({ ...f, side: s }, selected.label, selected.sizeText));
-      sideBar.appendChild(b);
-    }
-    customInspectorEl.appendChild(sideBar);
+    appendStandoffInspectorControls(selected, f, applyFeatureUpdate);
   } else if (f.kind === "svg") {
     customInspectorEl.appendChild(
       createScalarMmRow({

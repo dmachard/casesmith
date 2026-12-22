@@ -1,6 +1,12 @@
 import * as THREE from "three";
-import { getConsoleSlopeMetrics, getLidScrewPositions, type EnclosureModel } from "../../cad/enclosure/enclosure";
-import type { I18nKey } from "../i18n";
+import {
+  getConsoleSlopeMetrics,
+  getLidScrewPositions,
+  hasLid,
+  isSplitSnapLid,
+  type EnclosureModel,
+} from "../../cad/enclosure/enclosure";
+import { t, type I18nKey } from "../i18n";
 import {
   collectAssemblyInserts,
   collectAssemblyScrews,
@@ -164,4 +170,39 @@ export function syncColorControls(boxColor: number, lidColor: number): void {
       Number(swatch.dataset.box) === boxColor && Number(swatch.dataset.lid) === lidColor,
     );
   });
+}
+
+/** Toggles visibility/enabled state of individual STL part options in the export dropdown. */
+export function updateExportSelectOptions(selectEl: HTMLSelectElement, visibility: Record<string, boolean>): void {
+  for (const [val, visible] of Object.entries(visibility)) {
+    const opt = selectEl.querySelector<HTMLOptionElement>(`option[value="${val}"]`);
+    if (!opt) continue;
+    opt.hidden = !visible;
+    opt.disabled = !visible;
+  }
+}
+
+export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin";
+
+export function resolveStlExportFilename(model: EnclosureModel, part: StlExportPart): string {
+  const { width: w, depth: d, height: h } = model;
+  const names: Record<StlExportPart, string> = {
+    box: t("export.boxFile", { w, d, h }),
+    lid: t("export.lidFile", { w, d }),
+    lidLip: t("export.lidLipFile"),
+    din: t("export.dinFile"),
+    buttons: t("export.buttonsFile", { w, d }),
+    hingePin: t("export.hingePinFile", { w, d }),
+    feet: t("export.feetFile", { w, d }),
+  };
+  return names[part];
+}
+
+export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, part: StlExportPart): boolean {
+  const lidParts = new Set<StlExportPart>(["lid", "lidLip", "buttons", "hingePin"]);
+  if (lidParts.has(part) && !hasLid(model)) return false;
+  if (part === "lidLip" && !isSplitSnapLid(model)) return false;
+  if (part === "feet" && !feetEnabled) return false;
+  if (part === "hingePin" && !(model.lidClosure === "hinge" && model.hingeStyle === "pin")) return false;
+  return true;
 }

@@ -137,6 +137,18 @@ function addClamshellScrewBosses(
   }
 }
 
+function appendClamshellWallCutouts(model: EnclosureModel, splitZ: number, cuts: Manifold[]): void {
+  const { width, depth, height, wallThickness } = model;
+  for (const f of model.features) {
+    if (f.kind !== "wall-cutout" || f.z + f.height / 2 <= splitZ - LID.clamshellCutoutOverlapZMm) continue;
+    const lidWall: WallSide = f.wall === "front" ? "back" : f.wall === "back" ? "front" : f.wall;
+    const lidPos = f.wall === "left" || f.wall === "right" ? depth - f.pos : f.pos;
+    cuts.push(
+      makeWallCutoutSolid({ ...f, wall: lidWall, pos: lidPos, z: height - f.z }, width, depth, wallThickness + 2),
+    );
+  }
+}
+
 export function buildClamshellLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -181,12 +193,7 @@ export function buildClamshellLid(
     );
     addClamshellLipOrPins(model, opts, topH, hasCavity, adds, cuts);
     addClamshellScrewBosses(model, opts, topH, adds, cuts);
-    for (const f of model.features) {
-      if (f.kind !== "wall-cutout" || f.z + f.height / 2 <= splitZ - LID.clamshellCutoutOverlapZMm) continue;
-      const lidWall: WallSide = f.wall === "front" ? "back" : f.wall === "back" ? "front" : f.wall;
-      const lidPos = f.wall === "left" || f.wall === "right" ? depth - f.pos : f.pos;
-      cuts.push(makeWallCutoutSolid({ ...f, wall: lidWall, pos: lidPos, z: height - f.z }, width, depth, wallThickness + 2));
-    }
+    appendClamshellWallCutouts(model, splitZ, cuts);
     cuts.push(
       ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.clamshellCutOvertravelMm, true, skipText, adds),
     );

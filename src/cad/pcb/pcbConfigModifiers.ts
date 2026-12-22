@@ -88,23 +88,35 @@ const DEFAULT_OPT_VALUES = {
   slopeAngleDeg: 20,
 };
 
+function resolveHingeConfigOpts(raw?: BuildThicknessOpts) {
+  return {
+    hingeCount: (raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
+    hingeStyle: resolveHingeStyle(raw?.hingeStyle),
+    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
+    hingeLatchStyle: (raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "pocket" | "tab",
+    hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
+    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
+  };
+}
+
+function resolveBaseThicknessOpts(raw: BuildThicknessOpts | undefined, gasketGroove: boolean) {
+  return {
+    wallT: Math.max(gasketGroove ? 3 : 1.2, raw?.wall ?? 2),
+    floorT: raw?.floor !== undefined ? Math.max(1.2, raw.floor) : undefined,
+    lidT: Math.max(1.2, raw?.lid ?? 2.4),
+    magnetSize: (raw?.magnetSize === "8x3" ? "8x3" : "6x2") as "6x2" | "8x3",
+    slideStyle: (raw?.slideStyle ?? (raw?.slideOuter ? "outer" : "inner")) as ResolvedConfigOpts["slideStyle"],
+  };
+}
+
 export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): ResolvedConfigOpts {
   const slopedFace = form === "box" && Boolean(raw?.slopedFace);
   const gasketGroove = Boolean(raw?.gasketGroove) && !slopedFace;
   return {
     ...DEFAULT_OPT_VALUES,
     ...definedOnly(raw),
-    wallT: Math.max(gasketGroove ? 3 : 1.2, raw?.wall ?? 2),
-    floorT: raw?.floor !== undefined ? Math.max(1.2, raw.floor) : undefined,
-    lidT: Math.max(1.2, raw?.lid ?? 2.4),
-    magnetSize: raw?.magnetSize === "8x3" ? "8x3" : "6x2",
-    slideStyle: raw?.slideStyle ?? (raw?.slideOuter ? "outer" : "inner"),
-    hingeCount: raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1,
-    hingeStyle: resolveHingeStyle(raw?.hingeStyle),
-    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
-    hingeLatchStyle: raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab",
-    hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
-    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
+    ...resolveBaseThicknessOpts(raw, gasketGroove),
+    ...resolveHingeConfigOpts(raw),
     gasketGroove,
     verticalMount: Boolean(raw?.verticalMount) && !slopedFace,
     slopedFace,

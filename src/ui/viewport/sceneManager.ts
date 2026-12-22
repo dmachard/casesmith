@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { getFeetMetrics, getPrintWarnings, hasLid, isSplitSnapLid } from "../../cad/enclosure/enclosure";
+import { getFeetMetrics, getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosure";
 import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { hasActiveEnclosure, state } from "../state";
@@ -36,8 +36,12 @@ import {
   buildDinPivotGroup,
   buildLidAssemblyGroup,
   buildScrewGuidesGroup,
+  canExportStlPart,
   renderPrintWarningsBanner,
+  resolveStlExportFilename,
   syncColorControls,
+  updateExportSelectOptions,
+  type StlExportPart,
 } from "./sceneHardware";
 export { syncColorControls };
 import { applyLidDisplay } from "./lidDisplay";
@@ -198,6 +202,51 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidAnimRaf = requestAnimationFrame(step);
   }
 
+  function attachFeetToRoot(
+    root: THREE.Group,
+    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
+  ) {
+    if (feetMeshData) {
+      const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
+      if (state.lidExploded) feetGroup.position.z = -6;
+      feetGroupObj = feetGroup;
+      root.add(feetGroup);
+      viewport.setGroundZ(
+        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
+        state.model.width / 2,
+        state.model.depth / 2,
+      );
+    } else {
+      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
+    }
+  }
+
+  function attachHardwareToRoot(root: THREE.Group) {
+    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
+    const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
+    if (screwsRes) {
+      screwsGroupObj = screwsRes.group;
+      assemblyScrews = screwsRes.items;
+      root.add(screwsRes.group);
+    }
+    const insertsGroup = buildAssemblyInsertsGroup(state.model);
+    if (insertsGroup) root.add(insertsGroup);
+  }
+
+  function resetSceneRefs() {
+    lidMeshObj = null;
+    lidGroupObj = null;
+    lidLipGroupObj = null;
+    dinGroupObj = null;
+    feetGroupObj = null;
+    buttonsGroupObj = null;
+    lidGuidesGroupObj = null;
+    pcbGroupObj = null;
+    screwsGroupObj = null;
+    assemblyScrews = [];
+    lidVisualOffset = { x: 0, y: 0 };
+  }
+
   function applyBuiltScene(
     boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
     lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
@@ -217,17 +266,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const root = new THREE.Group();
     const boxGroup = meshDataToThreeGroup(boxMeshData, state.doc.boxColor, 1);
     boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
-    lidMeshObj = null;
-    lidGroupObj = null;
-    lidLipGroupObj = null;
-    dinGroupObj = null;
-    feetGroupObj = null;
-    buttonsGroupObj = null;
-    lidGuidesGroupObj = null;
-    pcbGroupObj = null;
-    screwsGroupObj = null;
-    assemblyScrews = [];
-    lidVisualOffset = { x: 0, y: 0 };
+    resetSceneRefs();
     root.add(boxGroup);
 
     const lidAvailable = Boolean(lidMeshData);
@@ -263,30 +302,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       root.add(dinPivot);
     }
 
-    if (feetMeshData) {
-      const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
-      if (state.lidExploded) feetGroup.position.z = -6;
-      feetGroupObj = feetGroup;
-      root.add(feetGroup);
-      viewport.setGroundZ(
-        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
-        state.model.width / 2,
-        state.model.depth / 2,
-      );
-    } else {
-      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
-    }
-
-    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
-    if (screwsRes) {
-      screwsGroupObj = screwsRes.group;
-      assemblyScrews = screwsRes.items;
-      root.add(screwsRes.group);
-    }
-
-    const insertsGroup = buildAssemblyInsertsGroup(state.model);
-    if (insertsGroup) root.add(insertsGroup);
+    attachFeetToRoot(root, feetMeshData);
+    attachHardwareToRoot(root);
 
     scene.add(root);
     sceneGroup = root;
@@ -311,18 +328,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     });
     export3mfBtn.disabled = false;
     exportStlSelect.disabled = false;
-    const setOpt = (val: string, visible: boolean) => {
-      const opt = exportStlSelect.querySelector<HTMLOptionElement>(`option[value="${val}"]`);
-      if (!opt) return;
-      opt.hidden = !visible;
-      opt.disabled = !visible;
-    };
-    setOpt("lid", lidAvailable);
-    setOpt("lidLip", lidAvailable && isSplitSnapLid(state.model));
-    setOpt("din", Boolean(dinMeshData));
-    setOpt("buttons", Boolean(buttonsMeshData));
-    setOpt("feet", Boolean(feetMeshData));
-    setOpt("hingePin", Boolean(hingePinMeshData));
+    updateExportSelectOptions(exportStlSelect, {
+      lid: lidAvailable,
+      lidLip: lidAvailable && isSplitSnapLid(state.model),
+      din: Boolean(dinMeshData),
+      buttons: Boolean(buttonsMeshData),
+      feet: Boolean(feetMeshData),
+      hingePin: Boolean(hingePinMeshData),
+    });
     viewport.invalidate();
   }
 
@@ -440,31 +453,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   // Binary STL exports
   exportStlSelect.addEventListener("change", async () => {
-    const part = exportStlSelect.value as "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "";
+    const part = exportStlSelect.value as StlExportPart | "";
     exportStlSelect.value = "";
-    if (!part || !hasActiveEnclosure()) return;
-    if ((part === "lid" || part === "lidLip" || part === "buttons" || part === "hingePin") && !hasLid(state.model))
-      return;
-    if (part === "lidLip" && !isSplitSnapLid(state.model)) return;
-    if (part === "feet" && !state.doc.feet) return;
-    if (part === "hingePin" && !(state.model.lidClosure === "hinge" && state.model.hingeStyle === "pin")) return;
+    if (!part || !hasActiveEnclosure() || !canExportStlPart(state.model, Boolean(state.doc.feet), part)) return;
     const buf = await cadWorker.exportStl(part);
     if (!buf) return;
-    const filename =
-      part === "box"
-        ? t("export.boxFile", { w: state.model.width, d: state.model.depth, h: state.model.height })
-        : part === "lid"
-          ? t("export.lidFile", { w: state.model.width, d: state.model.depth })
-          : part === "lidLip"
-            ? t("export.lidLipFile")
-            : part === "din"
-              ? t("export.dinFile")
-              : part === "buttons"
-                ? t("export.buttonsFile", { w: state.model.width, d: state.model.depth })
-                : part === "hingePin"
-                  ? t("export.hingePinFile", { w: state.model.width, d: state.model.depth })
-                  : t("export.feetFile", { w: state.model.width, d: state.model.depth });
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), filename);
+    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), resolveStlExportFilename(state.model, part));
   });
   export3mfBtn.addEventListener("click", async () => {
     if (!hasActiveEnclosure()) return;

@@ -147,6 +147,24 @@ function buildFreeBoxDinProps(form: BoxForm, opts: ResolvedConfigOpts): Partial<
   return { dinRailClip: true, dinRailSize: opts.dinRailSize, dinClipWidth: opts.dinClipWidth };
 }
 
+function buildFreeBoxLidProps(
+  effLid: EnclosureModel["lidClosure"],
+  screwOpts: { size: ScrewSize; count: 2 | 4 | 6 } | undefined,
+  opts: ResolvedConfigOpts,
+): Partial<EnclosureModel> {
+  const isClamshellScrews = effLid === "clamshell" && opts.clamshellScrews;
+  const isSlideLock = effLid === "slide" && opts.slideLockScrew;
+  const useScrews = effLid === "screws" || isClamshellScrews;
+  return {
+    lidClosure: effLid,
+    screwSize: useScrews || isSlideLock ? (screwOpts?.size ?? "M3") : undefined,
+    screwCount: useScrews ? (screwOpts?.count ?? 4) : undefined,
+    slideLockScrew: isSlideLock || undefined,
+    clamshellScrews: isClamshellScrews || undefined,
+    swivelMode: effLid === "swivel" ? opts.swivelMode : undefined,
+  };
+}
+
 function buildFreeBoxConfig(
   form: BoxForm,
   lid: LidStyle,
@@ -160,7 +178,6 @@ function buildFreeBoxConfig(
   const height = Math.max(12, r1(opts.customHeight ?? 35));
   const isSloped = form === "box" && opts.slopedFace;
   const effLid = resolveFreeBoxLid(form, lid, isSloped);
-  const useScrews = effLid === "screws" || (effLid === "clamshell" && opts.clamshellScrews);
   const freeModel: EnclosureModel = {
     width,
     depth,
@@ -171,11 +188,7 @@ function buildFreeBoxConfig(
     cornerRadius: isRound ? width / 2 : 3,
     profileShape: isRound ? "cylinder" : "rounded",
     lidClosure: effLid,
-    screwSize: useScrews || (effLid === "slide" && opts.slideLockScrew) ? (screwOpts?.size ?? "M3") : undefined,
-    screwCount: useScrews ? (screwOpts?.count ?? 4) : undefined,
-    slideLockScrew: effLid === "slide" && opts.slideLockScrew ? true : undefined,
-    clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
-    swivelMode: effLid === "swivel" ? opts.swivelMode : undefined,
+    ...buildFreeBoxLidProps(effLid, screwOpts, opts),
     slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
     ...buildFreeBoxDinProps(form, opts),
     features: [],

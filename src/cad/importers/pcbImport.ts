@@ -72,45 +72,53 @@ export function inferPushButton(identifier: string, reference = ""): Omit<PcbBut
   };
 }
 
+const CONNECTOR_RULES: { match: (upper: string) => boolean; hint: ConnectorPortHint }[] = [
+  {
+    match: (u) => u.includes("TYPE-C") || u.includes("TYPEC") || u.includes("USB-C") || u.includes("USBC"),
+    hint: { label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("MICRO") && u.includes("USB"),
+    hint: { label: "Micro-USB", width: 10, height: 5, centerAbovePcb: 1.5, shape: "slot", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("MINI") && u.includes("USB"),
+    hint: { label: "Mini-USB", width: 10.5, height: 5.8, centerAbovePcb: 2, shape: "slot", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("USB") && !NON_CONNECTOR_USB_RE.test(u),
+    hint: { label: "USB-A", width: 15, height: 7.5, centerAbovePcb: 3.5, shape: "rect", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("HDMI"),
+    hint: { label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("DVI"),
+    hint: { label: "DVI", width: 24, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) =>
+      !PIN_HEADER_RE.test(u) &&
+      (u.includes("S2B-PH") || u.includes("JST") || /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(u)),
+    hint: { label: "JST / Conn", width: 9, height: 6, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) => u.includes("JACK") || u.includes("BARREL") || u.includes("TERMINAL"),
+    hint: { label: "Power / Terminal", width: 10, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 },
+  },
+  {
+    match: (u) =>
+      u.includes("SLIDE") || u.includes("TOGGLE") || u.includes("ROCKER") || /(?:^|[^A-Z0-9])(?:SS|SK|MSK)-?12/.test(u),
+    hint: { label: "Switch", width: 9, height: 5, centerAbovePcb: 2.5, shape: "rect", maxEdgeDist: 4 },
+  },
+];
+
 /** Matches a component footprint/package name against common connector patterns (USB-C, RJ45, Barrel Jack, etc.). */
 export function inferConnectorPort(identifier: string): ConnectorPortHint | null {
   const upper = identifier.toUpperCase();
-  if (upper.includes("TYPE-C") || upper.includes("TYPEC") || upper.includes("USB-C") || upper.includes("USBC")) {
-    return { label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot", maxEdgeDist: 9 };
-  }
-  if (upper.includes("MICRO") && upper.includes("USB")) {
-    return { label: "Micro-USB", width: 10, height: 5, centerAbovePcb: 1.5, shape: "slot", maxEdgeDist: 9 };
-  }
-  if (upper.includes("MINI") && upper.includes("USB")) {
-    return { label: "Mini-USB", width: 10.5, height: 5.8, centerAbovePcb: 2, shape: "slot", maxEdgeDist: 9 };
-  }
-  if (upper.includes("USB") && !NON_CONNECTOR_USB_RE.test(upper)) {
-    return { label: "USB-A", width: 15, height: 7.5, centerAbovePcb: 3.5, shape: "rect", maxEdgeDist: 9 };
-  }
-  if (upper.includes("HDMI")) {
-    return { label: "HDMI", width: 16, height: 5.5, centerAbovePcb: 2.5, shape: "slot", maxEdgeDist: 9 };
-  }
-  if (upper.includes("DVI")) {
-    return { label: "DVI", width: 24, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 };
-  }
-  if (
-    !PIN_HEADER_RE.test(upper) &&
-    (upper.includes("S2B-PH") || upper.includes("JST") || /(?:^|[^A-Z0-9])CONN(?:ECTOR|[-_\s0-9]|$)/.test(upper))
-  ) {
-    return { label: "JST / Conn", width: 9, height: 6, centerAbovePcb: 2.8, shape: "rect", maxEdgeDist: 9 };
-  }
-  if (upper.includes("JACK") || upper.includes("BARREL") || upper.includes("TERMINAL")) {
-    return { label: "Power / Terminal", width: 10, height: 8, centerAbovePcb: 4, shape: "rect", maxEdgeDist: 9 };
-  }
-  if (
-    upper.includes("SLIDE") ||
-    upper.includes("TOGGLE") ||
-    upper.includes("ROCKER") ||
-    /(?:^|[^A-Z0-9])(?:SS|SK|MSK)-?12/.test(upper)
-  ) {
-    return { label: "Switch", width: 9, height: 5, centerAbovePcb: 2.5, shape: "rect", maxEdgeDist: 4 };
-  }
-  return null;
+  const rule = CONNECTOR_RULES.find((r) => r.match(upper));
+  return rule ? { ...rule.hint } : null;
 }
 
 /** Projects a detected connector onto the nearest board edge when within `hint.maxEdgeDist` mm. */

@@ -137,22 +137,33 @@ function parsePcbButtons(raw: unknown): PcbButton[] {
   });
 }
 
+function isValidPcbBase(raw: unknown): raw is Record<string, unknown> & {
+  id: string;
+  name: string;
+  width: number;
+  depth: number;
+  height: number;
+  holeInset: number;
+} {
+  return (
+    isRecord(raw) &&
+    typeof raw.id === "string" &&
+    raw.id.length > 0 &&
+    typeof raw.name === "string" &&
+    raw.name.length > 0 &&
+    isPositiveNum(raw.width) &&
+    raw.width <= 1000 &&
+    isPositiveNum(raw.depth) &&
+    raw.depth <= 1000 &&
+    isPositiveNum(raw.height) &&
+    raw.height <= 500 &&
+    isFiniteNum(raw.holeInset) &&
+    raw.holeInset >= 0
+  );
+}
+
 function parsePcbSpec(raw: unknown): PcbSpec {
-  if (
-    !isRecord(raw) ||
-    typeof raw.id !== "string" ||
-    raw.id.length === 0 ||
-    typeof raw.name !== "string" ||
-    raw.name.length === 0 ||
-    !isPositiveNum(raw.width) ||
-    raw.width > 1000 ||
-    !isPositiveNum(raw.depth) ||
-    raw.depth > 1000 ||
-    !isPositiveNum(raw.height) ||
-    raw.height > 500 ||
-    !isFiniteNum(raw.holeInset) ||
-    raw.holeInset < 0
-  ) {
+  if (!isValidPcbBase(raw)) {
     throw new CadError("ERR_PROJECT_PCB", "Invalid PCB specification in project file.");
   }
 
@@ -265,6 +276,22 @@ function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<stri
   return Object.keys(parsed).length > 0 ? parsed : undefined;
 }
 
+function parseFeatureOverrides(raw: unknown, invalid: () => CadError): Record<string, EnclosureFeature> {
+  if (!isRecord(raw)) throw invalid();
+  const featureOverrides: Record<string, EnclosureFeature> = {};
+  for (const [id, featureRaw] of Object.entries(raw)) {
+    if (!isSafeRecordKey(id)) throw invalid();
+    const feature = parseEnclosureFeature(
+      featureRaw,
+      "ERR_PROJECT_AUTO_ELEMENT_EDITS",
+      "Invalid automatic element edits in project file.",
+    );
+    if (feature.id !== id) throw invalid();
+    featureOverrides[id] = feature;
+  }
+  return featureOverrides;
+}
+
 function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   const invalid = () =>
     new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "Invalid automatic element edits in project file.");
@@ -277,23 +304,12 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   if (
     !Array.isArray(suppressedIds) ||
     suppressedIds.some((id) => typeof id !== "string" || id.length === 0) ||
-    !isRecord(featureOverridesRaw) ||
     !isRecord(ribPositionOverridesRaw)
   ) {
     throw invalid();
   }
 
-  const featureOverrides: Record<string, EnclosureFeature> = {};
-  for (const [id, featureRaw] of Object.entries(featureOverridesRaw)) {
-    if (!isSafeRecordKey(id)) throw invalid();
-    const feature = parseEnclosureFeature(
-      featureRaw,
-      "ERR_PROJECT_AUTO_ELEMENT_EDITS",
-      "Invalid automatic element edits in project file.",
-    );
-    if (feature.id !== id) throw invalid();
-    featureOverrides[id] = feature;
-  }
+  const featureOverrides = parseFeatureOverrides(featureOverridesRaw, invalid);
 
   const ribPositionOverrides: Record<string, number> = {};
   for (const [id, position] of Object.entries(ribPositionOverridesRaw)) {

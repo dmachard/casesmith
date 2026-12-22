@@ -2,7 +2,7 @@ import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
 import { applyLidStandoffs } from "./lid/lidHelpers";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
-import { getScrewSpec, type EnclosureModel, type LidOptions } from "./enclosureTypes";
+import { getScrewSpec, type EnclosureModel, type LidOptions, type ProfileShape } from "./enclosureTypes";
 import {
   getConsoleSlopeMetrics,
   getCylinderFlatSpec,
@@ -242,6 +242,59 @@ function buildSlopedLid(
   }
 }
 
+function addGasketCompressionRib(
+  model: EnclosureModel,
+  adds: Manifold[],
+  thickness: number,
+  r: number,
+  shape: EnclosureModel["profileShape"],
+  angleDeg: number,
+): void {
+  const { width, depth, wallThickness } = model;
+  const gasket = getGasketGrooveMetrics(wallThickness);
+  if (!model.gasketGroove || !gasket.supported) return;
+  const { ridgeW, ridgeH, minInnerSpan } = gasket;
+  const rInnerW = width - wallThickness - ridgeW;
+  const rInnerD = depth - wallThickness - ridgeW;
+  if (rInnerW <= minInnerSpan || rInnerD <= minInnerSpan) return;
+  adds.push(
+    extrudeProfileRing(
+      width / 2,
+      depth / 2,
+      width - wallThickness + ridgeW,
+      depth - wallThickness + ridgeW,
+      rInnerW,
+      rInnerD,
+      Math.max(0, r - (wallThickness - ridgeW) / 2),
+      Math.max(0, r - (wallThickness + ridgeW) / 2),
+      thickness,
+      ridgeH,
+      shape ?? "rounded",
+      angleDeg,
+    ),
+  );
+}
+
+function addStandardLidScrewBosses(model: EnclosureModel, opts: LidOptions, adds: Manifold[], cuts: Manifold[]): void {
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+  const lidBossH = getInvertedLidBossHeight(model);
+  const lidBossR = model.heatSetInserts ? spec.bossRadius : Math.max(spec.pilotRadius + 0.8, spec.bossRadius - 0.5);
+  for (const [sx, sy] of getLidScrewPositions(model)) {
+    const ly = model.depth - sy;
+    if (model.screwsInverted) {
+      if (lidBossH > 0) adds.push(cylAt(sx, ly, opts.thickness - 0.1, lidBossR, lidBossH + 0.1));
+      const pilotDepth = Math.min(10, opts.thickness + lidBossH - 0.6);
+      if (pilotDepth > 0.4) {
+        cuts.push(cylAt(sx, ly, opts.thickness + lidBossH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+        if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, ly, opts.thickness + lidBossH, spec.pilotRadius));
+      }
+    } else {
+      cuts.push(cylAt(sx, ly, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
+      cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+    }
+  }
+}
+
 function buildStandardLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -255,32 +308,7 @@ function buildStandardLid(
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    // Compression rib pressing against the TPU/O-ring gasket (outdoor enclosure)
-    const gasket = getGasketGrooveMetrics(wallThickness);
-    if (model.gasketGroove && gasket.supported) {
-      const { ridgeW, ridgeH, minInnerSpan } = gasket;
-      const rInnerW = width - wallThickness - ridgeW;
-      const rInnerD = depth - wallThickness - ridgeW;
-      if (rInnerW > minInnerSpan && rInnerD > minInnerSpan) {
-        adds.push(
-          extrudeProfileRing(
-            width / 2,
-            depth / 2,
-            width - wallThickness + ridgeW,
-            depth - wallThickness + ridgeW,
-            rInnerW,
-            rInnerD,
-            Math.max(0, r - (wallThickness - ridgeW) / 2),
-            Math.max(0, r - (wallThickness + ridgeW) / 2),
-            opts.thickness,
-            ridgeH,
-            shape,
-            angleDeg,
-          ),
-        );
-      }
-    }
-
+    addGasketCompressionRib(model, adds, opts.thickness, r, shape, angleDeg);
     addLidVentIfEnabled(
       model,
       cuts,
@@ -291,27 +319,8 @@ function buildStandardLid(
       opts.thickness,
       true,
     );
-
     if (model.lidClosure === "screws") {
-      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-      const lidBossH = getInvertedLidBossHeight(model);
-      const lidBossR = model.heatSetInserts ? spec.bossRadius : Math.max(spec.pilotRadius + 0.8, spec.bossRadius - 0.5);
-      for (const [sx, sy] of getLidScrewPositions(model)) {
-        const ly = depth - sy;
-        if (model.screwsInverted) {
-          if (lidBossH > 0) adds.push(cylAt(sx, ly, opts.thickness - 0.1, lidBossR, lidBossH + 0.1));
-          const pilotDepth = Math.min(10, opts.thickness + lidBossH - 0.6);
-          if (pilotDepth > 0.4) {
-            cuts.push(cylAt(sx, ly, opts.thickness + lidBossH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
-            if (model.heatSetInserts) {
-              cuts.push(insertEntryChamfer(sx, ly, opts.thickness + lidBossH, spec.pilotRadius));
-            }
-          }
-        } else {
-          cuts.push(cylAt(sx, ly, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
-          cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
-        }
-      }
+      addStandardLidScrewBosses(model, opts, adds, cuts);
       cuts.push(
         ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, skipText, adds),
       );
@@ -412,69 +421,88 @@ export function buildLid(
   return buildStandardLid(model, resolvedOpts, skipText);
 }
 
-/** Builds a standalone 3D-printable snap-fit lip ring laid flat on Z = 0 when `splitLid` is enabled. */
-export function buildLidLipExport(
-  model: EnclosureModel,
-  options?: Partial<LidOptions>,
-): { solid: Manifold; volume: number } {
+function addLipPins(adds: Manifold[], positions: [number, number][], plateD: number, z: number, r: number): void {
+  for (const [px, py] of positions) adds.push(cylAt(px, plateD - py, z, r, 0.9, 20));
+}
+
+function resolveLidLipParams(model: EnclosureModel, options?: Partial<LidOptions>) {
   const { width, depth, wallThickness } = model;
   const lidT = Math.max(LID.minThicknessMm, options?.thickness ?? model.lidThickness ?? LID.defaultThicknessMm);
   const lipHeight = options?.lipHeight ?? LID.defaultLipHeightMm;
   const clearance = options?.clearance ?? getLidClearance(model);
   const r = model.cornerRadius ?? 0;
-  const shape = model.profileShape ?? "rounded";
+  const shape: ProfileShape = model.profileShape ?? "rounded";
   const slope = getConsoleSlopeMetrics(model);
   const isSloped = slope.angleDeg > LID.minSlopeAngleDeg;
-  const rad = (slope.angleDeg * Math.PI) / 180;
   const plateD = isSloped ? slope.slopeLen : depth;
-  const wallY = isSloped ? wallThickness / Math.cos(rad) : wallThickness;
+  const wallY = isSloped ? wallThickness / Math.cos((slope.angleDeg * Math.PI) / 180) : wallThickness;
+  return { width, plateD, wallThickness, wallY, clearance, r, lipHeight, shape, isSloped, lidT };
+}
+
+function appendSnapOrHingeLipExport(
+  adds: Manifold[],
+  cuts: Manifold[],
+  model: EnclosureModel,
+  p: ReturnType<typeof resolveLidLipParams>,
+): void {
+  addInnerLip(adds, {
+    plateW: p.width,
+    plateD: p.plateD,
+    wallX: p.wallThickness,
+    wallY: p.wallY,
+    clearance: p.clearance,
+    cornerRadius: p.r,
+    z0: 0,
+    lipHeight: p.lipHeight,
+    shape: p.shape,
+    angleDeg: model.profileAngleDeg ?? 0,
+  });
+  if (model.lidClosure === "hinge") {
+    const rearCutD = p.wallY + p.clearance + 4;
+    cuts.push(boxAt(p.width / 2, p.plateD - rearCutD / 2 + 0.5, -1, p.width + 2, rearCutD + 1, p.lipHeight + 2));
+  } else if (!p.isSloped) {
+    addSnapLatchesToLip(adds, cuts, {
+      model,
+      plateW: p.width,
+      plateD: p.plateD,
+      wallX: p.wallThickness,
+      clearance: p.clearance,
+      z0: 0,
+      lipHeight: p.lipHeight,
+    });
+  }
+  if (model.lidRibs) addLidRibsIfEnabled(model, adds, p.width, p.plateD, p.width / 2, p.plateD / 2, 0, true, false, 0);
+  if (p.lidT >= 1.6) {
+    const pins = getSplitLidPinPositions(p.width, p.plateD, p.wallThickness, p.wallY, p.clearance, p.shape);
+    addLipPins(adds, pins, p.plateD, p.lipHeight - 0.1, 0.7);
+  }
+}
+
+/** Builds a standalone 3D-printable snap-fit lip ring laid flat on Z = 0 when `splitLid` is enabled. */
+export function buildLidLipExport(
+  model: EnclosureModel,
+  options?: Partial<LidOptions>,
+): { solid: Manifold; volume: number } {
+  const params = resolveLidLipParams(model, options);
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   if (model.lidClosure === "snap" || model.lidClosure === "hinge") {
-    addInnerLip(adds, {
-      plateW: width,
-      plateD,
-      wallX: wallThickness,
-      wallY,
-      clearance,
-      cornerRadius: r,
-      z0: 0,
-      lipHeight,
-      shape,
-      angleDeg: model.profileAngleDeg ?? 0,
-    });
-    if (model.lidClosure === "hinge") {
-      // Open rear edge (y_lip near plateD, which maps to y_lid = 0) so the U-guide clears the rear hinge swing
-      const rearCutD = wallY + clearance + 4;
-      cuts.push(boxAt(width / 2, plateD - rearCutD / 2 + 0.5, -1, width + 2, rearCutD + 1, lipHeight + 2));
-    } else if (!isSloped) {
-      addSnapLatchesToLip(adds, cuts, {
-        model,
-        plateW: width,
-        plateD,
-        wallX: wallThickness,
-        clearance,
-        z0: 0,
-        lipHeight,
-      });
-    }
-    if (model.lidRibs) {
-      addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);
-    }
-    if (lidT >= 1.6) {
-      for (const [px, py] of getSplitLidPinPositions(width, plateD, wallThickness, wallY, clearance, shape)) {
-        const ly = plateD - py;
-        adds.push(cylAt(px, ly, lipHeight - 0.1, 0.7, 0.9, 20));
-      }
-    }
+    appendSnapOrHingeLipExport(adds, cuts, model, params);
   } else if (model.lidRibs) {
-    const ribH = 2.0;
-    addLidRibsIfEnabled(model, adds, width, plateD, width / 2, plateD / 2, 0, true, false, 0);
-    if (lidT >= 1.6) {
-      for (const [px, py] of getSplitRibPinPositions(model, width, plateD)) {
-        const ly = plateD - py;
-        adds.push(cylAt(px, ly, ribH - 0.1, 0.8, 0.9, 20));
-      }
+    addLidRibsIfEnabled(
+      model,
+      adds,
+      params.width,
+      params.plateD,
+      params.width / 2,
+      params.plateD / 2,
+      0,
+      true,
+      false,
+      0,
+    );
+    if (params.lidT >= 1.6) {
+      addLipPins(adds, getSplitRibPinPositions(model, params.width, params.plateD), params.plateD, 1.9, 0.8);
     }
   }
   const unioned = unionAll(adds[0]!, adds.slice(1));

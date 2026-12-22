@@ -304,6 +304,20 @@ function applyManualPcbPositions(
   }
 }
 
+function portTouchesWall(
+  wallSide: NonNullable<PcbSpec["ports"]>[number]["wall"],
+  pl: PcbPlacement,
+  width: number,
+  depth: number,
+  wall: number,
+  opts: { marginX: number; marginY: number; extraWiringX: number },
+): boolean {
+  if (wallSide === "left") return pl.x <= wall + opts.marginX + 2;
+  if (wallSide === "right") return pl.x + pl.width >= width - wall - opts.marginX - opts.extraWiringX - 2;
+  if (wallSide === "front") return pl.y <= wall + opts.marginY + 2;
+  return pl.y + pl.depth >= depth - wall - opts.marginY - 2;
+}
+
 function collectProposalPorts(
   placements: PcbPlacement[],
   byId: Map<string, PcbSpec>,
@@ -323,12 +337,7 @@ function collectProposalPorts(
     hasCustomPorts = true;
     const pcbTopZ = (pl.z ?? floor + standoffH) + 1.6;
     for (const u of spec.ports) {
-      const touchesWall =
-        (u.wall === "left" && pl.x <= wall + opts.marginX + 2) ||
-        (u.wall === "right" && pl.x + pl.width >= width - wall - opts.marginX - opts.extraWiringX - 2) ||
-        (u.wall === "front" && pl.y <= wall + opts.marginY + 2) ||
-        (u.wall === "back" && pl.y + pl.depth >= depth - wall - opts.marginY - 2);
-      if (!touchesWall) continue;
+      if (!portTouchesWall(u.wall, pl, width, depth, wall, opts)) continue;
       const pos =
         u.wall === "front" || u.wall === "back"
           ? Math.round((pl.x + u.pos) * 10) / 10
@@ -407,6 +416,36 @@ function collectProposalButtons(
   return out;
 }
 
+function packProposalEnvelope(
+  pcbs: PcbSpec[],
+  layout: MultiLayout,
+  wall: number,
+  floor: number,
+  standoffH: number,
+  topClearance: number,
+  opts: { marginX: number; marginY: number; gap: number; extraWiringX: number; extraHeight: number },
+): { placements: PcbPlacement[]; rawW: number; rawD: number; height: number } {
+  if (layout === "stack") {
+    const stacked = packStackLayout(pcbs, wall, floor, standoffH, opts);
+    return {
+      placements: stacked.placements,
+      rawW: Math.ceil(Math.max(...pcbs.map((p) => p.width)) + 2 * (opts.marginX + wall) + opts.extraWiringX),
+      rawD: Math.ceil(Math.max(...pcbs.map((p) => p.depth)) + 2 * (opts.marginY + wall)),
+      height: Math.ceil(stacked.zCursor - 5 + topClearance + opts.extraHeight),
+    };
+  }
+  const planar = packPlanarLayout(pcbs, layout, wall, floor, standoffH, opts);
+  const isRow = layout === "row";
+  const totalMain = planar.cursor - opts.gap + (isRow ? opts.marginX : opts.marginY) + wall;
+  const totalCross = planar.maxCross + 2 * ((isRow ? opts.marginY : opts.marginX) + wall);
+  return {
+    placements: planar.placements,
+    rawW: Math.ceil((isRow ? totalMain : totalCross) + opts.extraWiringX),
+    rawD: Math.ceil(isRow ? totalCross : totalMain),
+    height: Math.ceil(floor + standoffH + planar.maxPcbH + topClearance + opts.extraHeight),
+  };
+}
+
 /** Packs one or more PCBs according to `layout` (`row`, `col`, `stack`) and synthesizes standoffs, cradles, and port cutouts. */
 export function makeProposal(
   pcbs: PcbSpec[],
@@ -428,27 +467,10 @@ export function makeProposal(
   const standoffH = 5;
   const topClearance = 3;
 
-  let placements: PcbPlacement[];
-  let rawW: number;
-  let rawD: number;
-  let height: number;
-  if (layout === "stack") {
-    const stacked = packStackLayout(pcbs, wall, floor, standoffH, opts);
-    placements = stacked.placements;
-    rawW = Math.ceil(Math.max(...pcbs.map((p) => p.width)) + 2 * (opts.marginX + wall) + opts.extraWiringX);
-    rawD = Math.ceil(Math.max(...pcbs.map((p) => p.depth)) + 2 * (opts.marginY + wall));
-    height = Math.ceil(stacked.zCursor - 5 + topClearance + opts.extraHeight);
-  } else {
-    const planar = packPlanarLayout(pcbs, layout, wall, floor, standoffH, opts);
-    placements = planar.placements;
-    const isRow = layout === "row";
-    const totalMain = planar.cursor - opts.gap + (isRow ? opts.marginX : opts.marginY) + wall;
-    const totalCross = planar.maxCross + 2 * ((isRow ? opts.marginY : opts.marginX) + wall);
-    rawW = Math.ceil((isRow ? totalMain : totalCross) + opts.extraWiringX);
-    rawD = Math.ceil(isRow ? totalCross : totalMain);
-    height = Math.ceil(floor + standoffH + planar.maxPcbH + topClearance + opts.extraHeight);
-  }
-  const { width, depth } = applyMinFootprintPadding(rawW, rawD, pcbs, placements, opts);
+  const packed = packProposalEnvelope(pcbs, layout, wall, floor, standoffH, topClearance, opts);
+  const { placements } = packed;
+  let height = packed.height;
+  const { width, depth } = applyMinFootprintPadding(packed.rawW, packed.rawD, pcbs, placements, opts);
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   applyManualPcbPositions(placements, byId, width, depth, wall, floor, standoffH);
 

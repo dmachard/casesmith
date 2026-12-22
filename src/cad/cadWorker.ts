@@ -123,15 +123,32 @@ interface WorkerScope {
 }
 const workerSelf = self as unknown as WorkerScope;
 
-async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
-  clearSolids();
+async function loadMissingFonts(model: EnclosureModel): Promise<void> {
   const neededFonts = new Set<string>();
-  for (const f of msg.model.features ?? []) {
+  for (const f of model.features ?? []) {
     if (f.kind === "text" && f.font && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
   }
   if (neededFonts.size > 0) {
     await Promise.all(Array.from(neededFonts, (font) => ensureTtfFontLoaded(font as never)));
   }
+}
+
+function resolveExportSolid(part: string): Manifold | null {
+  const map: Record<string, Manifold | null> = {
+    box: currentBoxSolid,
+    lid: currentLidSolid,
+    lidLip: currentLidLipSolid,
+    buttons: currentButtonsSolid,
+    feet: currentFeetSolid,
+    hingePin: currentHingePinSolid,
+    din: currentDinSolid,
+  };
+  return map[part] ?? currentDinSolid;
+}
+
+async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
+  clearSolids();
+  await loadMissingFonts(msg.model);
   const t0 = performance.now();
   let boxSolid: Manifold | null = null;
   let lidSolid: Manifold | null = null;
@@ -276,20 +293,7 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
     if (msg.type === "export3mf") return handleExport3mfMessage(msg);
 
     if (msg.type === "exportStl") {
-      const solid =
-        msg.part === "box"
-          ? currentBoxSolid
-          : msg.part === "lid"
-            ? currentLidSolid
-            : msg.part === "lidLip"
-              ? currentLidLipSolid
-              : msg.part === "buttons"
-                ? currentButtonsSolid
-                : msg.part === "feet"
-                  ? currentFeetSolid
-                  : msg.part === "hingePin"
-                    ? currentHingePinSolid
-                    : currentDinSolid;
+      const solid = resolveExportSolid(msg.part);
       if (!solid) {
         workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: msg.part, buffer: null });
         return;
