@@ -275,6 +275,30 @@ export function makeSvgCutters(
   return [placeFaceCrossSection(cs, f, model, opts)];
 }
 
+function buildStrokeCapsule2D(ax: number, ay: number, bx: number, by: number, strokeWidth: number): CrossSection {
+  const { CrossSection } = getApi();
+  const len = Math.hypot(bx - ax, by - ay);
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  if (len < 0.05) {
+    const c = CrossSection.circle(strokeWidth / 2, 12);
+    try {
+      return c.translate([mx, my]);
+    } finally {
+      safeDelete(c);
+    }
+  }
+  const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+  const base = CrossSection.ofPolygons([roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4)]);
+  let rot: CrossSection | null = null;
+  try {
+    rot = base.rotate(angleDeg);
+    return rot.translate([mx, my]);
+  } finally {
+    safeDelete(base, rot);
+  }
+}
+
 /** Generates 3D capsule-stroke cutter solids for engraving a text feature onto a wall or lid face. */
 export function makeTextCutters(
   f: Extract<EnclosureFeature, { kind: "text" }>,
@@ -290,8 +314,7 @@ export function makeTextCutters(
     const cutters: Manifold[] = [];
     try {
       for (const rings of ttfGroups) {
-        const cs = CrossSection.ofPolygons(rings, "NonZero");
-        cutters.push(placeTextCrossSection(cs));
+        cutters.push(placeTextCrossSection(CrossSection.ofPolygons(rings, "NonZero")));
       }
       return cutters;
     } catch (error) {
@@ -313,31 +336,8 @@ export function makeTextCutters(
       const y1 = ox1 * sin + oy1 * cos;
       const x2 = ox2 * cos - oy2 * sin;
       const y2 = ox2 * sin + oy2 * cos;
-
-      const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection => {
-        const len = Math.hypot(bx - ax, by - ay);
-        const mx = (ax + bx) / 2;
-        const my = (ay + by) / 2;
-        if (len < 0.05) {
-          const c = CrossSection.circle(strokeWidth / 2, 12);
-          try {
-            return c.translate([mx, my]);
-          } finally {
-            safeDelete(c);
-          }
-        }
-        const angleDeg = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
-        const base = CrossSection.ofPolygons([
-          roundedRectPolygon(len + strokeWidth, strokeWidth, strokeWidth * 0.45, 4),
-        ]);
-        let rot: CrossSection | null = null;
-        try {
-          rot = base.rotate(angleDeg);
-          return rot.translate([mx, my]);
-        } finally {
-          safeDelete(base, rot);
-        }
-      };
+      const buildCapsule2D = (ax: number, ay: number, bx: number, by: number): CrossSection =>
+        buildStrokeCapsule2D(ax, ay, bx, by, strokeWidth);
 
       if (f.face === "lid") {
         const mirrorY = opts?.mirrorLidY ?? true;

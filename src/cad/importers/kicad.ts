@@ -212,6 +212,43 @@ function footprintOffset(point: Point2D, origin: Point2D, degrees: number): Poin
   };
 }
 
+function collectMountHolesFromFootprint(
+  footprint: SExpr[],
+  originX: number,
+  originY: number,
+  rotation: number,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number },
+  seenHoles: Set<string>,
+  holes: PcbHole[],
+): void {
+  for (const pad of children(footprint, "pad")) {
+    const padType = atom(pad[2]);
+    if (padType !== "thru_hole" && padType !== "np_thru_hole") continue;
+    const drill = child(pad, "drill");
+    if (!drill || atom(drill[1]) === "oval") continue;
+    const diameter = numberAt(drill, 1);
+    if (diameter === null || diameter < 1.5 || diameter > 12) continue;
+
+    const localAt = child(pad, "at");
+    const local = { x: localAt ? (numberAt(localAt, 1) ?? 0) : 0, y: localAt ? (numberAt(localAt, 2) ?? 0) : 0 };
+    const pos = footprintOffset(local, { x: originX, y: originY }, rotation);
+    if (
+      pos.x < bounds.minX - 0.01 ||
+      pos.x > bounds.maxX + 0.01 ||
+      pos.y < bounds.minY - 0.01 ||
+      pos.y > bounds.maxY + 0.01
+    ) {
+      continue;
+    }
+    const hole = { x: round1(pos.x - bounds.minX), y: round1(bounds.maxY - pos.y), diameter: round1(diameter) };
+    const key = `${hole.x}:${hole.y}:${hole.diameter}`;
+    if (!seenHoles.has(key)) {
+      seenHoles.add(key);
+      holes.push(hole);
+    }
+  }
+}
+
 function collectFootprintData(
   board: SExpr[],
   minX: number,
@@ -225,72 +262,43 @@ function collectFootprintData(
   const seenHoles = new Set<string>();
   const usbPorts: PcbPort[] = [];
   const buttons: PcbButton[] = [];
+  const bounds = { minX, maxX, minY, maxY };
 
   for (const footprint of [...children(board, "footprint"), ...children(board, "module")]) {
-    const name = atom(footprint[1]) ?? "";
-    const value = footprintProperty(footprint, "Value");
-    const reference = footprintProperty(footprint, "Reference");
-    const description = atom(child(footprint, "descr")?.[1]) ?? "";
-    const tags = atom(child(footprint, "tags")?.[1]) ?? "";
-    const identity = [name, value, description, tags].join(" ");
+    const identity = [
+      atom(footprint[1]) ?? "",
+      footprintProperty(footprint, "Value"),
+      atom(child(footprint, "descr")?.[1]) ?? "",
+      atom(child(footprint, "tags")?.[1]) ?? "",
+    ].join(" ");
     const at = child(footprint, "at");
     const originX = at ? numberAt(at, 1) : null;
     const originY = at ? numberAt(at, 2) : null;
     if (originX === null || originY === null) continue;
-    const rotation = at ? (numberAt(at, 3) ?? 0) : 0;
-
-    const connector = inferConnectorPort([identity, reference].join(" "));
+    const reference = footprintProperty(footprint, "Reference");
+    const connector = inferConnectorPort(`${identity} ${reference}`);
     if (connector) {
       const port = placePortOnBoardEdge(originX - minX, maxY - originY, width, depth, connector);
       if (port) usbPorts.push(port);
     }
-
     const buttonHint = inferPushButton(identity, reference);
     if (buttonHint) {
       const bx = round1(originX - minX);
       const by = round1(maxY - originY);
-      if (bx >= 0 && bx <= width && by >= 0 && by <= depth) {
-        buttons.push({ x: bx, y: by, ...buttonHint });
-      }
+      if (bx >= 0 && bx <= width && by >= 0 && by <= depth) buttons.push({ x: bx, y: by, ...buttonHint });
     }
-
-    if (!/mount(?:ing)?[\s_-]*hole|screw[\s_-]*hole/i.test(identity)) continue;
-    for (const pad of children(footprint, "pad")) {
-      const padType = atom(pad[2]);
-      if (padType !== "thru_hole" && padType !== "np_thru_hole") continue;
-      const drill = child(pad, "drill");
-      if (!drill || atom(drill[1]) === "oval") continue;
-      const diameter = numberAt(drill, 1);
-      if (diameter === null || diameter < 1.5 || diameter > 12) continue;
-
-      const localAt = child(pad, "at");
-      const local = {
-        x: localAt ? (numberAt(localAt, 1) ?? 0) : 0,
-        y: localAt ? (numberAt(localAt, 2) ?? 0) : 0,
-      };
-      const position = footprintOffset(local, { x: originX, y: originY }, rotation);
-      if (
-        position.x < minX - 0.01 ||
-        position.x > maxX + 0.01 ||
-        position.y < minY - 0.01 ||
-        position.y > maxY + 0.01
-      ) {
-        continue;
-      }
-
-      const hole = {
-        x: round1(position.x - minX),
-        y: round1(maxY - position.y),
-        diameter: round1(diameter),
-      };
-      const key = `${hole.x}:${hole.y}:${hole.diameter}`;
-      if (!seenHoles.has(key)) {
-        seenHoles.add(key);
-        holes.push(hole);
-      }
+    if (/mount(?:ing)?[\s_-]*hole|screw[\s_-]*hole/i.test(identity)) {
+      collectMountHolesFromFootprint(
+        footprint,
+        originX,
+        originY,
+        at ? (numberAt(at, 3) ?? 0) : 0,
+        bounds,
+        seenHoles,
+        holes,
+      );
     }
   }
-
   return { holes, usbPorts, buttons };
 }
 

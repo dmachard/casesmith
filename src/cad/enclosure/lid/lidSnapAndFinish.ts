@@ -1,6 +1,43 @@
 import type { Manifold } from "manifold-3d";
+import { computeVentElements } from "../enclosureElements";
+import { getLidScrewPositions } from "../enclosureMetrics";
+import { getTextExclusionBox } from "../ttfFont";
 import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { boxAt, diffAll, extrude2D, extrudeProfileRing, getApi, safeDelete, unionAll } from "../manifoldPrimitives";
+
+export function collectLidPatternExclusions(model: EnclosureModel): { cx: number; cy: number; w: number; h: number }[] {
+  const { width, depth } = model;
+  const cx = width / 2;
+  const cy = depth / 2;
+  const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
+  for (const f of model.features) {
+    if (f.kind === "lid-cutout" || f.kind === "lid-button") {
+      exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
+    } else if (f.kind === "text" && f.face === "lid") {
+      const { w, h } = getTextExclusionBox(f);
+      exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w, h });
+    } else if (f.kind === "svg" && f.face === "lid") {
+      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+      exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w: rawW + 2, h: rawH + 2 });
+    }
+  }
+  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
+    for (const [sx, sy] of getLidScrewPositions(model)) {
+      exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
+    }
+  }
+  const lidVent = computeVentElements(model).find((v) => v.id === "vent_lid");
+  if (lidVent) {
+    exclusions.push({
+      cx: lidVent.box.cx - cx,
+      cy: depth - lidVent.box.cy - cy,
+      w: lidVent.box.w + 4,
+      h: lidVent.box.d + 4,
+    });
+  }
+  return exclusions;
+}
 
 /** Computes shared snap-fit latch dimensions for left/right lip walls, or `null` if the wall is too short. */
 export function getSnapLatchMetrics(

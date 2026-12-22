@@ -142,6 +142,11 @@ function resolveFreeBoxLid(form: BoxForm, lid: LidStyle, isSloped: boolean): Lid
   return lid;
 }
 
+function buildFreeBoxDinProps(form: BoxForm, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  if (form !== "box" || !opts.dinRailClip) return {};
+  return { dinRailClip: true, dinRailSize: opts.dinRailSize, dinClipWidth: opts.dinClipWidth };
+}
+
 function buildFreeBoxConfig(
   form: BoxForm,
   lid: LidStyle,
@@ -172,9 +177,7 @@ function buildFreeBoxConfig(
     clamshellScrews: effLid === "clamshell" && opts.clamshellScrews ? true : undefined,
     swivelMode: effLid === "swivel" ? opts.swivelMode : undefined,
     slopeAngleDeg: isSloped ? opts.slopeAngleDeg : undefined,
-    dinRailClip: form === "box" && opts.dinRailClip ? true : undefined,
-    dinRailSize: form === "box" && opts.dinRailClip ? opts.dinRailSize : undefined,
-    dinClipWidth: form === "box" && opts.dinRailClip ? opts.dinClipWidth : undefined,
+    ...buildFreeBoxDinProps(form, opts),
     features: [],
   };
   return applyEnclosureModifiers({ placements: [], model: freeModel }, opts);

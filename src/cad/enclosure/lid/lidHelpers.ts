@@ -1,17 +1,16 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "../enclosureButtons";
-import { computeVentElements, isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
+import { isSplitSnapLid, LID_VENT_DEFAULTS, makeLidVentCutters } from "../enclosureElements";
 import { type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import {
   getCylinderFlatSpec,
-  getLidScrewPositions,
   getThreadMetrics,
   isDomedLidActive,
   isStackableActive,
   STACKABLE,
 } from "../enclosureMetrics";
 import { buildWallPattern2D } from "../wallPatterns";
-import { getTextExclusionBox } from "../ttfFont";
+import { collectLidPatternExclusions } from "./lidSnapAndFinish";
 import {
   cylAt,
   diffAll,
@@ -74,53 +73,22 @@ export function addLidPatternIfEnabled(
   const availD = isCyl ? availW : depth - 2 * margin;
   if (availW < 10 || availD < 10) return;
 
-  const cx = width / 2;
-  const cy = depth / 2;
-  const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
-  for (const f of model.features) {
-    if (f.kind === "lid-cutout" || f.kind === "lid-button") {
-      exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
-    } else if (f.kind === "text" && f.face === "lid") {
-      const { w, h } = getTextExclusionBox(f);
-      exclusions.push({
-        cx: f.u - cx,
-        cy: depth - f.v - cy,
-        w,
-        h,
-      });
-    } else if (f.kind === "svg" && f.face === "lid") {
-      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-      exclusions.push({
-        cx: f.u - cx,
-        cy: depth - f.v - cy,
-        w: rawW + 2,
-        h: rawH + 2,
-      });
-    }
-  }
-  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
-    for (const [sx, sy] of getLidScrewPositions(model)) {
-      exclusions.push({ cx: sx - cx, cy: depth - sy - cy, w: 9, h: 9 });
-    }
-  }
-  const lidVent = computeVentElements(model).find((v) => v.id === "vent_lid");
-  if (lidVent) {
-    exclusions.push({
-      cx: lidVent.box.cx - cx,
-      cy: depth - lidVent.box.cy - cy,
-      w: lidVent.box.w + 4,
-      h: lidVent.box.d + 4,
-    });
-  }
   const clipProfile = makeProfile2D(availW, availD, isCyl ? 0 : Math.max(0, cornerRadius - margin), profileShape);
   let pat2d;
   try {
-    pat2d = buildWallPattern2D(availW, availD, model.lidPattern ?? "flutes", exclusions, clipProfile);
+    pat2d = buildWallPattern2D(
+      availW,
+      availD,
+      model.lidPattern ?? "flutes",
+      collectLidPatternExclusions(model),
+      clipProfile,
+    );
   } finally {
     safeDelete(clipProfile);
   }
   if (!pat2d) return;
+  const cx = width / 2;
+  const cy = depth / 2;
   const mode = model.lidPatternMode ?? "engrave";
   if (mode === "emboss") {
     adds.push(extrude2D(pat2d, grooveDepth + 0.2, mirrorY ? -grooveDepth : thickness - 0.2, [cx, cy]));
@@ -425,6 +393,41 @@ export function applyLidStandoffs(lid: Manifold, model: EnclosureModel, thicknes
   }
 }
 
+function appendLidCutoutSolid(
+  f: Extract<EnclosureModel["features"][number], { kind: "lid-cutout" }>,
+  model: EnclosureModel,
+  thickness: number,
+  depthCut: number,
+  mirrorY: boolean,
+  out: Manifold[],
+  adds?: Manifold[],
+): void {
+  const ly = mirrorY ? model.depth - f.y : f.y;
+  const prof =
+    f.shape === "round"
+      ? getApi().CrossSection.circle(f.width / 2, 32)
+      : f.shape === "slot"
+        ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
+        : getApi().CrossSection.square([f.width, f.height], true);
+  const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
+  const fromPlusZ = mirrorY ? f.side === "inner" : f.side !== "inner";
+  if (mode === "emboss" && adds) {
+    const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+    adds.push(extrude2D(prof, reliefH + 0.2, fromPlusZ ? thickness - 0.2 : -reliefH, [f.x, ly]));
+  } else if (mode === "pocket" && f.depth && f.depth > 0) {
+    const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
+    out.push(extrude2D(prof, pocketD + 0.5, fromPlusZ ? thickness - pocketD : -0.5, [f.x, ly]));
+  } else {
+    out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
+  }
+}
+
+function routeLidOverlaySolids(solids: Manifold[], mode: string | undefined, out: Manifold[], adds?: Manifold[]): void {
+  if (mode !== "emboss") out.push(...solids);
+  else if (adds) adds.push(...solids);
+  else safeDelete(...solids);
+}
+
 export function collectLidCutouts(
   model: EnclosureModel,
   thickness: number,
@@ -436,37 +439,11 @@ export function collectLidCutouts(
   const out: Manifold[] = [];
   for (const f of model.features) {
     if (f.kind === "lid-cutout" && f.width > 0 && f.height > 0) {
-      const ly = mirrorY ? model.depth - f.y : f.y;
-      const prof =
-        f.shape === "round"
-          ? getApi().CrossSection.circle(f.width / 2, 32)
-          : f.shape === "slot"
-            ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
-            : getApi().CrossSection.square([f.width, f.height], true);
-      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
-      const fromInner = f.side === "inner";
-      const fromPlusZ = mirrorY ? fromInner : !fromInner;
-      if (mode === "emboss" && adds) {
-        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
-        const z0 = fromPlusZ ? thickness - 0.2 : -reliefH;
-        adds.push(extrude2D(prof, reliefH + 0.2, z0, [f.x, ly]));
-      } else if (mode === "pocket" && f.depth && f.depth > 0) {
-        const pocketD = Math.max(0.3, Math.min(thickness - 0.4, f.depth));
-        const z0 = fromPlusZ ? thickness - pocketD : -0.5;
-        out.push(extrude2D(prof, pocketD + 0.5, z0, [f.x, ly]));
-      } else {
-        out.push(extrude2D(prof, depthCut, -1, [f.x, ly]));
-      }
-    } else if (!skipText && f.kind === "text" && f.face === "lid") {
-      const solids = makeTextCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
-      if (f.mode === "emboss" && adds) adds.push(...solids);
-      else if (f.mode !== "emboss") out.push(...solids);
-      else for (const s of solids) s.delete();
-    } else if (!skipText && f.kind === "svg" && f.face === "lid") {
-      const solids = makeSvgCutters(f, model, { lidThickness: thickness, mirrorLidY: mirrorY });
-      if (f.mode === "emboss" && adds) adds.push(...solids);
-      else if (f.mode !== "emboss") out.push(...solids);
-      else for (const s of solids) s.delete();
+      appendLidCutoutSolid(f, model, thickness, depthCut, mirrorY, out, adds);
+    } else if (!skipText && (f.kind === "text" || f.kind === "svg") && f.face === "lid") {
+      const opts = { lidThickness: thickness, mirrorLidY: mirrorY };
+      const solids = f.kind === "text" ? makeTextCutters(f, model, opts) : makeSvgCutters(f, model, opts);
+      routeLidOverlaySolids(solids, f.mode, out, adds);
     }
   }
   return out;

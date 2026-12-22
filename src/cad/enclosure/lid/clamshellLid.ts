@@ -49,6 +49,94 @@ export function addSplitRibPinHolesIfNeeded(
   }
 }
 
+function addClamshellLipOrPins(
+  model: EnclosureModel,
+  opts: LidOptions,
+  topH: number,
+  hasCavity: boolean,
+  adds: Manifold[],
+  cuts: Manifold[],
+): void {
+  const { width, depth, wallThickness } = model;
+  const r = model.cornerRadius ?? 0;
+  const shape = model.profileShape ?? "rounded";
+  const angleDeg = model.profileAngleDeg ?? 0;
+  const innerW = width - 2 * wallThickness;
+  const innerD = depth - 2 * wallThickness;
+  const lipOuterW = width - 2 * (wallThickness + opts.clearance);
+  const lipOuterD = depth - 2 * (wallThickness + opts.clearance);
+  const minLip = LID.clamshellLipWallMm * 2 + LID.clamshellLipMinSpanMm;
+  if (lipOuterW > minLip && lipOuterD > minLip) {
+    if (hasCavity) {
+      const bridgeH = Math.min(1.5, Math.max(0.4, topH - opts.thickness - 0.1));
+      adds.push(
+        extrudeProfileRing(
+          width / 2,
+          depth / 2,
+          innerW + 0.2,
+          innerD + 0.2,
+          lipOuterW - 2 * LID.clamshellLipWallMm,
+          lipOuterD - 2 * LID.clamshellLipWallMm,
+          Math.max(0, r - wallThickness),
+          Math.max(0, r - wallThickness - opts.clearance - LID.clamshellLipWallMm),
+          topH - bridgeH,
+          bridgeH,
+          shape,
+          angleDeg,
+        ),
+      );
+    }
+    addInnerLip(adds, {
+      plateW: width,
+      plateD: depth,
+      wallX: wallThickness,
+      wallY: wallThickness,
+      clearance: opts.clearance,
+      cornerRadius: r,
+      z0: topH - 0.05,
+      lipHeight: LID.clamshellLipHeightMm + 0.05,
+      lipWall: LID.clamshellLipWallMm,
+      minSpan: LID.clamshellLipMinSpanMm,
+      shape,
+      angleDeg,
+    });
+    return;
+  }
+  if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
+    for (const [px, py] of getSplitLidPinPositions(width, depth, wallThickness, wallThickness, opts.clearance, shape)) {
+      cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
+    }
+  }
+}
+
+function addClamshellScrewBosses(
+  model: EnclosureModel,
+  opts: LidOptions,
+  topH: number,
+  adds: Manifold[],
+  cuts: Manifold[],
+): void {
+  const innerW = model.width - 2 * model.wallThickness;
+  const innerD = model.depth - 2 * model.wallThickness;
+  if (!model.clamshellScrews || innerW <= 12 || innerD <= 12 || topH <= opts.thickness + 1) return;
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+  const bossH = topH - opts.thickness + 0.1;
+  for (const [sx, sy] of getLidScrewPositions(model)) {
+    const ly = model.depth - sy;
+    adds.push(cylAt(sx, ly, opts.thickness - 0.1, spec.bossRadius, bossH));
+    if (model.screwsInverted) {
+      const pilotDepth = Math.min(12, topH - 0.6);
+      if (pilotDepth > 0.4) {
+        cuts.push(cylAt(sx, ly, topH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
+        if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, ly, topH, spec.pilotRadius));
+      }
+    } else {
+      cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
+      cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
+    }
+  }
+}
+
 export function buildClamshellLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -73,7 +161,6 @@ export function buildClamshellLid(
       innerD > LID.clamshellMinCavitySpanMm &&
       topH > opts.thickness + LID.clamshellMinCavitySpanMm;
     if (hasCavity) {
-      // Subtract the cavity before adding the mating lip bridge and screw bosses so it does not carve them away
       const cavity = extrude2D(
         makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness), shape, angleDeg),
         topH - opts.thickness + 1,
@@ -92,87 +179,13 @@ export function buildClamshellLid(
       opts.thickness,
       true,
     );
-    const lipOuterW = width - 2 * (wallThickness + opts.clearance);
-    const lipOuterD = depth - 2 * (wallThickness + opts.clearance);
-    if (
-      lipOuterW > LID.clamshellLipWallMm * 2 + LID.clamshellLipMinSpanMm &&
-      lipOuterD > LID.clamshellLipWallMm * 2 + LID.clamshellLipMinSpanMm
-    ) {
-      if (hasCavity) {
-        // Bridge the inner face of the outer wall to the inner lip inside the upper cavity so the lip is anchored
-        const bridgeH = Math.min(1.5, Math.max(0.4, topH - opts.thickness - 0.1));
-        const bridgeInnerW = lipOuterW - 2 * LID.clamshellLipWallMm;
-        const bridgeInnerD = lipOuterD - 2 * LID.clamshellLipWallMm;
-        const bridgeOuterR = Math.max(0, r - wallThickness);
-        const bridgeInnerR = Math.max(0, r - wallThickness - opts.clearance - LID.clamshellLipWallMm);
-        adds.push(
-          extrudeProfileRing(
-            width / 2,
-            depth / 2,
-            innerW + 0.2,
-            innerD + 0.2,
-            bridgeInnerW,
-            bridgeInnerD,
-            bridgeOuterR,
-            bridgeInnerR,
-            topH - bridgeH,
-            bridgeH,
-            shape,
-            angleDeg,
-          ),
-        );
-      }
-      addInnerLip(adds, {
-        plateW: width,
-        plateD: depth,
-        wallX: wallThickness,
-        wallY: wallThickness,
-        clearance: opts.clearance,
-        cornerRadius: r,
-        z0: topH - 0.05,
-        lipHeight: LID.clamshellLipHeightMm + 0.05,
-        lipWall: LID.clamshellLipWallMm,
-        minSpan: LID.clamshellLipMinSpanMm,
-        shape,
-        angleDeg,
-      });
-    } else if (isSplitSnapLid(model) && opts.thickness >= 1.6) {
-      for (const [px, py] of getSplitLidPinPositions(
-        width,
-        depth,
-        model.wallThickness,
-        model.wallThickness,
-        opts.clearance,
-        shape,
-      )) {
-        cuts.push(cylAt(px, py, opts.thickness - 1.0, 0.85, 1.5, 20));
-      }
-    }
-    if (model.clamshellScrews && innerW > 12 && innerD > 12 && topH > opts.thickness + 1) {
-      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-      const bossH = topH - opts.thickness + 0.1;
-      for (const [sx, sy] of getLidScrewPositions(model)) {
-        const ly = depth - sy;
-        adds.push(cylAt(sx, ly, opts.thickness - 0.1, spec.bossRadius, bossH));
-        if (model.screwsInverted) {
-          const pilotDepth = Math.min(12, topH - 0.6);
-          if (pilotDepth > 0.4) {
-            cuts.push(cylAt(sx, ly, topH - pilotDepth, spec.pilotRadius, pilotDepth + 1));
-            if (model.heatSetInserts) cuts.push(insertEntryChamfer(sx, ly, topH, spec.pilotRadius));
-          }
-        } else {
-          cuts.push(cylAt(sx, ly, -0.2, spec.throughRadius, topH + 1));
-          cuts.push(cylAt(sx, ly, -0.2, spec.counterboreRadius, LID.screwCounterboreDepthMm));
-        }
-      }
-    }
+    addClamshellLipOrPins(model, opts, topH, hasCavity, adds, cuts);
+    addClamshellScrewBosses(model, opts, topH, adds, cuts);
     for (const f of model.features) {
-      if (f.kind !== "wall-cutout") continue;
-      if (f.z + f.height / 2 <= splitZ - LID.clamshellCutoutOverlapZMm) continue;
+      if (f.kind !== "wall-cutout" || f.z + f.height / 2 <= splitZ - LID.clamshellCutoutOverlapZMm) continue;
       const lidWall: WallSide = f.wall === "front" ? "back" : f.wall === "back" ? "front" : f.wall;
       const lidPos = f.wall === "left" || f.wall === "right" ? depth - f.pos : f.pos;
-      const lidZ = height - f.z;
-      cuts.push(makeWallCutoutSolid({ ...f, wall: lidWall, pos: lidPos, z: lidZ }, width, depth, wallThickness + 2));
+      cuts.push(makeWallCutoutSolid({ ...f, wall: lidWall, pos: lidPos, z: height - f.z }, width, depth, wallThickness + 2));
     }
     cuts.push(
       ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.clamshellCutOvertravelMm, true, skipText, adds),

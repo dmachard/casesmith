@@ -242,6 +242,29 @@ function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
   return out;
 }
 
+function parseSizeOverrides(raw: unknown, invalid: () => CadError): Record<string, number> | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) throw invalid();
+  const parsed: Record<string, number> = {};
+  for (const [id, size] of Object.entries(raw)) {
+    if (!isSafeRecordKey(id) || !isFiniteNum(size) || size <= 0) throw invalid();
+    parsed[id] = size;
+  }
+  return Object.keys(parsed).length > 0 ? parsed : undefined;
+}
+
+function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<string, string[]> | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) throw invalid();
+  const parsed: Record<string, string[]> = {};
+  for (const [id, keys] of Object.entries(raw)) {
+    if (!isSafeRecordKey(id) || !Array.isArray(keys)) throw invalid();
+    const valid = keys.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
+    if (valid.length > 0) parsed[id] = valid;
+  }
+  return Object.keys(parsed).length > 0 ? parsed : undefined;
+}
+
 function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   const invalid = () =>
     new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "Invalid automatic element edits in project file.");
@@ -278,28 +301,8 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
     ribPositionOverrides[id] = position;
   }
 
-  let sizeOverrides: Record<string, number> | undefined;
-  if (raw.sizeOverrides !== undefined) {
-    if (!isRecord(raw.sizeOverrides)) throw invalid();
-    const parsed: Record<string, number> = {};
-    for (const [id, size] of Object.entries(raw.sizeOverrides)) {
-      if (!isSafeRecordKey(id) || !isFiniteNum(size) || size <= 0) throw invalid();
-      parsed[id] = size;
-    }
-    if (Object.keys(parsed).length > 0) sizeOverrides = parsed;
-  }
-
-  let lockedAutoDims: Record<string, string[]> | undefined;
-  if (raw.lockedAutoDims !== undefined) {
-    if (!isRecord(raw.lockedAutoDims)) throw invalid();
-    const parsed: Record<string, string[]> = {};
-    for (const [id, keys] of Object.entries(raw.lockedAutoDims)) {
-      if (!isSafeRecordKey(id) || !Array.isArray(keys)) throw invalid();
-      const valid = keys.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
-      if (valid.length > 0) parsed[id] = valid;
-    }
-    if (Object.keys(parsed).length > 0) lockedAutoDims = parsed;
-  }
+  const sizeOverrides = parseSizeOverrides(raw.sizeOverrides, invalid);
+  const lockedAutoDims = parseLockedAutoDims(raw.lockedAutoDims, invalid);
 
   return {
     suppressedIds: [...suppressedIds],
