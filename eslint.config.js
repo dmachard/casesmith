@@ -47,6 +47,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/ui/locales/*.ts"],
+    rules: {
+      "max-lines": "off",
+    },
+  },
+  {
     files: ["tests/**/*.ts"],
     rules: {
       "@typescript-eslint/no-this-alias": "off",
