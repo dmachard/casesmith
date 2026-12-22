@@ -196,6 +196,35 @@ function unrotatePort(port: PcbPort, origW: number, origD: number, rotDeg: numbe
   return { ...port, wall, pos };
 }
 
+function addPcbPorts(
+  group: THREE.Group,
+  ports: readonly PcbPort[],
+  origW: number,
+  origD: number,
+  rotDeg: number,
+  thickness: number,
+): void {
+  if (ports.length === 0) return;
+  const portMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.35, metalness: 0.65 });
+  for (const rawPort of ports) {
+    const port = unrotatePort(rawPort, origW, origD, rotDeg);
+    const portDepth = port.shape === "rect" ? 13 : 6;
+    const isFrontBack = port.wall === "front" || port.wall === "back";
+    const portGeo = new THREE.BoxGeometry(
+      isFrontBack ? port.width : portDepth,
+      isFrontBack ? portDepth : port.width,
+      port.height,
+    );
+    const portMesh = new THREE.Mesh(portGeo, portMat);
+    portMesh.name = "pcb-port";
+    const zBottom = Math.max(thickness, thickness + port.centerAbovePcb - port.height / 2);
+    const px = port.wall === "left" ? portDepth / 2 - 1 : port.wall === "right" ? origW - portDepth / 2 + 1 : port.pos;
+    const py = port.wall === "front" ? portDepth / 2 - 1 : port.wall === "back" ? origD - portDepth / 2 + 1 : port.pos;
+    portMesh.position.set(px, py, zBottom + port.height / 2);
+    group.add(portMesh);
+  }
+}
+
 /** Builds an extruded PCB preview with mounting holes. */
 export function makePcbGroup(
   name: string,
@@ -208,25 +237,7 @@ export function makePcbGroup(
   ports: readonly PcbPort[] = [],
 ): THREE.Group {
   const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
-  if (ports.length > 0) {
-    const portMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.35, metalness: 0.65 });
-    for (const rawPort of ports) {
-      const port = unrotatePort(rawPort, origW, origD, rotDeg);
-      const portDepth = port.shape === "rect" ? 13 : 6;
-      const sx = port.wall === "front" || port.wall === "back" ? port.width : portDepth;
-      const sy = port.wall === "front" || port.wall === "back" ? portDepth : port.width;
-      const portGeo = new THREE.BoxGeometry(sx, sy, port.height);
-      const portMesh = new THREE.Mesh(portGeo, portMat);
-      portMesh.name = "pcb-port";
-      const zBottom = Math.max(thickness, thickness + port.centerAbovePcb - port.height / 2);
-      const px =
-        port.wall === "left" ? portDepth / 2 - 1 : port.wall === "right" ? origW - portDepth / 2 + 1 : port.pos;
-      const py =
-        port.wall === "front" ? portDepth / 2 - 1 : port.wall === "back" ? origD - portDepth / 2 + 1 : port.pos;
-      portMesh.position.set(px, py, zBottom + port.height / 2);
-      group.add(portMesh);
-    }
-  }
+  addPcbPorts(group, ports, origW, origD, rotDeg, thickness);
   const label = name.replace(/[_-]+/g, " ").trim();
   if (!label) return group;
 
@@ -379,27 +390,32 @@ export function buildPcb3dFromText(
   let maxZ = -Infinity;
   let meshVertexCount = 0;
 
-  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
-    const cached = upgradedMaterials.get(m);
-    if (cached) return cached;
-
-    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
+  const resolveUpgradedStyle = (m: THREE.Material, baseColor: THREE.Color) => {
     const srgb = { r: 0, g: 0, b: 0 };
     baseColor.getRGB(srgb, THREE.SRGBColorSpace);
     const isBoardSubstrate =
       m.name === "mtl1" ||
       (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
-    if (isBoardSubstrate) baseColor.setHex(0x143e73);
-
     const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
-    if (!isBoardSubstrate && lum < 0.28) baseColor.setHex(0x2a303a);
-
-    const isWhitePlastic = !isBoardSubstrate && lum > 0.88 && Math.abs(srgb.r - srgb.b) < 0.08;
-    const isSilverMetal = !isBoardSubstrate && !isWhitePlastic && lum > 0.62 && Math.abs(srgb.r - srgb.b) < 0.08;
-    const next = new THREE.MeshStandardMaterial({
-      color: baseColor,
+    if (isBoardSubstrate) baseColor.setHex(0x143e73);
+    else if (lum < 0.28) baseColor.setHex(0x2a303a);
+    const isNeutral = !isBoardSubstrate && Math.abs(srgb.r - srgb.b) < 0.08;
+    const isSilverMetal = isNeutral && lum > 0.62 && lum <= 0.88;
+    return {
       roughness: isBoardSubstrate ? 0.35 : isSilverMetal ? 0.32 : 0.45,
       metalness: isSilverMetal ? 0.28 : 0.05,
+    };
+  };
+
+  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
+    const cached = upgradedMaterials.get(m);
+    if (cached) return cached;
+    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
+    const { roughness, metalness } = resolveUpgradedStyle(m, baseColor);
+    const next = new THREE.MeshStandardMaterial({
+      color: baseColor,
+      roughness,
+      metalness,
       flatShading: true,
       side: THREE.DoubleSide,
     });

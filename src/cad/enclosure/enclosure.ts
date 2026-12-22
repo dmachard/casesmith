@@ -162,52 +162,70 @@ function addConsoleSlopeCut(ctx: EnclosureBuildCtx): void {
   cuts.push(rotateAndTranslate(centered, [slope.angleDeg, 0, 0], [model.width / 2, 0, slope.frontH]));
 }
 
-function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
-  const { model, shape, adds, cuts } = ctx;
-  const { width, depth, height, wallThickness, features } = model;
-  const floorTop = model.hollow ? getEffectiveFloorThickness(model) : height;
-  for (const f of features) {
-    if (f.kind === "hole" && f.diameter > 0) {
-      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
-      if (mode === "emboss") {
-        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
-        adds.push(cylAt(f.x, f.y, floorTop - 0.2, f.diameter / 2, reliefH + 0.2));
-      } else if (mode === "pocket" && f.depth && f.depth > 0) {
-        const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
-        cuts.push(cylAt(f.x, f.y, floorTop - pocketD, f.diameter / 2, pocketD + 0.5));
-      } else {
-        cuts.push(cylAt(f.x, f.y, -1, f.diameter / 2, height + 2));
-      }
-    } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-      const mode = f.mode ?? (f.depth && f.depth > 0 ? "pocket" : "cutout");
-      if (mode === "emboss") {
-        const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
-        adds.push(boxAt(f.x, f.y, floorTop - 0.2, f.width, f.height, reliefH + 0.2));
-      } else if (mode === "pocket" && f.depth && f.depth > 0) {
-        const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, f.depth));
-        cuts.push(boxAt(f.x, f.y, floorTop - pocketD, f.width, f.height, pocketD + 0.5));
-      } else {
-        cuts.push(boxAt(f.x, f.y, -1, f.width, f.height, height + 2));
-      }
-    } else if (f.kind === "wall-cutout" && f.width > 0 && f.height > 0) {
-      const flat = getCylinderFlatSpec(model);
-      const effWall =
-        shape === "rounded"
-          ? wallThickness
-          : flat?.sides.includes(f.wall)
-            ? wallThickness + flat.depth * 2
-            : Math.min(width, depth) * 0.35;
-      cuts.push(makeWallCutoutSolid(f, width, depth, effWall));
-    } else if (!skipText && f.kind === "text" && f.face !== "lid") {
-      const solids = makeTextCutters(f, model);
-      if (f.mode === "emboss") adds.push(...solids);
-      else cuts.push(...solids);
-    } else if (!skipText && f.kind === "svg" && f.face !== "lid") {
-      const solids = makeSvgCutters(f, model);
-      if (f.mode === "emboss") adds.push(...solids);
-      else cuts.push(...solids);
-    }
+function applyFloorFeature(
+  adds: Manifold[],
+  cuts: Manifold[],
+  mode: string,
+  depth: number | undefined,
+  floorTop: number,
+  boxHeight: number,
+  makeSolid: (z0: number, h: number) => Manifold,
+): void {
+  if (mode === "emboss") {
+    const reliefH = Math.max(0.3, Math.min(20, depth ?? 1));
+    adds.push(makeSolid(floorTop - 0.2, reliefH + 0.2));
+  } else if (mode === "pocket" && depth && depth > 0) {
+    const pocketD = Math.max(0.3, Math.min(floorTop - 0.4, depth));
+    cuts.push(makeSolid(floorTop - pocketD, pocketD + 0.5));
+  } else {
+    cuts.push(makeSolid(-1, boxHeight + 2));
   }
+}
+
+function resolveEffectiveWallThickness(
+  model: EnclosureModel,
+  shape: ProfileShape,
+  wall: Extract<EnclosureBuildCtx["model"]["features"][number], { kind: "wall-cutout" }>["wall"],
+): number {
+  if (shape === "rounded") return model.wallThickness;
+  const flat = getCylinderFlatSpec(model);
+  return flat?.sides.includes(wall) ? model.wallThickness + flat.depth * 2 : Math.min(model.width, model.depth) * 0.35;
+}
+
+function applyTextOrSvgFeature(
+  ctx: EnclosureBuildCtx,
+  f: Extract<EnclosureBuildCtx["model"]["features"][number], { kind: "text" | "svg" }>,
+): void {
+  const solids = f.kind === "text" ? makeTextCutters(f, ctx.model) : makeSvgCutters(f, ctx.model);
+  (f.mode === "emboss" ? ctx.adds : ctx.cuts).push(...solids);
+}
+
+function applySingleFeature(
+  ctx: EnclosureBuildCtx,
+  f: EnclosureBuildCtx["model"]["features"][number],
+  floorTop: number,
+  skipText: boolean,
+): void {
+  const { model, shape, adds, cuts } = ctx;
+  const mode = (f as { mode?: string; depth?: number }).mode ?? ((f as { depth?: number }).depth ? "pocket" : "cutout");
+  if (f.kind === "hole" && f.diameter > 0) {
+    applyFloorFeature(adds, cuts, mode, f.depth, floorTop, model.height, (z0, h) =>
+      cylAt(f.x, f.y, z0, f.diameter / 2, h),
+    );
+  } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
+    applyFloorFeature(adds, cuts, mode, f.depth, floorTop, model.height, (z0, h) =>
+      boxAt(f.x, f.y, z0, f.width, f.height, h),
+    );
+  } else if (f.kind === "wall-cutout" && f.width > 0 && f.height > 0) {
+    cuts.push(makeWallCutoutSolid(f, model.width, model.depth, resolveEffectiveWallThickness(model, shape, f.wall)));
+  } else if (!skipText && (f.kind === "text" || f.kind === "svg") && f.face !== "lid") {
+    applyTextOrSvgFeature(ctx, f);
+  }
+}
+
+function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
+  const floorTop = ctx.model.hollow ? getEffectiveFloorThickness(ctx.model) : ctx.model.height;
+  for (const f of ctx.model.features) applySingleFeature(ctx, f, floorTop, skipText);
 }
 
 function buildStackableOuterBody(
@@ -315,16 +333,48 @@ function addSideVentilation(ctx: EnclosureBuildCtx): void {
   }
 }
 
-/** Builds the main 3D enclosure body solid (shell, bosses, standoffs, ribs, vents, and cutouts) and its volume in mm³. */
-export function buildEnclosure(
-  model: EnclosureModel,
-  buildOpts?: { skipText?: boolean },
-): { solid: Manifold; volume: number } {
-  const { width, depth, height, hollow, wallThickness } = model;
-  if (!(width > 0 && depth > 0 && height > 0)) {
-    throw new CadError("ERR_BOX_DIMS", "Invalid enclosure dimensions.");
+function addHollowInternals(ctx: EnclosureBuildCtx, solid: Manifold, effectiveFloor: number): Manifold {
+  const { model, r, shape, angleDeg, adds } = ctx;
+  const { width, depth, wallThickness } = model;
+  if (ctx.innerW > 0.5 && ctx.innerD > 0.5 && ctx.innerH > 0.5) {
+    const innerR = Math.max(0, r - wallThickness);
+    const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg, getCylinderFlatSpec(model));
+    solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, effectiveFloor, [width / 2, depth / 2])]);
   }
+  addVerticalGuides(ctx);
+  addSlideGroove(ctx);
+  addHingeParts(ctx);
+  addSwivelParts(ctx);
+  addThreadNeck(ctx);
+  addShelfLedges(ctx);
+  addPcbCradles(ctx);
+  addScrewBosses(ctx);
+  addMagnetBosses(ctx);
+  for (const el of computeReinforcementElements(model)) {
+    const { cx, cy, z0, w, d, h } = el.box;
+    adds.push(boxAt(cx, cy, z0, w, d, h));
+  }
+  addDividers(
+    {
+      model,
+      adds,
+      innerW: ctx.innerW,
+      innerD: ctx.innerD,
+      innerR: Math.max(0, r - wallThickness),
+      shape,
+      angleDeg,
+    },
+    computeDividerElements(model),
+  );
+  return solid;
+}
 
+function createEnclosureBuildCtx(model: EnclosureModel): {
+  ctx: EnclosureBuildCtx;
+  effectiveFloor: number;
+  threadNeckH: number;
+} {
+  const { width, depth, height, hollow, wallThickness } = model;
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
@@ -336,70 +386,44 @@ export function buildEnclosure(
       : isSloped
         ? Math.ceil(slope.backH + 2)
         : height;
-
   const isThread = hollow && model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16;
   const threadNeckH = isThread ? getThreadMetrics(model).neckH : 0;
-
   const effectiveFloor = getEffectiveFloorThickness(model);
-  let solid: Manifold | null = buildOuterBody(model, effectiveHeight - threadNeckH, r, shape, angleDeg);
-
-  const adds: Manifold[] = [];
-  const cuts: Manifold[] = [];
-  const ctx: EnclosureBuildCtx = {
-    model,
-    r,
-    shape,
-    angleDeg,
-    slope,
-    isSloped,
-    effectiveHeight,
-    innerW: width - 2 * wallThickness,
-    innerD: depth - 2 * wallThickness,
-    innerH: effectiveHeight - effectiveFloor,
-    adds,
-    cuts,
+  return {
+    effectiveFloor,
+    threadNeckH,
+    ctx: {
+      model,
+      r,
+      shape,
+      angleDeg,
+      slope,
+      isSloped,
+      effectiveHeight,
+      innerW: width - 2 * wallThickness,
+      innerD: depth - 2 * wallThickness,
+      innerH: effectiveHeight - effectiveFloor,
+      adds: [],
+      cuts: [],
+    },
   };
+}
+
+/** Builds the main 3D enclosure body solid (shell, bosses, standoffs, ribs, vents, and cutouts) and its volume in mm³. */
+export function buildEnclosure(
+  model: EnclosureModel,
+  buildOpts?: { skipText?: boolean },
+): { solid: Manifold; volume: number } {
+  if (!(model.width > 0 && model.depth > 0 && model.height > 0)) {
+    throw new CadError("ERR_BOX_DIMS", "Invalid enclosure dimensions.");
+  }
+  const { ctx, effectiveFloor, threadNeckH } = createEnclosureBuildCtx(model);
+  const { adds, cuts } = ctx;
+  let solid: Manifold | null = buildOuterBody(model, ctx.effectiveHeight - threadNeckH, ctx.r, ctx.shape, ctx.angleDeg);
 
   try {
     addStabilizerFoot(ctx);
-
-    if (hollow) {
-      if (ctx.innerW > 0.5 && ctx.innerD > 0.5 && ctx.innerH > 0.5) {
-        const innerR = Math.max(0, r - wallThickness);
-        const cavProf = makeProfile2D(ctx.innerW, ctx.innerD, innerR, shape, angleDeg, getCylinderFlatSpec(model));
-        solid = diffAll(solid, [extrude2D(cavProf, ctx.innerH + 1, effectiveFloor, [width / 2, depth / 2])]);
-      }
-
-      addVerticalGuides(ctx);
-      addSlideGroove(ctx);
-      addHingeParts(ctx);
-      addSwivelParts(ctx);
-      addThreadNeck(ctx);
-      addShelfLedges(ctx);
-      addPcbCradles(ctx);
-      addScrewBosses(ctx);
-      addMagnetBosses(ctx);
-
-      // Anti-torsion reinforcements & compartment dividers (individually toggleable)
-      for (const el of computeReinforcementElements(model)) {
-        const { cx, cy, z0, w, d, h } = el.box;
-        adds.push(boxAt(cx, cy, z0, w, d, h));
-      }
-      const dividerEls = computeDividerElements(model);
-      addDividers(
-        {
-          model,
-          adds,
-          innerW: ctx.innerW,
-          innerD: ctx.innerD,
-          innerR: Math.max(0, r - wallThickness),
-          shape,
-          angleDeg,
-        },
-        dividerEls,
-      );
-    }
-
+    if (model.hollow) solid = addHollowInternals(ctx, solid, effectiveFloor);
     addStandoffs(ctx);
     addMountingTabs(ctx);
     addDinClipHoles(ctx);
@@ -412,8 +436,8 @@ export function buildEnclosure(
     addSideVentilation(ctx);
     addWallFlutes(ctx);
     addLidPryNotch(ctx);
-    if (model.hollow && !isSloped && model.lidClosure === "snap" && model.snapLatches) {
-      addSnapLatchGrooves(cuts, model, effectiveHeight, LID.defaultLipHeightMm);
+    if (model.hollow && !ctx.isSloped && model.lidClosure === "snap" && model.snapLatches) {
+      addSnapLatchGrooves(cuts, model, ctx.effectiveHeight, LID.defaultLipHeightMm);
     }
 
     solid = unionAll(solid, adds);

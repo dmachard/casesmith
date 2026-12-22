@@ -1,17 +1,14 @@
+import { findSmartScrewPositions } from "./pcbScrewPositions";
+export { adjustLayoutForLidClosure, findSmartScrewPositions } from "./pcbScrewPositions";
+
 import {
-  getLidButtonMetrics,
-  getScrewSpec,
   type EnclosureFeature,
   type EnclosureModel,
-  type LidClosure,
   type PcbCornerCradle,
   type WallShelfLedge,
-  type WallSide,
 } from "../enclosure/enclosure";
 import {
   clampPcbPosition,
-  shiftModelAndPlacements,
-  type BoxPadding,
   type EnclosureProposal,
   type MultiLayout,
   type PcbPlacement,
@@ -31,59 +28,61 @@ function isInsideAnyLowerPcb(x: number, y: number, z: number, placements: PcbPla
   return false;
 }
 
+function collectPcbStandoffs(
+  pl: PcbPlacement,
+  spec: PcbSpec | undefined,
+  placements: PcbPlacement[],
+  plZ: number,
+  hPost: number,
+  nextId: () => string,
+): EnclosureFeature[] {
+  const features: EnclosureFeature[] = [];
+  if (spec?.holes && spec.holes.length > 0) {
+    for (const h of spec.holes) {
+      const hx = Math.round((pl.x + h.x) * 10) / 10;
+      const hy = Math.round((pl.y + h.y) * 10) / 10;
+      if (isInsideAnyLowerPcb(hx, hy, plZ, placements)) continue;
+      const bore = Math.round(Math.max(1.8, Math.min(4.0, h.diameter - 0.4)) * 10) / 10;
+      features.push({
+        id: nextId(),
+        kind: "standoff",
+        x: hx,
+        y: hy,
+        outerDiameter: Math.round(Math.max(5.5, bore + 3.0) * 10) / 10,
+        holeDiameter: bore,
+        height: hPost,
+      });
+    }
+    return features;
+  }
+  const inset = spec?.holeInset ?? 3;
+  if (inset <= 0 || pl.width < inset * 2 + 4 || pl.depth < inset * 2 + 4) return features;
+  const corners: [number, number][] = [
+    [pl.x + inset, pl.y + inset],
+    [pl.x + pl.width - inset, pl.y + inset],
+    [pl.x + inset, pl.y + pl.depth - inset],
+    [pl.x + pl.width - inset, pl.y + pl.depth - inset],
+  ];
+  for (const [cx, cy] of corners) {
+    const rx = Math.round(cx * 10) / 10;
+    const ry = Math.round(cy * 10) / 10;
+    if (isInsideAnyLowerPcb(rx, ry, plZ, placements)) continue;
+    features.push({ id: nextId(), kind: "standoff", x: rx, y: ry, outerDiameter: 6, holeDiameter: 2.8, height: hPost });
+  }
+  return features;
+}
+
 function buildStandoffs(placements: PcbPlacement[], pcbs: PcbSpec[], standoffH: number, floor = 2): EnclosureFeature[] {
   const byId = new Map(pcbs.map((p) => [p.id, p]));
   const features: EnclosureFeature[] = [];
   let idx = 1;
-
   for (const pl of placements) {
     if (pl.vertical) continue;
     const plZ = pl.z ?? floor + standoffH;
     const hPost = Math.max(2, Math.round((plZ - floor) * 10) / 10);
-    const spec = byId.get(pl.pcbId);
-    // When imported PCB holes are available, place standoffs beneath them unless they would pass through a lower PCB.
-    if (spec?.holes && spec.holes.length > 0) {
-      for (const h of spec.holes) {
-        const hx = Math.round((pl.x + h.x) * 10) / 10;
-        const hy = Math.round((pl.y + h.y) * 10) / 10;
-        if (isInsideAnyLowerPcb(hx, hy, plZ, placements)) continue;
-        const bore = Math.round(Math.max(1.8, Math.min(4.0, h.diameter - 0.4)) * 10) / 10;
-        features.push({
-          id: `st_${pl.pcbId}_${idx++}`,
-          kind: "standoff",
-          x: hx,
-          y: hy,
-          outerDiameter: Math.round(Math.max(5.5, bore + 3.0) * 10) / 10,
-          holeDiameter: bore,
-          height: hPost,
-        });
-      }
-      continue;
-    }
-
-    const inset = spec?.holeInset ?? 3;
-    if (inset <= 0 || pl.width < inset * 2 + 4 || pl.depth < inset * 2 + 4) continue;
-
-    const corners: [number, number][] = [
-      [pl.x + inset, pl.y + inset],
-      [pl.x + pl.width - inset, pl.y + inset],
-      [pl.x + inset, pl.y + pl.depth - inset],
-      [pl.x + pl.width - inset, pl.y + pl.depth - inset],
-    ];
-    for (const [cx, cy] of corners) {
-      const rx = Math.round(cx * 10) / 10;
-      const ry = Math.round(cy * 10) / 10;
-      if (isInsideAnyLowerPcb(rx, ry, plZ, placements)) continue;
-      features.push({
-        id: `st_${pl.pcbId}_${idx++}`,
-        kind: "standoff",
-        x: rx,
-        y: ry,
-        outerDiameter: 6,
-        holeDiameter: 2.8,
-        height: hPost,
-      });
-    }
+    features.push(
+      ...collectPcbStandoffs(pl, byId.get(pl.pcbId), placements, plZ, hPost, () => `st_${pl.pcbId}_${idx++}`),
+    );
   }
   return features;
 }
@@ -443,235 +442,4 @@ export function makeProposal(
     placements,
     model: builtModel,
   };
-}
-
-function isScrewSpotClear(
-  sx: number,
-  sy: number,
-  model: EnclosureModel,
-  placements: PcbPlacement[],
-  chosen: [number, number][],
-  bossRadius: number,
-): boolean {
-  const minPcbDist = bossRadius + 2.2;
-  for (const pl of placements) {
-    const cx = Math.max(pl.x, Math.min(sx, pl.x + pl.width));
-    const cy = Math.max(pl.y, Math.min(sy, pl.y + pl.depth));
-    if (Math.hypot(sx - cx, sy - cy) < minPcbDist) return false;
-  }
-  const nearWall = model.wallThickness + bossRadius + 3.5;
-  for (const f of model.features) {
-    if (f.kind === "lid-button") {
-      const m = getLidButtonMetrics(f, model);
-      const minBtnDist = bossRadius + 1.0;
-      if (f.shape === "round") {
-        if (Math.hypot(sx - f.x, sy - f.y) < m.sleeveOutW / 2 + minBtnDist) return false;
-      } else {
-        if (Math.abs(sx - f.x) < m.sleeveOutW / 2 + minBtnDist && Math.abs(sy - f.y) < m.sleeveOutH / 2 + minBtnDist) {
-          return false;
-        }
-      }
-      continue;
-    }
-    if (f.kind !== "wall-cutout") continue;
-    const minPortDist = f.width / 2 + bossRadius + 1.5;
-    if (f.wall === "left" && sx <= nearWall && Math.abs(sy - f.pos) < minPortDist) return false;
-    if (f.wall === "right" && sx >= model.width - nearWall && Math.abs(sy - f.pos) < minPortDist) return false;
-    if (f.wall === "front" && sy <= nearWall && Math.abs(sx - f.pos) < minPortDist) return false;
-    if (f.wall === "back" && sy >= model.depth - nearWall && Math.abs(sx - f.pos) < minPortDist) return false;
-  }
-  for (const [ox, oy] of chosen) {
-    if (Math.hypot(sx - ox, sy - oy) < 14) return false;
-  }
-  return true;
-}
-
-/**
- * Finds N positions (2, 4, or 6) for screw posts along the interior walls
- * while avoiding all PCBs and ports.
- */
-export function findSmartScrewPositions(
-  model: EnclosureModel,
-  placements: PcbPlacement[],
-  targetCount: 2 | 4 | 6 = model.screwCount ?? 4,
-): [number, number][] {
-  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-  const inset = model.wallThickness + spec.bossRadius - 0.4;
-  const maxX = model.width - inset;
-  const maxY = model.depth - inset;
-  if (maxX <= inset + 8 || maxY <= inset + 8) return [];
-
-  const allCorners: { x: number; y: number; dx: number; dy: number }[] =
-    targetCount === 2
-      ? [
-          { x: inset, y: inset, dx: 1, dy: 1 },
-          { x: maxX, y: maxY, dx: -1, dy: -1 },
-        ]
-      : [
-          { x: inset, y: inset, dx: 1, dy: 1 },
-          { x: maxX, y: inset, dx: -1, dy: 1 },
-          { x: inset, y: maxY, dx: 1, dy: -1 },
-          { x: maxX, y: maxY, dx: -1, dy: -1 },
-        ];
-
-  const chosen: [number, number][] = [];
-  for (const c of allCorners) {
-    if (isScrewSpotClear(c.x, c.y, model, placements, chosen, spec.bossRadius)) {
-      chosen.push([Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10]);
-      continue;
-    }
-    let found: [number, number] | null = null;
-    const maxStep = Math.max(model.width, model.depth);
-    for (let step = 3; step <= maxStep && !found; step += 3) {
-      const cand1X = c.x + c.dx * step;
-      if (
-        cand1X >= inset &&
-        cand1X <= maxX &&
-        isScrewSpotClear(cand1X, c.y, model, placements, chosen, spec.bossRadius)
-      ) {
-        found = [Math.round(cand1X * 10) / 10, Math.round(c.y * 10) / 10];
-        break;
-      }
-      const cand2Y = c.y + c.dy * step;
-      if (
-        cand2Y >= inset &&
-        cand2Y <= maxY &&
-        isScrewSpotClear(c.x, cand2Y, model, placements, chosen, spec.bossRadius)
-      ) {
-        found = [Math.round(c.x * 10) / 10, Math.round(cand2Y * 10) / 10];
-        break;
-      }
-    }
-    if (found) chosen.push(found);
-  }
-
-  // Fill up to targetCount (2, 4, or 6) with the best free spots around the perimeter
-  if (chosen.length < targetCount) {
-    const candidates: [number, number][] = [];
-    for (let x = inset; x <= maxX; x += 3) {
-      candidates.push([Math.round(x * 10) / 10, Math.round(inset * 10) / 10]);
-      candidates.push([Math.round(x * 10) / 10, Math.round(maxY * 10) / 10]);
-    }
-    for (let y = inset; y <= maxY; y += 3) {
-      candidates.push([Math.round(inset * 10) / 10, Math.round(y * 10) / 10]);
-      candidates.push([Math.round(maxX * 10) / 10, Math.round(y * 10) / 10]);
-    }
-    while (chosen.length < targetCount) {
-      let best: [number, number] | null = null;
-      let bestDist = -1;
-      for (const [cx, cy] of candidates) {
-        if (!isScrewSpotClear(cx, cy, model, placements, chosen, spec.bossRadius)) continue;
-        const minD =
-          chosen.length === 0 ? Infinity : Math.min(...chosen.map(([ox, oy]) => Math.hypot(cx - ox, cy - oy)));
-        if (minD > bestDist) {
-          bestDist = minD;
-          best = [cx, cy];
-        }
-      }
-      if (!best) break;
-      chosen.push(best);
-    }
-  }
-  return chosen;
-}
-
-/**
- * Adapts the enclosure to the chosen lid closure style:
- * - "screws": places M3 posts in free zones without pushing ports away when possible,
- *   expanding only portless walls when needed.
- * - other modes ("snap", "slide", "clamshell", "open"): restores the original compact size.
- */
-export function adjustLayoutForLidClosure(
-  model: EnclosureModel,
-  placements: PcbPlacement[],
-  target: LidClosure,
-  prevPad: BoxPadding | null = null,
-): { model: EnclosureModel; placements: PcbPlacement[]; appliedPad: BoxPadding | null } {
-  if (target === "screws") {
-    const targetCount = model.screwCount ?? 4;
-    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-    if (placements.length === 0) {
-      return { model: { ...model, lidClosure: "screws", screwPositions: undefined }, placements, appliedPad: prevPad };
-    }
-
-    // 1. First try fitting N posts cleanly inside the current enclosure (0 expansion)
-    const direct = findSmartScrewPositions(model, placements, targetCount);
-    if (direct.length === targetCount) {
-      return {
-        model: { ...model, lidClosure: "screws", screwPositions: direct },
-        placements,
-        appliedPad: prevPad,
-      };
-    }
-
-    // 2. Otherwise, expand only portless walls first to keep ports flush (1 mm)
-    const usedWalls = new Set<WallSide>(model.features.filter((f) => f.kind === "wall-cutout").map((f) => f.wall));
-    const minX = Math.min(...placements.map((p) => p.x));
-    const minY = Math.min(...placements.map((p) => p.y));
-    const maxX = Math.max(...placements.map((p) => p.x + p.width));
-    const maxY = Math.max(...placements.map((p) => p.y + p.depth));
-    const req = model.wallThickness + spec.minPcbMargin;
-
-    let left = !usedWalls.has("left") ? Math.max(0, Math.ceil(req - minX)) : 0;
-    let right = !usedWalls.has("right") ? Math.max(0, Math.ceil(maxX + req - model.width)) : 0;
-    let front = !usedWalls.has("front") ? Math.max(0, Math.ceil(req - minY)) : 0;
-    let back = !usedWalls.has("back") ? Math.max(0, Math.ceil(maxY + req - model.depth)) : 0;
-
-    let shifted = shiftModelAndPlacements(model, placements, left, front, left + right, front + back);
-    let spots = findSmartScrewPositions(shifted.model, shifted.placements, targetCount);
-
-    // 3. Last resort (ports on 3 or 4 sides): expand the axis with fewer ports
-    if (spots.length < targetCount) {
-      let xPorts = 0;
-      let yPorts = 0;
-      for (const f of model.features) {
-        if (f.kind !== "wall-cutout") continue;
-        if (f.wall === "left" || f.wall === "right") xPorts++;
-        else yPorts++;
-      }
-      if (xPorts > yPorts) {
-        front = Math.max(front, Math.max(0, Math.ceil(req - minY)));
-        back = Math.max(back, Math.max(0, Math.ceil(maxY + req - model.depth)));
-      } else {
-        left = Math.max(left, Math.max(0, Math.ceil(req - minX)));
-        right = Math.max(right, Math.max(0, Math.ceil(maxX + req - model.width)));
-      }
-      shifted = shiftModelAndPlacements(model, placements, left, front, left + right, front + back);
-      spots = findSmartScrewPositions(shifted.model, shifted.placements, targetCount);
-    }
-
-    const totalPad: BoxPadding = {
-      left: (prevPad?.left ?? 0) + left,
-      right: (prevPad?.right ?? 0) + right,
-      front: (prevPad?.front ?? 0) + front,
-      back: (prevPad?.back ?? 0) + back,
-    };
-    return {
-      model: {
-        ...shifted.model,
-        lidClosure: "screws",
-        screwPositions: spots.length === targetCount ? spots : undefined,
-      },
-      placements: shifted.placements,
-      appliedPad: totalPad.left + totalPad.right + totalPad.front + totalPad.back > 0 ? totalPad : null,
-    };
-  }
-
-  if (prevPad && (prevPad.left || prevPad.right || prevPad.front || prevPad.back)) {
-    const shifted = shiftModelAndPlacements(
-      model,
-      placements,
-      -prevPad.left,
-      -prevPad.front,
-      -(prevPad.left + prevPad.right),
-      -(prevPad.front + prevPad.back),
-    );
-    return {
-      model: { ...shifted.model, lidClosure: target, screwPositions: undefined },
-      placements: shifted.placements,
-      appliedPad: null,
-    };
-  }
-
-  return { model: { ...model, lidClosure: target, screwPositions: undefined }, placements, appliedPad: null };
 }

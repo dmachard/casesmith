@@ -206,13 +206,8 @@ function resolveDividerAndTabMods(model: EnclosureModel, opts: ResolvedConfigOpt
   };
 }
 
-function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
-  const model = p.model;
+function resolveSurfacePatternMods(opts: ResolvedConfigOpts): Partial<EnclosureModel> {
   return {
-    cylinderFlatSides: opts.cylinderFlatSides?.length ? opts.cylinderFlatSides : undefined,
-    cylinderFlatDepth: opts.cylinderFlatDepth,
-    floorThickness: opts.floorT ?? model.floorThickness,
-    heatSetInserts: opts.heatSetInserts || undefined,
     reinforced: opts.reinforced || undefined,
     reinforcedExterior: opts.reinforced && opts.reinforcedExterior ? true : undefined,
     wallFlutes: opts.wallFlutes || undefined,
@@ -221,6 +216,17 @@ function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): 
     lidVentPattern: opts.lidVentPattern,
     baseChamfer: opts.baseChamfer || undefined,
     baseChamferSize: opts.baseChamfer ? opts.baseChamferSize : undefined,
+  };
+}
+
+function resolveShellModifiers(p: EnclosureProposal, opts: ResolvedConfigOpts): Partial<EnclosureModel> {
+  const model = p.model;
+  return {
+    cylinderFlatSides: opts.cylinderFlatSides?.length ? opts.cylinderFlatSides : undefined,
+    cylinderFlatDepth: opts.cylinderFlatDepth,
+    floorThickness: opts.floorT ?? model.floorThickness,
+    heatSetInserts: opts.heatSetInserts || undefined,
+    ...resolveSurfacePatternMods(opts),
     ...resolveFeetAndHandleMods(opts),
     ...resolveDividerAndTabMods(model, opts),
     slopeAngleDeg: model.slopeAngleDeg !== undefined ? opts.slopeAngleDeg : undefined,

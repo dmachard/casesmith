@@ -31,6 +31,12 @@ import {
   makeLidPlate,
 } from "./lidHelpers";
 
+function getSlideNotchCoord(entry: string, size: number, entryDist: number): number {
+  if (entry === "right" || entry === "back") return size - entryDist;
+  if (entry === "left" || entry === "front") return entryDist;
+  return size / 2;
+}
+
 export function addSlideThumbNotchIfEnabled(
   model: EnclosureModel,
   cuts: Manifold[],
@@ -50,8 +56,8 @@ export function addSlideThumbNotchIfEnabled(
   const notchDepth = Math.min(0.9, thickness * 0.4);
   const gripSpan = Math.min(16, crossSpan - 12);
   const gripThick = 5.5;
-  const nx = entry === "right" ? width - entryDist : entry === "left" ? entryDist : width / 2;
-  const worldY = entry === "back" ? depth - entryDist : entry === "front" ? entryDist : depth / 2;
+  const nx = horiz ? getSlideNotchCoord(entry, width, entryDist) : width / 2;
+  const worldY = horiz ? depth / 2 : getSlideNotchCoord(entry, depth, entryDist);
   const ny = mirrorY ? depth - worldY : worldY;
   const z0 = mirrorY ? -0.5 : thickness - notchDepth;
   cuts.push(
@@ -179,6 +185,57 @@ function buildOuterSlideLid(
   }
 }
 
+function addSlideLockCutoutIfEnabled(model: EnclosureModel, cuts: Manifold[], thickness: number): void {
+  if (!model.slideLockScrew || (model.excludedElementIds ?? []).includes("lid_slide_lock")) return;
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+  const [sx, sy] = getSlideLockScrewPos(model);
+  cuts.push(cylAt(sx, sy, -1, spec.throughRadius, thickness + LID.throughHolePadMm));
+  const cbDepth = Math.min(LID.slideLockMaxCounterboreMm, thickness * LID.slideLockCounterboreFactor);
+  cuts.push(cylAt(sx, sy, thickness - cbDepth, spec.counterboreRadius, cbDepth + LID.slideLockCounterborePadMm));
+}
+
+function addSlideEntryLip(
+  model: EnclosureModel,
+  adds: Manifold[],
+  entry: ReturnType<typeof getSlideEntryWall>,
+  cx: number,
+  cy: number,
+  thickness: number,
+  entryLipH: number,
+  slideClear: number,
+): void {
+  const { width, depth, wallThickness, cornerRadius: boxR = 0 } = model;
+  const edgeMargin = Math.max(wallThickness, boxR);
+  const lipSpanD = depth - 2 * edgeMargin - 2 * slideClear;
+  const lipSpanW = width - 2 * edgeMargin - 2 * slideClear;
+  const z0 = thickness - 0.1;
+  const h = entryLipH + 0.1;
+  if (entry === "right" && lipSpanD >= 6) {
+    adds.push(boxAt(width - wallThickness / 2, cy, z0, wallThickness, lipSpanD, h));
+  } else if (entry === "left" && lipSpanD >= 6) {
+    adds.push(boxAt(wallThickness / 2, cy, z0, wallThickness, lipSpanD, h));
+  } else if (entry === "back" && lipSpanW >= 6) {
+    adds.push(boxAt(cx, depth - wallThickness / 2, z0, lipSpanW, wallThickness, h));
+  } else if (entry === "front" && lipSpanW >= 6) {
+    adds.push(boxAt(cx, wallThickness / 2, z0, lipSpanW, wallThickness, h));
+  }
+}
+
+function clipLidToOuterProfile(lid: Manifold, model: EnclosureModel, totalH: number): Manifold {
+  const boxR = model.cornerRadius ?? 0;
+  if (boxR <= 0) return lid;
+  const outerClip = extrude2D(
+    makeProfile2D(model.width, model.depth, boxR, model.profileShape ?? "rounded", model.profileAngleDeg ?? 0),
+    totalH,
+    -1,
+    [model.width / 2, model.depth / 2],
+  );
+  const clipped = lid.intersect(outerClip);
+  outerClip.delete();
+  lid.delete();
+  return clipped;
+}
+
 export function buildSlideLid(
   model: EnclosureModel,
   opts: LidOptions,
@@ -189,25 +246,18 @@ export function buildSlideLid(
   if (style === "flush") return buildFlushSlideLid(model, opts, skipText);
   const { width, depth, wallThickness } = model;
   const entry = getSlideEntryWall(model);
+  const horiz = entry === "left" || entry === "right";
   const grooveInset = Math.min(LID.maxSlideGrooveInsetMm, wallThickness * 0.5);
   // Lateral play = fit clearance + 0.05 mm (0.25 mm at the default fit)
   const slideClear = opts.clearance + LID.slideExtraPlayMm;
-  const innerW = width - 2 * wallThickness;
-  const innerD = depth - 2 * wallThickness;
-  const plateW =
-    entry === "left" || entry === "right"
-      ? width - wallThickness + grooveInset - slideClear
-      : innerW + 2 * (grooveInset - slideClear);
-  const plateD =
-    entry === "front" || entry === "back"
-      ? depth - wallThickness + grooveInset - slideClear
-      : innerD + 2 * (grooveInset - slideClear);
-  let cx = width / 2;
-  let cy = depth / 2;
-  if (entry === "right") cx = width - plateW / 2;
-  else if (entry === "left") cx = plateW / 2;
-  else if (entry === "back") cy = depth - plateD / 2;
-  else cy = plateD / 2;
+  const plateW = horiz
+    ? width - wallThickness + grooveInset - slideClear
+    : width - 2 * wallThickness + 2 * (grooveInset - slideClear);
+  const plateD = horiz
+    ? depth - 2 * wallThickness + 2 * (grooveInset - slideClear)
+    : depth - wallThickness + grooveInset - slideClear;
+  const cx = entry === "right" ? width - plateW / 2 : entry === "left" ? plateW / 2 : width / 2;
+  const cy = entry === "back" ? depth - plateD / 2 : entry === "front" ? plateD / 2 : depth / 2;
 
   const boxR = model.cornerRadius ?? 0;
   const edgeInset = wallThickness - grooveInset + slideClear;
@@ -227,49 +277,18 @@ export function buildSlideLid(
       false,
       LID.slideVentMaxLenMm,
     );
-    if (model.slideLockScrew && !(model.excludedElementIds ?? []).includes("lid_slide_lock")) {
-      const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-      const [sx, sy] = getSlideLockScrewPos(model);
-      cuts.push(cylAt(sx, sy, -1, spec.throughRadius, opts.thickness + LID.throughHolePadMm));
-      const cbDepth = Math.min(LID.slideLockMaxCounterboreMm, opts.thickness * LID.slideLockCounterboreFactor);
-      cuts.push(
-        cylAt(sx, sy, opts.thickness - cbDepth, spec.counterboreRadius, cbDepth + LID.slideLockCounterborePadMm),
-      );
-    }
+    addSlideLockCutoutIfEnabled(model, cuts, opts.thickness);
     addSlideThumbNotchIfEnabled(model, cuts, plateW, plateD, opts.thickness, false);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
     addLidBorderIfEnabled(model, adds, cuts, plateW, plateD, cx, cy, opts.thickness, false);
-    // Flush entry-edge rim so all 4 box walls appear continuous when the sliding lid is closed
     const { topRail } = getSlideGrooveMetrics(model);
     const entryLipH = topRail + (opts.clearance + 0.1) / 2;
-    const edgeMargin = Math.max(wallThickness, boxR);
-    const lipSpanD = depth - 2 * edgeMargin - 2 * slideClear;
-    const lipSpanW = width - 2 * edgeMargin - 2 * slideClear;
-    if (entry === "right" && lipSpanD >= 6) {
-      adds.push(boxAt(width - wallThickness / 2, cy, opts.thickness - 0.1, wallThickness, lipSpanD, entryLipH + 0.1));
-    } else if (entry === "left" && lipSpanD >= 6) {
-      adds.push(boxAt(wallThickness / 2, cy, opts.thickness - 0.1, wallThickness, lipSpanD, entryLipH + 0.1));
-    } else if (entry === "back" && lipSpanW >= 6) {
-      adds.push(boxAt(cx, depth - wallThickness / 2, opts.thickness - 0.1, lipSpanW, wallThickness, entryLipH + 0.1));
-    } else if (entry === "front" && lipSpanW >= 6) {
-      adds.push(boxAt(cx, wallThickness / 2, opts.thickness - 0.1, lipSpanW, wallThickness, entryLipH + 0.1));
-    }
+    addSlideEntryLip(model, adds, entry, cx, cy, opts.thickness, entryLipH, slideClear);
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
     lid = applyLidStandoffs(lid, model, opts.thickness, false);
-    if (boxR > 0) {
-      const outerClip = extrude2D(
-        makeProfile2D(width, depth, boxR, model.profileShape ?? "rounded", model.profileAngleDeg ?? 0),
-        opts.thickness + entryLipH + 4,
-        -1,
-        [width / 2, depth / 2],
-      );
-      const clipped = lid.intersect(outerClip);
-      outerClip.delete();
-      lid.delete();
-      lid = clipped;
-    }
+    lid = clipLidToOuterProfile(lid, model, opts.thickness + entryLipH + 4);
     return { solid: lid, volume: lid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);

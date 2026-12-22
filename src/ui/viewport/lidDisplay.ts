@@ -206,6 +206,33 @@ function applyFlatLidPose(lidGroupObj: THREE.Group, lidT: number): { x: number; 
   return { x: gapX, y: 0 };
 }
 
+function updateLidGroupPose(
+  refs: LidDisplayRefs,
+  f: number,
+  lidT: number,
+  lidLift: number,
+  lidF: number,
+  hasVisiblePcb: boolean,
+  stackTopOffset: number,
+): { x: number; y: number } | null {
+  const { lidGroupObj, lidMeshObj, lidLipGroupObj, lidGuidesGroupObj } = refs;
+  if (!lidGroupObj) return null;
+  lidGroupObj.visible = state.showLid;
+  lidGroupObj.position.set(0, 0, 0);
+  lidGroupObj.rotation.set(0, 0, 0);
+  const isFlat = state.lidViewMode === "flat" && f <= 0.001;
+  const lidVisualOffset = isFlat
+    ? applyFlatLidPose(lidGroupObj, lidT)
+    : applyOpenLidPose(lidGroupObj, lidT, lidLift, lidF, hasVisiblePcb);
+  if (!isFlat && stackTopOffset > 0) lidGroupObj.position.z += stackTopOffset;
+  setMeshFade(lidMeshObj, isFlat ? 0 : lidF);
+  if (!isFlat) {
+    setMeshFade(lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined, lidF);
+  }
+  if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && (isFlat || lidF > 0.5);
+  return lidVisualOffset;
+}
+
 /**
  * Updates lid, PCB, screw, DIN, feet, and stack-ghost transforms for a given `openFactor` (0..1).
  * Returns the current lid visual XY offset (or `null` if no lid group exists).
@@ -217,15 +244,7 @@ export function applyLidDisplay(
   liftPcb: boolean,
   onAfterSync: () => void,
 ): { x: number; y: number } | null {
-  const {
-    lidGroupObj,
-    lidMeshObj,
-    lidLipGroupObj,
-    lidGuidesGroupObj,
-    pcbGroupObj,
-    stackGhostGroupObj,
-    assemblyScrews,
-  } = refs;
+  const { pcbGroupObj, stackGhostGroupObj, assemblyScrews } = refs;
   const f = Math.max(0, Math.min(1, openFactor));
   const stackActive = isStackableActive(state.model) && state.stackPreviewCount > 0;
   const stackPitchZ = state.model.height - STACKABLE.stepHeightMm + 12 * f;
@@ -240,21 +259,8 @@ export function applyLidDisplay(
   const lidT = state.model.lidThickness ?? state.doc.lidThickness;
   updateAccessoryLifts(refs, viewport, f, liftPcb, pcbLift, pcbF, lidT);
   updateScrewsDisplay(refs, f, liftPcb, hasVisiblePcb, lidLift, pcbLift, lidF, pcbF, screwF, stackTopOffset);
-  if (!lidGroupObj) return null;
-
-  lidGroupObj.visible = state.showLid;
-  lidGroupObj.position.set(0, 0, 0);
-  lidGroupObj.rotation.set(0, 0, 0);
-
-  const isFlat = state.lidViewMode === "flat" && f <= 0.001;
-  const lidVisualOffset = isFlat
-    ? applyFlatLidPose(lidGroupObj, lidT)
-    : applyOpenLidPose(lidGroupObj, lidT, lidLift, lidF, hasVisiblePcb);
-  if (!isFlat && stackTopOffset > 0) lidGroupObj.position.z += stackTopOffset;
-  setMeshFade(lidMeshObj, isFlat ? 0 : lidF);
-  if (!isFlat)
-    setMeshFade(lidLipGroupObj?.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh | undefined, lidF);
-  if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid && (isFlat || lidF > 0.5);
+  const lidVisualOffset = updateLidGroupPose(refs, f, lidT, lidLift, lidF, hasVisiblePcb, stackTopOffset);
+  if (lidVisualOffset === null) return null;
   onAfterSync();
   viewport.renderer.shadowMap.needsUpdate = true;
   viewport.invalidate();

@@ -155,6 +155,74 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
   return null;
 }
 
+function addGhostTextPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, { kind: "text" }>): void {
+  const rad = (item.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const ttfGroups = buildTtfTextPolygons(item.text, item.fontSize, item.align, item.font);
+  if (ttfGroups !== null) {
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
+    for (const rings of ttfGroups) {
+      for (const ring of rings) {
+        const pts = ring.map(([ox, oy]) => new THREE.Vector3(ox * cos - oy * sin, ox * sin + oy * cos, 0.05));
+        const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+        loop.renderOrder = 12;
+        ghostGroup.add(loop);
+      }
+    }
+    return;
+  }
+  const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
+  const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
+  for (const [ox1, oy1, ox2, oy2] of segments) {
+    const x1 = ox1 * cos - oy1 * sin;
+    const y1 = ox1 * sin + oy1 * cos;
+    const x2 = ox2 * cos - oy2 * sin;
+    const y2 = ox2 * sin + oy2 * cos;
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const segMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
+      strokeMat,
+    );
+    segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
+    segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+    segMesh.renderOrder = 12;
+    ghostGroup.add(segMesh);
+  }
+}
+
+function addGhostSvgPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, { kind: "svg" }>): void {
+  const rad = (item.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const linePts: number[] = [];
+  for (const poly of item.polygons) {
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, ay] = poly[i];
+      const [bx, by] = poly[(i + 1) % poly.length];
+      const sx1 = ax * item.size;
+      const sy1 = ay * item.size;
+      const sx2 = bx * item.size;
+      const sy2 = by * item.size;
+      linePts.push(
+        sx1 * cos - sy1 * sin,
+        sx1 * sin + sy1 * cos,
+        0.08,
+        sx2 * cos - sy2 * sin,
+        sx2 * sin + sy2 * cos,
+        0.08,
+      );
+    }
+  }
+  if (linePts.length > 0) {
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
+    const lines = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+    lines.renderOrder = 12;
+    ghostGroup.add(lines);
+  }
+}
+
 export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
   while (ghostGroup.children.length > 0) {
     const ch = ghostGroup.children[0];
@@ -184,71 +252,8 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
     ghostGroup.add(fill, border);
 
     // True-thickness preview (high-visibility white on dark background) for readability on any PLA color
-    if (item.kind === "text") {
-      const rad = (item.rotation * Math.PI) / 180;
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-      const ttfGroups = buildTtfTextPolygons(item.text, item.fontSize, item.align, item.font);
-      if (ttfGroups !== null) {
-        const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
-        for (const rings of ttfGroups) {
-          for (const ring of rings) {
-            const pts = ring.map(([ox, oy]) => new THREE.Vector3(ox * cos - oy * sin, ox * sin + oy * cos, 0.05));
-            const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
-            loop.renderOrder = 12;
-            ghostGroup.add(loop);
-          }
-        }
-      } else {
-        const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
-        const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
-        for (const [ox1, oy1, ox2, oy2] of segments) {
-          const x1 = ox1 * cos - oy1 * sin;
-          const y1 = ox1 * sin + oy1 * cos;
-          const x2 = ox2 * cos - oy2 * sin;
-          const y2 = ox2 * sin + oy2 * cos;
-          const len = Math.hypot(x2 - x1, y2 - y1);
-          const segMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
-            strokeMat,
-          );
-          segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
-          segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
-          segMesh.renderOrder = 12;
-          ghostGroup.add(segMesh);
-        }
-      }
-    } else if (item.kind === "svg") {
-      const rad = (item.rotation * Math.PI) / 180;
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-      const linePts: number[] = [];
-      for (const poly of item.polygons) {
-        for (let i = 0; i < poly.length; i++) {
-          const [ax, ay] = poly[i];
-          const [bx, by] = poly[(i + 1) % poly.length];
-          const sx1 = ax * item.size;
-          const sy1 = ay * item.size;
-          const sx2 = bx * item.size;
-          const sy2 = by * item.size;
-          linePts.push(
-            sx1 * cos - sy1 * sin,
-            sx1 * sin + sy1 * cos,
-            0.08,
-            sx2 * cos - sy2 * sin,
-            sx2 * sin + sy2 * cos,
-            0.08,
-          );
-        }
-      }
-      if (linePts.length > 0) {
-        const geom = new THREE.BufferGeometry();
-        geom.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
-        const lines = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
-        lines.renderOrder = 12;
-        ghostGroup.add(lines);
-      }
-    }
+    if (item.kind === "text") addGhostTextPreview(ghostGroup, item);
+    else if (item.kind === "svg") addGhostSvgPreview(ghostGroup, item);
     return;
   }
 

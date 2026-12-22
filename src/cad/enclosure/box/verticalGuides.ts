@@ -163,12 +163,29 @@ function addGuideBackstopAndSupport(
   }
 }
 
+function computeGuideRibSpan(
+  g: NonNullable<EnclosureBuildCtx["model"]["verticalGuides"]>[number],
+  end: { wall: WallSide; isStart: boolean },
+  bounds: { wallStart: number; wallEnd: number },
+  isUpperFloor: boolean,
+): [number, number] | null {
+  const { pcbOverlapMm, postOutwardMm } = GUIDE_RAIL;
+  const distToWall = end.isStart ? g.spanStart - bounds.wallStart : bounds.wallEnd - g.spanEnd;
+  if (distToWall <= GUIDE_RAIL.maxWallSpanGapMm) {
+    return end.isStart ? [bounds.wallStart, g.spanStart + pcbOverlapMm] : [g.spanEnd - pcbOverlapMm, bounds.wallEnd];
+  }
+  if (isUpperFloor) return null;
+  return end.isStart
+    ? [Math.max(bounds.wallStart, g.spanStart - postOutwardMm), g.spanStart + pcbOverlapMm]
+    : [g.spanEnd - pcbOverlapMm, Math.min(bounds.wallEnd, g.spanEnd + postOutwardMm)];
+}
+
 export function addVerticalGuides(ctx: EnclosureBuildCtx): void {
   const { model, shape, effectiveHeight, adds } = ctx;
   const { floorThickness, features } = model;
   if (!model.verticalGuides || model.verticalGuides.length === 0) return;
 
-  const { halfSlotMm, ribThicknessMm, pcbOverlapMm, postOutwardMm } = GUIDE_RAIL;
+  const { halfSlotMm, ribThicknessMm } = GUIDE_RAIL;
   const wallCutouts = features.filter((f): f is WallCutoutFeature => f.kind === "wall-cutout");
 
   for (const g of model.verticalGuides) {
@@ -201,20 +218,9 @@ export function addVerticalGuides(ctx: EnclosureBuildCtx): void {
 
         const bounds = computeGuideWallBounds(g, perpPos, model, shape);
         if (!bounds) continue;
-        const { wallStart, wallEnd } = bounds;
-
-        const distToWall = end.isStart ? g.spanStart - wallStart : wallEnd - g.spanEnd;
-        let spanA: number;
-        let spanB: number;
-        if (distToWall <= GUIDE_RAIL.maxWallSpanGapMm) {
-          spanA = end.isStart ? wallStart : g.spanEnd - pcbOverlapMm;
-          spanB = end.isStart ? g.spanStart + pcbOverlapMm : wallEnd;
-        } else {
-          if (isUpperFloor) continue;
-          spanA = end.isStart ? Math.max(wallStart, g.spanStart - postOutwardMm) : g.spanEnd - pcbOverlapMm;
-          spanB = end.isStart ? g.spanStart + pcbOverlapMm : Math.min(wallEnd, g.spanEnd + postOutwardMm);
-        }
-
+        const span = computeGuideRibSpan(g, end, bounds, isUpperFloor);
+        if (!span) continue;
+        const [spanA, spanB] = span;
         const spanLen = spanB - spanA;
         if (spanLen < GUIDE_RAIL.minRibSpanMm) continue;
         builtRibs++;

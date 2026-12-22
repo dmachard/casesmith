@@ -60,6 +60,24 @@ function octagonPolygon(w: number, d: number, chamfer?: number): Vec2[] {
   ];
 }
 
+function applyCylinderFlats(cs: CrossSection, radius: number, flat: CylinderFlatSpec): CrossSection {
+  const { CrossSection } = getApi();
+  const dFlat = Math.min(flat.depth, Math.max(0, radius * 0.75));
+  const limit = radius - dFlat;
+  if (limit <= 2) return cs;
+  const xMin = flat.sides.includes("left") ? -limit : -radius - 1;
+  const xMax = flat.sides.includes("right") ? limit : radius + 1;
+  const hasFront = flat.mirrorY ? flat.sides.includes("back") : flat.sides.includes("front");
+  const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
+  const yMin = hasFront ? -limit : -radius - 1;
+  const yMax = hasBack ? limit : radius + 1;
+  const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
+  const clipped = cs.intersect(clip);
+  clip.delete();
+  cs.delete();
+  return clipped;
+}
+
 /** Builds a centered 2D `CrossSection` (`rounded`, `octagon`, or `cylinder`) of size `w × d` mm. */
 export function makeProfile2D(
   w: number,
@@ -71,26 +89,9 @@ export function makeProfile2D(
 ): CrossSection {
   const { CrossSection } = getApi();
   if (shape === "cylinder") {
-    let cs = CrossSection.circle(Math.min(w, d) / 2, 64);
-    if (flat && flat.sides.length > 0 && flat.depth > 0) {
-      const R = Math.min(w, d) / 2;
-      const dFlat = Math.min(flat.depth, Math.max(0, R * 0.75));
-      const limit = R - dFlat;
-      if (limit > 2) {
-        const xMin = flat.sides.includes("left") ? -limit : -R - 1;
-        const xMax = flat.sides.includes("right") ? limit : R + 1;
-        const hasFront = flat.mirrorY ? flat.sides.includes("back") : flat.sides.includes("front");
-        const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
-        const yMin = hasFront ? -limit : -R - 1;
-        const yMax = hasBack ? limit : R + 1;
-        const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
-        const clipped = cs.intersect(clip);
-        clip.delete();
-        cs.delete();
-        cs = clipped;
-      }
-    }
-    return cs;
+    const radius = Math.min(w, d) / 2;
+    const cs = CrossSection.circle(radius, 64);
+    return flat && flat.sides.length > 0 && flat.depth > 0 ? applyCylinderFlats(cs, radius, flat) : cs;
   }
   if (shape === "octagon") {
     return CrossSection.ofPolygons([octagonPolygon(w, d, r > 0 ? r : undefined)]);

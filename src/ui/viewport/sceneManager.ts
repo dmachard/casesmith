@@ -2,7 +2,6 @@ import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
-  getLidScrewPositions,
   getPrintWarnings,
   hasLid,
   isSplitSnapLid,
@@ -29,18 +28,20 @@ import {
   viewBarEl,
 } from "../dom";
 import {
-  collectAssemblyInserts,
-  collectAssemblyScrews,
   demoOpenFactorAt,
   disposeSceneObject,
   downloadBlob,
-  makeBrassInsertMesh,
-  makeScrewMesh,
   meshDataToThreeGroup,
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
 import { createCadWorkerClient } from "./cadWorkerClient";
 import { buildPcbPreviewGroup } from "./pcbPreview";
+import {
+  buildAssemblyInsertsGroup,
+  buildAssemblyScrewsGroup,
+  buildScrewGuidesGroup,
+  renderPrintWarningsBanner,
+} from "./sceneHardware";
 import { applyLidDisplay } from "./lidDisplay";
 import { createSectionController } from "./sceneSection";
 import { actions } from "../actions";
@@ -254,19 +255,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       }
       root.add(lidGroup);
 
-      if (state.model.lidClosure === "screws") {
-        const lift = 15;
-        const guidesGroup = new THREE.Group();
-        const dashMat = new THREE.LineDashedMaterial({ color: 0xf59e0b, dashSize: 2, gapSize: 1.5 });
-        for (const [sx, sy] of getLidScrewPositions(state.model)) {
-          const lineGeom = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(sx, sy, state.model.height),
-            new THREE.Vector3(sx, sy, state.model.height + lift),
-          ]);
-          const line = new THREE.Line(lineGeom, dashMat);
-          line.computeLineDistances();
-          guidesGroup.add(line);
-        }
+      const guidesGroup = buildScrewGuidesGroup(state.model);
+      if (guidesGroup) {
         lidGuidesGroupObj = guidesGroup;
         root.add(guidesGroup);
       }
@@ -300,34 +290,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
 
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    const screwSpecs = collectAssemblyScrews(state.model, lidT, state.activePlacements.length > 0);
-    if (screwSpecs.length > 0) {
-      const sGroup = new THREE.Group();
-      const screwMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.28 });
-      const screwEdgeMat = new THREE.LineBasicMaterial({ color: 0x334155 });
-      for (const sp of screwSpecs) {
-        const mesh = makeScrewMesh(sp.spec, sp.length, sp.dir, screwMat, screwEdgeMat);
-        mesh.position.set(sp.x, sp.y, sp.z);
-        sGroup.add(mesh);
-        assemblyScrews.push({ mesh, spec: sp });
-      }
-      sGroup.visible = false;
-      screwsGroupObj = sGroup;
-      root.add(sGroup);
+    const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
+    if (screwsRes) {
+      screwsGroupObj = screwsRes.group;
+      assemblyScrews = screwsRes.items;
+      root.add(screwsRes.group);
     }
 
-    const insertSpecs = collectAssemblyInserts(state.model);
-    if (insertSpecs.length > 0) {
-      const iGroup = new THREE.Group();
-      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.78, roughness: 0.26 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-      for (const ins of insertSpecs) {
-        const mesh = makeBrassInsertMesh(ins.boreR, ins.height, brassMat, darkMat);
-        mesh.position.set(ins.x, ins.y, ins.zTop);
-        iGroup.add(mesh);
-      }
-      root.add(iGroup);
-    }
+    const insertsGroup = buildAssemblyInsertsGroup(state.model);
+    if (insertsGroup) root.add(insertsGroup);
 
     scene.add(root);
     sceneGroup = root;
@@ -346,30 +317,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
     delete status3d.dataset.i18n;
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
-    const warnings = getPrintWarnings(state.model);
-    if (warnings.length > 0) {
-      printWarningEl.replaceChildren();
-      for (let i = 0; i < warnings.length; i++) {
-        const k = warnings[i]!;
-        if (i > 0) printWarningEl.appendChild(document.createElement("br"));
-        printWarningEl.appendChild(document.createTextNode(`⚠ ${t(`warn.${k}`)}`));
-        if (k === "lidEmbossOverhang" && state.model.lidClosure === "snap") {
-          const splitBtn = document.createElement("button");
-          splitBtn.type = "button";
-          splitBtn.className = "small";
-          splitBtn.style.marginLeft = "8px";
-          splitBtn.textContent = t("warn.splitLidAction");
-          splitBtn.addEventListener("click", () => {
-            actions.dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
-            actions.recomputeProposals(true);
-          });
-          printWarningEl.appendChild(splitBtn);
-        }
-      }
-      printWarningEl.style.display = "block";
-    } else {
-      printWarningEl.style.display = "none";
-    }
+    renderPrintWarningsBanner(printWarningEl, getPrintWarnings(state.model), state.model, t, () => {
+      actions.dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
+      actions.recomputeProposals(true);
+    });
     export3mfBtn.disabled = false;
     exportStlSelect.disabled = false;
     const setOpt = (val: string, visible: boolean) => {

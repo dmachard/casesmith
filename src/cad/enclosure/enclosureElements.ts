@@ -1,15 +1,14 @@
-import type { CrossSection, Manifold } from "manifold-3d";
+import type { Manifold } from "manifold-3d";
 import { getLidButtonMetrics } from "./enclosureButtons";
 import {
   getScrewSpec,
   type BoxAutoElement,
   type EnclosureFeature,
   type EnclosureModel,
-  type VentPattern,
   type WallSide,
 } from "./enclosureTypes";
 import { clamp, getSlideGrooveMetrics, getSlideLockScrewPos, hasLid, r1, resolveLidScrews } from "./enclosureMetrics";
-import { extrude2D, getApi, makeProfile2D, rotateAndTranslate, safeDelete } from "./manifoldPrimitives";
+import { extrude2D, makeProfile2D, rotateAndTranslate } from "./manifoldPrimitives";
 import { measureTextBox } from "./ttfFont";
 
 import {
@@ -28,6 +27,7 @@ export {
   KEYHOLE_CUTOUT,
   type PrintWarningKey,
 };
+import { buildVentPatternCrossSection } from "./elements/ventPatterns";
 import { computeDividerElements, computeReinforcementElements } from "./elements/reinforcements";
 export { computeDividerElements, computeReinforcementElements };
 
@@ -284,6 +284,75 @@ function getLidVentCenter(
   return [cx, cy];
 }
 
+function computeWallVentElements(model: EnclosureModel, excluded: Set<string>): BoxAutoElement[] {
+  const { width, depth, wallThickness, features } = model;
+  const out: BoxAutoElement[] = [];
+  const walls: [string, WallSide, string, number][] = [
+    ["vent_front", "front", "Front", wallThickness / 2],
+    ["vent_back", "back", "Back", depth - wallThickness / 2],
+    ["vent_left", "left", "Left", wallThickness / 2],
+    ["vent_right", "right", "Right", width - wallThickness / 2],
+  ];
+  for (const [id, wallSide, faceLabel, wallCoord] of walls) {
+    if (excluded.has(id)) continue;
+    const wallH = getWallEffectiveHeight(model, wallSide);
+    const layout = getWallVentLayout(model, wallH, wallSide);
+    if (!layout) continue;
+    const { slotW, slotH, pitch, count } = layout;
+    const startPos = getWallVentStartX(model, wallSide, layout);
+    const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
+    const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+    if (xs.length === 0) continue;
+    const spanW = xs[xs.length - 1] - xs[0] + slotW;
+    const centerPos = (xs[0] + xs[xs.length - 1]) / 2;
+    const isLR = wallSide === "left" || wallSide === "right";
+    out.push({
+      id,
+      kind: "vent",
+      label: "Wall vent",
+      faceLabel,
+      sizeText: `${xs.length} slots`,
+      box: {
+        cx: isLR ? wallCoord : centerPos,
+        cy: isLR ? centerPos : wallCoord,
+        z0: centerZ - slotH / 2,
+        w: isLR ? wallThickness + VENT.wallCutDepthPadMm : spanW,
+        d: isLR ? spanW : wallThickness + VENT.wallCutDepthPadMm,
+        h: slotH,
+      },
+    });
+  }
+  return out;
+}
+
+function computeLidVentElement(model: EnclosureModel): BoxAutoElement | null {
+  const { width, depth, height } = model;
+  const availW = width - VENT.lidWidthMarginMm;
+  const slotLen = Math.max(
+    VENT.lidMinSlotLenMm,
+    Math.min(model.lidVentLength ?? VENT.lidMaxSlotLenMm, depth - VENT.lidDepthMarginMm),
+  );
+  const [vcx, vcy] = getLidVentCenter(model, width / 2, depth / 2, availW, slotLen);
+  const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, false);
+  if (xs.length === 0) return null;
+  return {
+    id: "vent_lid",
+    kind: "vent",
+    label: "Lid vent",
+    faceLabel: "Lid",
+    sizeText: `${xs.length} slots`,
+    box: {
+      cx: (xs[0] + xs[xs.length - 1]) / 2,
+      cy: vcy,
+      z0: height,
+      w: xs[xs.length - 1] - xs[0] + slotW,
+      d: slotLen,
+      h: model.lidThickness ?? 2.4,
+    },
+    onLid: true,
+  };
+}
+
 /**
  * Computes each ventilation grille per face (Front, Back, Lid),
  * excluding user-deleted IDs.
@@ -291,70 +360,33 @@ function getLidVentCenter(
 export function computeVentElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.ventilation || model.ventilation === "none") return [];
   const excluded = new Set(model.excludedElementIds ?? []);
-  const { width, depth, height, wallThickness, features } = model;
   const out: BoxAutoElement[] = [];
-
   if (model.lidClosure !== "clamshell" && (model.ventilation === "sides" || model.ventilation === "both")) {
-    for (const [id, wallSide, faceLabel, wallCoord] of [
-      ["vent_front", "front", "Front", wallThickness / 2],
-      ["vent_back", "back", "Back", depth - wallThickness / 2],
-      ["vent_left", "left", "Left", wallThickness / 2],
-      ["vent_right", "right", "Right", width - wallThickness / 2],
-    ] as [string, WallSide, string, number][]) {
-      if (excluded.has(id)) continue;
-      const wallH = getWallEffectiveHeight(model, wallSide);
-      const layout = getWallVentLayout(model, wallH, wallSide);
-      if (!layout) continue;
-      const { slotW, slotH, pitch, count } = layout;
-      const startPos = getWallVentStartX(model, wallSide, layout);
-      const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
-      const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
-      if (xs.length > 0) {
-        const spanW = xs[xs.length - 1] - xs[0] + slotW;
-        const centerPos = (xs[0] + xs[xs.length - 1]) / 2;
-        const isLR = wallSide === "left" || wallSide === "right";
-        out.push({
-          id,
-          kind: "vent",
-          label: "Wall vent",
-          faceLabel,
-          sizeText: `${xs.length} slots`,
-          box: {
-            cx: isLR ? wallCoord : centerPos,
-            cy: isLR ? centerPos : wallCoord,
-            z0: centerZ - slotH / 2,
-            w: isLR ? wallThickness + VENT.wallCutDepthPadMm : spanW,
-            d: isLR ? spanW : wallThickness + VENT.wallCutDepthPadMm,
-            h: slotH,
-          },
-        });
-      }
-    }
+    out.push(...computeWallVentElements(model, excluded));
   }
-
   if (hasLid(model) && (model.ventilation === "lid" || model.ventilation === "both") && !excluded.has("vent_lid")) {
-    const availW = width - VENT.lidWidthMarginMm;
-    const slotLen = Math.max(
-      VENT.lidMinSlotLenMm,
-      Math.min(model.lidVentLength ?? VENT.lidMaxSlotLenMm, depth - VENT.lidDepthMarginMm),
-    );
-    const [vcx, vcy] = getLidVentCenter(model, width / 2, depth / 2, availW, slotLen);
-    const { xs, slotW } = computeLidVentSlotXs(model, vcx, vcy, availW, slotLen, false);
-    if (xs.length > 0) {
-      const spanW = xs[xs.length - 1] - xs[0] + slotW;
-      const cx = (xs[0] + xs[xs.length - 1]) / 2;
-      out.push({
-        id: "vent_lid",
-        kind: "vent",
-        label: "Lid vent",
-        faceLabel: "Lid",
-        sizeText: `${xs.length} slots`,
-        box: { cx, cy: vcy, z0: height, w: spanW, d: slotLen, h: model.lidThickness ?? 2.4 },
-        onLid: true,
-      });
-    }
+    const lidVent = computeLidVentElement(model);
+    if (lidVent) out.push(lidVent);
   }
   return out;
+}
+
+function collectLidScrewElements(model: EnclosureModel, lidT: number): BoxAutoElement[] {
+  const hasScrews = model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews);
+  if (!hasScrews) return [];
+  const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
+  const sizeLabel = model.screwSize ?? "M3";
+  const d = spec.counterboreRadius * 2;
+  const z0 = model.lidClosure === "clamshell" ? model.height - lidT : model.height;
+  return resolveLidScrews(model).map(({ id, index, x, y }) => ({
+    id,
+    kind: "screw" as const,
+    label: `Lid screw #${index + 1}`,
+    faceLabel: "Lid",
+    sizeText: `${sizeLabel} (${r1(x)}×${r1(y)})`,
+    box: { cx: x, cy: y, z0, w: d, d, h: lidT },
+    onLid: true,
+  }));
 }
 
 /**
@@ -365,36 +397,12 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !hasLid(model)) return [];
   const excluded = new Set(model.excludedElementIds ?? []);
   const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
-  const out: BoxAutoElement[] = [];
-
-  // 1. Lid ventilation
-  for (const v of computeVentElements(model)) {
-    if (v.onLid) out.push(v);
-  }
-
-  // 2. Lid mounting screws (Screwed mode or Clamshell with screws)
-  if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {
-    const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-    const sizeLabel = model.screwSize ?? "M3";
-    const d = spec.counterboreRadius * 2;
-    const z0 = model.lidClosure === "clamshell" ? model.height - lidT : model.height;
-    for (const { id, index, x, y } of resolveLidScrews(model)) {
-      out.push({
-        id,
-        kind: "screw",
-        label: `Lid screw #${index + 1}`,
-        faceLabel: "Lid",
-        sizeText: `${sizeLabel} (${r1(x)}×${r1(y)})`,
-        box: { cx: x, cy: y, z0, w: d, d, h: lidT },
-        onLid: true,
-      });
-    }
-  }
-
-  // 3. Locking screw (Sliding mode)
+  const out: BoxAutoElement[] = [
+    ...computeVentElements(model).filter((v) => v.onLid),
+    ...collectLidScrewElements(model, lidT),
+  ];
   if (model.lidClosure === "slide" && !model.slideOuter && model.slideLockScrew && !excluded.has("lid_slide_lock")) {
     const spec = getScrewSpec(model.screwSize, model.heatSetInserts);
-    const sizeLabel = model.screwSize ?? "M3";
     const [sx, sy] = getSlideLockScrewPos(model);
     const d = spec.counterboreRadius * 2;
     out.push({
@@ -402,110 +410,12 @@ export function computeLidElements(model: EnclosureModel): BoxAutoElement[] {
       kind: "screw",
       label: "Locking screw",
       faceLabel: "Lid",
-      sizeText: `${sizeLabel} (${r1(sx)}×${r1(sy)})`,
+      sizeText: `${model.screwSize ?? "M3"} (${r1(sx)}×${r1(sy)})`,
       box: { cx: sx, cy: sy, z0: model.height, w: d, d, h: lidT },
       onLid: true,
     });
   }
-
   return out;
-}
-
-/**
- * Builds a unioned 2D CrossSection for non-slot ventilation patterns (`hex`, `dots`, `grid`, `diagonal`)
- * centered at (0, 0) within `spanW × spanH`, optionally skipping cells that fail `isCellAllowed`.
- */
-function buildVentPatternCrossSection(
-  pattern: Exclude<VentPattern, "slots">,
-  spanW: number,
-  spanH: number,
-  isCellAllowed?: (dx: number, dy: number, halfSpan: number) => boolean,
-): CrossSection | null {
-  const { CrossSection } = getApi();
-  const parts: CrossSection[] = [];
-  try {
-    if (pattern === "hex" || pattern === "dots") {
-      const r = pattern === "hex" ? 1.6 : 1.35;
-      const segs = pattern === "hex" ? 6 : 20;
-      const dx = pattern === "hex" ? 4.2 : 3.9;
-      const dy = pattern === "hex" ? 3.6 : 3.4;
-      const maxX = spanW / 2 - r;
-      const maxY = spanH / 2 - r;
-      if (maxX >= 0 && maxY >= 0) {
-        const rows = Math.floor(maxY / dy);
-        for (let row = -rows; row <= rows; row++) {
-          const cy = row * dy;
-          const xOff = Math.abs(row) % 2 === 1 ? dx / 2 : 0;
-          const cols = Math.floor((maxX + Math.abs(xOff)) / dx);
-          for (let col = -cols; col <= cols; col++) {
-            const cx = col * dx + xOff;
-            if (Math.abs(cx) > maxX + 1e-6) continue;
-            if (isCellAllowed && !isCellAllowed(cx, cy, r)) continue;
-            const c = CrossSection.circle(r, segs);
-            const moved = c.translate([cx, cy]);
-            c.delete();
-            parts.push(moved);
-          }
-        }
-      }
-    } else if (pattern === "grid") {
-      const cell = 2.6;
-      const pitch = 3.9;
-      const half = cell / 2;
-      const maxX = spanW / 2 - half;
-      const maxY = spanH / 2 - half;
-      if (maxX >= 0 && maxY >= 0) {
-        const cols = Math.floor(maxX / pitch);
-        const rows = Math.floor(maxY / pitch);
-        for (let row = -rows; row <= rows; row++) {
-          for (let col = -cols; col <= cols; col++) {
-            const cx = col * pitch;
-            const cy = row * pitch;
-            if (isCellAllowed && !isCellAllowed(cx, cy, half)) continue;
-            const sq = makeProfile2D(cell, cell, 0.45);
-            const moved = sq.translate([cx, cy]);
-            sq.delete();
-            parts.push(moved);
-          }
-        }
-      }
-    } else if (pattern === "diagonal") {
-      const slotW = 2.0;
-      const pitch = 4.2;
-      const pad = slotW / 2;
-      const hw = spanW / 2 - pad;
-      const hh = spanH / 2 - pad;
-      if (hw > 0 && hh > 0) {
-        const diagPitch = pitch * Math.SQRT2;
-        const maxC = hw + hh;
-        const steps = Math.floor(maxC / diagPitch);
-        for (let k = -steps; k <= steps; k++) {
-          // 45-deg line: u - v = c, parameterized by u = c/2 + t/sqrt2, v = -c/2 + t/sqrt2
-          const c = k * diagPitch;
-          const tMin = Math.max(-hw - c / 2, -hh + c / 2) * Math.SQRT2;
-          const tMax = Math.min(hw - c / 2, hh + c / 2) * Math.SQRT2;
-          const len = tMax - tMin;
-          if (len < 2.6) continue;
-          const tMid = (tMin + tMax) / 2;
-          const cx = c / 2 + tMid / Math.SQRT2;
-          const cy = -c / 2 + tMid / Math.SQRT2;
-          if (isCellAllowed && !isCellAllowed(cx, cy, slotW / 2)) continue;
-          const slot = makeProfile2D(slotW, len, 0.9);
-          const rot = slot.rotate(-45);
-          slot.delete();
-          const moved = rot.translate([cx, cy]);
-          rot.delete();
-          parts.push(moved);
-        }
-      }
-    }
-    if (parts.length === 0) return null;
-    if (parts.length === 1) return parts.pop()!;
-    const unioned = CrossSection.union(parts);
-    return unioned;
-  } finally {
-    safeDelete(...parts);
-  }
 }
 
 /** Builds extruded cutter solids for all non-colliding ventilation slots/patterns on a side wall. */

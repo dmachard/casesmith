@@ -202,6 +202,23 @@ function syncFormAndLidPills(allowed: readonly LidStyle[], sloped: boolean): voi
   layoutStackBtn.classList.toggle("selected", doc.multiLayout === "stack");
 }
 
+function syncLidSplitButton(doc: typeof state.doc): void {
+  const autoSplit = isAutoSplitLidConfig(doc);
+  const canSplit =
+    !autoSplit &&
+    (doc.lidStyle === "snap" ||
+      doc.lidStyle === "hinge" ||
+      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"));
+  showEl(splitLidBtn, canSplit);
+  splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
+  const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
+  if (splitTitleEl) {
+    const splitKey = doc.lidStyle === "hinge" ? "lid.splitHingeGuide" : "lid.split";
+    splitTitleEl.dataset.i18n = splitKey;
+    splitTitleEl.textContent = t(splitKey);
+  }
+}
+
 function syncLidSurfaceControls(): void {
   const { doc } = state;
   const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
@@ -219,21 +236,7 @@ function syncLidSurfaceControls(): void {
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
   showEl(lidRibsBtn, doc.lidStyle !== "slide");
   lidRibsBtn.classList.toggle("selected", doc.lidRibs);
-
-  const autoSplit = isAutoSplitLidConfig(doc);
-  const canSplit =
-    !autoSplit &&
-    (doc.lidStyle === "snap" ||
-      doc.lidStyle === "hinge" ||
-      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"));
-  showEl(splitLidBtn, canSplit);
-  splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
-  const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
-  if (splitTitleEl) {
-    const splitKey = doc.lidStyle === "hinge" ? "lid.splitHingeGuide" : "lid.split";
-    splitTitleEl.dataset.i18n = splitKey;
-    splitTitleEl.textContent = t(splitKey);
-  }
+  syncLidSplitButton(doc);
   showEl(lidSnapLatchesBtn, doc.lidStyle === "snap" && !doc.slopedFace);
   lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
   showEl(lidBorderModeRow, doc.lidBorder);
@@ -400,22 +403,7 @@ function syncPatternAndInteriorControls(sloped: boolean): void {
   selectByNumericData(stackablePreviewBtns, "stackpreview", state.stackPreviewCount);
 }
 
-function syncFeetAndHandleControls(sloped: boolean): void {
-  const { doc } = state;
-  feetBtn.classList.toggle("selected", doc.feet);
-  showEl(feetHeightRow, doc.feet);
-  feetCountInput.value = String(doc.feetCount);
-  feetDiameterInput.value = String(doc.feetDiameter);
-  feetHeightInput.value = String(doc.feetHeight);
-  showEl(feetLinkedBtn, doc.feet);
-  feetLinkedBtn.classList.toggle("selected", doc.feetLinked !== false);
-
-  const handlesOk = !sloped && doc.boxForm !== "round";
-  setBtnEnabled(handlesBtn, handlesOk);
-  handlesBtn.classList.toggle("selected", doc.handles);
-  showEl(handleStyleRow, handlesOk && doc.handles);
-  showEl(handlePlacementRow, handlesOk && doc.handles);
-  const isNotchStyle = doc.handleStyle === "frontNotch";
+function syncHandlePlacementBtns(doc: typeof state.doc, isNotchStyle: boolean): void {
   const placementPairs = isNotchStyle
     ? ([
         ["front", "elem.wall.front"],
@@ -433,6 +421,25 @@ function syncFeetAndHandleControls(sloped: boolean): void {
     btn.textContent = t(pair[1]);
     btn.classList.toggle("selected", activePlacement === pair[0]);
   });
+}
+
+function syncFeetAndHandleControls(sloped: boolean): void {
+  const { doc } = state;
+  feetBtn.classList.toggle("selected", doc.feet);
+  showEl(feetHeightRow, doc.feet);
+  feetCountInput.value = String(doc.feetCount);
+  feetDiameterInput.value = String(doc.feetDiameter);
+  feetHeightInput.value = String(doc.feetHeight);
+  showEl(feetLinkedBtn, doc.feet);
+  feetLinkedBtn.classList.toggle("selected", doc.feetLinked !== false);
+
+  const handlesOk = !sloped && doc.boxForm !== "round";
+  setBtnEnabled(handlesBtn, handlesOk);
+  handlesBtn.classList.toggle("selected", doc.handles);
+  showEl(handleStyleRow, handlesOk && doc.handles);
+  showEl(handlePlacementRow, handlesOk && doc.handles);
+  const isNotchStyle = doc.handleStyle === "frontNotch";
+  syncHandlePlacementBtns(doc, isNotchStyle);
   showEl(handleLinkedBtn, handlesOk && doc.handles && !isNotchStyle);
   handleLinkedBtn.classList.toggle("selected", doc.handleLinked !== false);
   const hingeLatchBlocksFrontNotch = doc.lidStyle === "hinge" && doc.hingeLatch && doc.handlePlacement !== "back";

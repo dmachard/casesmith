@@ -398,29 +398,33 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     }
   }
 
-  function refreshCustomHighlight() {
-    if (state.tool.mode === "idle") guides.hide();
+  function clearCustomHighlightGroup() {
     while (customHighlightGroup.children.length > 0) {
       const c = customHighlightGroup.children[0];
       customHighlightGroup.remove(c);
       disposeSceneObject(c);
     }
+  }
+
+  function ensureSelectedTextFont(feature: EnclosureFeature) {
+    if (feature.kind !== "text") return;
+    const font = feature.font ?? "sans";
+    if (!isTtfFontLoaded(font)) void ensureTtfFontLoaded(font).then((ok) => ok && refreshCustomHighlight());
+  }
+
+  function refreshCustomHighlight() {
+    if (state.tool.mode === "idle") guides.hide();
+    clearCustomHighlightGroup();
     if (state.tool.mode === "movingRib") return renderMovingRibHighlight(state.tool);
-    if ((!state.selectedCustomId && !state.selectedBoxElemId) || state.tool.mode === "placing") return;
+    if (state.tool.mode === "placing" || (!state.selectedCustomId && !state.selectedBoxElemId)) return;
     if (!state.selectedCustomId && state.selectedBoxElemId && renderSelectedAutoHighlight(state.selectedBoxElemId)) {
       return;
     }
     const targetFeature = resolveSelectedTargetFeature();
-    if (!targetFeature) return void (state.tool.mode === "idle" && guides.hide());
-    if (targetFeature.kind === "text") {
-      const font = targetFeature.font ?? "sans";
-      if (!isTtfFontLoaded(font)) void ensureTtfFontLoaded(font).then((ok) => ok && refreshCustomHighlight());
-    }
+    if (!targetFeature) return;
+    ensureSelectedTextFont(targetFeature);
     const box = getCustomFeatureBox3D(targetFeature);
-    if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) {
-      if (state.tool.mode === "idle") guides.hide();
-      return;
-    }
+    if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
     customHighlightGroup.add(buildFeatureHighlightGroup(box));
     if (state.tool.mode === "idle") showFeatureDimensionGuides(targetFeature, box, deps.getLidVisualOffset());
   }

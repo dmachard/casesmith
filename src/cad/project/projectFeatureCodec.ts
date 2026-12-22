@@ -93,17 +93,45 @@ function parseCutout(raw: Record<string, unknown>, id: string): EnclosureFeature
   };
 }
 
+function readOptionalField<T>(
+  raw: Record<string, unknown>,
+  key: string,
+  guard: (v: unknown) => v is T,
+): { ok: true; value?: T } | { ok: false } {
+  const v = raw[key];
+  if (v === undefined) return { ok: true };
+  return guard(v) ? { ok: true, value: v } : { ok: false };
+}
+
+function isValidStandoffBase(raw: Record<string, unknown>): raw is {
+  x: number;
+  y: number;
+  outerDiameter: number;
+  holeDiameter: number;
+  height: number;
+  onLid?: unknown;
+} {
+  return (
+    isFiniteNum(raw.x) &&
+    isFiniteNum(raw.y) &&
+    isPositiveNum(raw.outerDiameter) &&
+    isFiniteNum(raw.holeDiameter) &&
+    raw.holeDiameter >= 0 &&
+    isPositiveNum(raw.height)
+  );
+}
+
 function parseStandoff(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
-  if (
-    !isFiniteNum(raw.x) ||
-    !isFiniteNum(raw.y) ||
-    !isPositiveNum(raw.outerDiameter) ||
-    !isFiniteNum(raw.holeDiameter) ||
-    raw.holeDiameter < 0 ||
-    !isPositiveNum(raw.height)
-  ) {
-    return null;
-  }
+  if (!isValidStandoffBase(raw)) return null;
+  const face = readOptionalField(
+    raw,
+    "face",
+    (v): v is "floor" | "lid" | WallSide => v === "floor" || v === "lid" || isWallSide(v),
+  );
+  const side = readOptionalField(raw, "side", (v): v is "inner" | "outer" => v === "inner" || v === "outer");
+  const pos = readOptionalField(raw, "pos", isFiniteNum);
+  const z = readOptionalField(raw, "z", isFiniteNum);
+  if (!face.ok || !side.ok || !pos.ok || !z.ok) return null;
   const feat: Extract<EnclosureFeature, { kind: "standoff" }> = {
     id,
     kind: "standoff",
@@ -114,18 +142,10 @@ function parseStandoff(raw: Record<string, unknown>, id: string): EnclosureFeatu
     height: raw.height,
   };
   if (raw.onLid === true) feat.onLid = true;
-  if (raw.face === "floor" || raw.face === "lid" || isWallSide(raw.face)) feat.face = raw.face;
-  else if (raw.face !== undefined) return null;
-  if (raw.side === "inner" || raw.side === "outer") feat.side = raw.side;
-  else if (raw.side !== undefined) return null;
-  if (raw.pos !== undefined) {
-    if (!isFiniteNum(raw.pos)) return null;
-    feat.pos = raw.pos;
-  }
-  if (raw.z !== undefined) {
-    if (!isFiniteNum(raw.z)) return null;
-    feat.z = raw.z;
-  }
+  if (face.value !== undefined) feat.face = face.value;
+  if (side.value !== undefined) feat.side = side.value;
+  if (pos.value !== undefined) feat.pos = pos.value;
+  if (z.value !== undefined) feat.z = z.value;
   return feat;
 }
 
@@ -203,18 +223,32 @@ function parseLidButton(raw: Record<string, unknown>, id: string): EnclosureFeat
   };
 }
 
+function isValidTextBase(raw: Record<string, unknown>): raw is {
+  face: Extract<EnclosureFeature, { kind: "text" }>["face"];
+  text: string;
+  u: number;
+  v: number;
+  fontSize: number;
+  depth: number;
+} {
+  return (
+    isFeatureFace(raw.face) &&
+    typeof raw.text === "string" &&
+    raw.text.trim().length > 0 &&
+    isFiniteNum(raw.u) &&
+    isFiniteNum(raw.v) &&
+    isPositiveNum(raw.fontSize) &&
+    isPositiveNum(raw.depth)
+  );
+}
+
 function parseTextFeature(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
-  if (
-    !isFeatureFace(raw.face) ||
-    typeof raw.text !== "string" ||
-    raw.text.trim().length === 0 ||
-    !isFiniteNum(raw.u) ||
-    !isFiniteNum(raw.v) ||
-    !isPositiveNum(raw.fontSize) ||
-    !isPositiveNum(raw.depth)
-  ) {
-    return null;
-  }
+  if (!isValidTextBase(raw)) return null;
+  const rotation = readOptionalField(raw, "rotation", isFiniteNum);
+  const align = readOptionalField(raw, "align", (v): v is TextAlign => TEXT_ALIGNS.includes(v as TextAlign));
+  const mode = readOptionalField(raw, "mode", isTextMode);
+  const font = readOptionalField(raw, "font", isValidTextFont);
+  if (!rotation.ok || !align.ok || !mode.ok || !font.ok) return null;
   const feat: Extract<EnclosureFeature, { kind: "text" }> = {
     id,
     kind: "text",
@@ -225,22 +259,10 @@ function parseTextFeature(raw: Record<string, unknown>, id: string): EnclosureFe
     fontSize: raw.fontSize,
     depth: raw.depth,
   };
-  if (raw.rotation !== undefined) {
-    if (!isFiniteNum(raw.rotation)) return null;
-    feat.rotation = raw.rotation;
-  }
-  if (raw.align !== undefined) {
-    if (!TEXT_ALIGNS.includes(raw.align as TextAlign)) return null;
-    feat.align = raw.align as TextAlign;
-  }
-  if (raw.mode !== undefined) {
-    if (!isTextMode(raw.mode)) return null;
-    feat.mode = raw.mode;
-  }
-  if (raw.font !== undefined) {
-    if (!isValidTextFont(raw.font)) return null;
-    feat.font = raw.font;
-  }
+  if (rotation.value !== undefined) feat.rotation = rotation.value;
+  if (align.value !== undefined) feat.align = align.value;
+  if (mode.value !== undefined) feat.mode = mode.value;
+  if (font.value !== undefined) feat.font = font.value;
   return feat;
 }
 

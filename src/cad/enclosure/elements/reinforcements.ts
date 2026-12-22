@@ -112,6 +112,32 @@ export function collectScrewBosses(
   return bosses;
 }
 
+function pushFeatureFloorObstacle(
+  f: EnclosureFeature,
+  margin: number,
+  circles: { x: number; y: number; r: number }[],
+  rects: { x0: number; x1: number; y0: number; y1: number }[],
+): void {
+  if (
+    f.kind === "standoff" &&
+    !f.onLid &&
+    (!f.face || f.face === "floor") &&
+    f.side !== "outer" &&
+    f.outerDiameter > 0
+  ) {
+    circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
+  } else if (f.kind === "hole" && f.diameter > 0) {
+    circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
+  } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
+    rects.push({
+      x0: f.x - f.width / 2 - margin,
+      x1: f.x + f.width / 2 + margin,
+      y0: f.y - f.height / 2 - margin,
+      y1: f.y + f.height / 2 + margin,
+    });
+  }
+}
+
 /** Collects 2D floor obstacle circles and rectangles padded by `margin` (mm). */
 export function collectFloorObstacles(
   model: EnclosureModel,
@@ -120,37 +146,18 @@ export function collectFloorObstacles(
 ): { circles: { x: number; y: number; r: number }[]; rects: { x0: number; x1: number; y0: number; y1: number }[] } {
   const circles: { x: number; y: number; r: number }[] = [];
   const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
-
-  for (const f of model.features) {
-    if (
-      f.kind === "standoff" &&
-      !f.onLid &&
-      (!f.face || f.face === "floor") &&
-      f.side !== "outer" &&
-      f.outerDiameter > 0
-    ) {
-      circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
-    } else if (f.kind === "hole" && f.diameter > 0) {
-      circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
-    } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-      rects.push({
-        x0: f.x - f.width / 2 - margin,
-        x1: f.x + f.width / 2 + margin,
-        y0: f.y - f.height / 2 - margin,
-        y1: f.y + f.height / 2 + margin,
-      });
-    }
-  }
-  for (const b of collectScrewBosses(model, excluded)) {
-    circles.push({ x: b.x, y: b.y, r: b.r + margin });
-  }
+  for (const f of model.features) pushFeatureFloorObstacle(f, margin, circles, rects);
+  for (const b of collectScrewBosses(model, excluded)) circles.push({ x: b.x, y: b.y, r: b.r + margin });
   if (model.dinRailClip) {
     const holeOff = model.dinRailSize === 15 ? 5 : 10;
-    circles.push({ x: model.width / 2, y: model.depth / 2 - holeOff, r: KEYHOLE.dinHoleRadiusMm + margin });
-    circles.push({ x: model.width / 2, y: model.depth / 2 + holeOff, r: KEYHOLE.dinHoleRadiusMm + margin });
+    const r = KEYHOLE.dinHoleRadiusMm + margin;
+    circles.push(
+      { x: model.width / 2, y: model.depth / 2 - holeOff, r },
+      { x: model.width / 2, y: model.depth / 2 + holeOff, r },
+    );
   }
+  const pad = KEYHOLE.cradleFootHalfPadMm + margin;
   for (const c of model.pcbCradles ?? []) {
-    const pad = KEYHOLE.cradleFootHalfPadMm + margin;
     for (const [cx, cy] of [
       [c.x, c.y],
       [c.x + c.width, c.y],
@@ -162,12 +169,7 @@ export function collectFloorObstacles(
   }
   for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
     const { cx, cy, w, d } = el.box;
-    rects.push({
-      x0: cx - w / 2 - margin,
-      x1: cx + w / 2 + margin,
-      y0: cy - d / 2 - margin,
-      y1: cy + d / 2 + margin,
-    });
+    rects.push({ x0: cx - w / 2 - margin, x1: cx + w / 2 + margin, y0: cy - d / 2 - margin, y1: cy + d / 2 + margin });
   }
   return { circles, rects };
 }
@@ -308,6 +310,33 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
               h: ribH,
             };
 
+  const pickRibPositions = (
+    candidates: number[],
+    spanLen: number,
+    maxRibs: number,
+    minSpacing: number,
+    domedStrap: boolean,
+  ): number[] => {
+    const chosen: number[] = [];
+    if (exterior) {
+      const targets = maxRibs === 2 ? [spanLen * 0.22, spanLen * 0.78] : [spanLen * 0.2, spanLen * 0.5, spanLen * 0.8];
+      for (const t of targets) {
+        const nearest = [...candidates].sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+        if (nearest !== undefined && chosen.every((c) => Math.abs(c - nearest) >= minSpacing)) {
+          chosen.push(domedStrap && Math.abs(nearest - t) <= 2 ? r1(t) : nearest);
+        }
+      }
+      return chosen.sort((a, b) => a - b);
+    }
+    const center = spanLen / 2;
+    candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+    for (const pos of candidates) {
+      if (chosen.length >= maxRibs) break;
+      if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) chosen.push(pos);
+    }
+    return chosen.sort((a, b) => a - b);
+  };
+
   const placeWallRibs = (wallSide: WallSide, spanLen: number) => {
     if (spanLen < 40) return;
     const isHoriz = wallSide === "front" || wallSide === "back";
@@ -315,7 +344,6 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
     const inset = Math.min(3, Math.max(0.6, (model.cornerRadius ?? 0) * 0.4));
     const effRibW = domedStrap ? Math.max(4, Math.min(8, (width - 2 * inset) * 0.08)) : ribW;
     const maxRibs = domedStrap ? 2 : spanLen >= 110 ? 3 : 2;
-    const minSpacing = 18;
     const candidates: number[] = [];
     for (let pos = wallThickness + 5; pos <= spanLen - wallThickness - 5; pos += 2) {
       const box = wallCoord(wallSide, pos, effRibW, ribD);
@@ -330,26 +358,7 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
       }
     }
     if (candidates.length === 0) return;
-    const chosen: number[] = [];
-    if (exterior) {
-      const targets = maxRibs === 2 ? [spanLen * 0.22, spanLen * 0.78] : [spanLen * 0.2, spanLen * 0.5, spanLen * 0.8];
-      for (const t of targets) {
-        const nearest = [...candidates].sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-        if (nearest !== undefined && chosen.every((c) => Math.abs(c - nearest) >= minSpacing)) {
-          chosen.push(domedStrap && Math.abs(nearest - t) <= 2 ? r1(t) : nearest);
-        }
-      }
-    } else {
-      const center = spanLen / 2;
-      candidates.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
-      for (const pos of candidates) {
-        if (chosen.length >= maxRibs) break;
-        if (chosen.every((c) => Math.abs(c - pos) >= minSpacing)) {
-          chosen.push(pos);
-        }
-      }
-    }
-    chosen.sort((a, b) => a - b);
+    const chosen = pickRibPositions(candidates, spanLen, maxRibs, 18, domedStrap);
     chosen.forEach((rawPos, idx) => {
       const id = `rib_${wallSide}_${idx}`;
       const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
@@ -369,6 +378,43 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
   placeWallRibs("right", depth);
 }
 
+function addRoundFloorCrossRibs(
+  model: EnclosureModel,
+  floorRibH: number,
+  ribW: number,
+  pushIf: (el: BoxAutoElement) => void,
+): void {
+  if (floorRibH < REINFORCEMENT.minFloorRibHeightMm) return;
+  const { width, depth, wallThickness, floorThickness } = model;
+  const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
+  const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
+  const sizeText = `${Math.round(len)}×${floorRibH.toFixed(1)} mm`;
+  pushIf({
+    id: "rib_floor_x_0",
+    kind: "rib",
+    label: "Floor rib (X)",
+    faceLabel: "Floor",
+    sizeText,
+    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: len, d: ribW, h: floorRibH },
+  });
+  pushIf({
+    id: "rib_floor_y_0",
+    kind: "rib",
+    label: "Floor rib (Y)",
+    faceLabel: "Floor",
+    sizeText,
+    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: ribW, d: len, h: floorRibH },
+  });
+}
+
+function hasMinReinforcementSpace(innerW: number, innerD: number, innerH: number): boolean {
+  return (
+    innerW > REINFORCEMENT.minInnerSpanMm &&
+    innerD > REINFORCEMENT.minInnerSpanMm &&
+    innerH > REINFORCEMENT.minInnerHeightMm
+  );
+}
+
 export function computeReinforcementElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.reinforced) return [];
   const { width, depth, height, wallThickness, floorThickness, features } = model;
@@ -377,12 +423,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
   const innerH = effectiveHeight - floorThickness;
-  if (!(
-    innerW > REINFORCEMENT.minInnerSpanMm &&
-    innerD > REINFORCEMENT.minInnerSpanMm &&
-    innerH > REINFORCEMENT.minInnerHeightMm
-  ))
-    return [];
+  if (!hasMinReinforcementSpace(innerW, innerD, innerH)) return [];
 
   const excluded = new Set(model.excludedElementIds ?? []);
   const posOverrides = model.elementPositionOverrides ?? {};
@@ -398,26 +439,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   const ribW = Math.max(1, Math.min(8, model.ribWidth ?? REINFORCEMENT.ribWidthMm));
   const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
   if (!exterior && shape !== "rounded") {
-    if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
-      const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
-      const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
-      pushIf({
-        id: "rib_floor_x_0",
-        kind: "rib",
-        label: "Floor rib (X)",
-        faceLabel: "Floor",
-        sizeText: `${Math.round(len)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: len, d: ribW, h: floorRibH },
-      });
-      pushIf({
-        id: "rib_floor_y_0",
-        kind: "rib",
-        label: "Floor rib (Y)",
-        faceLabel: "Floor",
-        sizeText: `${Math.round(len)}×${floorRibH.toFixed(1)} mm`,
-        box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: ribW, d: len, h: floorRibH },
-      });
-    }
+    addRoundFloorCrossRibs(model, floorRibH, ribW, pushIf);
     return out;
   }
 
@@ -427,20 +449,56 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         getSlideGrooveMetrics(model).topRail +
         REINFORCEMENT.slideTopExtraClearanceMm
       : REINFORCEMENT.standardTopClearanceMm;
+  const wallCutouts = features.filter(
+    (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
+  );
   const zones = model.pcbZones ?? [];
   const screwBosses = collectScrewBosses(model, excluded);
-  const ctx: ReinforcementContext = {
+  const ctx = createReinforcementContext(
     model,
     innerW,
     innerD,
     floorRibH,
     ribW,
-    vertH: Math.max(0, effectiveHeight - topClear - floorThickness),
+    Math.max(0, effectiveHeight - topClear - floorThickness),
     exterior,
     posOverrides,
-    wallCutouts: features.filter(
-      (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
-    ),
+    wallCutouts,
+    zones,
+    screwBosses,
+    pushIf,
+  );
+
+  addFloorRibGrid(ctx);
+  addCornerGussets(ctx);
+  addWallVerticalRibs(ctx, effectiveHeight);
+  return out;
+}
+
+function createReinforcementContext(
+  model: EnclosureModel,
+  innerW: number,
+  innerD: number,
+  floorRibH: number,
+  ribW: number,
+  vertH: number,
+  exterior: boolean,
+  posOverrides: Record<string, number>,
+  wallCutouts: Extract<EnclosureFeature, { kind: "wall-cutout" }>[],
+  zones: NonNullable<EnclosureModel["pcbZones"]>,
+  screwBosses: { x: number; y: number; r: number }[],
+  pushIf: (el: BoxAutoElement) => void,
+): ReinforcementContext {
+  return {
+    model,
+    innerW,
+    innerD,
+    floorRibH,
+    ribW,
+    vertH,
+    exterior,
+    posOverrides,
+    wallCutouts,
     pushIf,
     hitsPcb: (cx, cy, bw, bd, clear = REINFORCEMENT.pcbClearanceMm) =>
       zones.some(
@@ -457,9 +515,4 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
         return Math.hypot(b.x - nearX, b.y - nearY) < b.r + clear;
       }),
   };
-
-  addFloorRibGrid(ctx);
-  addCornerGussets(ctx);
-  addWallVerticalRibs(ctx, effectiveHeight);
-  return out;
 }

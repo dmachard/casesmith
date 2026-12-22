@@ -137,22 +137,26 @@ export function isSplitSnapLid(model: EnclosureModel): boolean {
 
 export type PrintWarningKey = "lidEmbossOverhang" | "cutoutIslands" | "thinWallPattern";
 
+function hasLidEmbossOverhang(model: EnclosureModel): boolean {
+  if (!hasLid(model)) return false;
+  const c = model.lidClosure;
+  const hasBottomParts =
+    (c === "snap" && !isSplitSnapLid(model)) ||
+    c === "clamshell" ||
+    c === "thread" ||
+    (c === "slide" && getSlideStyle(model) !== "inner") ||
+    (Boolean(model.lidRibs) && !isSplitSnapLid(model));
+  if (!hasBottomParts) return false;
+  return (
+    (Boolean(model.lidBorder) && model.lidBorderMode !== "engrave") ||
+    (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||
+    model.features.some((f) => (f.kind === "text" || f.kind === "svg") && f.face === "lid" && f.mode === "emboss")
+  );
+}
+
 export function getPrintWarnings(model: EnclosureModel): PrintWarningKey[] {
   const out: PrintWarningKey[] = [];
-  if (hasLid(model)) {
-    const c = model.lidClosure;
-    const hasBottomParts =
-      (c === "snap" && !isSplitSnapLid(model)) ||
-      c === "clamshell" ||
-      c === "thread" ||
-      (c === "slide" && getSlideStyle(model) !== "inner") ||
-      (Boolean(model.lidRibs) && !isSplitSnapLid(model));
-    const hasTopEmboss =
-      (Boolean(model.lidBorder) && model.lidBorderMode !== "engrave") ||
-      (Boolean(model.lidFlutes) && model.lidPatternMode === "emboss") ||
-      model.features.some((f) => (f.kind === "text" || f.kind === "svg") && f.face === "lid" && f.mode === "emboss");
-    if (hasBottomParts && hasTopEmboss) out.push("lidEmbossOverhang");
-  }
+  if (hasLidEmbossOverhang(model)) out.push("lidEmbossOverhang");
   const hasIslandCutout = model.features.some(
     (f) =>
       f.kind === "text" &&
