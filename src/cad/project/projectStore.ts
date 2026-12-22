@@ -424,6 +424,43 @@ export function moveAutoElement(positions: Record<string, number>): ProjectComma
   };
 }
 
+/** Merges a rounded (0.1 mm) per-element size override (e.g. unlinked foot diameter). */
+export function setAutoElementSizeOverride(id: string, value: number): ProjectCommand {
+  return {
+    label: "Resize automatic element",
+    reduce: (doc) => ({
+      ...doc,
+      autoElementEdits: {
+        ...doc.autoElementEdits,
+        sizeOverrides: { ...(doc.autoElementEdits.sizeOverrides ?? {}), [id]: roundTenth(value) },
+      },
+    }),
+  };
+}
+
+/** Toggles a persisted dimension lock key for an automatic element or auto port. */
+export function toggleAutoElementLock(id: string, key: string): ProjectCommand {
+  return {
+    label: "Toggle auto dimension lock",
+    reduce: (doc) => {
+      const curMap = doc.autoElementEdits.lockedAutoDims ?? {};
+      const curSet = new Set(curMap[id] ?? []);
+      if (curSet.has(key)) curSet.delete(key);
+      else curSet.add(key);
+      const nextMap: Record<string, string[]> = Object.fromEntries(Object.entries(curMap).map(([k, v]) => [k, [...v]]));
+      if (curSet.size > 0) nextMap[id] = Array.from(curSet);
+      else delete nextMap[id];
+      return {
+        ...doc,
+        autoElementEdits: {
+          ...doc.autoElementEdits,
+          lockedAutoDims: Object.keys(nextMap).length > 0 ? nextMap : undefined,
+        },
+      };
+    },
+  };
+}
+
 /** Restores all lid-specific automatic elements (screws, vents, slide lock, push buttons) without touching box overrides. */
 export function resetLidAutoElements(): ProjectCommand {
   return {

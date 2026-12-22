@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getSwivelMetrics } from "../../cad/enclosure/enclosure";
 import { isVerticalPcbMount } from "../../cad/project/project";
 import { deleteCustomFeature, patchBoxConfig, removeAutoElement } from "../../cad/project/projectStore";
 import {
@@ -80,6 +81,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     isFreeBox: () => state.doc.freeBox,
     getLidVisualOffset: () => sceneManager.getLidVisualOffset(),
     getLidTopWorldZ: () => placement.getLidTopWorldZ(),
+    getLidSwivelTransform: () => {
+      if (state.model.lidClosure !== "swivel") return null;
+      const lidGroup = sceneManager.getLidMesh()?.parent;
+      if (!lidGroup || Math.abs(lidGroup.rotation.z) < 1e-4) return null;
+      const { px, py } = getSwivelMetrics(state.model);
+      return { pivotX: px, pivotY: py, angle: lidGroup.rotation.z };
+    },
     setDimGuideLines: (pts) => placement.setDimGuideLines(pts),
     positionBadge: (el, pos, text, centered) => placement.positionBadge(el, pos, text, centered),
     hideGuides: () => placement.hidePlacementGuides(),
@@ -107,7 +115,13 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
   deps.getCamera = () => camera;
   deps.getDomElement = () => renderer.domElement;
-  controls?.addEventListener?.("change", () => faceDims.refresh());
+  controls?.addEventListener?.("change", () => {
+    if (faceDims.isOnLid() && !state.showLid) {
+      faceDims.clear();
+      return;
+    }
+    faceDims.refresh();
+  });
   onToolChange(({ next }) => {
     if (next.mode !== "idle") faceDims.clear();
   });

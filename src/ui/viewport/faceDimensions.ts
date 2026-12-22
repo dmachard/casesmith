@@ -239,6 +239,7 @@ export interface FaceDimensionControllerDeps {
   isFreeBox: () => boolean;
   getLidVisualOffset: () => { x: number; y: number };
   getLidTopWorldZ: () => number;
+  getLidSwivelTransform?: () => { pivotX: number; pivotY: number; angle: number } | null;
   setDimGuideLines: (points: THREE.Vector3[]) => void;
   positionBadge: (el: HTMLElement, worldPos: THREE.Vector3, text: string, centered: boolean) => void;
   hideGuides: () => void;
@@ -252,6 +253,7 @@ export interface FaceDimensionController {
   refresh: () => void;
   clear: () => void;
   isActive: () => boolean;
+  isOnLid: () => boolean;
 }
 
 function clampDim(key: DimensionKey, raw: number): number {
@@ -303,7 +305,22 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
   function render(): void {
     if (!activeHit) return;
     const model = deps.getModel();
-    const { axes } = computeFaceDimensions(activeHit, model, deps.getLidVisualOffset(), deps.getLidTopWorldZ());
+    const { face, axes } = computeFaceDimensions(activeHit, model, deps.getLidVisualOffset(), deps.getLidTopWorldZ());
+    const swivel = face === "lid" ? deps.getLidSwivelTransform?.() : null;
+    if (swivel && Math.abs(swivel.angle) > 1e-4) {
+      const cos = Math.cos(-swivel.angle);
+      const sin = Math.sin(-swivel.angle);
+      const rotPt = (p: THREE.Vector3) => {
+        const dx = p.x - swivel.pivotX;
+        const dy = p.y - swivel.pivotY;
+        return new THREE.Vector3(swivel.pivotX + dx * cos - dy * sin, swivel.pivotY + dx * sin + dy * cos, p.z);
+      };
+      for (const ax of axes) {
+        ax.a = rotPt(ax.a);
+        ax.b = rotPt(ax.b);
+        ax.segments = ax.segments.map(rotPt);
+      }
+    }
     deps.setDimGuideLines(axes.flatMap((ax) => ax.segments));
     deps.badges.forEach((badge, i) => {
       const ax = axes[i];
@@ -422,5 +439,6 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
     },
     clear,
     isActive: () => activeHit !== null,
+    isOnLid: () => Boolean(activeHit?.onLid),
   };
 }

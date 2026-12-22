@@ -270,6 +270,10 @@ button.primary .btn-ico {
   box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
   cursor: default;
 }
+.dim-badge.editable.blocked {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
 .dim-lock-btn {
   display: inline-flex;
   align-items: center;

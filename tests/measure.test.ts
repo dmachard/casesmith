@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   applyEdgeDistance,
   applyFeatureSize,
+  applyFeatureSizeWithLocks,
   clampFeatureToBox,
   computeEdgeDistances,
   findHoveredEdge,
+  isEdgeEditBlocked,
   measureDistance3D,
   snapPointToSegments,
 } from "../src/cad/enclosure/measure";
@@ -317,5 +319,144 @@ describe("3D Measurement & Real-Time Dimensions", () => {
       shape: "rect",
     };
     expect(clampFeatureToBox(valid, box)).toBe(valid);
+  });
+
+  it("preserves locked edge distances when resizing a feature (diameter, width, height)", () => {
+    const box = { width: 80, depth: 60, height: 35 };
+
+    // Screenshot case: wall standoff with top edge (maxZ) locked at 14.3 mm
+    const standoff: EnclosureFeature = {
+      id: "st_lock",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 6.5,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      side: "outer",
+      pos: 40,
+      z: 35 - 14.3 - 6.5 / 2, // 17.45 => top = 20.7, maxZ = 14.3
+    };
+    const grown = applyFeatureSizeWithLocks(standoff, "diameter", 10.5, box, ["maxZ"]) as typeof standoff;
+    expect(grown.outerDiameter).toBe(10.5);
+    expect(Math.abs(box.height - (grown.z! + grown.outerDiameter / 2) - 14.3)).toBeLessThanOrEqual(0.06);
+
+    const grownExact = applyFeatureSizeWithLocks(standoff, "diameter", 10, box, ["maxZ"]) as typeof standoff;
+    expect(grownExact.outerDiameter).toBe(10);
+    expect(box.height - (grownExact.z! + grownExact.outerDiameter / 2)).toBeCloseTo(14.3, 1);
+
+    // Lid rect with minX locked at 8 mm, grow width 10 -> 20 => left edge stays 8 mm
+    const lidRect: EnclosureFeature = {
+      id: "lc_lock",
+      kind: "lid-cutout",
+      x: 13,
+      y: 25,
+      width: 10,
+      height: 10,
+      shape: "rect",
+    };
+    const wider = applyFeatureSizeWithLocks(lidRect, "width", 20, box, ["minX"]) as typeof lidRect;
+    expect(wider.width).toBe(20);
+    expect(wider.x - wider.width / 2).toBeCloseTo(8, 1);
+
+    // Lid rect with maxY locked at 10 mm, grow height 10 -> 16 => back edge stays 10 mm
+    const taller = applyFeatureSizeWithLocks(lidRect, "height", 16, box, ["maxY"]) as typeof lidRect;
+    expect(taller.height).toBe(16);
+    expect(box.depth - (taller.y + taller.height / 2)).toBeCloseTo(box.depth - 30, 1);
+
+    // Wall rect with minZ locked at 5 mm, grow height 10 -> 18 => bottom edge stays 5 mm
+    const wallRect: EnclosureFeature = {
+      id: "wc_lock",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 10,
+      width: 12,
+      height: 10,
+      shape: "rect",
+    };
+    const tallerWall = applyFeatureSizeWithLocks(wallRect, "height", 18, box, ["minZ"]) as typeof wallRect;
+    expect(tallerWall.height).toBe(18);
+    expect(tallerWall.z - tallerWall.height / 2).toBeCloseTo(5, 1);
+  });
+
+  it("blocks editing an opposite edge or resizing an axis when constrained by locked edges", () => {
+    const box = { width: 80, depth: 60, height: 35 };
+    // Screenshot case: 20 mm (maxX) and 10 mm (maxZ) locked => editing 50 mm (minX) or 15 mm (minZ) must be blocked
+    expect(isEdgeEditBlocked("minX", ["maxX", "maxZ"])).toBe(true);
+    expect(isEdgeEditBlocked("minZ", ["maxX", "maxZ"])).toBe(true);
+    expect(isEdgeEditBlocked("minY", ["maxX", "maxZ"])).toBe(false);
+    expect(isEdgeEditBlocked("maxX", undefined)).toBe(false);
+
+    // Resizing a feature when both opposite edges on that axis are locked is a no-op
+    const standoff: EnclosureFeature = {
+      id: "st_both",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 10,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      side: "outer",
+      pos: 55,
+      z: 20,
+    };
+    expect(applyFeatureSizeWithLocks(standoff, "diameter", 14, box, ["minX", "maxX"])).toBe(standoff);
+    expect(applyFeatureSizeWithLocks(standoff, "diameter", 14, box, ["minZ", "maxZ"])).toBe(standoff);
+
+    const lidRect: EnclosureFeature = {
+      id: "lc_both",
+      kind: "lid-cutout",
+      x: 40,
+      y: 30,
+      width: 20,
+      height: 10,
+      shape: "rect",
+    };
+    expect(applyFeatureSizeWithLocks(lidRect, "width", 30, box, ["minX", "maxX"])).toBe(lidRect);
+    expect(applyFeatureSizeWithLocks(lidRect, "height", 20, box, ["minY", "maxY"])).toBe(lidRect);
+    // Perpendicular axis lock still allows resizing width
+    expect((applyFeatureSizeWithLocks(lidRect, "width", 30, box, ["minY", "maxY"]) as typeof lidRect).width).toBe(30);
+  });
+
+  it("caps resized diameter/width/height to remaining space when one edge is locked", () => {
+    const box = { width: 80, depth: 60, height: 35 };
+    // Screenshot case: maxZ locked at 10 mm and maxX locked at 37 mm on an 80x35 wall
+    // => remaining vertical space = 35 - 10 = 25 mm, horizontal = 80 - 37 = 43 mm
+    // => diameter must cap at min(25, 43) = 25 mm and NEVER break maxZ or maxX
+    const standoff: EnclosureFeature = {
+      id: "st_cap",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 10,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      side: "outer",
+      pos: 80 - 37 - 5, // 38 => maxX = 37
+      z: 35 - 10 - 5, // 20 => maxZ = 10
+    };
+    const capped = applyFeatureSizeWithLocks(standoff, "diameter", 50, box, ["maxZ", "maxX"]) as typeof standoff;
+    expect(capped.outerDiameter).toBe(25);
+    expect(box.height - (capped.z! + capped.outerDiameter / 2)).toBeCloseTo(10, 1);
+    expect(box.width - (capped.pos! + capped.outerDiameter / 2)).toBeCloseTo(37, 1);
+
+    // Same for rect width with maxX locked at 37 mm on width=80 => caps at 43 mm
+    const wallRect: EnclosureFeature = {
+      id: "wc_cap",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 38,
+      z: 17.5,
+      width: 10,
+      height: 10,
+      shape: "rect",
+    };
+    const cappedW = applyFeatureSizeWithLocks(wallRect, "width", 70, box, ["maxX"]) as typeof wallRect;
+    expect(cappedW.width).toBe(43);
+    expect(box.width - (cappedW.pos + cappedW.width / 2)).toBeCloseTo(37, 1);
   });
 });

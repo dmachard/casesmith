@@ -41,7 +41,7 @@ vi.mock("../src/ui/dom", () => {
 vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));
 vi.mock("../src/ui/panels/elementsPanel", () => ({
   getAutoPortFeatures: () => [],
-  isMovableRib: (el: { id: string }) => el.id === "vent_front",
+  isMovableRib: (el: { id: string }) => el.id === "vent_front" || el.id === "__handles__",
   renderBoxElements: vi.fn(),
   startEditingAutoPort: vi.fn(),
 }));
@@ -690,5 +690,195 @@ describe("viewport interactions", () => {
     );
     expect(ghostGroup.position.x).toBeCloseTo(75, 1);
     expect(ghostGroup.position.z).toBeCloseTo(30, 1);
+  });
+
+  it("selects the front handle instead of the back handle when clicking straight through its opening", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = true;
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      handles: true,
+      handlePlacement: "frontBack",
+      handleLinked: false,
+      features: [],
+    };
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -100, 22);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 30, 22);
+    camera.updateMatrixWorld(true);
+
+    // Back wall mesh only: simulates the ray passing straight through the front handle cutout
+    const backWallMesh = new THREE.Mesh(new THREE.BoxGeometry(80, 2.4, 35));
+    backWallMesh.position.set(40, 58.8, 17.5);
+    backWallMesh.updateMatrixWorld(true);
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        startEditingItem: vi.fn(),
+        getCustomFeatureBox3D: () => null,
+        getLidTopWorldZ: () => 35,
+        setDimGuideLines: vi.fn(),
+        positionBadge: vi.fn(),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => backWallMesh,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedBoxElemId).toBe("__handle_front__");
+  });
+
+  it("blocks moving a locked custom feature onto a different face", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    const origFeature = {
+      id: "st_face_lock",
+      kind: "standoff" as const,
+      x: 0,
+      y: 0,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 6,
+      face: "front" as const,
+      side: "outer" as const,
+      pos: 40,
+      z: 15,
+    };
+    enterPlacingTool(
+      { kind: "standoff", outerDiameter: 8, holeDiameter: 3, standoffHeight: 6, side: "outer", width: 8, height: 8 },
+      {
+        kind: "custom",
+        backup: {
+          id: "st_face_lock",
+          label: "Plot",
+          sizeText: "Ø8 / Ø3 × 6 mm",
+          faceLabel: "Front",
+          feature: origFeature,
+          lockedDims: ["maxZ"],
+        },
+      },
+    );
+    const ghostGroup = new THREE.Group();
+    const updatePlacementDimensions = vi.fn();
+    handlePlacementMove(
+      { altKey: false } as PointerEvent,
+      // Attempt to drag onto the RIGHT wall (different face!)
+      () => ({
+        point: new THREE.Vector3(80, 30, 15),
+        normal: new THREE.Vector3(1, 0, 0),
+        onLid: false,
+      }),
+      {
+        placement: {
+          ghostGroup,
+          hidePlacementGuides: vi.fn(),
+          updatePlacementDimensions,
+          getCustomFeatureBox3D: () => ({
+            center: new THREE.Vector3(40, -6, 15),
+            normal: new THREE.Vector3(0, -1, 0),
+            w: 8,
+            h: 8,
+            isRound: true,
+            onLid: false,
+          }),
+        },
+        sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
+      } as never,
+    );
+    expect(updatePlacementDimensions).not.toHaveBeenCalled();
+  });
+
+  it("enters rib move mode when double-clicking inside a frontNotch handle opening (ray misses front wall)", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = true;
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = "__handles__";
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      handles: true,
+      handleStyle: "frontNotch",
+      handlePlacement: "front",
+      features: [],
+    };
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, { window: { addEventListener: vi.fn() } });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(40, -100, 30);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(40, 1.2, 30);
+    camera.updateMatrixWorld(true);
+    mocks.setMovingRib.mockClear();
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        startEditingItem: vi.fn(),
+        getCustomFeatureBox3D: () => null,
+        getLidTopWorldZ: () => 35,
+        setDimGuideLines: vi.fn(),
+        positionBadge: vi.fn(),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => null, // ray misses front wall completely (empty notch opening)
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [],
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(mocks.setMovingRib).toHaveBeenCalledWith(expect.objectContaining({ id: "__handles__" }));
   });
 });

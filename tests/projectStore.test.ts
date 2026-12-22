@@ -23,10 +23,12 @@ import {
   resetLidAutoElements,
   resetPcbPosition,
   rotatePcb,
+  setAutoElementSizeOverride,
   setAutoPortOverride,
   setCornerStyle,
   setGasketGroove,
   suppressAutoElement,
+  toggleAutoElementLock,
   updatePcbButton,
   upsertCustomFeature,
 } from "../src/cad/project/projectStore";
@@ -359,5 +361,34 @@ describe("Project commands", () => {
     store.dispatch(patchBoxConfig("Disable dividers", { dividers: false }));
     store.dispatch(patchBoxConfig("Re-enable dividers", { dividers: true }));
     expect(store.getSnapshot().autoElementEdits.suppressedIds).not.toContain("div_x_0");
+  });
+
+  it("toggles persisted auto-element dimension locks with undo and redo", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    store.dispatch(toggleAutoElementLock("__handles__", "maxZ"));
+    expect(store.getSnapshot().autoElementEdits.lockedAutoDims).toEqual({ __handles__: ["maxZ"] });
+
+    store.dispatch(toggleAutoElementLock("__handles__", "minX"));
+    expect(store.getSnapshot().autoElementEdits.lockedAutoDims).toEqual({ __handles__: ["maxZ", "minX"] });
+
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().autoElementEdits.lockedAutoDims).toEqual({ __handles__: ["maxZ"] });
+
+    expect(store.redo()).toBe(true);
+    expect(store.getSnapshot().autoElementEdits.lockedAutoDims).toEqual({ __handles__: ["maxZ", "minX"] });
+
+    store.dispatch(toggleAutoElementLock("__handles__", "maxZ"));
+    store.dispatch(toggleAutoElementLock("__handles__", "minX"));
+    expect(store.getSnapshot().autoElementEdits.lockedAutoDims).toBeUndefined();
+  });
+
+  it("sets per-element size overrides with undo and redo", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    store.dispatch(setAutoElementSizeOverride("__foot_0__", 18.24));
+    expect(store.getSnapshot().autoElementEdits.sizeOverrides).toEqual({ __foot_0__: 18.2 });
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().autoElementEdits.sizeOverrides).toBeUndefined();
+    expect(store.redo()).toBe(true);
+    expect(store.getSnapshot().autoElementEdits.sizeOverrides).toEqual({ __foot_0__: 18.2 });
   });
 });

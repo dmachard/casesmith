@@ -378,4 +378,80 @@ describe("3D tool state machine & placement tool", () => {
     expect(box!.center.z).toBeCloseTo(17.5, 1);
     expect(box!.h).toBeCloseTo(35, 1);
   });
+
+  it("refreshes highlight and badges on camera orbit change when an auto element is selected", () => {
+    const scene = new THREE.Scene();
+    let onChange: (() => void) | undefined;
+    const shadowMap = { needsUpdate: false };
+    createPlacementTool(
+      {
+        scene,
+        camera: new THREE.PerspectiveCamera(),
+        controls: {
+          addEventListener: (event: string, fn: () => void) => {
+            if (event === "change") onChange = fn;
+          },
+        },
+        renderer: { domElement: { style: {} }, shadowMap },
+      } as never,
+      {
+        rebuild3D: vi.fn(),
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      },
+    );
+    state.model.dividers = true;
+    state.model.dividerDir = "vertical";
+    state.model.dividerCount = 3;
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = "div_x_0";
+    shadowMap.needsUpdate = false;
+    onChange?.();
+    expect(shadowMap.needsUpdate).toBe(true);
+    state.model.dividers = false;
+  });
+
+  it("places standoff selection/hover highlight on the top face of the standoff", () => {
+    state.model = {
+      width: 80,
+      depth: 60,
+      height: 35,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      hollow: true,
+      features: [],
+    };
+    const tool = makeTool();
+
+    const outerWallBox = tool.getCustomFeatureBox3D({
+      id: "st_outer_front",
+      kind: "standoff",
+      x: 0,
+      y: 0,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 6,
+      face: "front",
+      side: "outer",
+      pos: 40,
+      z: 15,
+    });
+    expect(outerWallBox).not.toBeNull();
+    // Front outer wall is at y=0, normal=(0,-1,0) => outer standoff top is at y=-6
+    expect(outerWallBox!.center.y).toBeCloseTo(-6, 2);
+
+    const innerFloorBox = tool.getCustomFeatureBox3D({
+      id: "st_inner_floor",
+      kind: "standoff",
+      x: 30,
+      y: 25,
+      outerDiameter: 8,
+      holeDiameter: 3,
+      height: 5,
+      face: "floor",
+      side: "inner",
+    });
+    expect(innerFloorBox).not.toBeNull();
+    // Floor top is z=2.4 => inner standoff top is at z=7.4
+    expect(innerFloorBox!.center.z).toBeCloseTo(7.4, 2);
+  });
 });

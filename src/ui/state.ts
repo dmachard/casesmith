@@ -344,3 +344,8 @@ export function recordMeasurePoint(pt: THREE.Vector3): { ptA: THREE.Vector3; ptB
   }
   return { ptA: state.tool.ptA!, ptB: state.tool.ptB };
 }
+
+/** Returns persisted locked dimension keys for an auto element or auto port. */
+export function getLockedAutoDims(id: string): readonly string[] | undefined {
+  return state.doc.autoElementEdits.lockedAutoDims?.[id];
+}

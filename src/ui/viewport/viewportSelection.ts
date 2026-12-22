@@ -178,6 +178,48 @@ function findCustomByRay(e: MouseEvent, deps: ViewportInteractionsDeps): SavedCu
   return best;
 }
 
+function findCloserAutoElementByRay(
+  e: MouseEvent,
+  hit: ViewportSurfaceHit | null,
+  deps: ViewportInteractionsDeps,
+): BoxAutoElement | null {
+  const camera = deps.getCamera?.();
+  const domEl = deps.getDomElement?.();
+  const model = state.model;
+  if (!camera || !domEl || !model) return null;
+  const rect = domEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const ndc = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(ndc, camera);
+  const maxDist = hit ? rc.ray.origin.distanceTo(hit.point) - 0.5 : Infinity;
+  const lidOff = deps.sceneManager.getLidVisualOffset();
+  const candidates = [...computeMountAutoElements(model), ...computeVentElements(model)];
+  const b3 = new THREE.Box3();
+  const pt = new THREE.Vector3();
+  let best: BoxAutoElement | null = null;
+  let bestDist = maxDist;
+  for (const el of candidates) {
+    const onLid = isLidAutoElementId(el.id);
+    if (onLid && !state.showLid) continue;
+    const { cx, cy, z0, w, d, h } = el.box;
+    const ox = onLid ? lidOff.x : 0;
+    const oy = onLid ? lidOff.y : 0;
+    b3.min.set(cx + ox - w / 2, cy + oy - d / 2, z0);
+    b3.max.set(cx + ox + w / 2, cy + oy + d / 2, z0 + h);
+    if (!rc.ray.intersectBox(b3, pt)) continue;
+    const camDist = rc.ray.origin.distanceTo(pt);
+    if (camDist < bestDist) {
+      bestDist = camDist;
+      best = el;
+    }
+  }
+  return best;
+}
+
 export function handleIdleHover(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -190,6 +232,10 @@ export function handleIdleHover(
   }
   const hit = raycastEnclosure(e);
   let target = hit ? pickIdleTarget(hit, deps) : null;
+  if (!target || target.kind === "autoElem") {
+    const closerEl = findCloserAutoElementByRay(e, hit, deps);
+    if (closerEl) target = { kind: "autoElem", element: closerEl };
+  }
   if (!target) {
     const rayItem = findCustomByRay(e, deps);
     if (rayItem) target = { kind: "custom", item: rayItem };
@@ -227,12 +273,15 @@ export function handleIdleClick(
 ): void {
   if (!state.editMode3d) return;
   const hit = raycastEnclosure(e);
-  const target =
-    (hit ? pickIdleTarget(hit, deps) : null) ??
-    (() => {
-      const rayItem = findCustomByRay(e, deps);
-      return rayItem ? ({ kind: "custom", item: rayItem } as const) : null;
-    })();
+  let target = hit ? pickIdleTarget(hit, deps) : null;
+  if (!target || target.kind === "autoElem") {
+    const closerEl = findCloserAutoElementByRay(e, hit, deps);
+    if (closerEl) target = { kind: "autoElem", element: closerEl };
+  }
+  if (!target) {
+    const rayItem = findCustomByRay(e, deps);
+    if (rayItem) target = { kind: "custom", item: rayItem };
+  }
   if (target?.kind === "custom") {
     faceDims.clear();
     clearPcbSelection(deps);
@@ -244,6 +293,17 @@ export function handleIdleClick(
     renderCustomHoles();
     return;
   }
+  if (target?.kind === "autoElem") {
+    faceDims.clear();
+    clearPcbSelection(deps);
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = target.element.id;
+    updateSelectionBadge(formatTargetBadge(target), "selected");
+    deps.switchSidebarTab(isLidAutoElementId(target.element.id) ? "lid" : "box");
+    renderCustomHoles();
+    renderBoxElements();
+    return;
+  }
   if (hit) {
     if (target?.kind === "autoPort") {
       faceDims.clear();
@@ -252,17 +312,6 @@ export function handleIdleClick(
       state.selectedBoxElemId = target.feature.id;
       updateSelectionBadge(formatTargetBadge(target), "selected");
       deps.switchSidebarTab(isLidAutoElementId(target.feature.id) ? "lid" : "box");
-      renderCustomHoles();
-      renderBoxElements();
-      return;
-    }
-    if (target?.kind === "autoElem") {
-      faceDims.clear();
-      clearPcbSelection(deps);
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = target.element.id;
-      updateSelectionBadge(formatTargetBadge(target), "selected");
-      deps.switchSidebarTab(isLidAutoElementId(target.element.id) ? "lid" : "box");
       renderCustomHoles();
       renderBoxElements();
       return;
@@ -324,13 +373,15 @@ export function handleDoubleClick(
       }
       return;
     }
+    const autoHit = findCloserAutoElementByRay(e, hit, deps) ?? (hit ? findNearestAutoElementHit(hit, deps) : null);
+    if (autoHit && isMovableRib(autoHit) && autoHit.id === state.selectedBoxElemId) {
+      actions.setMovingRib(autoHit);
+      return;
+    }
     if (hit) {
       const hitsOtherElement =
         findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) ||
-        (() => {
-          const el = findNearestAutoElementHit(hit, deps);
-          return el && isMovableRib(el) ? el : null;
-        })();
+        (autoHit && isMovableRib(autoHit) ? autoHit : null);
       if (hitsOtherElement) return;
       if (onEmptyFace) onEmptyFace(hit);
     }
@@ -361,15 +412,14 @@ export function handleDoubleClick(
       startEditingAutoPort(bestAuto);
       return;
     }
-
-    const bestElem = findNearestAutoElementHit(hit, deps);
-    if (bestElem && isMovableRib(bestElem)) {
-      deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = bestElem.id;
-      actions.setMovingRib(bestElem);
-      return;
-    }
+  }
+  const bestElem = findCloserAutoElementByRay(e, hit, deps) ?? (hit ? findNearestAutoElementHit(hit, deps) : null);
+  if (bestElem && isMovableRib(bestElem)) {
+    deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = bestElem.id;
+    actions.setMovingRib(bestElem);
+    return;
   }
 
   // 2. Double-click on a PCB -> select and start 3D move

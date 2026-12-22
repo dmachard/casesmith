@@ -54,9 +54,14 @@ import {
   type PlacingItem,
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
-import { applyEdgeDistance, applyFeatureSize, clampFeatureToBox } from "../../cad/enclosure/measure";
-import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
-import { actions } from "../actions";
+import { clampFeatureToBox } from "../../cad/enclosure/measure";
+import {
+  buildAutoElementDimensionTarget,
+  buildAutoPortDimensionTarget,
+  buildCustomDimensionTarget,
+  showDimensionTarget,
+} from "./dimensionTarget";
+import { pickClosestAutoElement } from "./autoElementDimensions";
 import { localizeAutoElement, t } from "../i18n";
 
 export interface PlacementToolDeps {
@@ -104,7 +109,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
   const guides = createDimensionGuides(viewport, deps.getLidVisualOffset);
   viewport.controls?.addEventListener?.("change", () => {
-    if (state.tool.mode !== "idle" || !state.selectedCustomId) return;
+    if (state.tool.mode !== "idle" || (!state.selectedCustomId && !state.selectedBoxElemId)) return;
     if (typeof document !== "undefined" && document.activeElement?.classList.contains("dim-badge-input")) return;
     refreshCustomHighlight();
   });
@@ -341,7 +346,21 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   function getCustomFeatureBox3D(f: EnclosureFeature): FeatureBox3D | null {
-    return computeFeatureBox3D(state.model ? clampFeatureToBox(f, state.model) : f, deps.getLidVisualOffset());
+    const clamped = state.model ? clampFeatureToBox(f, state.model) : f;
+    const box = computeFeatureBox3D(clamped, deps.getLidVisualOffset());
+    if (box && clamped.kind === "standoff" && clamped.height > 0) {
+      const onWall =
+        clamped.face === "front" || clamped.face === "back" || clamped.face === "left" || clamped.face === "right";
+      if (onWall) {
+        const isOuter = clamped.side === "outer";
+        const dir = isOuter ? 1 : -1;
+        const baseOff = isOuter ? 0 : (state.model?.wallThickness ?? 2.4);
+        box.center.addScaledVector(box.normal, dir * (baseOff + clamped.height));
+      } else if (!box.onLid) {
+        box.center.z += (clamped.side === "outer" ? -1 : 1) * clamped.height;
+      }
+    }
+    return box;
   }
 
   function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
@@ -483,6 +502,20 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
             { fill: 0xf97316, wire: 0xfacc15, opacity: 0.34 },
           );
         }
+        if (state.tool.mode === "idle" && typeof document !== "undefined") {
+          const visible = autoEls.filter((e) => !e.onLid || (state.showLid && hasLid(state.model)));
+          const primary = pickClosestAutoElement(visible, viewport.camera.position);
+          if (primary) {
+            const target = buildAutoElementDimensionTarget(
+              primary,
+              state.model,
+              lidOffset,
+              getLidTopWorldZ(),
+              refreshCustomHighlight,
+            );
+            showDimensionTarget(guides, target, lidOffset);
+          }
+        }
         renderer.shadowMap.needsUpdate = true;
         return;
       }
@@ -521,50 +554,9 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (state.tool.mode === "idle" && state.selectedCustomId) {
       const selectedItem = state.doc.customHoles.find((h) => h.id === state.selectedCustomId);
       if (selectedItem) {
-        const clampedFeature = clampFeatureToBox(selectedItem.feature, state.model);
-        guides.showEditableFeatureDimensions(
-          clampedFeature,
-          box,
-          deps.getLidVisualOffset(),
-          (edge, dist) => {
-            const nextFeat = applyEdgeDistance(clampedFeature, edge, dist, state.model);
-            actions.dispatchProject(upsertCustomFeature({ ...selectedItem, feature: nextFeat }, "Edit dimension"));
-            actions.recomputeProposals(true);
-          },
-          (dim, value) => {
-            const nextFeat = applyFeatureSize(clampedFeature, dim, value, state.model);
-            const sizeText =
-              nextFeat.kind === "hole"
-                ? `Ø${nextFeat.diameter} mm`
-                : nextFeat.kind === "standoff"
-                  ? `Ø${nextFeat.outerDiameter} / Ø${nextFeat.holeDiameter} × ${nextFeat.height} mm`
-                  : nextFeat.kind === "cutout"
-                    ? `${nextFeat.width}×${nextFeat.height} mm`
-                    : nextFeat.kind === "lid-cutout" || nextFeat.kind === "wall-cutout"
-                      ? nextFeat.shape === "round"
-                        ? `Ø${nextFeat.width} mm`
-                        : `${nextFeat.width}×${nextFeat.height} mm`
-                      : selectedItem.sizeText;
-            actions.dispatchProject(
-              upsertCustomFeature({ ...selectedItem, feature: nextFeat, sizeText }, "Resize feature"),
-            );
-            actions.recomputeProposals(true);
-          },
-          selectedItem.lockedDims,
-          (key) => {
-            const cur = new Set(selectedItem.lockedDims ?? []);
-            if (cur.has(key)) cur.delete(key);
-            else cur.add(key);
-            const nextLocked = Array.from(cur);
-            actions.dispatchProject(
-              upsertCustomFeature(
-                { ...selectedItem, lockedDims: nextLocked.length > 0 ? nextLocked : undefined },
-                "Toggle dimension lock",
-              ),
-            );
-            refreshCustomHighlight();
-          },
-        );
+        const lidOffset = deps.getLidVisualOffset();
+        const target = buildCustomDimensionTarget(selectedItem, box, state.model, refreshCustomHighlight);
+        showDimensionTarget(guides, target, lidOffset);
       }
     } else if (
       state.tool.mode === "idle" &&
@@ -572,26 +564,9 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       state.selectedBoxElemId &&
       (targetFeature.kind === "wall-cutout" || targetFeature.kind === "lid-cutout")
     ) {
-      const portFeat = targetFeature;
-      guides.showEditableFeatureDimensions(
-        portFeat,
-        box,
-        deps.getLidVisualOffset(),
-        (edge, dist) => {
-          const nextFeat = applyEdgeDistance(portFeat, edge, dist, state.model);
-          if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
-            actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Edit port dimension"));
-            actions.recomputeProposals(true);
-          }
-        },
-        (dim, value) => {
-          const nextFeat = applyFeatureSize(portFeat, dim, value, state.model);
-          if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
-            actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
-            actions.recomputeProposals(true);
-          }
-        },
-      );
+      const lidOffset = deps.getLidVisualOffset();
+      const target = buildAutoPortDimensionTarget(targetFeature, box, state.model, refreshCustomHighlight);
+      showDimensionTarget(guides, target, lidOffset);
     }
     renderer.shadowMap.needsUpdate = true;
   }

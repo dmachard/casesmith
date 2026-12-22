@@ -87,6 +87,7 @@ describe("Face dimensions overlay & inline editing", () => {
     });
 
     ctrl.showForHit({ point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false });
+    expect(ctrl.isOnLid()).toBe(false);
     expect(badge1.style.display).toBe("inline-flex");
     expect(badge1.classList.contains("editable")).toBe(true);
     expect(badge1.textContent).toContain("100");
@@ -138,5 +139,31 @@ describe("Face dimensions overlay & inline editing", () => {
     input!.value = "130";
     input!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect(onResize).toHaveBeenCalledWith("customWidth", 130);
+  });
+
+  it("rotates lid face dimension lines to match a swivel lid angle around its pivot", () => {
+    const badge1 = document.createElement("div");
+    const badge2 = document.createElement("div");
+    let capturedLines: THREE.Vector3[] = [];
+    const ctrl = createFaceDimensionController({
+      badges: [badge1, badge2],
+      getModel: () => model,
+      isFreeBox: () => true,
+      getLidVisualOffset: () => ({ x: 0, y: 0 }),
+      getLidTopWorldZ: () => 38.4,
+      getLidSwivelTransform: () => ({ pivotX: 6, pivotY: 6, angle: -Math.PI / 2 }),
+      setDimGuideLines: (pts) => {
+        capturedLines = pts;
+      },
+      positionBadge: vi.fn(),
+      hideGuides: vi.fn(),
+      onCommitDimension: vi.fn(),
+    });
+    ctrl.showForHit({ point: new THREE.Vector3(50, 30, 38.4), normal: new THREE.Vector3(0, 0, 1), onLid: true });
+    expect(ctrl.isOnLid()).toBe(true);
+    expect(capturedLines.length).toBeGreaterThan(0);
+    // Unrotated width line goes along +X; rotated by -(-PI/2) = +PI/2 around pivot (6, 6), it goes along +Y
+    const firstDir = capturedLines[1].clone().sub(capturedLines[0]);
+    expect(Math.abs(firstDir.y)).toBeGreaterThan(Math.abs(firstDir.x));
   });
 });

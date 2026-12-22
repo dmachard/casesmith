@@ -278,7 +278,36 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
     ribPositionOverrides[id] = position;
   }
 
-  return { suppressedIds: [...suppressedIds], featureOverrides, ribPositionOverrides };
+  let sizeOverrides: Record<string, number> | undefined;
+  if (raw.sizeOverrides !== undefined) {
+    if (!isRecord(raw.sizeOverrides)) throw invalid();
+    const parsed: Record<string, number> = {};
+    for (const [id, size] of Object.entries(raw.sizeOverrides)) {
+      if (!isSafeRecordKey(id) || !isFiniteNum(size) || size <= 0) throw invalid();
+      parsed[id] = size;
+    }
+    if (Object.keys(parsed).length > 0) sizeOverrides = parsed;
+  }
+
+  let lockedAutoDims: Record<string, string[]> | undefined;
+  if (raw.lockedAutoDims !== undefined) {
+    if (!isRecord(raw.lockedAutoDims)) throw invalid();
+    const parsed: Record<string, string[]> = {};
+    for (const [id, keys] of Object.entries(raw.lockedAutoDims)) {
+      if (!isSafeRecordKey(id) || !Array.isArray(keys)) throw invalid();
+      const valid = keys.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
+      if (valid.length > 0) parsed[id] = valid;
+    }
+    if (Object.keys(parsed).length > 0) lockedAutoDims = parsed;
+  }
+
+  return {
+    suppressedIds: [...suppressedIds],
+    featureOverrides,
+    ribPositionOverrides,
+    ...(sizeOverrides ? { sizeOverrides } : {}),
+    ...(lockedAutoDims ? { lockedAutoDims } : {}),
+  };
 }
 
 type Defaults = ReturnType<typeof createDefaultProjectConfig>;
@@ -370,6 +399,7 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     reinforcedExterior: Boolean(obj.reinforcedExterior),
+    ribWidth: readOptionalRoundedRange(obj.ribWidth, 1, 8),
     stackable: Boolean(obj.stackable),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
@@ -406,6 +436,7 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
     dividerDir: readEnum(obj.dividerDir, DIVIDER_DIRS, def.dividerDir),
     dividerCount: readIntRange(obj.dividerCount, 2, 10, def.dividerCount),
     dividerThickness: readRoundedRange(obj.dividerThickness, 0.8, 4, def.dividerThickness),
+    dividerHeight: readOptionalRoundedRange(obj.dividerHeight, 3, 200),
     dividerRounded: Boolean(obj.dividerRounded),
     dividerScoop: Boolean(obj.dividerScoop),
   };

@@ -295,6 +295,8 @@ export interface EnclosureModel {
   reinforced?: boolean;
   /** Place vertical reinforcement ribs on exterior walls instead of inside */
   reinforcedExterior?: boolean;
+  ribWidth?: number;
+  elementSizeOverrides?: Record<string, number>;
   /** Magnetic lid closure with corner magnet pockets (snap / hinge) */
   magnetClosure?: boolean;
   magnetSize?: MagnetSize;
@@ -340,6 +342,7 @@ export interface EnclosureModel {
   dividerDir?: DividerDirection;
   dividerCount?: number;
   dividerThickness?: number;
+  dividerHeight?: number;
   dividerRounded?: boolean;
   dividerScoop?: boolean;
   /** 2D PCB footprints (avoids placing vertical ribs/gussets on top of boards) */

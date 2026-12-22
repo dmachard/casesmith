@@ -394,7 +394,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     REINFORCEMENT.maxFloorRibHeightMm,
     Math.max(0, innerH - REINFORCEMENT.floorRibTopClearanceMm),
   );
-  const ribW = REINFORCEMENT.ribWidthMm;
+  const ribW = Math.max(1, Math.min(8, model.ribWidth ?? REINFORCEMENT.ribWidthMm));
   const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
   if (!exterior && shape !== "rounded") {
     if (floorRibH >= REINFORCEMENT.minFloorRibHeightMm) {
@@ -490,8 +490,9 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   if (isStackableActive(model) && model.lidClosure === "open") {
     topClear = Math.max(topClear, STACKABLE.stepHeightMm + STACKABLE.dividerTopMarginMm);
   }
-  const divH = effectiveHeight - topClear - floorThickness;
-  if (divH < 3) return [];
+  const maxDivH = effectiveHeight - topClear - floorThickness;
+  if (maxDivH < 3) return [];
+  const divH = model.dividerHeight != null ? r1(clamp(model.dividerHeight, 3, maxDivH)) : maxDivH;
 
   const divT = r1(clamp(model.dividerThickness ?? 1.5, 0.8, 4));
   const compartments = Math.round(clamp(model.dividerCount ?? 3, 2, 10));
@@ -499,7 +500,11 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   const dir = model.dividerDir ?? "vertical";
   const excluded = new Set(model.excludedElementIds ?? []);
   const posOverrides = model.elementPositionOverrides ?? {};
+  const sizeOverrides = model.elementSizeOverrides ?? {};
   const out: BoxAutoElement[] = [];
+
+  const getDivH = (id: string) => (sizeOverrides[`${id}_h`] != null ? r1(clamp(sizeOverrides[`${id}_h`], 3, maxDivH)) : divH);
+  const getDivT = (id: string) => (sizeOverrides[`${id}_t`] != null ? r1(clamp(sizeOverrides[`${id}_t`], 0.8, 4)) : divT);
 
   const getLinePos = (axis: "x" | "y", idx: number): number => {
     const isX = axis === "x";
@@ -535,15 +540,17 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
     if (crossBreaks.length === 0) {
       const pos = r1(clamp(posOverrides[baseId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
       const len = cMax - cMin;
+      const elH = getDivH(baseId);
+      const elT = getDivT(baseId);
       out.push({
         id: baseId,
         kind: "rib",
         label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
         faceLabel: "Floor",
-        sizeText: `${divT}×${Math.round(divH)} mm`,
+        sizeText: `${elT}×${Math.round(elH)} mm`,
         box: isX
-          ? { cx: pos, cy: (cMin + cMax) / 2, z0: floorThickness, w: divT, d: len, h: divH }
-          : { cx: (cMin + cMax) / 2, cy: pos, z0: floorThickness, w: len, d: divT, h: divH },
+          ? { cx: pos, cy: (cMin + cMax) / 2, z0: floorThickness, w: elT, d: len, h: elH }
+          : { cx: (cMin + cMax) / 2, cy: pos, z0: floorThickness, w: len, d: elT, h: elH },
       });
       return;
     }
@@ -576,15 +583,17 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
       const segLen = b - a;
       if (segLen < 1) continue;
       const mid = (a + b) / 2;
+      const elH = getDivH(segId);
+      const elT = getDivT(segId);
       out.push({
         id: segId,
         kind: "rib",
         label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1} (${s + 1})`,
         faceLabel: "Floor",
-        sizeText: `${divT}×${Math.round(divH)} mm`,
+        sizeText: `${elT}×${Math.round(elH)} mm`,
         box: isX
-          ? { cx: pos, cy: mid, z0: floorThickness, w: divT, d: segLen, h: divH }
-          : { cx: mid, cy: pos, z0: floorThickness, w: segLen, d: divT, h: divH },
+          ? { cx: pos, cy: mid, z0: floorThickness, w: elT, d: segLen, h: elH }
+          : { cx: mid, cy: pos, z0: floorThickness, w: segLen, d: elT, h: elH },
       });
     }
   };

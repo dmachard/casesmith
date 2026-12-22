@@ -131,6 +131,15 @@ function clampPointToLockedDims(
   return out;
 }
 
+function isBlockedCrossFaceMove(n: THREE.Vector3, onLid: boolean, deps: ViewportInteractionsDeps): boolean {
+  if (state.tool.mode !== "placing" || state.tool.editing?.kind !== "custom") return false;
+  const { feature: orig, lockedDims } = state.tool.editing.backup;
+  if (!lockedDims || lockedDims.length === 0) return false;
+  const origBox = deps.placement.getCustomFeatureBox3D?.(orig);
+  if (!origBox) return false;
+  return onLid !== origBox.onLid || n.dot(origBox.normal) < 0.7;
+}
+
 export function handlePlacementMove(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -142,6 +151,7 @@ export function handlePlacementMove(
     return;
   }
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const pt = clampPointToLockedDims(
     snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
@@ -172,6 +182,7 @@ export function handlePlacementCommit(
   const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
   const pt = clampPointToLockedDims(
     snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
     n,

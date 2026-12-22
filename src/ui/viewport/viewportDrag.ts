@@ -11,7 +11,15 @@ import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, placeBarLabelEl } from "../dom";
 import { localizeAutoElement, t } from "../i18n";
-import { cancelActiveTool, endPcbDrag, startPcbDrag, state, updateMovingRibPos, updatePcbDragOffset } from "../state";
+import {
+  cancelActiveTool,
+  endPcbDrag,
+  getLockedAutoDims,
+  startPcbDrag,
+  state,
+  updateMovingRibPos,
+  updatePcbDragOffset,
+} from "../state";
 import type { PlacementTool } from "./placementTool";
 import type { ThreeViewport } from "./threeViewport";
 import type {
@@ -55,8 +63,11 @@ export function handleRibDragMove(
     }
     const rawClampedH = Math.round(Math.max(minH, Math.min(maxH, rawH)) * 10) / 10;
     const rawClampedZ = Math.round(Math.max(minZ, Math.min(maxZ, rawZ)) * 10) / 10;
-    const clampedH = snapToCenter(rawClampedH, wallSpan / 2, e.altKey);
-    const clampedZ = snapToCenter(rawClampedZ, (state.model.floorThickness + wallH) / 2, e.altKey);
+    const locked = new Set(getLockedAutoDims(movingRib.id) ?? []);
+    const lockH = isXz ? locked.has("minX") || locked.has("maxX") : locked.has("minY") || locked.has("maxY");
+    const lockZ = locked.has("minZ") || locked.has("maxZ");
+    const clampedH = lockH ? (isXz ? cx : cy) : snapToCenter(rawClampedH, wallSpan / 2, e.altKey);
+    const clampedZ = lockZ ? z0 + h / 2 : snapToCenter(rawClampedZ, (state.model.floorThickness + wallH) / 2, e.altKey);
     updateMovingRibPos(isXz ? clampedH : cx, isXz ? cy : clampedH, clampedZ);
     placement.refreshCustomHighlight();
     const d1 = Math.max(0, clampedH);
@@ -113,8 +124,11 @@ export function handleRibDragMove(
   }
   const rawClampedX = Math.round(Math.max(minX, Math.min(maxX, rawX)) * 10) / 10;
   const rawClampedY = Math.round(Math.max(minY, Math.min(maxY, rawY)) * 10) / 10;
-  const clampedX = snapToCenter(rawClampedX, state.model.width / 2, e.altKey);
-  const clampedY = snapToCenter(rawClampedY, state.model.depth / 2, e.altKey);
+  const lockedH = new Set(getLockedAutoDims(movingRib.id) ?? []);
+  const clampedX =
+    lockedH.has("minX") || lockedH.has("maxX") ? cx : snapToCenter(rawClampedX, state.model.width / 2, e.altKey);
+  const clampedY =
+    lockedH.has("minY") || lockedH.has("maxY") ? cy : snapToCenter(rawClampedY, state.model.depth / 2, e.altKey);
 
   if (movingRib.axis === "xy") {
     updateMovingRibPos(clampedX, clampedY);
