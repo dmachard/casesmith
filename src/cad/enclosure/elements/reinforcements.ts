@@ -1,3 +1,6 @@
+import { computeDividerElements } from "./dividers";
+export { computeDividerElements };
+
 import {
   getScrewSpec,
   type BoxAutoElement,
@@ -8,11 +11,9 @@ import {
 import {
   clamp,
   getClamshellSplitZ,
-  getEffectiveFloorThickness,
   getLidScrewPositions,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
-  getThreadMetrics,
   isDomedLidActive,
   isStackableActive,
   STACKABLE,
@@ -460,147 +461,5 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   addFloorRibGrid(ctx);
   addCornerGussets(ctx);
   addWallVerticalRibs(ctx, effectiveHeight);
-  return out;
-}
-
-/**
- * Computes interior compartment divider walls (`div_x_*`, `div_y_*`),
- * excluding user-deleted IDs and respecting manual 3D position overrides.
- */
-export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] {
-  if (!model.hollow || !model.dividers || (model.slopeAngleDeg ?? 0) > 0.1) return [];
-  const { width, depth, height, wallThickness } = model;
-  const floorThickness = getEffectiveFloorThickness(model);
-  const shape = model.profileShape ?? "rounded";
-  const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
-  const innerW = width - 2 * wallThickness;
-  const innerD = depth - 2 * wallThickness;
-  if (innerW < 10 || innerD < 10) return [];
-
-  let topClear =
-    model.lidClosure === "slide" && !model.slideOuter
-      ? getSlideGrooveMetrics(model).grooveH + getSlideGrooveMetrics(model).topRail + 0.6
-      : model.lidClosure === "thread" && shape === "cylinder" && effectiveHeight >= 16
-        ? getThreadMetrics(model).neckH + 1.0
-        : model.lidClosure === "snap"
-          ? 2.4
-          : model.lidClosure === "clamshell"
-            ? 2.2
-            : 1.0;
-  if (isStackableActive(model) && model.lidClosure === "open") {
-    topClear = Math.max(topClear, STACKABLE.stepHeightMm + STACKABLE.dividerTopMarginMm);
-  }
-  const maxDivH = effectiveHeight - topClear - floorThickness;
-  if (maxDivH < 3) return [];
-  const divH = model.dividerHeight != null ? r1(clamp(model.dividerHeight, 3, maxDivH)) : maxDivH;
-
-  const divT = r1(clamp(model.dividerThickness ?? 1.5, 0.8, 4));
-  const compartments = Math.round(clamp(model.dividerCount ?? 3, 2, 10));
-  const wallCount = compartments - 1;
-  const dir = model.dividerDir ?? "vertical";
-  const excluded = new Set(model.excludedElementIds ?? []);
-  const posOverrides = model.elementPositionOverrides ?? {};
-  const sizeOverrides = model.elementSizeOverrides ?? {};
-  const out: BoxAutoElement[] = [];
-
-  const getDivH = (id: string) =>
-    sizeOverrides[`${id}_h`] != null ? r1(clamp(sizeOverrides[`${id}_h`], 3, maxDivH)) : divH;
-  const getDivT = (id: string) =>
-    sizeOverrides[`${id}_t`] != null ? r1(clamp(sizeOverrides[`${id}_t`], 0.8, 4)) : divT;
-
-  const getLinePos = (axis: "x" | "y", idx: number): number => {
-    const isX = axis === "x";
-    const span = isX ? width : depth;
-    const innerSpan = isX ? innerW : innerD;
-    const baseId = `div_${axis}_${idx}`;
-    const rawPos = posOverrides[baseId] ?? wallThickness + innerSpan * ((idx + 1) / compartments);
-    return r1(clamp(rawPos, wallThickness + 3, span - wallThickness - 3));
-  };
-
-  const xLines =
-    dir === "vertical" || dir === "both" ? Array.from({ length: wallCount }, (_, i) => getLinePos("x", i)) : [];
-  const yLines =
-    dir === "horizontal" || dir === "both" ? Array.from({ length: wallCount }, (_, i) => getLinePos("y", i)) : [];
-
-  const pushSpan = (axis: "x" | "y", idx: number, linePos: number, crossBreaks: number[]) => {
-    const baseId = `div_${axis}_${idx}`;
-    if (excluded.has(baseId)) return;
-    const isX = axis === "x";
-    const span = isX ? width : depth;
-    const crossSpan = isX ? depth : width;
-    let cMin = wallThickness - 0.3;
-    let cMax = crossSpan - wallThickness + 0.3;
-    if (shape === "cylinder") {
-      const R = Math.min(width, depth) / 2 - wallThickness + 0.3;
-      const offset = Math.abs(linePos - span / 2);
-      if (offset >= R - 2) return;
-      const halfChord = Math.sqrt(R * R - offset * offset);
-      cMin = crossSpan / 2 - halfChord;
-      cMax = crossSpan / 2 + halfChord;
-    }
-
-    if (crossBreaks.length === 0) {
-      const pos = r1(clamp(posOverrides[baseId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
-      const len = cMax - cMin;
-      const elH = getDivH(baseId);
-      const elT = getDivT(baseId);
-      out.push({
-        id: baseId,
-        kind: "rib",
-        label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
-        faceLabel: "Floor",
-        sizeText: `${elT}×${Math.round(elH)} mm`,
-        box: isX
-          ? { cx: pos, cy: (cMin + cMax) / 2, z0: floorThickness, w: elT, d: len, h: elH }
-          : { cx: (cMin + cMax) / 2, cy: pos, z0: floorThickness, w: len, d: elT, h: elH },
-      });
-      return;
-    }
-
-    const crossAxis = isX ? "y" : "x";
-    const getCrossBound = (crossIdx: number, fallback: number, pickMin: boolean): number => {
-      const cBase = `div_${crossAxis}_${crossIdx}`;
-      if (excluded.has(cBase)) return fallback;
-      const vals: number[] = [];
-      for (const segIdx of [idx, idx + 1]) {
-        const cSeg = `${cBase}_s${segIdx}`;
-        if (!excluded.has(cSeg)) {
-          vals.push(r1(clamp(posOverrides[cSeg] ?? fallback, wallThickness + 3, crossSpan - wallThickness - 3)));
-        }
-      }
-      if (vals.length === 0) return fallback;
-      return pickMin ? Math.min(...vals) : Math.max(...vals);
-    };
-
-    const sorted = [...crossBreaks].filter((b) => b > cMin + 1 && b < cMax - 1).sort((a, b) => a - b);
-    const pts = [cMin, ...sorted, cMax];
-    for (let s = 0; s < pts.length - 1; s++) {
-      const segId = `${baseId}_s${s}`;
-      if (excluded.has(segId)) continue;
-      const pos = r1(clamp(posOverrides[segId] ?? linePos, wallThickness + 3, span - wallThickness - 3));
-      const startPt = s > 0 ? getCrossBound(s - 1, pts[s], true) : pts[s];
-      const endPt = s < pts.length - 2 ? getCrossBound(s, pts[s + 1], false) : pts[s + 1];
-      const a = startPt - (s > 0 ? divT / 2 : 0);
-      const b = endPt + (s < pts.length - 2 ? divT / 2 : 0);
-      const segLen = b - a;
-      if (segLen < 1) continue;
-      const mid = (a + b) / 2;
-      const elH = getDivH(segId);
-      const elT = getDivT(segId);
-      out.push({
-        id: segId,
-        kind: "rib",
-        label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1} (${s + 1})`,
-        faceLabel: "Floor",
-        sizeText: `${elT}×${Math.round(elH)} mm`,
-        box: isX
-          ? { cx: pos, cy: mid, z0: floorThickness, w: elT, d: segLen, h: elH }
-          : { cx: mid, cy: pos, z0: floorThickness, w: segLen, d: elT, h: elH },
-      });
-    }
-  };
-
-  for (let i = 0; i < xLines.length; i++) pushSpan("x", i, xLines[i], dir === "both" ? yLines : []);
-  for (let i = 0; i < yLines.length; i++) pushSpan("y", i, yLines[i], dir === "both" ? xLines : []);
   return out;
 }

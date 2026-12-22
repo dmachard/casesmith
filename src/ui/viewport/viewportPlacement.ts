@@ -22,26 +22,24 @@ function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
   actions.dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
-function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean, point?: THREE.Vector3): THREE.Vector3 {
-  if (onLid && (state.model?.slopeAngleDeg ?? 0) <= 0.1) {
-    return new THREE.Vector3(0, 0, 1);
-  }
-  if (!onLid && state.model?.profileShape === "cylinder" && Math.abs(normal.z) < 0.7) {
-    return new THREE.Vector3(normal.x, normal.y, 0).normalize();
-  }
-  if (!onLid && Math.abs(normal.z) < 0.7) {
-    if (point && state.model) {
-      const { width, depth, wallThickness } = state.model;
-      if (point.x > wallThickness && point.x < width - wallThickness) {
-        if (point.y < wallThickness * 0.6) return new THREE.Vector3(0, -1, 0);
-        if (point.y > depth - wallThickness * 0.6) return new THREE.Vector3(0, 1, 0);
-      }
+function snapWallNormal(normal: THREE.Vector3, point?: THREE.Vector3): THREE.Vector3 {
+  if (point && state.model) {
+    const { width, depth, wallThickness } = state.model;
+    if (point.x > wallThickness && point.x < width - wallThickness) {
+      if (point.y < wallThickness * 0.6) return new THREE.Vector3(0, -1, 0);
+      if (point.y > depth - wallThickness * 0.6) return new THREE.Vector3(0, 1, 0);
     }
-    return Math.abs(normal.x) >= Math.abs(normal.y)
-      ? new THREE.Vector3(Math.sign(normal.x) || 1, 0, 0)
-      : new THREE.Vector3(0, Math.sign(normal.y) || 1, 0);
   }
-  return normal;
+  return Math.abs(normal.x) >= Math.abs(normal.y)
+    ? new THREE.Vector3(Math.sign(normal.x) || 1, 0, 0)
+    : new THREE.Vector3(0, Math.sign(normal.y) || 1, 0);
+}
+
+function snapPlacementNormal(normal: THREE.Vector3, onLid: boolean, point?: THREE.Vector3): THREE.Vector3 {
+  if (onLid && (state.model?.slopeAngleDeg ?? 0) <= 0.1) return new THREE.Vector3(0, 0, 1);
+  if (onLid || Math.abs(normal.z) >= 0.7) return normal;
+  if (state.model?.profileShape === "cylinder") return new THREE.Vector3(normal.x, normal.y, 0).normalize();
+  return snapWallNormal(normal, point);
 }
 
 export function snapToCenter(val: number, center: number, bypass = false): number {
@@ -55,6 +53,23 @@ function clampItemSpan(val: number, half: number, minEdge: number, maxEdge: numb
   return Math.max(min, Math.min(max, val));
 }
 
+function snapPointPair(
+  valA: number,
+  valB: number,
+  halfA: number,
+  halfB: number,
+  minA: number,
+  maxA: number,
+  minB: number,
+  maxB: number,
+  hasItem: boolean,
+  bypass: boolean,
+): [number, number] {
+  const a = hasItem ? clampItemSpan(valA, halfA, minA, maxA) : valA;
+  const b = hasItem ? clampItemSpan(valB, halfB, minB, maxB) : valB;
+  return [snapToCenter(a, (minA + maxA) / 2, bypass), snapToCenter(b, (minB + maxB) / 2, bypass)];
+}
+
 function snapPlacementPoint(
   point: THREE.Vector3,
   n: THREE.Vector3,
@@ -65,9 +80,9 @@ function snapPlacementPoint(
   if (!state.model) return point;
   const out = point.clone();
   const { width, depth, height } = state.model;
+  const hasItem = state.tool.mode === "placing";
   let hw = 0;
   let hh = 0;
-  const hasItem = state.tool.mode === "placing";
   if (hasItem && state.tool.mode === "placing") {
     const item = state.tool.item;
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
@@ -77,28 +92,27 @@ function snapPlacementPoint(
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;
     const oy = onLid ? lidOffset.y : 0;
-    if (hasItem) {
-      out.x = clampItemSpan(out.x, hw, ox, width + ox);
-      out.y = clampItemSpan(out.y, hh, oy, depth + oy);
-    }
-    out.x = snapToCenter(out.x, width / 2 + ox, bypass);
-    out.y = snapToCenter(out.y, depth / 2 + oy, bypass);
+    [out.x, out.y] = snapPointPair(out.x, out.y, hw, hh, ox, width + ox, oy, depth + oy, hasItem, bypass);
   } else if (Math.abs(n.x) >= Math.abs(n.y)) {
-    if (hasItem) {
-      out.y = clampItemSpan(out.y, hw, 0, depth);
-      out.z = clampItemSpan(out.z, hh, 0, height);
-    }
-    out.y = snapToCenter(out.y, depth / 2, bypass);
-    out.z = snapToCenter(out.z, height / 2, bypass);
+    [out.y, out.z] = snapPointPair(out.y, out.z, hw, hh, 0, depth, 0, height, hasItem, bypass);
   } else {
-    if (hasItem) {
-      out.x = clampItemSpan(out.x, hw, 0, width);
-      out.z = clampItemSpan(out.z, hh, 0, height);
-    }
-    out.x = snapToCenter(out.x, width / 2, bypass);
-    out.z = snapToCenter(out.z, height / 2, bypass);
+    [out.x, out.z] = snapPointPair(out.x, out.z, hw, hh, 0, width, 0, height, hasItem, bypass);
   }
   return out;
+}
+
+function applyLockedWallCoord(
+  out: THREE.Vector3,
+  orig: Record<string, unknown>,
+  lockHoriz: boolean,
+  lockZ: boolean,
+  isSide: boolean,
+): void {
+  if (lockHoriz && typeof orig.pos === "number") {
+    if (isSide) out.y = orig.pos;
+    else out.x = orig.pos;
+  }
+  if (lockZ && typeof orig.z === "number") out.z = orig.z;
 }
 
 function clampPointToLockedDims(
@@ -121,13 +135,10 @@ function clampPointToLockedDims(
     const flatMirror = onLid && state.lidViewMode === "flat";
     if (lockH && "x" in orig) out.x = orig.x + ox;
     if (lockV && "y" in orig) out.y = flatMirror ? state.model.depth - orig.y : orig.y + oy;
-  } else if (Math.abs(n.x) > 0.7) {
-    if (lockV && "pos" in orig && orig.pos !== undefined) out.y = orig.pos;
-    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
-  } else {
-    if (lockH && "pos" in orig && orig.pos !== undefined) out.x = orig.pos;
-    if (lockZ && "z" in orig && orig.z !== undefined) out.z = orig.z;
+    return out;
   }
+  const isSide = Math.abs(n.x) > 0.7;
+  applyLockedWallCoord(out, orig as unknown as Record<string, unknown>, isSide ? lockV : lockH, lockZ, isSide);
   return out;
 }
 
