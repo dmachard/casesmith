@@ -119,6 +119,29 @@ export function applyLidDisplay(
   lidGroupObj.rotation.set(0, 0, 0);
   let lidVisualOffset = { x: 0, y: 0 };
 
+  if (state.lidViewMode === "flat" && f <= 0.001) {
+    const isInnerSlide = state.model.lidClosure === "slide" && getSlideStyle(state.model) === "inner";
+    const gapX = state.model.width + 16;
+    if (isInnerSlide) {
+      lidGroupObj.rotation.set(Math.PI, 0, 0);
+      lidGroupObj.position.set(gapX, state.model.depth, lidT);
+    } else {
+      lidGroupObj.rotation.set(0, 0, 0);
+      lidGroupObj.position.set(gapX, 0, 0);
+    }
+    lidVisualOffset = { x: gapX, y: 0 };
+    if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
+      lidMeshObj.material.transparent = false;
+      lidMeshObj.material.opacity = 1;
+      lidMeshObj.material.needsUpdate = true;
+    }
+    if (lidGuidesGroupObj) lidGuidesGroupObj.visible = state.showLid;
+    onAfterSync();
+    viewport.renderer.shadowMap.needsUpdate = true;
+    viewport.invalidate();
+    return lidVisualOffset;
+  }
+
   const slope = getConsoleSlopeMetrics(state.model);
   if (slope.angleDeg > 0.1) {
     const rad = (slope.angleDeg * Math.PI) / 180;

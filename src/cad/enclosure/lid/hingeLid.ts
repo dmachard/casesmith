@@ -1,5 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "../enclosureButtons";
+import { applyLidStandoffs } from "./lidHelpers";
 import { isSplitSnapLid } from "../enclosureElements";
 import { type EnclosureModel, type LidOptions, type ProfileShape } from "../enclosureTypes";
 import { getHingeMetrics, getHingePositions, hasPinHinge } from "../hingeMetrics";
@@ -196,7 +197,9 @@ export function buildHingeLid(
     }
     collectLidButtonParts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, true, adds, cuts);
 
-    return finalizeLid(lid, adds, cuts);
+    const built = finalizeLid(lid, adds, cuts);
+    const solid = applyLidStandoffs(built.solid, model, opts.thickness, true);
+    return { solid, volume: solid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;

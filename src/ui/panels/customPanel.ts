@@ -23,11 +23,15 @@ import {
   placeCustomDiamBtn,
   customDiamInput,
   customDiamDepth,
+  customDiamDepthWrap,
+  customDiamModeBtns,
   customRectBtn,
   placeCustomRectBtn,
   customRectW,
   customRectH,
   customRectDepth,
+  customRectDepthWrap,
+  customRectModeBtns,
   customTextBtn,
   customTextAlignBtns,
   customTextModeBtns,
@@ -41,6 +45,13 @@ import {
   customSvgSize,
   customSvgDepth,
   customSvgModeBtns,
+  customStandoffBtn,
+  customStandoffRow,
+  customStandoffOuter,
+  customStandoffHole,
+  customStandoffHeight,
+  customStandoffSideBtns,
+  placeCustomStandoffBtn,
 } from "../dom";
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
@@ -205,6 +216,52 @@ export function renderCustomHoles() {
       applyFeatureUpdate({ ...f, font: fn }, selected.label, selected.sizeText);
     });
     customInspectorEl.appendChild(fontSelect);
+  } else if (f.kind === "standoff") {
+    const sizeText = (od: number, hd: number, h: number) => `Ø${od} / Ø${hd} × ${h} mm`;
+    customInspectorEl.append(
+      createScalarMmRow({
+        label: t("custom.stOuter"),
+        value: f.outerDiameter,
+        min: 3,
+        max: 20,
+        step: 0.5,
+        onChange: (outerDiameter) =>
+          applyFeatureUpdate(
+            { ...f, outerDiameter },
+            selected.label,
+            sizeText(outerDiameter, f.holeDiameter, f.height),
+          ),
+      }),
+      createScalarMmRow({
+        label: t("custom.stHole"),
+        value: f.holeDiameter,
+        min: 0,
+        max: 12,
+        step: 0.1,
+        onChange: (holeDiameter) =>
+          applyFeatureUpdate({ ...f, holeDiameter }, selected.label, sizeText(f.outerDiameter, holeDiameter, f.height)),
+      }),
+      createScalarMmRow({
+        label: t("custom.stHeight"),
+        value: f.height,
+        min: 1,
+        max: 40,
+        step: 0.5,
+        onChange: (height) =>
+          applyFeatureUpdate({ ...f, height }, selected.label, sizeText(f.outerDiameter, f.holeDiameter, height)),
+      }),
+    );
+    const sideBar = document.createElement("div");
+    sideBar.className = "seg-bar";
+    for (const s of ["inner", "outer"] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = (f.side ?? "inner") === s ? "seg-btn selected" : "seg-btn";
+      b.textContent = t(s === "inner" ? "custom.stInner" : "custom.stOuterSide");
+      b.addEventListener("click", () => applyFeatureUpdate({ ...f, side: s }, selected.label, selected.sizeText));
+      sideBar.appendChild(b);
+    }
+    customInspectorEl.appendChild(sideBar);
   } else if (f.kind === "svg") {
     customInspectorEl.appendChild(
       createScalarMmRow({
@@ -254,6 +311,7 @@ function closeAllCustomEditors() {
   customRectRow.style.display = "none";
   customTextRow.style.display = "none";
   customSvgRow.style.display = "none";
+  customStandoffRow.style.display = "none";
   pcbImportPanel.style.display = "none";
   pcbPresetPanel.style.display = "none";
   customPresetBtn.classList.remove("selected");
@@ -261,6 +319,7 @@ function closeAllCustomEditors() {
   customRectBtn.classList.remove("selected");
   customTextBtn.classList.remove("selected");
   customSvgBtn.classList.remove("selected");
+  customStandoffBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
   customPcbPresetBtn.classList.remove("selected");
 }
@@ -274,6 +333,7 @@ function openCustomEditor(
     | "custom.editorRect"
     | "custom.editorText"
     | "custom.editorSvg"
+    | "custom.editorStandoff"
     | "custom.editorPcb"
     | "custom.editorPcbPresets",
   opening: boolean,
@@ -354,16 +414,28 @@ export function initCustomPanel(): void {
     )
       actions.setPlacingHole(null);
   });
+  let diamMode: "cutout" | "pocket" | "emboss" = "cutout";
+  for (const btn of customDiamModeBtns) {
+    btn.addEventListener("click", () => {
+      diamMode = (btn.dataset.mode as "cutout" | "pocket" | "emboss") || "cutout";
+      for (const b of customDiamModeBtns) b.classList.toggle("selected", b === btn);
+      customDiamDepthWrap.style.display = diamMode === "cutout" ? "none" : "inline-flex";
+    });
+  }
   placeCustomDiamBtn.addEventListener("click", () => {
     const diam = Math.max(2, Math.min(40, Number(customDiamInput.value) || 6.5));
     const rawDepth = Number(customDiamDepth.value);
-    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    const depth =
+      diamMode !== "cutout" && Number.isFinite(rawDepth) && rawDepth > 0
+        ? Math.min(20, Math.round(rawDepth * 10) / 10)
+        : undefined;
     actions.setPlacingHole({
       kind: "hole",
       label: t("custom.roundLabel"),
       width: diam,
       height: diam,
       shape: "round",
+      mode: diamMode,
       ...(depth ? { depth } : {}),
     });
   });
@@ -378,17 +450,29 @@ export function initCustomPanel(): void {
     )
       actions.setPlacingHole(null);
   });
+  let rectMode: "cutout" | "pocket" | "emboss" = "cutout";
+  for (const btn of customRectModeBtns) {
+    btn.addEventListener("click", () => {
+      rectMode = (btn.dataset.mode as "cutout" | "pocket" | "emboss") || "cutout";
+      for (const b of customRectModeBtns) b.classList.toggle("selected", b === btn);
+      customRectDepthWrap.style.display = rectMode === "cutout" ? "none" : "inline-flex";
+    });
+  }
   placeCustomRectBtn.addEventListener("click", () => {
     const w = Math.max(4, Math.min(120, Number(customRectW.value) || 25));
     const h = Math.max(4, Math.min(120, Number(customRectH.value) || 14));
     const rawDepth = Number(customRectDepth.value);
-    const depth = Number.isFinite(rawDepth) && rawDepth > 0 ? Math.min(20, Math.round(rawDepth * 10) / 10) : undefined;
+    const depth =
+      rectMode !== "cutout" && Number.isFinite(rawDepth) && rawDepth > 0
+        ? Math.min(20, Math.round(rawDepth * 10) / 10)
+        : undefined;
     actions.setPlacingHole({
       kind: "hole",
       label: t("custom.rectLabel"),
       width: w,
       height: h,
       shape: "rect",
+      mode: rectMode,
       ...(depth ? { depth } : {}),
     });
   });
@@ -580,4 +664,34 @@ export function initCustomPanel(): void {
       syncActiveSvg();
     });
   }
+  let currentStandoffSide: "inner" | "outer" = "inner";
+  const startPlacingStandoff = () => {
+    const outerDiameter = Math.max(3, Math.min(20, Number(customStandoffOuter.value) || 6));
+    const holeDiameter = Math.max(0, Math.min(12, Number(customStandoffHole.value) || 2.2));
+    const standoffHeight = Math.max(1, Math.min(40, Number(customStandoffHeight.value) || 3.5));
+    actions.setPlacingHole({
+      kind: "standoff",
+      outerDiameter,
+      holeDiameter,
+      standoffHeight,
+      side: currentStandoffSide,
+      width: outerDiameter,
+      height: outerDiameter,
+    });
+  };
+  for (const btn of customStandoffSideBtns) {
+    btn.addEventListener("click", () => {
+      currentStandoffSide = btn.dataset.side === "outer" ? "outer" : "inner";
+      for (const b of customStandoffSideBtns) b.classList.toggle("selected", b === btn);
+      if (state.tool.mode === "placing" && state.tool.item.kind === "standoff") startPlacingStandoff();
+    });
+  }
+  customStandoffBtn.addEventListener("click", () => {
+    const opening = customStandoffRow.style.display !== "flex";
+    openCustomEditor(customStandoffBtn, customStandoffRow, "custom.editorStandoff", opening);
+    if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "standoff") {
+      actions.setPlacingHole(null);
+    }
+  });
+  placeCustomStandoffBtn.addEventListener("click", startPlacingStandoff);
 }

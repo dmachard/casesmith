@@ -4,6 +4,7 @@ export const WALL_SIDES = ["front", "back", "left", "right"] as const;
 export type WallSide = (typeof WALL_SIDES)[number];
 export type MagnetSize = "6x2" | "8x3";
 export type TextMode = "engrave" | "emboss" | "cutout";
+export type CutoutMode = "cutout" | "pocket" | "emboss";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type HingeStyle = "snap" | "pin" | "clip";
 export type HingeLatchStyle = "tab" | "pocket";
@@ -29,8 +30,17 @@ export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 export type EnclosureFeature =
-  | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number }
-  | { id: string; kind: "cutout"; x: number; y: number; width: number; height: number; depth?: number }
+  | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number; mode?: CutoutMode }
+  | {
+      id: string;
+      kind: "cutout";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      depth?: number;
+      mode?: CutoutMode;
+    }
   | {
       id: string;
       kind: "standoff";
@@ -39,6 +49,11 @@ export type EnclosureFeature =
       outerDiameter: number;
       holeDiameter: number;
       height: number;
+      onLid?: boolean;
+      face?: "floor" | "lid" | WallSide;
+      side?: "inner" | "outer";
+      pos?: number;
+      z?: number;
     }
   | {
       id: string;
@@ -60,6 +75,8 @@ export type EnclosureFeature =
       height: number;
       shape: "rect" | "round" | "slot";
       depth?: number;
+      side?: "inner" | "outer";
+      mode?: CutoutMode;
     }
   | {
       id: string;

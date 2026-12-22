@@ -14,6 +14,7 @@ import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
 import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
+import { getLidTopWorldZ } from "./placementOverlays";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
 import { cancelActiveTool, onToolChange, state } from "../state";
@@ -130,10 +131,28 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     setPointerNdc(e, renderer.domElement, pointerNdc);
     raycaster.setFromCamera(pointerNdc, camera);
     const hit = raycaster.intersectObjects(targets, false)[0];
-    if (!hit?.face) return null;
-    const onLid = hit.object === lidMesh;
-    const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
-    return { point: hit.point, normal: worldNormal, onLid };
+    if (hit?.face) {
+      const onLid = hit.object === lidMesh;
+      const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+      return { point: hit.point, normal: worldNormal, onLid };
+    }
+    // Keep placement active over through-holes cut in the lid (cursor ray misses the mesh)
+    if (state.tool.mode === "placing" && state.showLid && lidMesh) {
+      const lidOffset = deps.sceneManager.getLidVisualOffset();
+      const lidZ = getLidTopWorldZ();
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -lidZ);
+      const pt = new THREE.Vector3();
+      if (
+        raycaster.ray.intersectPlane(plane, pt) &&
+        pt.x >= lidOffset.x &&
+        pt.x <= lidOffset.x + state.model.width &&
+        pt.y >= lidOffset.y &&
+        pt.y <= lidOffset.y + state.model.depth
+      ) {
+        return { point: pt, normal: new THREE.Vector3(0, 0, 1), onLid: true };
+      }
+    }
+    return null;
   };
 
   const findPcbAtPointer = (e: MouseEvent): string | null => {

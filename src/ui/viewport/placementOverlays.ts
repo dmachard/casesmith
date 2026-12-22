@@ -24,6 +24,7 @@ export interface FeatureBox3D {
 
 export function getLidTopWorldZ(): number {
   const lidT = state.model.lidThickness ?? state.doc.lidThickness;
+  if (state.lidViewMode === "flat") return lidT;
   const slope = getConsoleSlopeMetrics(state.model);
   if (slope.angleDeg > 0.1) {
     return (slope.frontH + slope.backH) / 2 + lidT + (state.lidExploded ? 15 : 0);
@@ -84,9 +85,28 @@ export function wallCenterAndNormal(
 }
 
 export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {
+  const flatMirror = state.lidViewMode === "flat";
+  const lidY = (y: number) => (flatMirror ? state.model.depth - y : y + lidOffset.y);
+  if (f.kind === "standoff") {
+    if (f.face === "front" || f.face === "back" || f.face === "left" || f.face === "right") {
+      const pos = f.pos ?? (f.face === "front" || f.face === "back" ? state.model.width / 2 : state.model.depth / 2);
+      const { center, normal } = wallCenterAndNormal(f.face, pos, f.z ?? state.model.height / 2);
+      return { center, normal, w: f.outerDiameter, h: f.outerDiameter, isRound: true, onLid: false };
+    }
+    const onLid = Boolean(f.onLid || f.face === "lid");
+    const z = onLid ? getLidTopWorldZ() : f.side === "outer" ? 0 : (state.model.floorThickness ?? 2.4);
+    return {
+      center: new THREE.Vector3(onLid ? f.x + lidOffset.x : f.x, onLid ? lidY(f.y) : f.y, z),
+      normal: new THREE.Vector3(0, 0, 1),
+      w: f.outerDiameter,
+      h: f.outerDiameter,
+      isRound: true,
+      onLid,
+    };
+  }
   if (f.kind === "lid-cutout" || f.kind === "lid-button") {
     return {
-      center: new THREE.Vector3(f.x + lidOffset.x, f.y + lidOffset.y, getLidTopWorldZ()),
+      center: new THREE.Vector3(f.x + lidOffset.x, lidY(f.y), getLidTopWorldZ()),
       normal: new THREE.Vector3(0, 0, 1),
       w: f.width,
       h: f.height,
@@ -131,7 +151,7 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
     ghostGroup.remove(ch);
     if (ch instanceof THREE.Mesh || ch instanceof THREE.LineSegments) ch.geometry.dispose();
   }
-  const shape = item.kind === "hole" ? item.shape : "rect";
+  const shape = item.kind === "hole" ? item.shape : item.kind === "standoff" ? "round" : "rect";
   if (shape === "rect" || shape === "slot") {
     const isText = item.kind === "text" || item.kind === "svg";
     const planeGeom = new THREE.PlaneGeometry(item.width, item.height);
@@ -337,6 +357,7 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
   const dimLines = new THREE.LineSegments(dimLinesGeom, dimLinesMat);
   dimLines.visible = false;
   dimLines.renderOrder = 13;
+  dimLines.frustumCulled = false;
   scene.add(dimLines);
 
   function hide() {

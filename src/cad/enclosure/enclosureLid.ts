@@ -1,5 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { collectLidButtonParts } from "./enclosureButtons";
+import { applyLidStandoffs, collectLidStandoffs } from "./lid/lidHelpers";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "./enclosureElements";
 import { getScrewSpec, type EnclosureModel, type LidOptions, type WallSide } from "./enclosureTypes";
 import {
@@ -132,6 +133,7 @@ function buildThreadLid(
 
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
+    lid = applyLidStandoffs(lid, model, opts.thickness, true);
     return { solid: lid, volume: lid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
@@ -282,6 +284,7 @@ function buildClamshellLid(
       buttonAdds,
       buttonCuts,
     );
+    collectLidStandoffs(model, opts.thickness, true, buttonAdds, buttonCuts);
     if (buttonAdds.length > 0) shell = unionAll(shell, buttonAdds);
     if (buttonCuts.length > 0) shell = diffAll(shell, buttonCuts);
     return { solid: shell, volume: shell.volume() };
@@ -333,7 +336,9 @@ function buildSwivelLid(
     addLidSurfaceFinish(model, adds, cuts, opts.thickness, skipText, { buttons: true, ribs: true });
     addSplitRibPinHolesIfNeeded(model, cuts, width, depth, opts.thickness);
 
-    return finalizeLid(lid, adds, cuts);
+    const built = finalizeLid(lid, adds, cuts);
+    const solid = applyLidStandoffs(built.solid, model, opts.thickness, true);
+    return { solid, volume: solid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;
@@ -549,7 +554,9 @@ function buildStandardLid(
       });
     }
 
-    return finalizeLid(lid, adds, cuts);
+    const built = finalizeLid(lid, adds, cuts);
+    const solid = applyLidStandoffs(built.solid, model, opts.thickness, true);
+    return { solid, volume: solid.volume() };
   } catch (err) {
     safeDelete(lid, ...adds, ...cuts);
     throw err;

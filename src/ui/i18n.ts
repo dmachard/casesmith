@@ -151,6 +151,12 @@ export function localizeError(err: unknown, code?: CadErrorCode): string {
 export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): string {
   if (feature.kind === "wall-cutout") return t(`elem.wall.${feature.wall}`);
   if (feature.kind === "lid-cutout" || feature.kind === "lid-button") return t("elem.wall.lid");
+  if (feature.kind === "standoff") {
+    if (feature.face === "front" || feature.face === "back" || feature.face === "left" || feature.face === "right") {
+      return t(`elem.wall.${feature.face}`);
+    }
+    return feature.onLid || feature.face === "lid" ? t("elem.wall.lid") : t("elem.wall.floor");
+  }
   if (feature.kind === "text") {
     return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
   }

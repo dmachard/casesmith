@@ -24,6 +24,7 @@ import {
   addLidPatternIfEnabled,
   addLidSurfaceFinish,
   addLidVentIfEnabled,
+  applyLidStandoffs,
   collectLidCutouts,
   finalizeLid,
   LID,
@@ -256,6 +257,7 @@ export function buildSlideLid(
     }
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
+    lid = applyLidStandoffs(lid, model, opts.thickness, false);
     if (boxR > 0) {
       const outerClip = extrude2D(
         makeProfile2D(width, depth, boxR, model.profileShape ?? "rounded", model.profileAngleDeg ?? 0),

@@ -129,9 +129,10 @@ export function handlePlacementCommit(
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const n = snapPlacementNormal(res.normal, res.onLid, res.point);
   const pt = snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey);
+  const isFlatLid = res.onLid && state.lidViewMode === "flat";
   const hitData = {
     x: res.onLid ? pt.x - lidOffset.x : pt.x,
-    y: res.onLid ? pt.y - lidOffset.y : pt.y,
+    y: isFlatLid ? state.model.depth - pt.y : res.onLid ? pt.y - lidOffset.y : pt.y,
     z: pt.z,
     nx: res.normal.x,
     ny: res.normal.y,
@@ -163,6 +164,79 @@ export function handlePlacementCommit(
       },
       isEditingCustom,
     );
+  } else if (placingHole.kind === "standoff") {
+    const side = placingHole.side;
+    const sizeText = `Ø${placingHole.outerDiameter} / Ø${placingHole.holeDiameter} × ${placingHole.standoffHeight} mm`;
+    if (hitData.onLid) {
+      saveCustomItem(
+        {
+          id,
+          label: "Plot",
+          sizeText,
+          faceLabel: "Lid",
+          feature: {
+            id,
+            kind: "standoff",
+            x: Math.round(hitData.x * 10) / 10,
+            y: Math.round(hitData.y * 10) / 10,
+            outerDiameter: placingHole.outerDiameter,
+            holeDiameter: placingHole.holeDiameter,
+            height: placingHole.standoffHeight,
+            onLid: true,
+            face: "lid",
+            side,
+          },
+        },
+        isEditingCustom,
+      );
+    } else if (Math.abs(hitData.nz) < 0.5) {
+      const ref = featureFromSurfaceHit(id, placingHole.outerDiameter, hitData, state.model, placingHole.outerDiameter);
+      if (ref.feature.kind === "wall-cutout") {
+        saveCustomItem(
+          {
+            id,
+            label: "Plot",
+            sizeText,
+            faceLabel: ref.faceLabel,
+            feature: {
+              id,
+              kind: "standoff",
+              x: Math.round(hitData.x * 10) / 10,
+              y: Math.round(hitData.y * 10) / 10,
+              outerDiameter: placingHole.outerDiameter,
+              holeDiameter: placingHole.holeDiameter,
+              height: placingHole.standoffHeight,
+              face: ref.feature.wall,
+              side,
+              pos: ref.feature.pos,
+              z: ref.feature.z,
+            },
+          },
+          isEditingCustom,
+        );
+      }
+    } else {
+      saveCustomItem(
+        {
+          id,
+          label: "Plot",
+          sizeText,
+          faceLabel: "Floor",
+          feature: {
+            id,
+            kind: "standoff",
+            x: Math.round(hitData.x * 10) / 10,
+            y: Math.round(hitData.y * 10) / 10,
+            outerDiameter: placingHole.outerDiameter,
+            holeDiameter: placingHole.holeDiameter,
+            height: placingHole.standoffHeight,
+            face: "floor",
+            side,
+          },
+        },
+        isEditingCustom,
+      );
+    }
   } else if (placingHole.kind === "svg") {
     const created = svgFeatureFromSurfaceHit(
       id,
@@ -214,6 +288,19 @@ export function handlePlacementCommit(
       placingHole.shape,
       placingHole.depth,
     );
+    const mode = placingHole.mode;
+    const preservedSide = placingHole.side ?? (isFlatLid && mode && mode !== "cutout" ? "inner" : undefined);
+    const baseFeature = created.feature;
+    const feature =
+      baseFeature.kind === "lid-cutout"
+        ? {
+            ...baseFeature,
+            ...(mode ? { mode } : {}),
+            ...(preservedSide ? { side: preservedSide } : {}),
+          }
+        : baseFeature.kind === "hole" || baseFeature.kind === "cutout"
+          ? { ...baseFeature, ...(mode ? { mode } : {}) }
+          : baseFeature;
     const depthSuffix = placingHole.depth ? ` × ${placingHole.depth}` : "";
     const sizeText =
       placingHole.shape === "rect" || placingHole.shape === "slot"
@@ -225,7 +312,7 @@ export function handlePlacementCommit(
         label: placingHole.label,
         sizeText,
         faceLabel: created.faceLabel,
-        feature: created.feature,
+        feature,
       },
       isEditingCustom,
     );
