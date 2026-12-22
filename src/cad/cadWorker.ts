@@ -123,6 +123,142 @@ interface WorkerScope {
 }
 const workerSelf = self as unknown as WorkerScope;
 
+async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
+  clearSolids();
+  const neededFonts = new Set<string>();
+  for (const f of msg.model.features ?? []) {
+    if (f.kind === "text" && f.font && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
+  }
+  if (neededFonts.size > 0) {
+    await Promise.all(Array.from(neededFonts, (font) => ensureTtfFontLoaded(font as never)));
+  }
+  const t0 = performance.now();
+  let boxSolid: Manifold | null = null;
+  let lidSolid: Manifold | null = null;
+  let lidLipSolid: Manifold | null = null;
+  let dinSolid: Manifold | null = null;
+  let buttonsSolid: Manifold | null = null;
+  let buttonsPreviewSolid: Manifold | null = null;
+  let feetSolid: Manifold | null = null;
+  let feetPreviewSolid: Manifold | null = null;
+  let hingePinSolid: Manifold | null = null;
+  try {
+    const boxRes = buildEnclosure(msg.model);
+    boxSolid = boxRes.solid;
+    const box = manifoldToMeshData(boxSolid);
+    let lid: MeshTransfer | null = null;
+    let lidLip: MeshTransfer | null = null;
+    let din: MeshTransfer | null = null;
+    let buttons: MeshTransfer | null = null;
+    let feet: MeshTransfer | null = null;
+    let hingePin: MeshTransfer | null = null;
+    let totalVol = boxRes.volume;
+
+    if (hasLid(msg.model)) {
+      const lidRes = buildLid(msg.model, { thickness: msg.model.lidThickness ?? msg.lidThickness, lipHeight: 2 });
+      lidSolid = lidRes.solid;
+      totalVol += lidRes.volume;
+      lid = manifoldToMeshData(lidSolid);
+
+      if (isSplitSnapLid(msg.model)) {
+        const lipRes = buildLidLipExport(msg.model, { thickness: msg.lidThickness, lipHeight: 2 });
+        lidLipSolid = lipRes.solid;
+        totalVol += lipRes.volume;
+        lidLip = manifoldToMeshData(lidLipSolid);
+      }
+      const hingePinRes = buildHingePinExport(msg.model);
+      if (hingePinRes) {
+        hingePinSolid = hingePinRes.solid;
+        totalVol += hingePinRes.volume;
+        hingePin = manifoldToMeshData(hingePinSolid);
+      }
+      const buttonsRes = buildButtonsExport(msg.model);
+      if (buttonsRes) {
+        buttonsSolid = buttonsRes.solid;
+        totalVol += buttonsRes.volume;
+        const previewRes = buildLidButtonsPreview(msg.model);
+        if (previewRes) {
+          buttonsPreviewSolid = previewRes.solid;
+          buttons = manifoldToMeshData(buttonsPreviewSolid);
+          safeDelete(buttonsPreviewSolid);
+          buttonsPreviewSolid = null;
+        }
+      }
+    }
+
+    if (msg.model.dinRailClip) {
+      const dinRes = buildDinClip({ railSize: msg.model.dinRailSize, clipWidth: msg.model.dinClipWidth });
+      dinSolid = dinRes.solid;
+      totalVol += dinRes.volume;
+      din = manifoldToMeshData(dinRes.solid);
+    }
+
+    const feetRes = buildFeetExport(msg.model);
+    if (feetRes) {
+      feetSolid = feetRes.solid;
+      totalVol += feetRes.volume;
+      const previewRes = buildFeetPreview(msg.model);
+      if (previewRes) {
+        feetPreviewSolid = previewRes.solid;
+        feet = manifoldToMeshData(feetPreviewSolid);
+        safeDelete(feetPreviewSolid);
+        feetPreviewSolid = null;
+      }
+    }
+
+    const elapsedMs = performance.now() - t0;
+    const transfer: Transferable[] = [];
+    for (const m of [box, lid, lidLip, din, buttons, feet, hingePin]) pushMeshBuffers(m, transfer);
+    workerSelf.postMessage(
+      { type: "built", reqId: msg.reqId, box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs },
+      transfer,
+    );
+    currentBoxSolid = boxSolid;
+    currentLidSolid = lidSolid;
+    currentLidLipSolid = lidLipSolid;
+    currentDinSolid = dinSolid;
+    currentButtonsSolid = buttonsSolid;
+    currentFeetSolid = feetSolid;
+    currentHingePinSolid = hingePinSolid;
+    boxSolid = null;
+    lidSolid = null;
+    lidLipSolid = null;
+    dinSolid = null;
+    buttonsSolid = null;
+    feetSolid = null;
+    hingePinSolid = null;
+  } finally {
+    safeDelete(
+      boxSolid,
+      lidSolid,
+      lidLipSolid,
+      dinSolid,
+      buttonsSolid,
+      buttonsPreviewSolid,
+      feetSolid,
+      feetPreviewSolid,
+      hingePinSolid,
+    );
+  }
+}
+
+function handleExport3mfMessage(msg: Extract<CadWorkerRequest, { type: "export3mf" }>): void {
+  const parts: Export3mfPart[] = [];
+  if (currentBoxSolid) parts.push({ name: "Enclosure", solid: currentBoxSolid, colorHex: msg.boxColor });
+  if (currentLidSolid) parts.push({ name: "Lid", solid: currentLidSolid, colorHex: msg.lidColor });
+  if (currentLidLipSolid) parts.push({ name: "Lid Lip", solid: currentLidLipSolid, colorHex: msg.lidColor });
+  if (currentDinSolid) parts.push({ name: "35mm DIN Clip", solid: currentDinSolid, colorHex: msg.boxColor });
+  if (currentButtonsSolid) parts.push({ name: "Push-Buttons", solid: currentButtonsSolid, colorHex: msg.lidColor });
+  if (currentFeetSolid) parts.push({ name: "Snap-in Feet", solid: currentFeetSolid, colorHex: msg.boxColor });
+  if (currentHingePinSolid) parts.push({ name: "Hinge Pins", solid: currentHingePinSolid, colorHex: msg.boxColor });
+  if (parts.length === 0) {
+    workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer: null });
+    return;
+  }
+  const buffer = build3mfArchive(parts);
+  workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer }, [buffer]);
+}
+
 workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
   const msg = ev.data;
   try {
@@ -131,169 +267,13 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
       workerSelf.postMessage({ type: "ready" });
       return;
     }
-
     if (msg.type === "clear") {
       clearSolids();
       return;
     }
-
     await ensureManifold();
-
-    if (msg.type === "build") {
-      clearSolids();
-      const neededFonts = new Set<string>();
-      for (const f of msg.model.features ?? []) {
-        if (f.kind === "text" && f.font && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
-      }
-      if (neededFonts.size > 0) {
-        await Promise.all(Array.from(neededFonts, (font) => ensureTtfFontLoaded(font as never)));
-      }
-      const t0 = performance.now();
-      let boxSolid: Manifold | null = null;
-      let lidSolid: Manifold | null = null;
-      let lidLipSolid: Manifold | null = null;
-      let dinSolid: Manifold | null = null;
-      let buttonsSolid: Manifold | null = null;
-      let buttonsPreviewSolid: Manifold | null = null;
-      let feetSolid: Manifold | null = null;
-      let feetPreviewSolid: Manifold | null = null;
-      let hingePinSolid: Manifold | null = null;
-      try {
-        const boxRes = buildEnclosure(msg.model);
-        boxSolid = boxRes.solid;
-        const box = manifoldToMeshData(boxSolid);
-        let lid: MeshTransfer | null = null;
-        let lidLip: MeshTransfer | null = null;
-        let din: MeshTransfer | null = null;
-        let buttons: MeshTransfer | null = null;
-        let feet: MeshTransfer | null = null;
-        let hingePin: MeshTransfer | null = null;
-        let totalVol = boxRes.volume;
-
-        if (hasLid(msg.model)) {
-          const lidRes = buildLid(msg.model, {
-            thickness: msg.model.lidThickness ?? msg.lidThickness,
-            lipHeight: 2,
-          });
-          lidSolid = lidRes.solid;
-          totalVol += lidRes.volume;
-          lid = manifoldToMeshData(lidSolid);
-
-          if (isSplitSnapLid(msg.model)) {
-            const lipRes = buildLidLipExport(msg.model, {
-              thickness: msg.lidThickness,
-              lipHeight: 2,
-            });
-            lidLipSolid = lipRes.solid;
-            totalVol += lipRes.volume;
-            lidLip = manifoldToMeshData(lidLipSolid);
-          }
-
-          const hingePinRes = buildHingePinExport(msg.model);
-          if (hingePinRes) {
-            hingePinSolid = hingePinRes.solid;
-            totalVol += hingePinRes.volume;
-            hingePin = manifoldToMeshData(hingePinSolid);
-          }
-
-          const buttonsRes = buildButtonsExport(msg.model);
-          if (buttonsRes) {
-            buttonsSolid = buttonsRes.solid;
-            totalVol += buttonsRes.volume;
-            const previewRes = buildLidButtonsPreview(msg.model);
-            if (previewRes) {
-              buttonsPreviewSolid = previewRes.solid;
-              buttons = manifoldToMeshData(buttonsPreviewSolid);
-              safeDelete(buttonsPreviewSolid);
-              buttonsPreviewSolid = null;
-            }
-          }
-        }
-
-        if (msg.model.dinRailClip) {
-          const dinRes = buildDinClip({
-            railSize: msg.model.dinRailSize,
-            clipWidth: msg.model.dinClipWidth,
-          });
-          dinSolid = dinRes.solid;
-          totalVol += dinRes.volume;
-          din = manifoldToMeshData(dinRes.solid);
-        }
-
-        const feetRes = buildFeetExport(msg.model);
-        if (feetRes) {
-          feetSolid = feetRes.solid;
-          totalVol += feetRes.volume;
-          const previewRes = buildFeetPreview(msg.model);
-          if (previewRes) {
-            feetPreviewSolid = previewRes.solid;
-            feet = manifoldToMeshData(feetPreviewSolid);
-            safeDelete(feetPreviewSolid);
-            feetPreviewSolid = null;
-          }
-        }
-
-        const elapsedMs = performance.now() - t0;
-        const transfer: Transferable[] = [];
-        pushMeshBuffers(box, transfer);
-        pushMeshBuffers(lid, transfer);
-        pushMeshBuffers(lidLip, transfer);
-        pushMeshBuffers(din, transfer);
-        pushMeshBuffers(buttons, transfer);
-        pushMeshBuffers(feet, transfer);
-        pushMeshBuffers(hingePin, transfer);
-
-        workerSelf.postMessage(
-          { type: "built", reqId: msg.reqId, box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs },
-          transfer,
-        );
-        currentBoxSolid = boxSolid;
-        currentLidSolid = lidSolid;
-        currentLidLipSolid = lidLipSolid;
-        currentDinSolid = dinSolid;
-        currentButtonsSolid = buttonsSolid;
-        currentFeetSolid = feetSolid;
-        currentHingePinSolid = hingePinSolid;
-        boxSolid = null;
-        lidSolid = null;
-        lidLipSolid = null;
-        dinSolid = null;
-        buttonsSolid = null;
-        feetSolid = null;
-        hingePinSolid = null;
-      } finally {
-        safeDelete(
-          boxSolid,
-          lidSolid,
-          lidLipSolid,
-          dinSolid,
-          buttonsSolid,
-          buttonsPreviewSolid,
-          feetSolid,
-          feetPreviewSolid,
-          hingePinSolid,
-        );
-      }
-      return;
-    }
-
-    if (msg.type === "export3mf") {
-      const parts: Export3mfPart[] = [];
-      if (currentBoxSolid) parts.push({ name: "Enclosure", solid: currentBoxSolid, colorHex: msg.boxColor });
-      if (currentLidSolid) parts.push({ name: "Lid", solid: currentLidSolid, colorHex: msg.lidColor });
-      if (currentLidLipSolid) parts.push({ name: "Lid Lip", solid: currentLidLipSolid, colorHex: msg.lidColor });
-      if (currentDinSolid) parts.push({ name: "35mm DIN Clip", solid: currentDinSolid, colorHex: msg.boxColor });
-      if (currentButtonsSolid) parts.push({ name: "Push-Buttons", solid: currentButtonsSolid, colorHex: msg.lidColor });
-      if (currentFeetSolid) parts.push({ name: "Snap-in Feet", solid: currentFeetSolid, colorHex: msg.boxColor });
-      if (currentHingePinSolid) parts.push({ name: "Hinge Pins", solid: currentHingePinSolid, colorHex: msg.boxColor });
-      if (parts.length === 0) {
-        workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer: null });
-        return;
-      }
-      const buffer = build3mfArchive(parts);
-      workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer }, [buffer]);
-      return;
-    }
+    if (msg.type === "build") return await handleBuildMessage(msg);
+    if (msg.type === "export3mf") return handleExport3mfMessage(msg);
 
     if (msg.type === "exportStl") {
       const solid =

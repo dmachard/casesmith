@@ -148,6 +148,265 @@ function buildHolelessCradles(
   return cradles;
 }
 
+function orderPcbsForPacking(pcbs: PcbSpec[]): PcbSpec[] {
+  // Place auto-positioned PCBs first, then freeform ones (prevents rotating a freeform PCB from shifting its neighbors)
+  return [...pcbs.filter((p) => !p.manualPos), ...pcbs.filter((p) => Boolean(p.manualPos))];
+}
+
+function packStackLayout(
+  pcbs: PcbSpec[],
+  wall: number,
+  floor: number,
+  standoffH: number,
+  opts: { marginX: number; marginY: number },
+): { placements: PcbPlacement[]; zCursor: number } {
+  const placements: PcbPlacement[] = [];
+  let zCursor = floor + standoffH;
+  for (const pcb of orderPcbsForPacking(pcbs)) {
+    placements.push({
+      pcbId: pcb.id,
+      name: pcb.name,
+      x: wall + opts.marginX,
+      y: wall + opts.marginY,
+      z: zCursor,
+      width: pcb.width,
+      depth: pcb.depth,
+    });
+    zCursor += pcb.height + 5;
+  }
+  return { placements, zCursor };
+}
+
+function fitsPlanarEnvelope(
+  cx: number,
+  cy: number,
+  w: number,
+  d: number,
+  minX: number,
+  minY: number,
+  envMaxX: number,
+  envMaxY: number,
+  gap: number,
+  placements: PcbPlacement[],
+): boolean {
+  if (cx < minX || cy < minY || cx + w > envMaxX + 1e-6 || cy + d > envMaxY + 1e-6) return false;
+  return placements.every(
+    (p) =>
+      cx + w + gap <= p.x + 1e-6 ||
+      p.x + p.width + gap <= cx + 1e-6 ||
+      cy + d + gap <= p.y + 1e-6 ||
+      p.y + p.depth + gap <= cy + 1e-6,
+  );
+}
+
+function packPlanarLayout(
+  pcbs: PcbSpec[],
+  layout: "row" | "col",
+  wall: number,
+  floor: number,
+  standoffH: number,
+  opts: { marginX: number; marginY: number; gap: number },
+): { placements: PcbPlacement[]; cursor: number; maxCross: number; maxPcbH: number } {
+  const isRow = layout === "row";
+  const minX = wall + opts.marginX;
+  const minY = wall + opts.marginY;
+  const maxCross = Math.max(0, ...pcbs.map((p) => (isRow ? p.depth : p.width)));
+  const placements: PcbPlacement[] = [];
+  let cursor = wall + (isRow ? opts.marginX : opts.marginY);
+  let maxPcbH = 0;
+
+  for (const pcb of orderPcbsForPacking(pcbs)) {
+    maxPcbH = Math.max(maxPcbH, pcb.height);
+    const mainSize = isRow ? pcb.width : pcb.depth;
+    const blockedByPort = (pcb.ports ?? []).some((u) => (isRow ? u.wall === "front" : u.wall === "left"));
+    let placed: { x: number; y: number } | null = null;
+    if (!blockedByPort && placements.length > 0) {
+      const envMaxX = isRow ? cursor - opts.gap : minX + maxCross;
+      const envMaxY = isRow ? minY + maxCross : cursor - opts.gap;
+      const candidates = placements
+        .flatMap((p) => [
+          { x: p.x + p.width + opts.gap, y: p.y },
+          { x: p.x, y: p.y + p.depth + opts.gap },
+        ])
+        .sort((a, b) => (isRow ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+      placed =
+        candidates.find((c) =>
+          fitsPlanarEnvelope(c.x, c.y, pcb.width, pcb.depth, minX, minY, envMaxX, envMaxY, opts.gap, placements),
+        ) ?? null;
+    }
+    const px = placed ? placed.x : isRow ? cursor : minX;
+    const py = placed ? placed.y : isRow ? minY : cursor;
+    if (!placed) cursor += mainSize + opts.gap;
+    placements.push({
+      pcbId: pcb.id,
+      name: pcb.name,
+      x: Math.round(px * 10) / 10,
+      y: Math.round(py * 10) / 10,
+      z: floor + standoffH,
+      width: pcb.width,
+      depth: pcb.depth,
+    });
+  }
+  return { placements, cursor, maxCross, maxPcbH };
+}
+
+function applyMinFootprintPadding(
+  width: number,
+  depth: number,
+  pcbs: PcbSpec[],
+  placements: PcbPlacement[],
+  opts: { marginX: number; marginY: number; extraWiringX: number; minWidth?: number; minDepth?: number },
+): { width: number; depth: number } {
+  const baseW = width;
+  const baseD = depth;
+  const hasCradle = pcbs.some((p) => usesCornerCradle(p));
+  const minSideClearance = hasCradle ? 0.5 + CRADLE_WALL_EXTRA : 0.5;
+  const minFitW = Math.max(
+    20,
+    Math.round((baseW - 2 * opts.marginX - opts.extraWiringX + 2 * minSideClearance) * 10) / 10,
+  );
+  const minFitD = Math.max(20, Math.round((baseD - 2 * opts.marginY + 2 * minSideClearance) * 10) / 10);
+  const nextW = opts.minWidth && opts.minWidth > 0 ? Math.max(minFitW, Math.round(opts.minWidth * 10) / 10) : width;
+  const nextD = opts.minDepth && opts.minDepth > 0 ? Math.max(minFitD, Math.round(opts.minDepth * 10) / 10) : depth;
+  const expandDx = Math.round(((nextW - baseW) / 2) * 10) / 10;
+  const expandDy = Math.round(((nextD - baseD) / 2) * 10) / 10;
+  if (expandDx !== 0 || expandDy !== 0) {
+    for (const pl of placements) {
+      pl.x = Math.round((pl.x + expandDx) * 10) / 10;
+      pl.y = Math.round((pl.y + expandDy) * 10) / 10;
+    }
+  }
+  return { width: nextW, depth: nextD };
+}
+
+function applyManualPcbPositions(
+  placements: PcbPlacement[],
+  byId: Map<string, PcbSpec>,
+  width: number,
+  depth: number,
+  wall: number,
+  floor: number,
+  standoffH: number,
+): void {
+  for (const pl of placements) {
+    const spec = byId.get(pl.pcbId);
+    const pos = spec?.manualPos;
+    if (!pos) continue;
+    const plZ = pl.z ?? floor + standoffH;
+    const others = placements.filter((o) => o !== pl && Math.abs((o.z ?? floor + standoffH) - plZ) < 1);
+    const effectiveWall = !pl.vertical && usesCornerCradle(spec) ? wall + CRADLE_WALL_EXTRA : wall;
+    const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, effectiveWall, "rounded", others, {
+      x: pl.x,
+      y: pl.y,
+    });
+    pl.x = clamped.x;
+    pl.y = clamped.y;
+  }
+}
+
+function collectProposalPorts(
+  placements: PcbPlacement[],
+  byId: Map<string, PcbSpec>,
+  width: number,
+  depth: number,
+  wall: number,
+  floor: number,
+  standoffH: number,
+  opts: { marginX: number; marginY: number; extraWiringX: number },
+): EnclosureFeature[] {
+  const out: EnclosureFeature[] = [];
+  let portIdx = 1;
+  let hasCustomPorts = false;
+  for (const pl of placements) {
+    const spec = byId.get(pl.pcbId);
+    if (!spec?.ports) continue;
+    hasCustomPorts = true;
+    const pcbTopZ = (pl.z ?? floor + standoffH) + 1.6;
+    for (const u of spec.ports) {
+      const touchesWall =
+        (u.wall === "left" && pl.x <= wall + opts.marginX + 2) ||
+        (u.wall === "right" && pl.x + pl.width >= width - wall - opts.marginX - opts.extraWiringX - 2) ||
+        (u.wall === "front" && pl.y <= wall + opts.marginY + 2) ||
+        (u.wall === "back" && pl.y + pl.depth >= depth - wall - opts.marginY - 2);
+      if (!touchesWall) continue;
+      const pos =
+        u.wall === "front" || u.wall === "back"
+          ? Math.round((pl.x + u.pos) * 10) / 10
+          : Math.round((pl.y + u.pos) * 10) / 10;
+      out.push({
+        id: `port_${pl.pcbId}_${portIdx++}`,
+        kind: "wall-cutout",
+        wall: u.wall,
+        pos,
+        z: Math.round((pcbTopZ + u.centerAbovePcb) * 10) / 10,
+        width: u.width,
+        height: u.height,
+        shape: u.shape,
+      });
+    }
+  }
+  if (!hasCustomPorts && placements.length > 0) {
+    const first = placements[0];
+    const pcbTopZ = (first.z ?? floor + standoffH) + 1.6;
+    out.push({
+      id: `usb_${first.pcbId}`,
+      kind: "wall-cutout",
+      wall: "left",
+      pos: Math.round((first.y + first.depth / 2) * 10) / 10,
+      z: Math.round((pcbTopZ + 1.6) * 10) / 10,
+      width: 11.5,
+      height: 5.2,
+      shape: "slot",
+    });
+  }
+  return out;
+}
+
+function collectProposalButtons(
+  placements: PcbPlacement[],
+  byId: Map<string, PcbSpec>,
+  floor: number,
+  standoffH: number,
+): EnclosureFeature[] {
+  const out: EnclosureFeature[] = [];
+  for (const pl of placements) {
+    if (pl.vertical) continue;
+    const spec = byId.get(pl.pcbId);
+    if (!spec?.buttons || spec.buttons.length === 0) continue;
+    const plZ = pl.z ?? floor + standoffH;
+    const pcbTopZ = plZ + 1.6;
+    for (let i = 0; i < spec.buttons.length; i++) {
+      const b = spec.buttons[i];
+      const bx = Math.round((pl.x + b.x) * 10) / 10;
+      const by = Math.round((pl.y + b.y) * 10) / 10;
+      const bw = b.capDiameter;
+      const bh = b.shape === "rect" ? (b.capHeight ?? b.capDiameter) : b.capDiameter;
+      const obstructed = placements.some((other) => {
+        if (other === pl || other.vertical) return false;
+        if ((other.z ?? floor + standoffH) <= plZ + 0.5) return false;
+        return (
+          bx + bw / 2 > other.x - 1 &&
+          bx - bw / 2 < other.x + other.width + 1 &&
+          by + bh / 2 > other.y - 1 &&
+          by - bh / 2 < other.y + other.depth + 1
+        );
+      });
+      if (obstructed) continue;
+      out.push({
+        id: `lid_btn_${pl.pcbId}_${i + 1}`,
+        kind: "lid-button",
+        x: bx,
+        y: by,
+        shape: b.shape,
+        width: bw,
+        height: bh,
+        contactZ: Math.round((pcbTopZ + b.actuatorHeight) * 10) / 10,
+      });
+    }
+  }
+  return out;
+}
+
 /** Packs one or more PCBs according to `layout` (`row`, `col`, `stack`) and synthesizes standoffs, cradles, and port cutouts. */
 export function makeProposal(
   pcbs: PcbSpec[],
@@ -169,247 +428,35 @@ export function makeProposal(
   const standoffH = 5;
   const topClearance = 3;
 
-  const placements: PcbPlacement[] = [];
-  let cursor = wall + (layout === "row" ? opts.marginX : opts.marginY);
-  let maxCross = 0;
-  let maxPcbH = 0;
-  let zCursor = floor + standoffH;
-
-  if (layout === "stack") {
-    // Place auto-positioned PCBs first, then freeform ones (prevents rotating a freeform PCB from shifting its neighbors)
-    const orderedPcbs = [...pcbs.filter((p) => !p.manualPos), ...pcbs.filter((p) => Boolean(p.manualPos))];
-    for (const pcb of orderedPcbs) {
-      placements.push({
-        pcbId: pcb.id,
-        name: pcb.name,
-        x: wall + opts.marginX,
-        y: wall + opts.marginY,
-        z: zCursor,
-        width: pcb.width,
-        depth: pcb.depth,
-      });
-      zCursor += pcb.height + 5;
-    }
-  } else {
-    const isRow = layout === "row";
-    const minX = wall + opts.marginX;
-    const minY = wall + opts.marginY;
-    maxCross = Math.max(0, ...pcbs.map((p) => (isRow ? p.depth : p.width)));
-
-    const fitsInEnvelope = (
-      cx: number,
-      cy: number,
-      w: number,
-      d: number,
-      envMaxX: number,
-      envMaxY: number,
-    ): boolean => {
-      if (cx < minX || cy < minY || cx + w > envMaxX + 1e-6 || cy + d > envMaxY + 1e-6) return false;
-      for (const p of placements) {
-        const sep =
-          cx + w + opts.gap <= p.x + 1e-6 ||
-          p.x + p.width + opts.gap <= cx + 1e-6 ||
-          cy + d + opts.gap <= p.y + 1e-6 ||
-          p.y + p.depth + opts.gap <= cy + 1e-6;
-        if (!sep) return false;
-      }
-      return true;
-    };
-
-    // Place auto-positioned PCBs first, then freeform ones (prevents rotating a freeform PCB from shifting its neighbors)
-    const orderedPcbs = [...pcbs.filter((p) => !p.manualPos), ...pcbs.filter((p) => Boolean(p.manualPos))];
-    for (const pcb of orderedPcbs) {
-      maxPcbH = Math.max(maxPcbH, pcb.height);
-      const mainSize = isRow ? pcb.width : pcb.depth;
-      const blockedByPort = (pcb.ports ?? []).some((u) => (isRow ? u.wall === "front" : u.wall === "left"));
-
-      let placed: { x: number; y: number } | null = null;
-      if (!blockedByPort && placements.length > 0) {
-        const currentMainEnd = cursor - opts.gap;
-        const envMaxX = isRow ? currentMainEnd : minX + maxCross;
-        const envMaxY = isRow ? minY + maxCross : currentMainEnd;
-        const candidates: { x: number; y: number }[] = [];
-        for (const p of placements) {
-          candidates.push({ x: p.x + p.width + opts.gap, y: p.y }, { x: p.x, y: p.y + p.depth + opts.gap });
-        }
-        // Sort valid candidates to pack the existing bounding box as tightly as possible
-        candidates.sort((a, b) => (isRow ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
-        for (const c of candidates) {
-          if (fitsInEnvelope(c.x, c.y, pcb.width, pcb.depth, envMaxX, envMaxY)) {
-            placed = c;
-            break;
-          }
-        }
-      }
-
-      let px: number;
-      let py: number;
-      if (placed) {
-        px = placed.x;
-        py = placed.y;
-      } else {
-        px = isRow ? cursor : minX;
-        py = isRow ? minY : cursor;
-        cursor += mainSize + opts.gap;
-      }
-
-      placements.push({
-        pcbId: pcb.id,
-        name: pcb.name,
-        x: Math.round(px * 10) / 10,
-        y: Math.round(py * 10) / 10,
-        z: floor + standoffH,
-        width: pcb.width,
-        depth: pcb.depth,
-      });
-    }
-  }
-
-  let width: number;
-  let depth: number;
+  let placements: PcbPlacement[];
+  let rawW: number;
+  let rawD: number;
   let height: number;
   if (layout === "stack") {
-    const maxW = Math.max(...pcbs.map((p) => p.width));
-    const maxD = Math.max(...pcbs.map((p) => p.depth));
-    width = Math.ceil(maxW + 2 * (opts.marginX + wall) + opts.extraWiringX);
-    depth = Math.ceil(maxD + 2 * (opts.marginY + wall));
-    height = Math.ceil(zCursor - 5 + topClearance + opts.extraHeight);
+    const stacked = packStackLayout(pcbs, wall, floor, standoffH, opts);
+    placements = stacked.placements;
+    rawW = Math.ceil(Math.max(...pcbs.map((p) => p.width)) + 2 * (opts.marginX + wall) + opts.extraWiringX);
+    rawD = Math.ceil(Math.max(...pcbs.map((p) => p.depth)) + 2 * (opts.marginY + wall));
+    height = Math.ceil(stacked.zCursor - 5 + topClearance + opts.extraHeight);
   } else {
-    const mainMargin = layout === "row" ? opts.marginX : opts.marginY;
-    const crossMargin = layout === "row" ? opts.marginY : opts.marginX;
-    const totalMain = cursor - opts.gap + mainMargin + wall;
-    const totalCross = maxCross + 2 * (crossMargin + wall);
-    width = Math.ceil((layout === "row" ? totalMain : totalCross) + opts.extraWiringX);
-    depth = Math.ceil(layout === "row" ? totalCross : totalMain);
-    height = Math.ceil(floor + standoffH + maxPcbH + topClearance + opts.extraHeight);
+    const planar = packPlanarLayout(pcbs, layout, wall, floor, standoffH, opts);
+    placements = planar.placements;
+    const isRow = layout === "row";
+    const totalMain = planar.cursor - opts.gap + (isRow ? opts.marginX : opts.marginY) + wall;
+    const totalCross = planar.maxCross + 2 * ((isRow ? opts.marginY : opts.marginX) + wall);
+    rawW = Math.ceil((isRow ? totalMain : totalCross) + opts.extraWiringX);
+    rawD = Math.ceil(isRow ? totalCross : totalMain);
+    height = Math.ceil(floor + standoffH + planar.maxPcbH + topClearance + opts.extraHeight);
   }
-
-  const baseW = width;
-  const baseD = depth;
-  const hasCradle = pcbs.some((p) => usesCornerCradle(p));
-  // Match addPcbCradles outer rim overhang (gap 0.25 + rimT 1.6 = 1.85 mm, rounded up to 1.9 for 0.1 mm grid).
-  const minSideClearance = hasCradle ? 0.5 + CRADLE_WALL_EXTRA : 0.5;
-  const minFitW = Math.max(
-    20,
-    Math.round((baseW - 2 * opts.marginX - opts.extraWiringX + 2 * minSideClearance) * 10) / 10,
-  );
-  const minFitD = Math.max(20, Math.round((baseD - 2 * opts.marginY + 2 * minSideClearance) * 10) / 10);
-  if (opts.minWidth && opts.minWidth > 0) width = Math.max(minFitW, Math.round(opts.minWidth * 10) / 10);
-  if (opts.minDepth && opts.minDepth > 0) depth = Math.max(minFitD, Math.round(opts.minDepth * 10) / 10);
-  const expandDx = Math.round(((width - baseW) / 2) * 10) / 10;
-  const expandDy = Math.round(((depth - baseD) / 2) * 10) / 10;
-  if (expandDx !== 0 || expandDy !== 0) {
-    for (const pl of placements) {
-      pl.x = Math.round((pl.x + expandDx) * 10) / 10;
-      pl.y = Math.round((pl.y + expandDy) * 10) / 10;
-    }
-  }
-
+  const { width, depth } = applyMinFootprintPadding(rawW, rawD, pcbs, placements, opts);
   const byId = new Map(pcbs.map((p) => [p.id, p]));
-  for (const pl of placements) {
-    const spec = byId.get(pl.pcbId);
-    const pos = spec?.manualPos;
-    if (!pos) continue;
-    const plZ = pl.z ?? floor + standoffH;
-    const others = placements.filter((o) => o !== pl && Math.abs((o.z ?? floor + standoffH) - plZ) < 1);
-    const effectiveWall = !pl.vertical && usesCornerCradle(spec) ? wall + CRADLE_WALL_EXTRA : wall;
-    const clamped = clampPcbPosition(pos.x, pos.y, pl.width, pl.depth, width, depth, effectiveWall, "rounded", others, {
-      x: pl.x,
-      y: pl.y,
-    });
-    pl.x = clamped.x;
-    pl.y = clamped.y;
-  }
+  applyManualPcbPositions(placements, byId, width, depth, wall, floor, standoffH);
 
-  const features = buildStandoffs(placements, pcbs, standoffH, floor);
-  let portIdx = 1;
-
-  // Add EasyEDA-detected ports for each PCB if the port faces an outer wall
-  let hasCustomPorts = false;
-  for (const pl of placements) {
-    const spec = byId.get(pl.pcbId);
-    if (!spec?.ports) continue;
-    hasCustomPorts = true;
-    if (spec.ports.length === 0) continue;
-    const pcbTopZ = (pl.z ?? floor + standoffH) + 1.6;
-    for (const u of spec.ports) {
-      const touchesWall =
-        (u.wall === "left" && pl.x <= wall + opts.marginX + 2) ||
-        (u.wall === "right" && pl.x + pl.width >= width - wall - opts.marginX - opts.extraWiringX - 2) ||
-        (u.wall === "front" && pl.y <= wall + opts.marginY + 2) ||
-        (u.wall === "back" && pl.y + pl.depth >= depth - wall - opts.marginY - 2);
-      if (!touchesWall) continue;
-      const pos =
-        u.wall === "front" || u.wall === "back"
-          ? Math.round((pl.x + u.pos) * 10) / 10
-          : Math.round((pl.y + u.pos) * 10) / 10;
-      features.push({
-        id: `port_${pl.pcbId}_${portIdx++}`,
-        kind: "wall-cutout",
-        wall: u.wall,
-        pos,
-        z: Math.round((pcbTopZ + u.centerAbovePcb) * 10) / 10,
-        width: u.width,
-        height: u.height,
-        shape: u.shape,
-      });
-    }
-  }
-
-  // Fallback for generic manual PCBs without EasyEDA ports: 1 default USB-C on the 1st PCB
-  if (!hasCustomPorts && placements.length > 0) {
-    const first = placements[0];
-    const pcbTopZ = (first.z ?? floor + standoffH) + 1.6;
-    features.push({
-      id: `usb_${first.pcbId}`,
-      kind: "wall-cutout",
-      wall: "left",
-      pos: Math.round((first.y + first.depth / 2) * 10) / 10,
-      z: Math.round((pcbTopZ + 1.6) * 10) / 10,
-      width: 11.5,
-      height: 5.2,
-      shape: "slot",
-    });
-  }
-
-  // Project PCB top-actuated push-buttons onto the lid unless obstructed by an upper stacked PCB
-  for (const pl of placements) {
-    if (pl.vertical) continue;
-    const spec = byId.get(pl.pcbId);
-    if (!spec?.buttons || spec.buttons.length === 0) continue;
-    const plZ = pl.z ?? floor + standoffH;
-    const pcbTopZ = plZ + 1.6;
-    for (let i = 0; i < spec.buttons.length; i++) {
-      const b = spec.buttons[i];
-      const bx = Math.round((pl.x + b.x) * 10) / 10;
-      const by = Math.round((pl.y + b.y) * 10) / 10;
-      const bw = b.capDiameter;
-      const bh = b.shape === "rect" ? (b.capHeight ?? b.capDiameter) : b.capDiameter;
-      const obstructed = placements.some((other) => {
-        if (other === pl || other.vertical) return false;
-        const oz = other.z ?? floor + standoffH;
-        if (oz <= plZ + 0.5) return false;
-        return (
-          bx + bw / 2 > other.x - 1 &&
-          bx - bw / 2 < other.x + other.width + 1 &&
-          by + bh / 2 > other.y - 1 &&
-          by - bh / 2 < other.y + other.depth + 1
-        );
-      });
-      if (obstructed) continue;
-      features.push({
-        id: `lid_btn_${pl.pcbId}_${i + 1}`,
-        kind: "lid-button",
-        x: bx,
-        y: by,
-        shape: b.shape,
-        width: bw,
-        height: bh,
-        contactZ: Math.round((pcbTopZ + b.actuatorHeight) * 10) / 10,
-      });
-    }
-  }
-
+  const features = [
+    ...buildStandoffs(placements, pcbs, standoffH, floor),
+    ...collectProposalPorts(placements, byId, width, depth, wall, floor, standoffH, opts),
+    ...collectProposalButtons(placements, byId, floor, standoffH),
+  ];
   const maxContactZ = features.reduce(
     (max, f) => (f.kind === "lid-button" ? Math.max(max, f.contactZ) : max),
     -Infinity,
@@ -438,8 +485,5 @@ export function makeProposal(
     const smart = findSmartScrewPositions(builtModel, placements);
     if (smart.length === 4) builtModel.screwPositions = smart;
   }
-  return {
-    placements,
-    model: builtModel,
-  };
+  return { placements, model: builtModel };
 }

@@ -195,118 +195,137 @@ function tokenizePath(d: string): string[] {
   return d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) ?? [];
 }
 
+interface PathCursor {
+  cur: [number, number][];
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  lastCmd: string;
+  lastCtrl: [number, number] | null;
+  flush: (closed: boolean) => void;
+  nextNum: () => number;
+}
+
+const PATH_CMD_HANDLERS: Record<string, (st: PathCursor, rel: boolean) => void> = {
+  M(st, rel) {
+    st.flush(false);
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.sx = st.x;
+    st.sy = st.y;
+    st.cur = [[st.x, st.y]];
+    st.lastCtrl = null;
+  },
+  L(st, rel) {
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  H(st, rel) {
+    st.x = (rel ? st.x : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  V(st, rel) {
+    st.y = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push([st.x, st.y]);
+    st.lastCtrl = null;
+  },
+  C(st, rel) {
+    const p1: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p3: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleCubic([st.x, st.y], p1, p2, p3));
+    st.lastCtrl = p2;
+    st.x = p3[0];
+    st.y = p3[1];
+  },
+  S(st, rel) {
+    const prev = st.lastCmd.toUpperCase();
+    const p1: [number, number] =
+      prev === "C" || prev === "S"
+        ? [2 * st.x - (st.lastCtrl?.[0] ?? st.x), 2 * st.y - (st.lastCtrl?.[1] ?? st.y)]
+        : [st.x, st.y];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p3: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleCubic([st.x, st.y], p1, p2, p3));
+    st.lastCtrl = p2;
+    st.x = p3[0];
+    st.y = p3[1];
+  },
+  Q(st, rel) {
+    const p1: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleQuad([st.x, st.y], p1, p2));
+    st.lastCtrl = p1;
+    st.x = p2[0];
+    st.y = p2[1];
+  },
+  T(st, rel) {
+    const prev = st.lastCmd.toUpperCase();
+    const p1: [number, number] =
+      prev === "Q" || prev === "T"
+        ? [2 * st.x - (st.lastCtrl?.[0] ?? st.x), 2 * st.y - (st.lastCtrl?.[1] ?? st.y)]
+        : [st.x, st.y];
+    const p2: [number, number] = [(rel ? st.x : 0) + st.nextNum(), (rel ? st.y : 0) + st.nextNum()];
+    st.cur.push(...sampleQuad([st.x, st.y], p1, p2));
+    st.lastCtrl = p1;
+    st.x = p2[0];
+    st.y = p2[1];
+  },
+  A(st, rel) {
+    const rx = st.nextNum();
+    const ry = st.nextNum();
+    const rot = st.nextNum();
+    const large = st.nextNum() !== 0;
+    const sweep = st.nextNum() !== 0;
+    const nx = (rel ? st.x : 0) + st.nextNum();
+    const ny = (rel ? st.y : 0) + st.nextNum();
+    st.cur.push(...sampleArc([st.x, st.y], rx, ry, rot, large, sweep, [nx, ny]));
+    st.x = nx;
+    st.y = ny;
+    st.lastCtrl = null;
+  },
+  Z(st) {
+    st.flush(true);
+    st.x = st.sx;
+    st.y = st.sy;
+    st.lastCtrl = null;
+  },
+};
+
 function parsePathData(d: string): { pts: [number, number][]; closed: boolean }[] {
   const tokens = tokenizePath(d);
   const subpaths: { pts: [number, number][]; closed: boolean }[] = [];
-  let cur: [number, number][] = [];
-  let x = 0;
-  let y = 0;
-  let sx = 0;
-  let sy = 0;
-  let lastCmd = "";
-  let lastCtrl: [number, number] | null = null;
   let i = 0;
-
-  const nextNum = () => {
-    const n = Number.parseFloat(tokens[i++] ?? "0");
-    return Number.isFinite(n) ? n : 0;
+  const st: PathCursor = {
+    cur: [],
+    x: 0,
+    y: 0,
+    sx: 0,
+    sy: 0,
+    lastCmd: "",
+    lastCtrl: null,
+    nextNum: () => {
+      const n = Number.parseFloat(tokens[i++] ?? "0");
+      return Number.isFinite(n) ? n : 0;
+    },
+    flush: (closed) => {
+      if (st.cur.length >= 2) subpaths.push({ pts: st.cur, closed });
+      st.cur = [];
+    },
   };
-  const isCmd = (t: string | undefined) => Boolean(t && /^[a-zA-Z]$/.test(t));
-
-  const flush = (closed: boolean) => {
-    if (cur.length >= 2) subpaths.push({ pts: cur, closed });
-    cur = [];
-  };
-
   while (i < tokens.length) {
-    let cmd = tokens[i];
-    if (isCmd(cmd)) {
-      i++;
-    } else {
-      cmd = lastCmd === "M" ? "L" : lastCmd === "m" ? "l" : lastCmd;
-    }
+    const tok = tokens[i];
+    const cmd =
+      tok && /^[a-zA-Z]$/.test(tok) ? (i++, tok) : st.lastCmd === "M" ? "L" : st.lastCmd === "m" ? "l" : st.lastCmd;
     if (!cmd) break;
-    const rel = cmd === cmd.toLowerCase();
-    const upper = cmd.toUpperCase();
-
-    if (upper === "M") {
-      flush(false);
-      x = (rel ? x : 0) + nextNum();
-      y = (rel ? y : 0) + nextNum();
-      sx = x;
-      sy = y;
-      cur = [[x, y]];
-      lastCtrl = null;
-    } else if (upper === "L") {
-      x = (rel ? x : 0) + nextNum();
-      y = (rel ? y : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "H") {
-      x = (rel ? x : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "V") {
-      y = (rel ? y : 0) + nextNum();
-      cur.push([x, y]);
-      lastCtrl = null;
-    } else if (upper === "C") {
-      const p1: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p3: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleCubic([x, y], p1, p2, p3));
-      lastCtrl = p2;
-      x = p3[0];
-      y = p3[1];
-    } else if (upper === "S") {
-      const p1: [number, number] =
-        lastCmd.toUpperCase() === "C" || lastCmd.toUpperCase() === "S"
-          ? [2 * x - (lastCtrl?.[0] ?? x), 2 * y - (lastCtrl?.[1] ?? y)]
-          : [x, y];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p3: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleCubic([x, y], p1, p2, p3));
-      lastCtrl = p2;
-      x = p3[0];
-      y = p3[1];
-    } else if (upper === "Q") {
-      const p1: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleQuad([x, y], p1, p2));
-      lastCtrl = p1;
-      x = p2[0];
-      y = p2[1];
-    } else if (upper === "T") {
-      const p1: [number, number] =
-        lastCmd.toUpperCase() === "Q" || lastCmd.toUpperCase() === "T"
-          ? [2 * x - (lastCtrl?.[0] ?? x), 2 * y - (lastCtrl?.[1] ?? y)]
-          : [x, y];
-      const p2: [number, number] = [(rel ? x : 0) + nextNum(), (rel ? y : 0) + nextNum()];
-      cur.push(...sampleQuad([x, y], p1, p2));
-      lastCtrl = p1;
-      x = p2[0];
-      y = p2[1];
-    } else if (upper === "A") {
-      const rx = nextNum();
-      const ry = nextNum();
-      const rot = nextNum();
-      const large = nextNum() !== 0;
-      const sweep = nextNum() !== 0;
-      const nx = (rel ? x : 0) + nextNum();
-      const ny = (rel ? y : 0) + nextNum();
-      cur.push(...sampleArc([x, y], rx, ry, rot, large, sweep, [nx, ny]));
-      x = nx;
-      y = ny;
-      lastCtrl = null;
-    } else if (upper === "Z") {
-      flush(true);
-      x = sx;
-      y = sy;
-      lastCtrl = null;
-    }
-    lastCmd = cmd;
+    PATH_CMD_HANDLERS[cmd.toUpperCase()]?.(st, cmd === cmd.toLowerCase());
+    st.lastCmd = cmd;
   }
-  flush(false);
+  st.flush(false);
   return subpaths;
 }
 
