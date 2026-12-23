@@ -8,8 +8,10 @@ import {
   type EnclosureModel,
 } from "../src/cad/enclosure/enclosure";
 import {
+  buildLidScreenFramesPreview,
   buildScreenFramesExport,
   buildScreenFramesPreview,
+  buildWallScreenFramesPreview,
   getScreenClampMetrics,
   SCREEN_CLAMP_PRESETS,
   type ScreenClampFeature,
@@ -17,6 +19,8 @@ import {
 import { CadError } from "../src/cad/errors";
 import { applyEdgeDistance, applyFeatureSize } from "../src/cad/enclosure/featureBounds";
 import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
+import { createDefaultProjectConfig, serializeProject } from "../src/cad/project/project";
+import { parseProject } from "../src/cad/project/projectCodec";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
 
 function baseModel(features: EnclosureFeature[] = [], overrides: Partial<EnclosureModel> = {}): EnclosureModel {
@@ -218,5 +222,83 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
       lidRounded.solid.delete();
       lidStyled.solid.delete();
     }
+  });
+
+  it("splits lid and wall clamp frame previews when both coexist", () => {
+    const lidClamp = makeOledClamp({ id: "scr_lid", face: "lid", u: 50, v: 35 });
+    const wallClamp = makeOledClamp({ id: "scr_wall", face: "front", u: 50, v: 22 });
+    const model = baseModel([lidClamp, wallClamp]);
+    const lidPrev = buildLidScreenFramesPreview(model);
+    const wallPrev = buildWallScreenFramesPreview(model);
+    expect(lidPrev).not.toBeNull();
+    expect(wallPrev).not.toBeNull();
+    try {
+      expect(lidPrev!.solid.status()).toBe("NoError");
+      expect(wallPrev!.solid.status()).toBe("NoError");
+      // Lid preview lives in lid-local coords (z >= 2.4); wall preview lives near front wall (y <= 10)
+      expect(lidPrev!.solid.boundingBox().min[2]).toBeGreaterThan(2);
+      expect(wallPrev!.solid.boundingBox().max[1]).toBeLessThan(12);
+    } finally {
+      lidPrev!.solid.delete();
+      wallPrev!.solid.delete();
+    }
+  });
+
+  it("cuts sharp mitered chamfer (radius=0) and round-wall chamfer with zero protrusion", () => {
+    const mitered = makeOledClamp({ face: "lid", u: 50, v: 35, windowRadius: 0, windowChamfer: 1 });
+    const rounded = makeOledClamp({ face: "lid", u: 50, v: 35, windowRadius: 1, windowChamfer: 1 });
+    const lidMitered = buildLid(baseModel([mitered]), { thickness: 2.4, lipHeight: 2 });
+    const lidRounded = buildLid(baseModel([rounded]), { thickness: 2.4, lipHeight: 2 });
+
+    const roundFeat = makeOledClamp({ face: "front", u: 35, v: 22, angleDeg: -37, windowChamfer: 0.8 });
+    const roundModel = baseModel([roundFeat], {
+      width: 70,
+      depth: 70,
+      height: 45,
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      lidClosure: "snap",
+    });
+    const roundBox = buildEnclosure(roundModel);
+    const outerCyl = getApi()
+      .Manifold.cylinder(roundModel.height + 2, 35.05, 35.05, 64)
+      .translate([35, 35, -1]);
+    const outside = roundBox.solid.subtract(outerCyl);
+    try {
+      expect(lidMitered.solid.status()).toBe("NoError");
+      expect(lidRounded.solid.status()).toBe("NoError");
+      // Sharp mitered chamfer cuts strictly more corner material than rounded chamfer
+      expect(lidMitered.volume).toBeLessThan(lidRounded.volume);
+      expect(roundBox.solid.status()).toBe("NoError");
+      expect(outside.volume()).toBeLessThan(0.01);
+    } finally {
+      lidMitered.solid.delete();
+      lidRounded.solid.delete();
+      roundBox.solid.delete();
+      outerCyl.delete();
+      outside.delete();
+    }
+  });
+
+  it("round-trips screen-clamp through full .casesmith.json project serialize/parse", () => {
+    const feat = makeOledClamp({ angleDeg: 42.5, windowRadius: 1.2, windowChamfer: 0.6 });
+    const base = createDefaultProjectConfig();
+    const doc = {
+      ...base,
+      pcbs: [],
+      pcb3dSources: {},
+      customHoles: [
+        {
+          id: feat.id,
+          label: "Écran",
+          sizeText: "23×13 mm",
+          faceLabel: "Front",
+          feature: feat,
+        },
+      ],
+    };
+    const json = serializeProject(doc);
+    const loaded = parseProject(json);
+    expect(loaded.customHoles[0]?.feature).toEqual(feat);
   });
 });

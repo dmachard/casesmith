@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {
   featureFromSurfaceHit,
-  getScrewSpec,
+  getScreenClampEarMargin,
   screenClampFeatureFromSurfaceHit,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
@@ -88,7 +88,7 @@ function snapPlacementPoint(
   if (hasItem && state.tool.mode === "placing") {
     const item = state.tool.item;
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
-    const earMargin = item.kind === "screen-clamp" ? 0.3 + getScrewSpec(item.screwSize).bossRadius * 2 + 0.4 : 0;
+    const earMargin = item.kind === "screen-clamp" ? getScreenClampEarMargin(item.screwSize) : 0;
     hw = (swapped ? item.height : item.width) / 2 + earMargin;
     hh = (swapped ? item.width : item.height) / 2;
   }

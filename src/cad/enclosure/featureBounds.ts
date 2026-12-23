@@ -1,5 +1,6 @@
 import { r1 } from "../math";
-import { getScrewSpec, type EnclosureFeature } from "./enclosureTypes";
+import { type EnclosureFeature } from "./enclosureTypes";
+import { getScreenClampEarMargin } from "./screenClamp";
 
 export type EdgeKey = "minX" | "maxX" | "minY" | "maxY" | "minZ" | "maxZ";
 export type SizeKey = "diameter" | "width" | "height";
@@ -38,8 +39,7 @@ function screenClampHalfDims(f: Extract<EnclosureFeature, { kind: "screen-clamp"
   swap: boolean;
 } {
   const swap = Math.abs(f.rotation ?? 0) % 180 === 90;
-  const spec = getScrewSpec(f.screwSize ?? "M2.5", Boolean(f.heatSetInserts));
-  const earMargin = (f.clearance ?? 0.3) + spec.bossRadius * 2 + 0.4;
+  const earMargin = getScreenClampEarMargin(f.screwSize, Boolean(f.heatSetInserts), f.clearance);
   return {
     hw: (swap ? f.pcbHeight : f.pcbWidth) / 2 + earMargin,
     hh: (swap ? f.pcbWidth : f.pcbHeight) / 2,

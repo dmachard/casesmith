@@ -118,6 +118,7 @@ export {
   buildScreenFramesExport,
   buildScreenFramesPreview,
   buildWallScreenFramesPreview,
+  getScreenClampEarMargin,
   getScreenClampMetrics,
   SCREEN_CLAMP_PRESETS,
   type ScreenClampFeature,
