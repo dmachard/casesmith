@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import {
   featureFromSurfaceHit,
+  screenClampFeatureFromSurfaceHit,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "../../cad/enclosure/enclosure";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import { actions } from "../actions";
-import { customDiamRow, customRectRow, customTextRow } from "../dom";
+import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import { cancelActiveTool, state, type PlacingItem } from "../state";
@@ -354,6 +355,43 @@ function buildPlacementHitData(
   };
 }
 
+function commitScreenClampPlacement(
+  id: string,
+  item: Extract<typeof state.tool, { mode: "placing" }>["item"] & { kind: "screen-clamp" },
+  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
+  isEditingCustom: boolean,
+): void {
+  const created = screenClampFeatureFromSurfaceHit(
+    id,
+    {
+      windowWidth: item.windowWidth,
+      windowHeight: item.windowHeight,
+      pcbWidth: item.pcbWidth,
+      pcbHeight: item.pcbHeight,
+      pcbThickness: item.pcbThickness,
+    },
+    hitData,
+    state.model,
+  );
+  saveCustomItem(
+    {
+      id,
+      label: "Écran",
+      sizeText: `${item.windowWidth}×${item.windowHeight} mm`,
+      faceLabel: created.faceLabel,
+      feature: {
+        ...created.feature,
+        pocketDepth: item.pocketDepth,
+        lipWidth: item.lipWidth,
+        screwCount: item.screwCount,
+        screwSize: item.screwSize,
+        rotation: item.rotation,
+      },
+    },
+    isEditingCustom,
+  );
+}
+
 export function handlePlacementCommit(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -379,6 +417,8 @@ export function handlePlacementCommit(
 
   if (placingHole.kind === "text") {
     commitTextPlacement(id, placingHole, hitData, isEditingCustom);
+  } else if (placingHole.kind === "screen-clamp") {
+    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "standoff") {
     commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "svg") {
@@ -428,6 +468,7 @@ export function handlePlacementCommit(
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
   customTextRow.style.display = "none";
+  customScreenRow.style.display = "none";
   cancelActiveTool({ restoreBackup: false });
   renderCustomHoles();
   deps.recomputeProposals(true);

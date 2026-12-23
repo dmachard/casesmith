@@ -58,6 +58,21 @@ export type PlacingItem =
       side: "inner" | "outer";
       width: number;
       height: number;
+    }
+  | {
+      kind: "screen-clamp";
+      windowWidth: number;
+      windowHeight: number;
+      pcbWidth: number;
+      pcbHeight: number;
+      pcbThickness: number;
+      pocketDepth: number;
+      lipWidth: number;
+      screwCount: 2 | 4;
+      screwSize: "M2" | "M2.5" | "M3";
+      rotation: number;
+      width: number;
+      height: number;
     };
 
 export type PlacingEditSource =
@@ -235,7 +250,7 @@ export function rotateToolPlacement(): PlacingItem | null {
     updatePlacingItem(rotated);
     return rotated;
   }
-  if (cur.kind === "text" || cur.kind === "svg") {
+  if (cur.kind === "text" || cur.kind === "svg" || cur.kind === "screen-clamp") {
     const rotated: PlacingItem = {
       ...cur,
       width: cur.height,

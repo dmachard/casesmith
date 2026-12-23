@@ -16,6 +16,9 @@ import {
   buildLid,
   buildLidButtonsPreview,
   buildLidLipExport,
+  buildLidScreenFramesPreview,
+  buildScreenFramesExport,
+  buildWallScreenFramesPreview,
   hasLid,
   isSplitSnapLid,
   manifoldToBinaryStl,
@@ -33,11 +36,13 @@ export interface MeshTransfer {
   triangles: Uint32Array;
 }
 
+export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "screenFrames";
+
 export type CadWorkerRequest =
   | { type: "init" }
   | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
   | { type: "clear" }
-  | { type: "exportStl"; reqId: number; part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" }
+  | { type: "exportStl"; reqId: number; part: StlExportPart }
   | { type: "export3mf"; reqId: number; boxColor: number; lidColor: number };
 
 export type CadWorkerResponse =
@@ -52,13 +57,15 @@ export type CadWorkerResponse =
       buttons: MeshTransfer | null;
       feet: MeshTransfer | null;
       hingePin: MeshTransfer | null;
+      screenFrames: MeshTransfer | null;
+      lidScreenFrames: MeshTransfer | null;
       totalVol: number;
       elapsedMs: number;
     }
   | {
       type: "stl";
       reqId: number;
-      part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin";
+      part: StlExportPart;
       buffer: ArrayBuffer | null;
     }
   | { type: "error"; reqId?: number; code?: CadErrorCode; message: string };
@@ -72,6 +79,7 @@ let currentDinSolid: Manifold | null = null;
 let currentButtonsSolid: Manifold | null = null;
 let currentFeetSolid: Manifold | null = null;
 let currentHingePinSolid: Manifold | null = null;
+let currentScreenFramesSolid: Manifold | null = null;
 
 /** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
 function ensureManifold(): Promise<void> {
@@ -99,6 +107,7 @@ function clearSolids() {
     currentButtonsSolid,
     currentFeetSolid,
     currentHingePinSolid,
+    currentScreenFramesSolid,
   ];
   currentBoxSolid = null;
   currentLidSolid = null;
@@ -107,6 +116,7 @@ function clearSolids() {
   currentButtonsSolid = null;
   currentFeetSolid = null;
   currentHingePinSolid = null;
+  currentScreenFramesSolid = null;
   safeDelete(...solids);
 }
 
@@ -141,9 +151,32 @@ function resolveExportSolid(part: string): Manifold | null {
     buttons: currentButtonsSolid,
     feet: currentFeetSolid,
     hingePin: currentHingePinSolid,
+    screenFrames: currentScreenFramesSolid,
     din: currentDinSolid,
   };
   return map[part] ?? currentDinSolid;
+}
+
+function buildOptionalScreenFrames(model: EnclosureModel): {
+  solid: Manifold | null;
+  mesh: MeshTransfer | null;
+  lidMesh: MeshTransfer | null;
+  volume: number;
+} {
+  const exp = buildScreenFramesExport(model);
+  if (!exp) return { solid: null, mesh: null, lidMesh: null, volume: 0 };
+  const wallPrev = buildWallScreenFramesPreview(model);
+  const lidPrev = buildLidScreenFramesPreview(model);
+  try {
+    return {
+      solid: exp.solid,
+      mesh: wallPrev ? manifoldToMeshData(wallPrev.solid) : null,
+      lidMesh: lidPrev ? manifoldToMeshData(lidPrev.solid) : null,
+      volume: exp.volume,
+    };
+  } finally {
+    safeDelete(wallPrev?.solid, lidPrev?.solid);
+  }
 }
 
 async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
@@ -223,11 +256,33 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
       }
     }
 
+    const screenFramesRes = buildOptionalScreenFrames(msg.model);
+    let screenFramesSolid: Manifold | null = screenFramesRes.solid;
+    const screenFrames = screenFramesRes.mesh;
+    const lidScreenFrames = screenFramesRes.lidMesh;
+    totalVol += screenFramesRes.volume;
+
     const elapsedMs = performance.now() - t0;
     const transfer: Transferable[] = [];
-    for (const m of [box, lid, lidLip, din, buttons, feet, hingePin]) pushMeshBuffers(m, transfer);
+    for (const m of [box, lid, lidLip, din, buttons, feet, hingePin, screenFrames, lidScreenFrames]) {
+      pushMeshBuffers(m, transfer);
+    }
     workerSelf.postMessage(
-      { type: "built", reqId: msg.reqId, box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs },
+      {
+        type: "built",
+        reqId: msg.reqId,
+        box,
+        lid,
+        lidLip,
+        din,
+        buttons,
+        feet,
+        hingePin,
+        screenFrames,
+        lidScreenFrames,
+        totalVol,
+        elapsedMs,
+      },
       transfer,
     );
     currentBoxSolid = boxSolid;
@@ -237,6 +292,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     currentButtonsSolid = buttonsSolid;
     currentFeetSolid = feetSolid;
     currentHingePinSolid = hingePinSolid;
+    currentScreenFramesSolid = screenFramesSolid;
     boxSolid = null;
     lidSolid = null;
     lidLipSolid = null;
@@ -244,6 +300,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     buttonsSolid = null;
     feetSolid = null;
     hingePinSolid = null;
+    screenFramesSolid = null;
   } finally {
     safeDelete(
       boxSolid,
@@ -268,6 +325,9 @@ function handleExport3mfMessage(msg: Extract<CadWorkerRequest, { type: "export3m
   if (currentButtonsSolid) parts.push({ name: "Push-Buttons", solid: currentButtonsSolid, colorHex: msg.lidColor });
   if (currentFeetSolid) parts.push({ name: "Snap-in Feet", solid: currentFeetSolid, colorHex: msg.boxColor });
   if (currentHingePinSolid) parts.push({ name: "Hinge Pins", solid: currentHingePinSolid, colorHex: msg.boxColor });
+  if (currentScreenFramesSolid) {
+    parts.push({ name: "Screen Clamp Frames", solid: currentScreenFramesSolid, colorHex: msg.boxColor });
+  }
   if (parts.length === 0) {
     workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer: null });
     return;

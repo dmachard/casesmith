@@ -28,7 +28,7 @@ import {
   meshDataToThreeGroup,
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
-import { createCadWorkerClient } from "./cadWorkerClient";
+import { createCadWorkerClient, type CadBuildResult } from "./cadWorkerClient";
 import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
   buildAssemblyInsertsGroup,
@@ -83,6 +83,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let dinGroupObj: THREE.Group | null = null;
   let feetGroupObj: THREE.Group | null = null;
   let buttonsGroupObj: THREE.Group | null = null;
+  let lidScreenFramesGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let screwsGroupObj: THREE.Group | null = null;
@@ -129,14 +130,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     animateLidBtn.classList.remove("active");
     if (pcbGroupObj) pcbGroupObj.position.z = 0;
     if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
+    if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.position.z = 0;
     if (lidLipGroupObj) lidLipGroupObj.position.z = (state.model.lidThickness ?? state.doc.lidThickness) + 2;
     if (restorePose && lidGroupObj) syncLidDisplay();
   }
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs);
+    onBuilt: (res) => {
+      applyBuiltScene(res);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -167,6 +169,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         dinGroupObj,
         feetGroupObj,
         buttonsGroupObj,
+        lidScreenFramesGroupObj,
         lidGuidesGroupObj,
         pcbGroupObj,
         screwsGroupObj,
@@ -221,7 +224,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
   }
 
-  function attachHardwareToRoot(root: THREE.Group) {
+  function attachHardwareToRoot(root: THREE.Group, screenFrames: CadBuildResult["screenFrames"]) {
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
     if (screwsRes) {
@@ -231,6 +234,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
     const insertsGroup = buildAssemblyInsertsGroup(state.model);
     if (insertsGroup) root.add(insertsGroup);
+    if (screenFrames) root.add(meshDataToThreeGroup(screenFrames, 0x334155, 1));
   }
 
   function resetSceneRefs() {
@@ -240,6 +244,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     dinGroupObj = null;
     feetGroupObj = null;
     buttonsGroupObj = null;
+    lidScreenFramesGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     screwsGroupObj = null;
@@ -247,17 +252,20 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidVisualOffset = { x: 0, y: 0 };
   }
 
-  function applyBuiltScene(
-    boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
-    lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    lidLipMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    hingePinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    totalVol: number,
-    elapsedMs: number,
-  ) {
+  function applyBuiltScene(res: CadBuildResult) {
+    const {
+      box: boxMeshData,
+      lid: lidMeshData,
+      lidLip: lidLipMeshData,
+      din: dinMeshData,
+      buttons: buttonsMeshData,
+      feet: feetMeshData,
+      hingePin: hingePinMeshData,
+      screenFrames: screenFramesMeshData,
+      lidScreenFrames: lidScreenFramesMeshData,
+      totalVol,
+      elapsedMs,
+    } = res;
     if (sceneGroup) {
       scene.remove(sceneGroup);
       disposeSceneObject(sceneGroup);
@@ -286,6 +294,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidMeshObj = built.lidMesh;
       buttonsGroupObj = built.buttonsGroup;
       lidLipGroupObj = built.lidLipGroup;
+      if (lidScreenFramesMeshData) {
+        lidScreenFramesGroupObj = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
+        built.lidGroup.add(lidScreenFramesGroupObj);
+      }
       root.add(built.lidGroup);
 
       const guidesGroup = buildScrewGuidesGroup(state.model);
@@ -303,7 +315,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
 
     attachFeetToRoot(root, feetMeshData);
-    attachHardwareToRoot(root);
+    attachHardwareToRoot(root, screenFramesMeshData);
 
     scene.add(root);
     sceneGroup = root;
@@ -335,6 +347,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       buttons: Boolean(buttonsMeshData),
       feet: Boolean(feetMeshData),
       hingePin: Boolean(hingePinMeshData),
+      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData),
     });
     viewport.invalidate();
   }
@@ -357,16 +370,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         sceneGroup = null;
       }
       boxMeshObj = null;
-      lidMeshObj = null;
-      lidGroupObj = null;
-      lidLipGroupObj = null;
-      dinGroupObj = null;
-      feetGroupObj = null;
-      buttonsGroupObj = null;
-      lidGuidesGroupObj = null;
-      pcbGroupObj = null;
-      screwsGroupObj = null;
-      assemblyScrews = [];
+      resetSceneRefs();
       pcbVisualGroups.clear();
       lidVisualOffset = { x: 0, y: 0 };
       viewport.setGroundZ(0);

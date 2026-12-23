@@ -121,6 +121,9 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (placing.kind === "standoff") {
       return `Ø${placing.outerDiameter} / Ø${placing.holeDiameter} × ${placing.standoffHeight} mm`;
     }
+    if (placing.kind === "screen-clamp") {
+      return `${placing.windowWidth}×${placing.windowHeight} / PCB ${placing.pcbWidth}×${placing.pcbHeight} mm • ${placing.rotation}°`;
+    }
     return placing.shape === "round"
       ? `${placing.label} Ø${placing.width} mm`
       : `${placing.label} ${placing.width}×${placing.height} mm`;
@@ -133,6 +136,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     const canRotate =
       placing.kind === "text" ||
       placing.kind === "svg" ||
+      placing.kind === "screen-clamp" ||
       (placing.kind === "hole" && (placing.shape === "rect" || placing.shape === "slot"));
     placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
     placeBarLabelEl.textContent = formatPlacingLabel(placing);

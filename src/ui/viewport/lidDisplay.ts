@@ -25,6 +25,7 @@ export interface LidDisplayRefs {
   dinGroupObj: THREE.Group | null;
   feetGroupObj: THREE.Group | null;
   buttonsGroupObj: THREE.Group | null;
+  lidScreenFramesGroupObj: THREE.Group | null;
   lidGuidesGroupObj: THREE.Group | null;
   pcbGroupObj: THREE.Group | null;
   screwsGroupObj: THREE.Group | null;
@@ -179,6 +180,7 @@ function updateAccessoryLifts(
 ): void {
   if (refs.pcbGroupObj) refs.pcbGroupObj.position.z = pcbLift * pcbF;
   if (refs.buttonsGroupObj) refs.buttonsGroupObj.position.z = liftPcb ? 10 * f : 0;
+  if (refs.lidScreenFramesGroupObj) refs.lidScreenFramesGroupObj.position.z = liftPcb ? 10 * f : 0;
   if (refs.lidLipGroupObj) refs.lidLipGroupObj.position.z = lidT + 2 + (liftPcb ? 10 * f : 0);
   const explodeF = liftPcb ? f : 0;
   if (refs.dinGroupObj) refs.dinGroupObj.position.z = -12 * explodeF;

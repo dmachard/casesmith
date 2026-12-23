@@ -33,6 +33,7 @@ import {
   unionAll,
 } from "./manifoldPrimitives";
 import { makeSvgCutters, makeTextCutters } from "./faceCutters";
+import { collectWallScreenClampParts } from "./screenClamp";
 
 export {
   featureFromSurfaceHit,
@@ -52,6 +53,7 @@ export {
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "./enclosureMetrics";
+export { screenClampFeatureFromSurfaceHit } from "./surfaceHit";
 export { getHingeMetrics, hasPinHinge } from "./hingeMetrics";
 export {
   getScrewSpec,
@@ -111,6 +113,17 @@ export {
   type PrintWarningKey,
   type WallElementMoveBounds,
 } from "./enclosureElements";
+export {
+  buildLidScreenFramesPreview,
+  buildScreenFramesExport,
+  buildScreenFramesPreview,
+  buildWallScreenFramesPreview,
+  getScreenClampMetrics,
+  SCREEN_CLAMP_PRESETS,
+  type ScreenClampFeature,
+  type ScreenClampMetrics,
+  type ScreenClampPreset,
+} from "./screenClamp";
 export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
 
 export interface EnclosureBuildCtx {
@@ -226,6 +239,7 @@ function applySingleFeature(
 function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
   const floorTop = ctx.model.hollow ? getEffectiveFloorThickness(ctx.model) : ctx.model.height;
   for (const f of ctx.model.features) applySingleFeature(ctx, f, floorTop, skipText);
+  collectWallScreenClampParts(ctx.model, ctx.adds, ctx.cuts);
 }
 
 function buildStackableOuterBody(

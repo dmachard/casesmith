@@ -48,6 +48,8 @@ import {
   customStandoffHeight,
   customStandoffSideBtns,
   placeCustomStandoffBtn,
+  customScreenBtn,
+  customScreenRow,
 } from "../dom";
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
@@ -67,6 +69,7 @@ function closeAllCustomEditors() {
   customTextRow.style.display = "none";
   customSvgRow.style.display = "none";
   customStandoffRow.style.display = "none";
+  customScreenRow.style.display = "none";
   pcbImportPanel.style.display = "none";
   pcbPresetPanel.style.display = "none";
   customPresetBtn.classList.remove("selected");
@@ -75,6 +78,7 @@ function closeAllCustomEditors() {
   customTextBtn.classList.remove("selected");
   customSvgBtn.classList.remove("selected");
   customStandoffBtn.classList.remove("selected");
+  customScreenBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
   customPcbPresetBtn.classList.remove("selected");
 }
@@ -89,6 +93,7 @@ function openCustomEditor(
     | "custom.editorText"
     | "custom.editorSvg"
     | "custom.editorStandoff"
+    | "custom.editorScreen"
     | "custom.editorPcb"
     | "custom.editorPcbPresets",
   opening: boolean,
@@ -455,6 +460,10 @@ function initStandoffEditor(): void {
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "standoff") {
       actions.setPlacingHole(null);
     }
+  });
+  customScreenBtn.addEventListener("click", () => {
+    const opening = customScreenRow.style.display !== "flex";
+    openCustomEditor(customScreenBtn, customScreenRow, "custom.editorScreen", opening);
   });
   placeCustomStandoffBtn.addEventListener("click", startPlacingStandoff);
 }

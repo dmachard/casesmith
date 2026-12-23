@@ -1,0 +1,180 @@
+import { type EnclosureFeature, type ScreenClampFeature } from "../../cad/enclosure/enclosure";
+import type { SavedCustomItem } from "../../cad/project/project";
+import { actions } from "../actions";
+import {
+  addCustomScreenBtn,
+  customScreenLip,
+  customScreenPcbH,
+  customScreenPcbT,
+  customScreenPcbW,
+  customScreenPocket,
+  customScreenScrewCountBtns,
+  customScreenScrewSize,
+  customScreenWinH,
+  customScreenWinW,
+} from "../dom";
+import { t } from "../i18n";
+import { createRectDimRow, createScalarMmRow } from "./inspectorControls";
+
+type FeatureUpdater = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => void;
+
+function createSelectRow<T extends string>(
+  label: string,
+  options: readonly { value: T; label: string }[],
+  value: T,
+  onChange: (val: T) => void,
+): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "row";
+  const lbl = document.createElement("span");
+  lbl.className = "hint";
+  lbl.textContent = label;
+  const sel = document.createElement("select");
+  sel.className = "text-input";
+  for (const o of options) {
+    const opt = document.createElement("option");
+    opt.value = o.value;
+    opt.textContent = o.label;
+    opt.selected = o.value === value;
+    sel.appendChild(opt);
+  }
+  sel.addEventListener("change", () => onChange(sel.value as T));
+  row.append(lbl, sel);
+  return row;
+}
+
+function appendScrewControls(
+  container: HTMLElement,
+  selected: SavedCustomItem,
+  f: ScreenClampFeature,
+  apply: FeatureUpdater,
+): void {
+  const countBar = document.createElement("div");
+  countBar.className = "seg-bar";
+  for (const c of [2, 4] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `seg-btn${(f.screwCount ?? 4) === c ? " selected" : ""}`;
+    b.textContent = `${c} ${t("screenClamp.screws")}`;
+    b.addEventListener("click", () => apply({ ...f, screwCount: c }, selected.label, selected.sizeText));
+    countBar.appendChild(b);
+  }
+  container.appendChild(countBar);
+
+  container.appendChild(
+    createSelectRow(
+      t("screenClamp.screwSize"),
+      [
+        { value: "M2", label: "M2" },
+        { value: "M2.5", label: "M2.5" },
+        { value: "M3", label: "M3" },
+      ],
+      f.screwSize ?? "M2.5",
+      (screwSize) => apply({ ...f, screwSize }, selected.label, selected.sizeText),
+    ),
+  );
+}
+
+/** Appends inline inspector controls for a selected `screen-clamp` feature. */
+export function appendScreenClampInspectorControls(
+  container: HTMLElement,
+  selected: SavedCustomItem,
+  f: ScreenClampFeature,
+  apply: FeatureUpdater,
+): void {
+  const sizeLabel = (w: number, h: number) => `${w}×${h} mm`;
+  container.append(
+    createRectDimRow({
+      width: f.windowWidth,
+      height: f.windowHeight,
+      min: 4,
+      max: 160,
+      step: 0.5,
+      onChange: (w, h) => apply({ ...f, windowWidth: w, windowHeight: h }, selected.label, sizeLabel(w, h)),
+    }),
+    createRectDimRow({
+      width: f.pcbWidth,
+      height: f.pcbHeight,
+      min: 6,
+      max: 180,
+      step: 0.5,
+      onChange: (w, h) => apply({ ...f, pcbWidth: w, pcbHeight: h }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.posU"),
+      value: f.u,
+      min: 0,
+      max: 250,
+      step: 0.5,
+      onChange: (u) => apply({ ...f, u }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.posV"),
+      value: f.v,
+      min: 0,
+      max: 250,
+      step: 0.5,
+      onChange: (v) => apply({ ...f, v }, selected.label, selected.sizeText),
+      onRotate: () => {
+        const nextRot = ((f.rotation ?? 0) + 90) % 360;
+        apply({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
+      },
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.pcbThick"),
+      value: f.pcbThickness,
+      min: 0.8,
+      max: 10,
+      step: 0.1,
+      onChange: (pcbThickness) => apply({ ...f, pcbThickness }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.pocket"),
+      value: f.pocketDepth ?? 0.6,
+      min: 0,
+      max: 4,
+      step: 0.1,
+      onChange: (pocketDepth) => apply({ ...f, pocketDepth }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.lip"),
+      value: f.lipWidth ?? 2.5,
+      min: 1.2,
+      max: 8,
+      step: 0.1,
+      onChange: (lipWidth) => apply({ ...f, lipWidth }, selected.label, selected.sizeText),
+    }),
+  );
+  appendScrewControls(container, selected, f, apply);
+}
+
+/** Wires the native `#custom-screen-row` inline editor in the Custom tab to enter 3D placement mode. */
+export function initScreenClampEditor(_onAdded: () => void): void {
+  let screwCount: 2 | 4 = 4;
+
+  for (const btn of customScreenScrewCountBtns) {
+    btn.addEventListener("click", () => {
+      screwCount = btn.dataset.count === "2" ? 2 : 4;
+      for (const b of customScreenScrewCountBtns) b.classList.toggle("selected", b === btn);
+    });
+  }
+  addCustomScreenBtn.addEventListener("click", () => {
+    const pcbWidth = Math.max(6, Number(customScreenPcbW.value) || 27.3);
+    const pcbHeight = Math.max(6, Number(customScreenPcbH.value) || 27.3);
+    actions.setPlacingHole({
+      kind: "screen-clamp",
+      windowWidth: Math.max(4, Number(customScreenWinW.value) || 23),
+      windowHeight: Math.max(4, Number(customScreenWinH.value) || 13),
+      pcbWidth,
+      pcbHeight,
+      pcbThickness: Math.max(0.8, Number(customScreenPcbT.value) || 1.6),
+      pocketDepth: Math.max(0, Number(customScreenPocket.value) || 0),
+      lipWidth: Math.max(1.2, Number(customScreenLip.value) || 2.5),
+      screwCount,
+      screwSize: (customScreenScrewSize.value as "M2" | "M2.5" | "M3") || "M2.5",
+      rotation: 0,
+      width: pcbWidth,
+      height: pcbHeight,
+    });
+  });
+}

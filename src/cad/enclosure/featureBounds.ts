@@ -28,7 +28,50 @@ function isWallFace(face?: string): boolean {
 
 function isWallFeature(f: EnclosureFeature): boolean {
   if (f.kind === "wall-cutout") return true;
+  if (f.kind === "screen-clamp") return isWallFace(f.face);
   return f.kind === "standoff" && isWallFace(f.face);
+}
+
+function screenClampHalfDims(f: Extract<EnclosureFeature, { kind: "screen-clamp" }>): {
+  hw: number;
+  hh: number;
+  swap: boolean;
+} {
+  const swap = Math.abs(f.rotation ?? 0) % 180 === 90;
+  return { hw: (swap ? f.pcbHeight : f.pcbWidth) / 2, hh: (swap ? f.pcbWidth : f.pcbHeight) / 2, swap };
+}
+
+function applyScreenClampEdge(
+  f: Extract<EnclosureFeature, { kind: "screen-clamp" }>,
+  edge: EdgeKey,
+  d: number,
+  box: BoxDims,
+): EnclosureFeature {
+  const { hw, hh } = screenClampHalfDims(f);
+  if (f.face === "lid") {
+    const moved = applyXyEdge({ x: f.u, y: f.v }, hw, hh, edge, d, box);
+    return { ...f, u: moved.x, v: moved.y };
+  }
+  const moved = applyWallEdge({ pos: f.u, z: f.v }, wallSpan(f.face, box), hw, hh, edge, d, box);
+  return { ...f, u: moved.pos, v: moved.z };
+}
+
+function resizeScreenClamp(
+  f: Extract<EnclosureFeature, { kind: "screen-clamp" }>,
+  dim: SizeKey,
+  raw: number,
+  box?: BoxDims,
+): EnclosureFeature {
+  if (dim === "diameter") return f;
+  const { swap } = screenClampHalfDims(f);
+  const editW = (dim === "width") !== swap;
+  if (!box) return editW ? { ...f, pcbWidth: raw } : { ...f, pcbHeight: raw };
+  const spanU = f.face === "lid" ? box.width : wallSpan(f.face, box);
+  const spanV = f.face === "lid" ? box.depth : box.height;
+  const v = r1(Math.min(raw, dim === "width" ? spanU : spanV));
+  const next = editW ? { ...f, pcbWidth: v } : { ...f, pcbHeight: v };
+  const nh = screenClampHalfDims(next);
+  return { ...next, u: clampCenter(next.u, nh.hw, spanU), v: clampCenter(next.v, nh.hh, spanV) };
 }
 
 function wallSpan(face: string | undefined, box: BoxDims): number {
@@ -80,6 +123,7 @@ export function applyEdgeDistance(f: EnclosureFeature, edge: EdgeKey, dist: numb
   if (f.kind === "wall-cutout") {
     return applyWallEdge(f, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, d, box);
   }
+  if (f.kind === "screen-clamp") return applyScreenClampEdge(f, edge, d, box);
   return f;
 }
 
@@ -178,6 +222,7 @@ export function applyFeatureSize(f: EnclosureFeature, dim: SizeKey, valueMm: num
     return f.shape === "round" || dim === "diameter" ? resizeRoundXy(f, raw, box) : resizeRectXy(f, dim, raw, box);
   }
   if (f.kind === "wall-cutout") return resizeWallCutout(f, dim, raw, box);
+  if (f.kind === "screen-clamp") return resizeScreenClamp(f, dim, raw, box);
   return f;
 }
 
@@ -284,6 +329,12 @@ function getFeatureEdgeDistance(f: EnclosureFeature, edge: EdgeKey, box: BoxDims
   }
   if (f.kind === "wall-cutout") {
     return wallEdgeDist(f.pos, f.z, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, box);
+  }
+  if (f.kind === "screen-clamp") {
+    const { hw, hh } = screenClampHalfDims(f);
+    return f.face === "lid"
+      ? xyEdgeDist(f.u, f.v, hw, hh, edge, box)
+      : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
   }
   return null;
 }

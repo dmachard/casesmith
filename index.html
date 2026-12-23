@@ -1653,6 +1653,16 @@
                     <div class="pcb-meta" data-i18n="custom.standoffMeta">Lid or floor boss</div>
                   </div>
                 </button>
+                <button id="custom-screen-btn" class="pcb-row tool-card" type="button" style="text-align: left">
+                  <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="1.5" y="3" width="13" height="10" rx="1.2" />
+                    <rect x="3.5" y="5" width="9" height="6" rx="0.5" />
+                  </svg>
+                  <div>
+                    <div class="pcb-name" data-i18n="custom.screen">Screen</div>
+                    <div class="pcb-meta" data-i18n="custom.screenMeta">Recess + clamp</div>
+                  </div>
+                </button>
                 <button id="custom-preset-btn" class="pcb-row tool-card" type="button" style="text-align: left">
                   <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                     <rect x="4" y="4" width="8" height="8" rx="1.5" />
@@ -1950,6 +1960,72 @@ TEXT</textarea>
                 </div>
                 <button
                   id="place-custom-standoff"
+                  class="small primary"
+                  type="button"
+                  style="margin-left: auto"
+                  data-i18n="custom.place"
+                >
+                  Place
+                </button>
+              </div>
+              <div id="custom-screen-row" class="inline-editor" style="display: none; flex-wrap: wrap; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.window">Screen</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-win-w" type="number" min="4" max="160" step="0.5" value="23" />
+                    <span>×</span>
+                  </div>
+                  <div class="input-unit">
+                    <input id="custom-screen-win-h" type="number" min="4" max="160" step="0.5" value="13" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.pcb">PCB</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-pcb-w" type="number" min="6" max="180" step="0.5" value="27.3" />
+                    <span>×</span>
+                  </div>
+                  <div class="input-unit">
+                    <input id="custom-screen-pcb-h" type="number" min="6" max="180" step="0.5" value="27.3" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.pcbThick">PCB t.</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-pcb-t" type="number" min="0.8" max="10" step="0.1" value="1.6" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.pocket">Recess</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-pocket" type="number" min="0" max="4" step="0.1" value="0.6" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.lip">Lip</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-lip" type="number" min="1.2" max="8" step="0.1" value="2.5" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.screwsLabel">Screws</span>
+                  <div id="custom-screen-screw-count" class="seg-bar">
+                    <button class="seg-btn" data-count="2" type="button">2</button>
+                    <button class="seg-btn selected" data-count="4" type="button">4</button>
+                  </div>
+                  <select id="custom-screen-screw-size" class="text-input" style="width: 68px">
+                    <option value="M2">M2</option>
+                    <option value="M2.5" selected>M2.5</option>
+                    <option value="M3">M3</option>
+                  </select>
+                </div>
+                <button
+                  id="add-custom-screen"
                   class="small primary"
                   type="button"
                   style="margin-left: auto"
@@ -2326,6 +2402,7 @@ TEXT</textarea>
             <option value="buttons" data-i18n="export.buttons" hidden>Push-Buttons STL</option>
             <option value="feet" data-i18n="export.feet" hidden>Feet STL</option>
             <option value="hingePin" data-i18n="export.hingePin" hidden>Hinge Pins STL</option>
+            <option value="screenFrames" data-i18n="export.screenFrames" hidden>Screen Frames STL</option>
           </select>
         </div>
         <div id="loading-overlay">

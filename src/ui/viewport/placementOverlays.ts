@@ -152,6 +152,23 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
   }
   if (f.kind === "text" || f.kind === "svg") return computeTextOrSvgBox3D(f, lidOffset);
+  if (f.kind === "screen-clamp") {
+    const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
+    const w = swapped ? f.pcbHeight : f.pcbWidth;
+    const h = swapped ? f.pcbWidth : f.pcbHeight;
+    if (f.face === "lid") {
+      return {
+        center: new THREE.Vector3(f.u + lidOffset.x, lidY(f.v), getLidTopWorldZ()),
+        normal: new THREE.Vector3(0, 0, 1),
+        w,
+        h,
+        isRound: false,
+        onLid: true,
+      };
+    }
+    const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
+    return { center, normal, w, h, isRound: false, onLid: false };
+  }
   return null;
 }
 
@@ -223,6 +240,25 @@ function addGhostSvgPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, 
   }
 }
 
+function addGhostScreenWindowPreview(
+  ghostGroup: THREE.Group,
+  item: Extract<PlacingItem, { kind: "screen-clamp" }>,
+): void {
+  const swapped = Math.abs(item.rotation) % 180 === 90;
+  const winGeom = new THREE.PlaneGeometry(
+    swapped ? item.windowHeight : item.windowWidth,
+    swapped ? item.windowWidth : item.windowHeight,
+  );
+  const winBorder = new THREE.LineSegments(
+    new THREE.EdgesGeometry(winGeom),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }),
+  );
+  winGeom.dispose();
+  winBorder.position.z = 0.08;
+  winBorder.renderOrder = 12;
+  ghostGroup.add(winBorder);
+}
+
 export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
   while (ghostGroup.children.length > 0) {
     const ch = ghostGroup.children[0];
@@ -254,6 +290,7 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
     // True-thickness preview (high-visibility white on dark background) for readability on any PLA color
     if (item.kind === "text") addGhostTextPreview(ghostGroup, item);
     else if (item.kind === "svg") addGhostSvgPreview(ghostGroup, item);
+    else if (item.kind === "screen-clamp") addGhostScreenWindowPreview(ghostGroup, item);
     return;
   }
 

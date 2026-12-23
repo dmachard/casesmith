@@ -23,6 +23,7 @@ import {
   unionAll,
 } from "../manifoldPrimitives";
 import { makeSvgCutters, makeTextCutters } from "../faceCutters";
+import { collectLidScreenClampParts } from "../screenClamp";
 
 export const LID = {
   /** Minimum lid plate thickness (mm) and default thickness (mm). */
@@ -466,6 +467,7 @@ export function collectLidCutouts(
       routeLidOverlaySolids(solids, f.mode, out, adds);
     }
   }
+  if (adds) collectLidScreenClampParts(model, thickness, mirrorY, adds, out);
   return out;
 }
 

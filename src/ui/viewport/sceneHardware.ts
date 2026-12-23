@@ -182,7 +182,7 @@ export function updateExportSelectOptions(selectEl: HTMLSelectElement, visibilit
   }
 }
 
-export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin";
+export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "screenFrames";
 
 export function resolveStlExportFilename(model: EnclosureModel, part: StlExportPart): string {
   const { width: w, depth: d, height: h } = model;
@@ -194,6 +194,7 @@ export function resolveStlExportFilename(model: EnclosureModel, part: StlExportP
     buttons: t("export.buttonsFile", { w, d }),
     hingePin: t("export.hingePinFile", { w, d }),
     feet: t("export.feetFile", { w, d }),
+    screenFrames: t("export.screenFramesFile", { w, d }),
   };
   return names[part];
 }
@@ -204,5 +205,6 @@ export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, pa
   if (part === "lidLip" && !isSplitSnapLid(model)) return false;
   if (part === "feet" && !feetEnabled) return false;
   if (part === "hingePin" && !(model.lidClosure === "hinge" && model.hingeStyle === "pin")) return false;
+  if (part === "screenFrames" && !model.features.some((f) => f.kind === "screen-clamp")) return false;
   return true;
 }

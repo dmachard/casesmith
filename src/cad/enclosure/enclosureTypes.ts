@@ -29,6 +29,19 @@ export const WALL_PATTERNS = [
 export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
+export type ScreenClampScrewCount = 2 | 4;
+export type ScreenClampScrewSize = "M2" | "M2.5" | "M3";
+
+export interface ScreenClampPreset {
+  id: string;
+  label: string;
+  windowWidth: number;
+  windowHeight: number;
+  pcbWidth: number;
+  pcbHeight: number;
+  pcbThickness: number;
+}
+
 export type EnclosureFeature =
   | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number; mode?: CutoutMode }
   | {
@@ -116,6 +129,39 @@ export type EnclosureFeature =
       depth: number;
       rotation?: number;
       mode?: TextMode;
+    }
+  | {
+      id: string;
+      kind: "screen-clamp";
+      face: "lid" | WallSide;
+      /** Center U along face (X for lid/front/back, Y for left/right). */
+      u: number;
+      /** Center V along face (Y for lid, Z for walls). */
+      v: number;
+      /** Visible screen opening (through-cutout) width & height (mm). */
+      windowWidth: number;
+      windowHeight: number;
+      /** PCB outer dimensions (mm) to pocket & clamp behind the face. */
+      pcbWidth: number;
+      pcbHeight: number;
+      /** PCB thickness (mm), determines boss height so clamp presses flush against the back of the PCB. */
+      pcbThickness: number;
+      /** Radial fit clearance around the PCB in the pocket (mm). Default 0.3. */
+      clearance?: number;
+      /** Depth of inner pocket/recess into the face (mm). 0 = flat against inner face. Default 0.6. */
+      pocketDepth?: number;
+      /** Width of the back clamp lip pressing on the PCB perimeter (mm). Default 2.5. */
+      lipWidth?: number;
+      /** Clamp plate thickness (mm). Default 2.4. */
+      clampThickness?: number;
+      /** Number of mounting bosses / screws around the PCB (2 or 4). Default 4. */
+      screwCount?: ScreenClampScrewCount;
+      /** Screw size for the clamp bosses. Default "M2.5". */
+      screwSize?: ScreenClampScrewSize;
+      /** Use brass heat-set inserts instead of direct plastic tap. Default false. */
+      heatSetInserts?: boolean;
+      /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */
+      rotation?: number;
     };
 
 export interface VerticalPcbGuide {
