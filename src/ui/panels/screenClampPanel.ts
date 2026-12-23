@@ -10,7 +10,9 @@ import {
   customScreenPocket,
   customScreenScrewCountBtns,
   customScreenScrewSize,
+  customScreenWinChamfer,
   customScreenWinH,
+  customScreenWinRadius,
   customScreenWinW,
 } from "../dom";
 import { t } from "../i18n";
@@ -144,6 +146,22 @@ export function appendScreenClampInspectorControls(
       step: 0.1,
       onChange: (lipWidth) => apply({ ...f, lipWidth }, selected.label, selected.sizeText),
     }),
+    createScalarMmRow({
+      label: t("screenClamp.windowRadius"),
+      value: f.windowRadius ?? 0,
+      min: 0,
+      max: 3,
+      step: 0.2,
+      onChange: (windowRadius) => apply({ ...f, windowRadius }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.windowChamfer"),
+      value: f.windowChamfer ?? 0,
+      min: 0,
+      max: 2,
+      step: 0.2,
+      onChange: (windowChamfer) => apply({ ...f, windowChamfer }, selected.label, selected.sizeText),
+    }),
   );
   appendScrewControls(container, selected, f, apply);
 }
@@ -172,6 +190,8 @@ export function initScreenClampEditor(_onAdded: () => void): void {
       lipWidth: Math.max(1.2, Number(customScreenLip.value) || 2.5),
       screwCount,
       screwSize: (customScreenScrewSize.value as "M2" | "M2.5" | "M3") || "M2.5",
+      windowRadius: Math.max(0, Number(customScreenWinRadius.value) || 0),
+      windowChamfer: Math.max(0, Number(customScreenWinChamfer.value) || 0),
       rotation: 0,
       width: pcbWidth,
       height: pcbHeight,

@@ -406,6 +406,8 @@ export const fr: Record<I18nKey, string> = {
   "screenClamp.pcbThick": "Ép. PCB",
   "screenClamp.pocket": "Encastrement",
   "screenClamp.lip": "Appui",
+  "screenClamp.windowRadius": "Coins",
+  "screenClamp.windowChamfer": "Chanfrein",
   "screenClamp.screws": "vis",
   "screenClamp.screwsLabel": "Vis",
   "screenClamp.screwSize": "Taille vis",

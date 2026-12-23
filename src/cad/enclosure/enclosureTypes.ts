@@ -160,6 +160,12 @@ export type EnclosureFeature =
       screwSize?: ScreenClampScrewSize;
       /** Use brass heat-set inserts instead of direct plastic tap. Default false. */
       heatSetInserts?: boolean;
+      /** Corner radius of the visible window cutout (mm). Default 0. */
+      windowRadius?: number;
+      /** Outer 45° chamfer width around the visible window cutout (mm). Default 0. */
+      windowChamfer?: number;
+      /** Free radial placement angle (degrees, 0=+X, 90=+Y, 180=-X, -90=-Y) on round enclosures. */
+      angleDeg?: number;
       /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */
       rotation?: number;
     };

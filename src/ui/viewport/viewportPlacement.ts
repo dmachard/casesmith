@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   featureFromSurfaceHit,
+  getScrewSpec,
   screenClampFeatureFromSurfaceHit,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
@@ -87,7 +88,8 @@ function snapPlacementPoint(
   if (hasItem && state.tool.mode === "placing") {
     const item = state.tool.item;
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
-    hw = (swapped ? item.height : item.width) / 2;
+    const earMargin = item.kind === "screen-clamp" ? 0.3 + getScrewSpec(item.screwSize).bossRadius * 2 + 0.4 : 0;
+    hw = (swapped ? item.height : item.width) / 2 + earMargin;
     hh = (swapped ? item.width : item.height) / 2;
   }
   if (onLid || Math.abs(n.z) > 0.7) {
@@ -162,6 +164,36 @@ function isBlockedCrossFaceMove(n: THREE.Vector3, onLid: boolean, deps: Viewport
   return onLid !== origBox.onLid || n.dot(origBox.normal) < 0.7;
 }
 
+function snapCylinderScreenClamp(
+  pt: THREE.Vector3,
+  normal: THREE.Vector3,
+  onLid: boolean,
+): {
+  pt: THREE.Vector3;
+  n: THREE.Vector3;
+  angleDeg?: number;
+} {
+  if (
+    onLid ||
+    state.tool.mode !== "placing" ||
+    state.tool.item.kind !== "screen-clamp" ||
+    state.model?.profileShape !== "cylinder"
+  ) {
+    return { pt, n: normal };
+  }
+  const { width, depth } = state.model;
+  const cx = width / 2;
+  const cy = depth / 2;
+  const R = Math.min(width, depth) / 2;
+  const rawAngle = Math.atan2(pt.y - cy, pt.x - cx);
+  const angleDeg = Math.round(((rawAngle * 180) / Math.PI) * 2) / 2;
+  const rad = (angleDeg * Math.PI) / 180;
+  const nx = Math.cos(rad);
+  const ny = Math.sin(rad);
+  const outPt = new THREE.Vector3(cx + nx * R, cy + ny * R, pt.z);
+  return { pt: outPt, n: new THREE.Vector3(nx, ny, 0), angleDeg };
+}
+
 export function handlePlacementMove(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -172,15 +204,16 @@ export function handlePlacementMove(
     deps.placement.hidePlacementGuides();
     return;
   }
-  const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
+  const rawN = snapPlacementNormal(res.normal, res.onLid, res.point);
   const lidOffset = deps.sceneManager.getLidVisualOffset();
-  const pt = clampPointToLockedDims(
-    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
-    n,
+  const rawPt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, rawN, res.onLid, lidOffset, e.altKey),
+    rawN,
     res.onLid,
     lidOffset,
   );
+  const { pt, n } = snapCylinderScreenClamp(rawPt, rawN, res.onLid);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
   deps.placement.ghostGroup.visible = true;
   deps.placement.ghostGroup.position.copy(pt).addScaledVector(n, 0.25);
   // Align ghost top with +Z on the 4 vertical walls (and +Y on the lid) to match the 3D engraving exactly
@@ -360,6 +393,7 @@ function commitScreenClampPlacement(
   item: Extract<typeof state.tool, { mode: "placing" }>["item"] & { kind: "screen-clamp" },
   hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
   isEditingCustom: boolean,
+  angleDeg?: number,
 ): void {
   const created = screenClampFeatureFromSurfaceHit(
     id,
@@ -385,7 +419,10 @@ function commitScreenClampPlacement(
         lipWidth: item.lipWidth,
         screwCount: item.screwCount,
         screwSize: item.screwSize,
+        windowRadius: item.windowRadius ?? 0,
+        windowChamfer: item.windowChamfer ?? 0,
         rotation: item.rotation,
+        ...(angleDeg !== undefined ? { angleDeg } : {}),
       },
     },
     isEditingCustom,
@@ -405,20 +442,21 @@ export function handlePlacementCommit(
   const isEditingCustom = editing?.kind === "custom";
   const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
   const lidOffset = deps.sceneManager.getLidVisualOffset();
-  const n = snapPlacementNormal(res.normal, res.onLid, res.point);
-  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
-  const pt = clampPointToLockedDims(
-    snapPlacementPoint(res.point, n, res.onLid, lidOffset, e.altKey),
-    n,
+  const rawN = snapPlacementNormal(res.normal, res.onLid, res.point);
+  const rawPt = clampPointToLockedDims(
+    snapPlacementPoint(res.point, rawN, res.onLid, lidOffset, e.altKey),
+    rawN,
     res.onLid,
     lidOffset,
   );
-  const hitData = buildPlacementHitData(pt, res.normal, res.onLid, lidOffset);
+  const { pt, n, angleDeg } = snapCylinderScreenClamp(rawPt, rawN, res.onLid);
+  if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
+  const hitData = buildPlacementHitData(pt, n, res.onLid, lidOffset);
 
   if (placingHole.kind === "text") {
     commitTextPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "screen-clamp") {
-    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom);
+    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom, angleDeg);
   } else if (placingHole.kind === "standoff") {
     commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "svg") {

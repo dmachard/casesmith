@@ -324,6 +324,9 @@ type ScreenClampOptional = Pick<
   | "screwCount"
   | "screwSize"
   | "heatSetInserts"
+  | "windowRadius"
+  | "windowChamfer"
+  | "angleDeg"
   | "rotation"
 >;
 
@@ -332,6 +335,9 @@ const CLAMP_OPT_NUM_MINS: readonly [keyof ScreenClampOptional, number][] = [
   ["pocketDepth", 0],
   ["lipWidth", 0.5],
   ["clampThickness", 0.5],
+  ["windowRadius", 0],
+  ["windowChamfer", 0],
+  ["angleDeg", -360],
   ["rotation", -Infinity],
 ];
 

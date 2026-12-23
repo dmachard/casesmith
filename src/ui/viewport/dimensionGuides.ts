@@ -162,6 +162,15 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
         [new THREE.Vector3(p.x, p.y - hh, p.z), new THREE.Vector3(p.x, lidOffset.y, p.z), dF, cY],
         [new THREE.Vector3(p.x, p.y + hh, p.z), new THREE.Vector3(p.x, state.model.depth + lidOffset.y, p.z), dB, cY],
       ]);
+    } else if (state.model.profileShape === "cylinder") {
+      // A curved cylinder wall has no left/right edges — show only top/bottom vertical distances
+      const dB = Math.max(0, localPt.z - hh);
+      const dT = Math.max(0, state.model.height - (localPt.z + hh));
+      const c2 = Math.abs(dB - dT) < 0.2;
+      showFourBadges([
+        [new THREE.Vector3(p.x, p.y, p.z - hh), new THREE.Vector3(p.x, p.y, 0), dB, c2],
+        [new THREE.Vector3(p.x, p.y, p.z + hh), new THREE.Vector3(p.x, p.y, state.model.height), dT, c2],
+      ]);
     } else if (dims.plane === "lr") {
       const d1 = Math.max(0, localPt.y - hw);
       const d2 = Math.max(0, state.model.depth - (localPt.y + hw));

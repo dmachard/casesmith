@@ -16,6 +16,7 @@ import {
 } from "../src/cad/enclosure/screenClamp";
 import { CadError } from "../src/cad/errors";
 import { applyEdgeDistance, applyFeatureSize } from "../src/cad/enclosure/featureBounds";
+import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
 
 function baseModel(features: EnclosureFeature[] = [], overrides: Partial<EnclosureModel> = {}): EnclosureModel {
@@ -159,11 +160,63 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
     const box = { width: 100, depth: 70, height: 45 };
     const lidFeat = makeOledClamp({ face: "lid", u: 50, v: 35, pcbWidth: 27.3, pcbHeight: 27.3 });
     const moved = applyEdgeDistance(lidFeat, "minX", 10, box) as ScreenClampFeature;
-    expect(moved.u).toBeCloseTo(23.7, 1);
+    expect(moved.u).toBeCloseTo(29.8, 1);
     const resized = applyFeatureSize(lidFeat, "width", 40, box) as ScreenClampFeature;
     expect(resized.pcbWidth).toBeCloseTo(40, 1);
     const wallFeat = makeOledClamp({ face: "front", u: 50, v: 22, pcbWidth: 27.3, pcbHeight: 27.3 });
     const movedWall = applyEdgeDistance(wallFeat, "minZ", 5, box) as ScreenClampFeature;
     expect(movedWall.v).toBeCloseTo(18.7, 1);
+  });
+
+  it("recesses screen flush inside a round enclosure cylinder with zero protrusion and zero clamp collision", () => {
+    const feat = makeOledClamp({ face: "front", u: 55, v: 22, angleDeg: -37 });
+    const model = baseModel([feat], {
+      width: 70,
+      depth: 70,
+      height: 45,
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      lidClosure: "snap",
+    });
+    const box = buildEnclosure(model);
+    const prev = buildScreenFramesPreview(model);
+    expect(prev).not.toBeNull();
+    const outerCyl = getApi()
+      .Manifold.cylinder(model.height + 2, 35.05, 35.05, 64)
+      .translate([35, 35, -1]);
+    const outside = box.solid.subtract(outerCyl);
+    const overlap = box.solid.intersect(prev!.solid);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(prev!.solid.status()).toBe("NoError");
+      expect(outside.volume()).toBeLessThan(0.01);
+      expect(overlap.volume()).toBeLessThan(0.01);
+    } finally {
+      box.solid.delete();
+      prev!.solid.delete();
+      outerCyl.delete();
+      outside.delete();
+      overlap.delete();
+    }
+  });
+
+  it("applies window corner radius and outer chamfer cleanly on the lid and round-trips in codec", () => {
+    const plain = makeOledClamp({ face: "lid", u: 50, v: 35 });
+    const rounded = makeOledClamp({ face: "lid", u: 50, v: 35, windowRadius: 3, windowChamfer: 0 });
+    const styled = makeOledClamp({ face: "lid", u: 50, v: 35, windowRadius: 1.5, windowChamfer: 0.8 });
+    const lidPlain = buildLid(baseModel([plain]), { thickness: 2.4, lipHeight: 2 });
+    const lidRounded = buildLid(baseModel([rounded]), { thickness: 2.4, lipHeight: 2 });
+    const lidStyled = buildLid(baseModel([styled]), { thickness: 2.4, lipHeight: 2 });
+    try {
+      expect(lidRounded.solid.status()).toBe("NoError");
+      expect(lidRounded.volume).toBeGreaterThan(lidPlain.volume + 5);
+      expect(lidStyled.solid.status()).toBe("NoError");
+      expect(lidStyled.volume).toBeLessThan(lidPlain.volume);
+      expect(parseEnclosureFeature(styled)).toEqual(styled);
+    } finally {
+      lidPlain.solid.delete();
+      lidRounded.solid.delete();
+      lidStyled.solid.delete();
+    }
   });
 });

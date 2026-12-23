@@ -8,6 +8,7 @@ import {
   extrude2D,
   getApi,
   insertEntryChamfer,
+  makeProfile2D,
   safeDelete,
   unionAll,
 } from "./manifoldPrimitives";
@@ -91,10 +92,29 @@ export interface ScreenClampMetrics {
   clampThickness: number;
   innerOpeningW: number;
   innerOpeningH: number;
+  windowRadius: number;
+  windowChamfer: number;
   clampStartZ: number;
   bossH: number;
   screwSpec: ScrewSpec;
   bossPositions: [number, number][];
+}
+
+/** Returns the total horizontal/vertical overhang (mm) added outside the PCB by the screw ears. */
+export function getScreenClampEarMargin(
+  screwSize: ScreenClampFeature["screwSize"] = CLAMP_DEFAULTS.screwSize,
+  heatSetInserts = false,
+  clearance = CLAMP_DEFAULTS.clearance,
+): number {
+  const spec = getScrewSpec(screwSize, heatSetInserts);
+  return clearance + spec.bossRadius * 2 + CLAMP_DEFAULTS.bossPadMm;
+}
+
+function clampWindowStyle(winW: number, winH: number, f: ScreenClampFeature) {
+  return {
+    windowRadius: Math.max(0, Math.min(Math.min(winW, winH) / 2 - 0.1, f.windowRadius ?? 0)),
+    windowChamfer: Math.max(0, Math.min(2, f.windowChamfer ?? 0)),
+  };
 }
 
 /** Computes coupled window, inner pocket, mounting boss, and clamp plate dimensions for a `screen-clamp` feature. */
@@ -131,6 +151,7 @@ export function getScreenClampMetrics(f: ScreenClampFeature, faceThickness: numb
 
   const clampStartZ = faceThickness - pocketDepth + pcbT;
   const bossH = Math.max(0, clampStartZ - faceThickness);
+  const { windowRadius, windowChamfer } = clampWindowStyle(winW, winH, f);
   return {
     winW,
     winH,
@@ -146,6 +167,8 @@ export function getScreenClampMetrics(f: ScreenClampFeature, faceThickness: numb
     clampThickness,
     innerOpeningW: Math.max(2, pcbW - 2 * lipWidth),
     innerOpeningH: Math.max(2, pcbH - 2 * lipWidth),
+    windowRadius,
+    windowChamfer,
     clampStartZ,
     bossH,
     screwSpec,
@@ -157,15 +180,37 @@ function getFaceThickness(model: EnclosureModel, face: ScreenClampFeature["face"
   return face === "lid" ? Math.max(1.2, model.lidThickness ?? 2.4) : Math.max(1.2, model.wallThickness);
 }
 
-function wallFlatInset(f: ScreenClampFeature, model: EnclosureModel): number {
-  if (model.profileShape !== "cylinder" || f.face === "lid") return 0;
+function getCylinderChordInset(f: ScreenClampFeature, model: EnclosureModel): { inset: number; isChord: boolean } {
+  if (model.profileShape !== "cylinder" || f.face === "lid") return { inset: 0, isChord: false };
   const flat = getCylinderFlatSpec(model);
-  return flat?.sides.includes(f.face) ? flat.depth : 0;
+  if (flat?.sides.includes(f.face)) return { inset: flat.depth, isChord: false };
+  const R = Math.min(model.width, model.depth) / 2;
+  const m = getScreenClampMetrics(f, Math.max(1.2, model.wallThickness));
+  const winSag = R - Math.sqrt(Math.max(0, R * R - Math.min(R * 0.9, m.winW / 2) ** 2));
+  const earHalf = m.pcbW / 2 + m.clearance + m.screwSpec.bossRadius * 2 + CLAMP_DEFAULTS.bossPadMm;
+  const innerR = Math.max(2, R - m.faceThickness);
+  const yInnerAtEar = R - Math.sqrt(Math.max(0, innerR * innerR - Math.min(innerR * 0.95, earHalf) ** 2));
+  return { inset: Math.max(winSag, yInnerAtEar - m.clampStartZ + 0.4), isChord: true };
 }
+
+const FACE_DEFAULT_ANGLE_DEG: Record<Exclude<ScreenClampFeature["face"], "lid">, number> = {
+  right: 0,
+  back: 90,
+  left: 180,
+  front: -90,
+};
 
 /** Transforms a local solid (z=0 outer face, +z inward) into enclosure world coordinates for wall preview. */
 function placeLocalOnWallWorld(local: Manifold, f: ScreenClampFeature, model: EnclosureModel): Manifold {
-  const inset = wallFlatInset(f, model);
+  const { inset, isChord } = getCylinderChordInset(f, model);
+  if (isChord && f.face !== "lid") {
+    const deg = f.angleDeg ?? FACE_DEFAULT_ANGLE_DEG[f.face];
+    const rad = (deg * Math.PI) / 180;
+    const R = Math.min(model.width, model.depth) / 2;
+    const cx = model.width / 2 + Math.cos(rad) * (R - inset);
+    const cy = model.depth / 2 + Math.sin(rad) * (R - inset);
+    return local.rotate([90, 0, deg - 90]).translate([cx, cy, f.v]);
+  }
   if (f.face === "front") return local.rotate([90, 0, 180]).translate([f.u, inset, f.v]);
   if (f.face === "back") return local.rotate([90, 0, 0]).translate([f.u, model.depth - inset, f.v]);
   if (f.face === "left") return local.rotate([90, 0, 90]).translate([inset, f.u, f.v]);
@@ -197,10 +242,33 @@ function transformAndDispose(local: Manifold, fn: (m: Manifold) => Manifold): Ma
   }
 }
 
-function buildLocalFaceParts(f: ScreenClampFeature, m: ScreenClampMetrics): { adds: Manifold[]; cuts: Manifold[] } {
+function makeWindowSolid(w: number, h: number, z0: number, totalH: number, radius: number): Manifold {
+  if (radius <= 0.05) return boxAt(0, 0, z0, w, h, totalH);
+  return extrude2D(makeProfile2D(w, h, radius, "rounded"), totalH, z0);
+}
+
+function makeWindowChamferCutter(w: number, h: number, outerZ: number, chamfer: number, radius: number): Manifold {
+  const outerSlice = makeWindowSolid(w + 2 * chamfer, h + 2 * chamfer, outerZ - 0.1, 0.15, radius);
+  const innerSlice = makeWindowSolid(w, h, outerZ + chamfer, 0.1, radius);
+  try {
+    return getApi().Manifold.hull([outerSlice, innerSlice]);
+  } finally {
+    safeDelete(outerSlice, innerSlice);
+  }
+}
+
+function buildLocalFaceParts(
+  f: ScreenClampFeature,
+  m: ScreenClampMetrics,
+  outerWinZ = -1,
+  chamferZ = 0,
+): { adds: Manifold[]; cuts: Manifold[] } {
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
-  cuts.push(boxAt(0, 0, -1, m.winW, m.winH, m.faceThickness + 2));
+  cuts.push(makeWindowSolid(m.winW, m.winH, outerWinZ, m.faceThickness - outerWinZ + 1, m.windowRadius));
+  if (m.windowChamfer > 0.05) {
+    cuts.push(makeWindowChamferCutter(m.winW, m.winH, chamferZ, m.windowChamfer, m.windowRadius));
+  }
   if (m.pocketDepth > 0.05) {
     cuts.push(boxAt(0, 0, m.faceThickness - m.pocketDepth, m.pocketW, m.pocketH, m.pocketDepth + 1));
   }
@@ -235,13 +303,36 @@ export function collectLidScreenClampParts(
   }
 }
 
+function clipToOuterCylinder(solid: Manifold, model: EnclosureModel): Manifold {
+  const R = Math.min(model.width, model.depth) / 2;
+  const outerCyl = cylAt(model.width / 2, model.depth / 2, -1, R, model.height + 2, 64);
+  try {
+    return solid.intersect(outerCyl);
+  } finally {
+    safeDelete(solid, outerCyl);
+  }
+}
+
+function buildCylinderChordPad(f: ScreenClampFeature, m: ScreenClampMetrics, model: EnclosureModel, inset: number) {
+  const padW = m.pcbW + 2 * m.clearance + 4 * m.screwSpec.bossRadius + 1.6;
+  const padH = m.pcbH + 2 * m.clearance + 2.4;
+  const rawPad = boxAt(0, 0, -inset, padW, padH, inset + m.faceThickness);
+  const worldPad = transformAndDispose(rawPad, (p) => placeLocalOnWallWorld(p, f, model));
+  return clipToOuterCylinder(worldPad, model);
+}
+
 /** Appends wall window cutouts, optional PCB pockets, and mounting bosses for wall-mounted `screen-clamp` features. */
 export function collectWallScreenClampParts(model: EnclosureModel, adds: Manifold[], cuts: Manifold[]): void {
   for (const f of model.features) {
     if (f.kind !== "screen-clamp" || f.face === "lid") continue;
     const m = getScreenClampMetrics(f, Math.max(1.2, model.wallThickness));
-    const local = buildLocalFaceParts(f, m);
-    for (const s of local.adds) adds.push(transformAndDispose(s, (p) => placeLocalOnWallWorld(p, f, model)));
+    const { inset, isChord } = getCylinderChordInset(f, model);
+    if (isChord) adds.push(buildCylinderChordPad(f, m, model, inset));
+    const local = buildLocalFaceParts(f, m, isChord ? -(inset + 2) : -1, isChord ? -inset : 0);
+    for (const s of local.adds) {
+      const world = transformAndDispose(s, (p) => placeLocalOnWallWorld(p, f, model));
+      adds.push(isChord ? clipToOuterCylinder(world, model) : world);
+    }
     for (const s of local.cuts) cuts.push(transformAndDispose(s, (p) => placeLocalOnWallWorld(p, f, model)));
   }
 }

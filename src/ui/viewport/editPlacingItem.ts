@@ -111,6 +111,8 @@ function prepareScreenClampEdit(f: Extract<EnclosureFeature, { kind: "screen-cla
     lipWidth: f.lipWidth ?? 2.5,
     screwCount: f.screwCount ?? 4,
     screwSize: f.screwSize ?? "M2.5",
+    windowRadius: f.windowRadius ?? 0,
+    windowChamfer: f.windowChamfer ?? 0,
     rotation: rot,
     width: swap ? f.pcbHeight : f.pcbWidth,
     height: swap ? f.pcbWidth : f.pcbHeight,

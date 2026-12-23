@@ -404,6 +404,8 @@ export const en = {
   "screenClamp.pcbThick": "PCB t.",
   "screenClamp.pocket": "Recess",
   "screenClamp.lip": "Clamp lip",
+  "screenClamp.windowRadius": "Corner r.",
+  "screenClamp.windowChamfer": "Chamfer",
   "screenClamp.screws": "screws",
   "screenClamp.screwsLabel": "Screws",
   "screenClamp.screwSize": "Screw size",
