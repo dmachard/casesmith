@@ -215,6 +215,36 @@ function appendStandoffInspectorControls(
   customInspectorEl.appendChild(sideBar);
 }
 
+function appendSmaBracketInspectorControls(
+  selected: SavedCustomItem,
+  f: Extract<EnclosureFeature, { kind: "sma-bracket" }>,
+  apply: FeatureUpdater,
+): void {
+  const rows: [string, number, number, number, number, (val: number) => typeof f][] = [
+    [t("sma.width"), f.width ?? 13, 10, 40, 0.5, (width) => ({ ...f, width })],
+    [t("sma.depth"), f.depth ?? 13, 8, 40, 0.5, (depth) => ({ ...f, depth })],
+    [t("sma.thickness"), f.thickness ?? 2.8, 2, 10, 0.2, (thickness) => ({ ...f, thickness })],
+    [t("sma.hole"), f.holeDiameter ?? 6.5, 2, 20, 0.1, (holeDiameter) => ({ ...f, holeDiameter })],
+    [t("sma.cable"), f.cableHoleDiameter ?? 4, 0, 12, 0.2, (cableHoleDiameter) => ({ ...f, cableHoleDiameter })],
+    [t("sma.heightZ"), f.v, 6, 200, 0.5, (v) => ({ ...f, v })],
+  ];
+  for (const [label, value, min, max, step, patch] of rows) {
+    customInspectorEl.appendChild(
+      createScalarMmRow({
+        label,
+        value,
+        min,
+        max,
+        step,
+        onChange: (nextVal) => {
+          const next = patch(nextVal);
+          apply(next, selected.label, `Ø${next.holeDiameter ?? 6.5} mm`);
+        },
+      }),
+    );
+  }
+}
+
 function renderSelectedCustomInspector(selected: SavedCustomItem): void {
   const f = selected.feature;
   const applyFeatureUpdate: FeatureUpdater = (nextFeature, nextLabel, nextSizeText) => {
@@ -235,6 +265,8 @@ function renderSelectedCustomInspector(selected: SavedCustomItem): void {
     appendStandoffInspectorControls(selected, f, applyFeatureUpdate);
   } else if (f.kind === "screen-clamp") {
     appendScreenClampInspectorControls(customInspectorEl, selected, f, applyFeatureUpdate);
+  } else if (f.kind === "sma-bracket") {
+    appendSmaBracketInspectorControls(selected, f, applyFeatureUpdate);
   } else if (f.kind === "svg") {
     customInspectorEl.appendChild(
       createScalarMmRow({

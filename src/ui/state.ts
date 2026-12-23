@@ -78,6 +78,15 @@ export type PlacingItem =
       rotation: number;
       width: number;
       height: number;
+    }
+  | {
+      kind: "sma-bracket";
+      width: number;
+      height: number;
+      depth: number;
+      thickness: number;
+      holeDiameter: number;
+      cableHoleDiameter: number;
     };
 
 export type PlacingEditSource =

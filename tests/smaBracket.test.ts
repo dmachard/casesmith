@@ -1,0 +1,167 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import Module from "manifold-3d";
+import {
+  buildEnclosure,
+  setManifold,
+  type EnclosureModel,
+  type SmaBracketFeature,
+} from "../src/cad/enclosure/enclosure";
+import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
+import { CadError } from "../src/cad/errors";
+import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
+
+function baseModel(features: EnclosureModel["features"], overrides: Partial<EnclosureModel> = {}): EnclosureModel {
+  return {
+    width: 80,
+    depth: 70,
+    height: 45,
+    wallThickness: 2.4,
+    floorThickness: 2.4,
+    cornerRadius: 4,
+    hollow: true,
+    lidClosure: "snap",
+    lidThickness: 2.4,
+    features,
+    ...overrides,
+  };
+}
+
+function makeBracket(overrides: Partial<SmaBracketFeature> = {}): SmaBracketFeature {
+  return {
+    id: "sma-1",
+    kind: "sma-bracket",
+    face: "back",
+    u: 40,
+    v: 28,
+    width: 16,
+    depth: 16,
+    thickness: 3.5,
+    holeDiameter: 6.5,
+    cableHoleDiameter: 4,
+    ...overrides,
+  };
+}
+
+describe("sma-bracket feature (external SMA antenna shelf)", () => {
+  beforeAll(async () => {
+    const wasm = await Module();
+    wasm.setup();
+    setManifold(wasm);
+  });
+
+  it("builds a watertight shelf with open underside gussets on all four walls", () => {
+    const bare = buildEnclosure(baseModel([]));
+    try {
+      for (const face of ["front", "back", "left", "right"] as const) {
+        const u = face === "left" || face === "right" ? 35 : 40;
+        const withBracket = buildEnclosure(baseModel([makeBracket({ face, u, v: 28 })]));
+        try {
+          expect(withBracket.solid.status()).toBe("NoError");
+          expect(withBracket.volume).toBeGreaterThan(bare.volume);
+        } finally {
+          withBracket.solid.delete();
+        }
+      }
+    } finally {
+      bare.solid.delete();
+    }
+  });
+
+  it("cuts a vertical SMA mounting hole through the shelf and a coax pass-through in the wall", () => {
+    const model = baseModel([makeBracket({ face: "back", u: 40, v: 28 })]);
+    const built = buildEnclosure(model);
+    const { Manifold } = getApi();
+    // SMA center: back face y=70, projects outward +Y by depth/2 = 8 -> y=78, shelf top at z=28
+    const smaProbe = Manifold.cylinder(10, 2.2, 2.2, 16).translate([40, 78, 22]);
+    // Coax hole center: wall at y=70, lower drop below shelf for smooth cable bend (v - thickness - 10 = 14.5)
+    const coaxProbe = Manifold.cylinder(8, 1.2, 1.2, 16)
+      .rotate([90, 0, 0])
+      .translate([40, 74, 28 - 3.5 - 10]);
+    // Outer lip beyond the SMA hole (y = 70 + 14 = 84) must be solid closed plastic
+    const outerLipProbe = Manifold.cube([2, 1.5, 2], true).translate([40, 84, 26.25]);
+    const smaHit = built.solid.intersect(smaProbe);
+    const coaxHit = built.solid.intersect(coaxProbe);
+    const outerLipHit = built.solid.intersect(outerLipProbe);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      expect(smaHit.volume()).toBeLessThan(0.01);
+      expect(coaxHit.volume()).toBeLessThan(0.01);
+      expect(outerLipHit.volume()).toBeGreaterThan(4);
+    } finally {
+      built.solid.delete();
+      smaProbe.delete();
+      coaxProbe.delete();
+      outerLipProbe.delete();
+      smaHit.delete();
+      coaxHit.delete();
+      outerLipHit.delete();
+    }
+  });
+
+  it("attaches cleanly onto a flat side of a cylindrical enclosure", () => {
+    const cylFlat = baseModel([makeBracket({ face: "back", u: 35, v: 26 })], {
+      width: 70,
+      depth: 70,
+      height: 45,
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      cylinderFlatSides: ["back"],
+      cylinderFlatDepth: 4,
+    });
+    const built = buildEnclosure(cylFlat);
+    try {
+      expect(built.solid.status()).toBe("NoError");
+      expect(built.volume).toBeGreaterThan(0);
+    } finally {
+      built.solid.delete();
+    }
+  });
+
+  it("round-trips valid sma-bracket features and rejects invalid ones in project codec", () => {
+    const valid = makeBracket();
+    expect(parseEnclosureFeature(valid)).toEqual(valid);
+    expect(() => parseEnclosureFeature({ ...valid, face: "lid" })).toThrow(CadError);
+    expect(() => parseEnclosureFeature({ ...valid, holeDiameter: -1 })).toThrow(CadError);
+  });
+
+  it("is never notched by decorative wall flutes", () => {
+    const bracket = makeBracket({ face: "back", u: 35, v: 26, width: 13, depth: 13, thickness: 2.8 });
+    const fluted = baseModel([bracket], {
+      width: 70,
+      depth: 70,
+      height: 45,
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      cylinderFlatSides: ["back"],
+      cylinderFlatDepth: 4,
+      wallFlutes: true,
+    });
+    const withoutFlutes = baseModel([bracket], {
+      width: 70,
+      depth: 70,
+      height: 45,
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      cylinderFlatSides: ["back"],
+      cylinderFlatDepth: 4,
+      wallFlutes: false,
+    });
+    const builtFluted = buildEnclosure(fluted);
+    const builtPlain = buildEnclosure(withoutFlutes);
+    // Isolate just the external protruding shelf+gussets outside the flat back face (y > 66.2)
+    const { Manifold } = getApi();
+    const region = Manifold.cube([15, 20, 15], true).translate([35, 76.2, 20]);
+    const extFluted = builtFluted.solid.intersect(region);
+    const extPlain = builtPlain.solid.intersect(region);
+    try {
+      expect(builtFluted.solid.status()).toBe("NoError");
+      expect(Math.abs(extFluted.volume() - extPlain.volume())).toBeLessThan(0.01);
+    } finally {
+      builtFluted.solid.delete();
+      builtPlain.solid.delete();
+      region.delete();
+      extFluted.delete();
+      extPlain.delete();
+    }
+  });
+});

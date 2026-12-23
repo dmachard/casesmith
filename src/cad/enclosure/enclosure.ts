@@ -34,6 +34,9 @@ import {
 } from "./manifoldPrimitives";
 import { makeSvgCutters, makeTextCutters } from "./faceCutters";
 import { collectWallScreenClampParts } from "./screenClamp";
+import { collectWallSmaBracketParts, type SmaBracketFeature } from "./smaBracket";
+import { collectWallButtonGuideParts } from "./box/buttonGuides";
+export type { SmaBracketFeature };
 
 export {
   featureFromSurfaceHit,
@@ -50,7 +53,7 @@ export {
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "./enclosureMetrics";
-export { screenClampFeatureFromSurfaceHit } from "./surfaceHit";
+export { screenClampFeatureFromSurfaceHit, smaBracketFeatureFromSurfaceHit } from "./surfaceHit";
 export { getHingeMetrics } from "./hingeMetrics";
 export {
   getScrewSpec,
@@ -412,6 +415,8 @@ export function buildEnclosure(
   }
   const { ctx, effectiveFloor, threadNeckH } = createEnclosureBuildCtx(model);
   const { adds, cuts } = ctx;
+  const smaAdds: Manifold[] = [];
+  const smaCuts: Manifold[] = [];
   let solid: Manifold | null = buildOuterBody(model, ctx.effectiveHeight - threadNeckH, ctx.r, ctx.shape, ctx.angleDeg);
 
   try {
@@ -435,9 +440,16 @@ export function buildEnclosure(
 
     solid = unionAll(solid, adds);
     solid = diffAll(solid, cuts);
+    // Attach external SMA brackets and internal button guides after wall flutes/patterns so grooves never notch them.
+    collectWallSmaBracketParts(model, smaAdds, smaCuts);
+    collectWallButtonGuideParts(model, smaAdds);
+    if (smaAdds.length > 0 || smaCuts.length > 0) {
+      solid = unionAll(solid, smaAdds);
+      solid = diffAll(solid, smaCuts);
+    }
     return { solid, volume: solid.volume() };
   } catch (err) {
-    safeDelete(solid, ...adds, ...cuts);
+    safeDelete(solid, ...adds, ...cuts, ...smaAdds, ...smaCuts);
     throw err;
   }
 }

@@ -25,6 +25,25 @@ import { actions } from "../actions";
 import { t } from "../i18n";
 import { createListHint, createListRow } from "./inspectorControls";
 
+const BUTTON_GRID_COLS = "46px 1fr 1fr 1fr 1fr 24px";
+
+function appendButtonColHeader(container: HTMLElement, buttons: readonly unknown[] | undefined): void {
+  if (!buttons?.length) return;
+  const colHeader = document.createElement("div");
+  colHeader.className = "hint";
+  colHeader.style.display = "grid";
+  colHeader.style.gridTemplateColumns = BUTTON_GRID_COLS;
+  colHeader.style.gap = "4px";
+  colHeader.style.fontSize = "10px";
+  colHeader.style.textAlign = "center";
+  for (const lbl of ["", "X", "Y", "Ø", "H", ""]) {
+    const span = document.createElement("span");
+    span.textContent = lbl;
+    colHeader.appendChild(span);
+  }
+  container.appendChild(colHeader);
+}
+
 onToolChange(({ prev, next }) => {
   if (next.mode === "movingPcb") {
     actions.setOrbitEnabled(true);
@@ -251,12 +270,13 @@ export function renderPcbList() {
     return inp;
   };
 
+  appendButtonColHeader(btnSection, selected.buttons);
   for (let i = 0; i < (selected.buttons?.length ?? 0); i++) {
     const b = selected.buttons![i];
     const row = document.createElement("div");
-    row.style.display = "flex";
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = BUTTON_GRID_COLS;
     row.style.alignItems = "center";
-    row.style.flexWrap = "wrap";
     row.style.gap = "4px";
     const shapeBtn = document.createElement("button");
     shapeBtn.type = "button";

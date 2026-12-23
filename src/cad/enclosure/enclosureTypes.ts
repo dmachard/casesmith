@@ -164,6 +164,27 @@ export type EnclosureFeature =
       angleDeg?: number;
       /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */
       rotation?: number;
+    }
+  | {
+      id: string;
+      kind: "sma-bracket";
+      face: WallSide;
+      /** Horizontal center position along the wall (mm). */
+      u: number;
+      /** World Z height of the shelf top surface (mm). */
+      v: number;
+      /** Shelf width along the wall (mm). Default 16. */
+      width?: number;
+      /** Outward projection from the wall outer surface (mm). Default 16. */
+      depth?: number;
+      /** Shelf plate thickness (mm). Default 3.5. */
+      thickness?: number;
+      /** Vertical SMA bulkhead mounting hole diameter (mm). Default 6.5. */
+      holeDiameter?: number;
+      /** Coax pass-through hole diameter in the wall below the shelf (mm, 0 disables). Default 4. */
+      cableHoleDiameter?: number;
+      /** Free radial placement angle on round enclosures (degrees). */
+      angleDeg?: number;
     };
 
 export interface VerticalPcbGuide {

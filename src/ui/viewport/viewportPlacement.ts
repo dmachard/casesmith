@@ -2,10 +2,10 @@ import * as THREE from "three";
 import {
   featureFromSurfaceHit,
   getScreenClampEarMargin,
-  screenClampFeatureFromSurfaceHit,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "../../cad/enclosure/enclosure";
+import { commitScreenClampPlacement, commitSmaBracketPlacement } from "./editPlacingItem";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import { actions } from "../actions";
@@ -388,45 +388,33 @@ function buildPlacementHitData(
   };
 }
 
-function commitScreenClampPlacement(
+function commitSvgPlacement(
   id: string,
-  item: Extract<typeof state.tool, { mode: "placing" }>["item"] & { kind: "screen-clamp" },
+  item: Extract<PlacingItem, { kind: "svg" }>,
   hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
   isEditingCustom: boolean,
-  angleDeg?: number,
 ): void {
-  const created = screenClampFeatureFromSurfaceHit(
+  const created = svgFeatureFromSurfaceHit(
     id,
-    {
-      windowWidth: item.windowWidth,
-      windowHeight: item.windowHeight,
-      pcbWidth: item.pcbWidth,
-      pcbHeight: item.pcbHeight,
-      pcbThickness: item.pcbThickness,
-    },
+    item.name,
+    item.polygons,
+    item.aspect,
+    item.fillRule,
+    item.size,
+    item.depth,
     hitData,
     state.model,
+    item.rotation,
+    item.mode,
   );
+  const rotSuffix = item.rotation ? ` • ${item.rotation}°` : "";
   saveCustomItem(
     {
       id,
-      label: "Écran",
-      sizeText: `${item.windowWidth}×${item.windowHeight} mm`,
+      label: item.name,
+      sizeText: `${item.size} mm${rotSuffix}`,
       faceLabel: created.faceLabel,
-      feature: {
-        ...created.feature,
-        pocketDepth: item.pocketDepth,
-        lipWidth: item.lipWidth,
-        screwCount: item.screwCount,
-        screwSize: item.screwSize,
-        windowRadius: item.windowRadius ?? 0,
-        windowChamfer: item.windowChamfer ?? 0,
-        ...(item.windowMarginLeft !== undefined ? { windowMarginLeft: item.windowMarginLeft } : {}),
-        ...(item.windowMarginTop !== undefined ? { windowMarginTop: item.windowMarginTop } : {}),
-        frameStyle: item.frameStyle ?? "full",
-        rotation: item.rotation,
-        ...(angleDeg !== undefined ? { angleDeg } : {}),
-      },
+      feature: created.feature,
     },
     isEditingCustom,
   );
@@ -459,34 +447,13 @@ export function handlePlacementCommit(
   if (placingHole.kind === "text") {
     commitTextPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "screen-clamp") {
-    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom, angleDeg);
+    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg);
+  } else if (placingHole.kind === "sma-bracket") {
+    if (!commitSmaBracketPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg)) return;
   } else if (placingHole.kind === "standoff") {
     commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "svg") {
-    const created = svgFeatureFromSurfaceHit(
-      id,
-      placingHole.name,
-      placingHole.polygons,
-      placingHole.aspect,
-      placingHole.fillRule,
-      placingHole.size,
-      placingHole.depth,
-      hitData,
-      state.model,
-      placingHole.rotation,
-      placingHole.mode,
-    );
-    const rotSuffix = placingHole.rotation ? ` • ${placingHole.rotation}°` : "";
-    saveCustomItem(
-      {
-        id,
-        label: placingHole.name,
-        sizeText: `${placingHole.size} mm${rotSuffix}`,
-        faceLabel: created.faceLabel,
-        feature: created.feature,
-      },
-      isEditingCustom,
-    );
+    commitSvgPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (editing?.kind === "autoPort") {
     const autoId = editing.backup.id;
     const created = featureFromSurfaceHit(

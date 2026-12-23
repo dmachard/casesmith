@@ -1,6 +1,6 @@
 import type { Manifold } from "manifold-3d";
 import { computeVentElements } from "../enclosureElements";
-import { getLidScrewPositions } from "../enclosureMetrics";
+import { getCylinderFlatSpec, getLidScrewPositions } from "../enclosureMetrics";
 import { getTextExclusionBox } from "../ttfFont";
 import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { boxAt, diffAll, extrude2D, extrudeProfileRing, getApi, safeDelete, unionAll } from "../manifoldPrimitives";
@@ -107,6 +107,21 @@ function extrudeBevelTrap(
   }
 }
 
+function resolveSnapLatchSides(model: EnclosureModel): { side: "left" | "right"; inset: number }[] {
+  if (model.profileShape !== "cylinder") {
+    return [
+      { side: "left", inset: 0 },
+      { side: "right", inset: 0 },
+    ];
+  }
+  const flat = getCylinderFlatSpec(model);
+  if (!flat) return [];
+  const out: { side: "left" | "right"; inset: number }[] = [];
+  if (flat.sides.includes("left")) out.push({ side: "left", inset: flat.depth });
+  if (flat.sides.includes("right")) out.push({ side: "right", inset: flat.depth });
+  return out;
+}
+
 /** Cuts relief slits and adds 45-deg outward locking beads on left/right snap-lid lip walls. */
 export function addSnapLatchesToLip(
   adds: Manifold[],
@@ -123,20 +138,22 @@ export function addSnapLatchesToLip(
   },
 ): void {
   const m = getSnapLatchMetrics(params.model, params.plateD, params.lipHeight);
-  if (!m) return;
+  const sides = resolveSnapLatchSides(params.model);
+  if (!m || sides.length === 0) return;
   const lipWall = params.lipWall ?? 1.6;
   const cy = params.plateD / 2;
-  const leftX = params.wallX + params.clearance;
-  const rightX = params.plateW - params.wallX - params.clearance;
   const slitZ0 = params.z0 + Math.min(0.4, params.lipHeight * 0.2);
   const slitH = params.lipHeight - (slitZ0 - params.z0) + 0.2;
   const beadZ = params.z0 + m.beadCenterD;
   const slitOffset = m.tabW / 2 + m.slitW / 2;
 
-  for (const [edgeX, lipCx, xSign] of [
-    [leftX, leftX + lipWall / 2, -1],
-    [rightX, rightX - lipWall / 2, 1],
-  ] as const) {
+  for (const { side, inset } of sides) {
+    const isLeft = side === "left";
+    const edgeX = isLeft
+      ? params.wallX + inset + params.clearance
+      : params.plateW - params.wallX - inset - params.clearance;
+    const lipCx = isLeft ? edgeX + lipWall / 2 : edgeX - lipWall / 2;
+    const xSign: 1 | -1 = isLeft ? -1 : 1;
     cuts.push(
       boxAt(lipCx, cy - slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
       boxAt(lipCx, cy + slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
@@ -153,14 +170,16 @@ export function addSnapLatchGrooves(
   lipHeight: number,
 ): void {
   const m = getSnapLatchMetrics(model, model.depth, lipHeight);
-  if (!m) return;
+  const sides = resolveSnapLatchSides(model);
+  if (!m || sides.length === 0) return;
   const cy = model.depth / 2;
   const grooveZ = effectiveHeight - m.beadCenterD;
   if (grooveZ - m.grooveH / 2 <= model.floorThickness + 0.5) return;
-  cuts.push(
-    extrudeBevelTrap(model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, -1),
-    extrudeBevelTrap(model.width - model.wallThickness, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, 1),
-  );
+  for (const { side, inset } of sides) {
+    const isLeft = side === "left";
+    const x0 = isLeft ? model.wallThickness + inset : model.width - model.wallThickness - inset;
+    cuts.push(extrudeBevelTrap(x0, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, isLeft ? -1 : 1));
+  }
 }
 
 /**
