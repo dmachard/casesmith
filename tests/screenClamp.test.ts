@@ -13,7 +13,6 @@ import {
   buildScreenFramesPreview,
   buildWallScreenFramesPreview,
   getScreenClampMetrics,
-  SCREEN_CLAMP_PRESETS,
   type ScreenClampFeature,
 } from "../src/cad/enclosure/screenClamp";
 import { CadError } from "../src/cad/errors";
@@ -69,12 +68,6 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
     const wasm = await Module();
     wasm.setup();
     setManifold(wasm);
-  });
-
-  it("provides presets including OLED 0.96 I2C", () => {
-    expect(SCREEN_CLAMP_PRESETS.some((p) => p.id === "oled-096")).toBe(true);
-    expect(SCREEN_CLAMP_PRESETS.some((p) => p.id === "oled-130")).toBe(true);
-    expect(SCREEN_CLAMP_PRESETS.some((p) => p.id === "lcd-1602")).toBe(true);
   });
 
   it("swaps effective dimensions when rotated by 90 degrees", () => {

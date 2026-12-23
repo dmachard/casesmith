@@ -116,7 +116,7 @@ export function normalizeProjectLid<
 }
 
 /** Returns `true` when the lid has any embossed/raised feature on its top face. */
-export function hasTopLidEmboss(
+function hasTopLidEmboss(
   doc: Pick<ProjectSnapshot, "lidBorder" | "lidBorderMode" | "lidFlutes" | "lidPatternMode" | "customHoles">,
 ): boolean {
   return (

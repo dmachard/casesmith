@@ -410,6 +410,7 @@ export const fr: Record<I18nKey, string> = {
   "screenClamp.windowChamfer": "Chanfrein",
   "screenClamp.screws": "vis",
   "screenClamp.screwsLabel": "Vis",
+  "screenClamp.showFrame": "Afficher le cadre",
   "screenClamp.screwSize": "Taille vis",
   "screenClamp.inserts": "Inserts laiton",
 

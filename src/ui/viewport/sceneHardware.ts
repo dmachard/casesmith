@@ -6,6 +6,9 @@ import {
   isSplitSnapLid,
   type EnclosureModel,
 } from "../../cad/enclosure/enclosure";
+import { patchBoxConfig } from "../../cad/project/projectStore";
+import { actions } from "../actions";
+import { state } from "../state";
 import { t, type I18nKey } from "../i18n";
 import {
   collectAssemblyInserts,
@@ -207,4 +210,46 @@ export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, pa
   if (part === "hingePin" && !(model.lidClosure === "hinge" && model.hingeStyle === "pin")) return false;
   if (part === "screenFrames" && !model.features.some((f) => f.kind === "screen-clamp")) return false;
   return true;
+}
+
+/** Wires box/lid color pickers and preset swatch buttons to project state and active meshes. */
+export function bindColorPickersAndSwatches(
+  getBoxMesh: () => THREE.Mesh | null,
+  getLidMesh: () => THREE.Mesh | null,
+  rebuild3D: () => void,
+): void {
+  const applyColor = (kind: "box" | "lid", cssHex: string) => {
+    const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
+    if (!Number.isFinite(parsed)) return;
+    actions.dispatchProject(
+      patchBoxConfig(`Change ${kind} color`, kind === "box" ? { boxColor: parsed } : { lidColor: parsed }),
+    );
+    syncColorControls(state.doc.boxColor, state.doc.lidColor);
+    const mesh = kind === "box" ? getBoxMesh() : getLidMesh();
+    if (mesh?.material instanceof THREE.MeshStandardMaterial) mesh.material.color.setHex(parsed);
+    if (!getBoxMesh()) rebuild3D();
+  };
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    document
+      .getElementById(id)
+      ?.addEventListener("input", (e) => applyColor("box", (e.currentTarget as HTMLInputElement).value));
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    document
+      .getElementById(id)
+      ?.addEventListener("input", (e) => applyColor("lid", (e.currentTarget as HTMLInputElement).value));
+  }
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const boxColor = Number(btn.dataset.box);
+      const lidColor = Number(btn.dataset.lid);
+      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
+      syncColorControls(state.doc.boxColor, state.doc.lidColor);
+      const boxMesh = getBoxMesh();
+      const lidMesh = getLidMesh();
+      if (boxMesh?.material instanceof THREE.MeshStandardMaterial) boxMesh.material.color.setHex(state.doc.boxColor);
+      if (lidMesh?.material instanceof THREE.MeshStandardMaterial) lidMesh.material.color.setHex(state.doc.lidColor);
+      if (!boxMesh) rebuild3D();
+    });
+  });
 }

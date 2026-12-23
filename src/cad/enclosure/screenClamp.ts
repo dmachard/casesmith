@@ -15,56 +15,6 @@ import {
 
 export type ScreenClampFeature = Extract<EnclosureFeature, { kind: "screen-clamp" }>;
 
-export interface ScreenClampPreset {
-  id: string;
-  label: string;
-  windowWidth: number;
-  windowHeight: number;
-  pcbWidth: number;
-  pcbHeight: number;
-  pcbThickness: number;
-}
-
-/** Common off-the-shelf display module presets (mm). */
-export const SCREEN_CLAMP_PRESETS: readonly ScreenClampPreset[] = [
-  {
-    id: "oled-096",
-    label: 'OLED 0.96" I2C (SSD1306)',
-    windowWidth: 23,
-    windowHeight: 13,
-    pcbWidth: 27.3,
-    pcbHeight: 27.3,
-    pcbThickness: 1.6,
-  },
-  {
-    id: "oled-130",
-    label: 'OLED 1.3" I2C (SH1106)',
-    windowWidth: 30.5,
-    windowHeight: 15.5,
-    pcbWidth: 35.4,
-    pcbHeight: 33.5,
-    pcbThickness: 1.6,
-  },
-  {
-    id: "lcd-1602",
-    label: "LCD 16×2 (1602)",
-    windowWidth: 64.5,
-    windowHeight: 16.5,
-    pcbWidth: 80,
-    pcbHeight: 36,
-    pcbThickness: 1.6,
-  },
-  {
-    id: "tft-180",
-    label: 'TFT 1.8" (ST7735)',
-    windowWidth: 29,
-    windowHeight: 35,
-    pcbWidth: 35,
-    pcbHeight: 56,
-    pcbThickness: 1.6,
-  },
-];
-
 const CLAMP_DEFAULTS = {
   clearance: 0.3,
   pocketDepth: 0.6,
@@ -338,7 +288,7 @@ export function collectWallScreenClampParts(model: EnclosureModel, adds: Manifol
 }
 
 /** Builds a single rear clamping frame laid flat on Z = 0 for 3D printing. */
-export function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: number): Manifold {
+function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: number): Manifold {
   const m = getScreenClampMetrics(f, faceThickness);
   const { CrossSection } = getApi();
   const bossR = m.screwSpec.bossRadius;

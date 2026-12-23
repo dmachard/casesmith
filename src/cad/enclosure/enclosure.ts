@@ -37,28 +37,24 @@ import { collectWallScreenClampParts } from "./screenClamp";
 
 export {
   featureFromSurfaceHit,
-  getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getHandleMetrics,
   getLidScrewPositions,
-  getOuterSlideMetrics,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
-  getThreadMetrics,
   hasLid,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "./enclosureMetrics";
 export { screenClampFeatureFromSurfaceHit } from "./surfaceHit";
-export { getHingeMetrics, hasPinHinge } from "./hingeMetrics";
+export { getHingeMetrics } from "./hingeMetrics";
 export {
   getScrewSpec,
   SCREW_BOSS_RADIUS,
-  SCREW_MIN_PCB_MARGIN,
   type BoxAutoElement,
   type DividerDirection,
   type EnclosureFeature,
@@ -67,7 +63,6 @@ export {
   type SlideStyle,
   type TextMode,
   type SwivelMode,
-  type LidOptions,
   type MagnetSize,
   type HandlePlacement,
   type HandleStyle,
@@ -76,10 +71,7 @@ export {
   type HingeStyle,
   type MountingTabPlacement,
   type PcbCornerCradle,
-  type ProfileShape,
   type ScrewSize,
-  type ScrewSpec,
-  type SurfaceHit,
   type VentilationMode,
   type VentPattern,
   type VerticalPcbGuide,
@@ -88,12 +80,7 @@ export {
   type WallSide,
 } from "./enclosureTypes";
 export { buildDinClip, manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
-export {
-  buildButtonsExport,
-  buildLidButtonsPreview,
-  getLidButtonMetrics,
-  type LidButtonMetrics,
-} from "./enclosureButtons";
+export { buildButtonsExport, buildLidButtonsPreview, getLidButtonMetrics } from "./enclosureButtons";
 export {
   computeDividerElements,
   computeKeyholePositions,
@@ -103,27 +90,18 @@ export {
   computeVentElements,
   getMountingTabMetrics,
   getPrintWarnings,
-  getWallEffectiveHeight,
   getWallElementMoveBounds,
   isFootElementId,
   isHandleElementId,
   isSplitSnapLid,
   isTabElementId,
-  type MountingTabMetrics,
-  type PrintWarningKey,
-  type WallElementMoveBounds,
 } from "./enclosureElements";
 export {
   buildLidScreenFramesPreview,
   buildScreenFramesExport,
-  buildScreenFramesPreview,
   buildWallScreenFramesPreview,
   getScreenClampEarMargin,
-  getScreenClampMetrics,
-  SCREEN_CLAMP_PRESETS,
   type ScreenClampFeature,
-  type ScreenClampMetrics,
-  type ScreenClampPreset,
 } from "./screenClamp";
 export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
 

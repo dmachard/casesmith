@@ -16,6 +16,7 @@ import {
   customScreenWinW,
 } from "../dom";
 import { t } from "../i18n";
+import { state } from "../state";
 import { createRectDimRow, createScalarMmRow } from "./inspectorControls";
 
 type FeatureUpdater = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => void;
@@ -164,6 +165,20 @@ export function appendScreenClampInspectorControls(
     }),
   );
   appendScrewControls(container, selected, f, apply);
+  const visRow = document.createElement("label");
+  visRow.className = "toggle-row";
+  visRow.style.fontSize = "12px";
+  const visCb = document.createElement("input");
+  visCb.type = "checkbox";
+  visCb.checked = state.showScreenFrames;
+  visCb.addEventListener("change", () => {
+    state.showScreenFrames = visCb.checked;
+    actions.syncScreenFramesVisibility?.();
+  });
+  const visTxt = document.createElement("span");
+  visTxt.textContent = t("screenClamp.showFrame");
+  visRow.append(visCb, visTxt);
+  container.appendChild(visRow);
 }
 
 /** Wires the native `#custom-screen-row` inline editor in the Custom tab to enter 3D placement mode. */

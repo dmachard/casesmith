@@ -493,13 +493,7 @@ export function addLidVentIfEnabled(
   }
 }
 
-export {
-  addInnerLip,
-  getSnapLatchMetrics,
-  addSnapLatchesToLip,
-  addSnapLatchGrooves,
-  finalizeLid,
-} from "./lidSnapAndFinish";
+export { addInnerLip, addSnapLatchesToLip, addSnapLatchGrooves, finalizeLid } from "./lidSnapAndFinish";
 
 /** Applies the standard mirrored-Y lid vent cutout centered on the plate. */
 export function addCenteredLidVent(model: EnclosureModel, cuts: Manifold[], thickness: number): void {

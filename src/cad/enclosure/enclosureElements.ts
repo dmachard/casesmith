@@ -16,16 +16,8 @@ import {
   KEYHOLE_CUTOUT,
   computeKeyholePositions,
   getPrintWarnings,
-  type PrintWarningKey,
 } from "./elements/keyholesAndWarnings";
-export {
-  computeKeyholePositions,
-  getPrintWarnings,
-  getWallEffectiveHeight,
-  isSplitSnapLid,
-  KEYHOLE_CUTOUT,
-  type PrintWarningKey,
-};
+export { computeKeyholePositions, getPrintWarnings, getWallEffectiveHeight, isSplitSnapLid, KEYHOLE_CUTOUT };
 import { buildVentPatternCrossSection, getTextBounds2D } from "./elements/ventPatterns";
 import { computeDividerElements, computeReinforcementElements } from "./elements/reinforcements";
 export { computeDividerElements, computeReinforcementElements };
@@ -507,7 +499,4 @@ export {
   isFootElementId,
   isHandleElementId,
   isTabElementId,
-  type MountingTabEntry,
-  type MountingTabMetrics,
-  type WallElementMoveBounds,
 } from "./elements/mountsAndBounds";

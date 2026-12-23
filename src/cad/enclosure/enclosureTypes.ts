@@ -4,7 +4,7 @@ export const WALL_SIDES = ["front", "back", "left", "right"] as const;
 export type WallSide = (typeof WALL_SIDES)[number];
 export type MagnetSize = "6x2" | "8x3";
 export type TextMode = "engrave" | "emboss" | "cutout";
-export type CutoutMode = "cutout" | "pocket" | "emboss";
+type CutoutMode = "cutout" | "pocket" | "emboss";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type HingeStyle = "snap" | "pin" | "clip";
 export type HingeLatchStyle = "tab" | "pocket";
@@ -29,18 +29,8 @@ export const WALL_PATTERNS = [
 export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
-export type ScreenClampScrewCount = 2 | 4;
-export type ScreenClampScrewSize = "M2" | "M2.5" | "M3";
-
-export interface ScreenClampPreset {
-  id: string;
-  label: string;
-  windowWidth: number;
-  windowHeight: number;
-  pcbWidth: number;
-  pcbHeight: number;
-  pcbThickness: number;
-}
+type ScreenClampScrewCount = 2 | 4;
+type ScreenClampScrewSize = "M2" | "M2.5" | "M3";
 
 export type EnclosureFeature =
   | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number; mode?: CutoutMode }
@@ -433,4 +423,3 @@ export interface BoxAutoElement {
 }
 
 export const SCREW_BOSS_RADIUS = 3.0;
-export const SCREW_MIN_PCB_MARGIN = 9;

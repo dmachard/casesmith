@@ -18,7 +18,6 @@ export {
   collectAssemblyScrews,
   makeBrassInsertMesh,
   makeScrewMesh,
-  type AssemblyInsertSpec,
   type AssemblyScrewSpec,
 } from "./assemblyHardware";
 import type { I18nKey } from "../i18n";

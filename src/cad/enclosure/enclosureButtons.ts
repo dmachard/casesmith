@@ -133,7 +133,7 @@ export function collectLidButtonParts(
 }
 
 /** Builds a single push-button cap (head flat on Z = 0, anti-extraction collar, and plunger toward +Z). */
-export function buildSingleButtonSolid(f: LidButtonFeature, model: EnclosureModel): Manifold {
+function buildSingleButtonSolid(f: LidButtonFeature, model: EnclosureModel): Manifold {
   const m = getLidButtonMetrics(f, model);
   const parts: Manifold[] = [];
   let head: Manifold | null = null;

@@ -13,8 +13,6 @@ import {
 
 const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
 
-export type EasyEdaHole = PcbHole;
-export type EasyEdaUsbPort = PcbPort;
 export type EasyEdaPcb = PcbImportGeometry;
 
 function isEasyEdaSchematic(doc: Record<string, unknown>): boolean {

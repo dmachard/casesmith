@@ -408,6 +408,7 @@ export const en = {
   "screenClamp.windowChamfer": "Chamfer",
   "screenClamp.screws": "screws",
   "screenClamp.screwsLabel": "Screws",
+  "screenClamp.showFrame": "Show clamp frame",
   "screenClamp.screwSize": "Screw size",
   "screenClamp.inserts": "Brass inserts",
 

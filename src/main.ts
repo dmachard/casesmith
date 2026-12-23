@@ -202,6 +202,7 @@ registerActions({
   hidePlacementGuides: placement.hidePlacementGuides,
   refreshPcbPreviewGroup: () => sceneManager?.refreshPcbPreviewGroup(),
   refreshStackPreview: () => sceneManager?.refreshStackPreview(),
+  syncScreenFramesVisibility: () => sceneManager?.syncScreenFramesVisibility(),
   evictPcb3dCache: evictLoadedPcb3dCache,
   setOrbitEnabled: (enabled) => {
     controls.enabled = enabled;

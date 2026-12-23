@@ -3,7 +3,7 @@ import { getConsoleSlopeMetrics, getFeetMetrics, getHandleMetrics, r1 } from "..
 import { getHingeMetrics, getHingePositions } from "../hingeMetrics";
 import { computeKeyholePositions, getWallEffectiveHeight } from "./keyholesAndWarnings";
 
-export interface RadialMountingTab {
+interface RadialMountingTab {
   angleDeg: number;
   tx: number;
   ty: number;
@@ -12,7 +12,7 @@ export interface RadialMountingTab {
   tabLen: number;
 }
 
-export interface MountingTabEntry {
+interface MountingTabEntry {
   id: string;
   side: -1 | 1;
   pos: number;

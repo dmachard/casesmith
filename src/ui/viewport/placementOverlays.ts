@@ -37,11 +37,7 @@ export function getLidTopWorldZ(): number {
   return state.model.height + lidT + (state.lidExploded ? 15 : 0);
 }
 
-export function wallCenterAndNormal(
-  wall: WallSide,
-  u: number,
-  z: number,
-): { center: THREE.Vector3; normal: THREE.Vector3 } {
+function wallCenterAndNormal(wall: WallSide, u: number, z: number): { center: THREE.Vector3; normal: THREE.Vector3 } {
   const m = state.model;
   if (m.profileShape === "cylinder") {
     const flat = getCylinderFlatSpec(m);

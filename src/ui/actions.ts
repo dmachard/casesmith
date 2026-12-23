@@ -22,6 +22,7 @@ export interface MainActions {
   hidePlacementGuides(): void;
   refreshPcbPreviewGroup(): void;
   refreshStackPreview(): void;
+  syncScreenFramesVisibility?(): void;
   evictPcb3dCache(id: string): void;
   setOrbitEnabled(enabled: boolean): void;
   setCanvasCursor(cursor: string): void;

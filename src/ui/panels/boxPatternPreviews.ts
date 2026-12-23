@@ -1,6 +1,6 @@
 import type { VentPattern, WallPattern } from "../../cad/enclosure/enclosure";
 
-export const PATTERN_SVG_BODY: Record<WallPattern, string> = {
+const PATTERN_SVG_BODY: Record<WallPattern, string> = {
   flutes: '<path d="M4 3v14M8 3v14M12 3v14M16 3v14"/>',
   rings: '<circle cx="10" cy="10" r="2.2"/><circle cx="10" cy="10" r="5.2"/><circle cx="10" cy="10" r="8"/>',
   chevron: '<path d="M2 5l8 4 8-4M2 10l8 4 8-4M2 15l8 4 8-4"/>',

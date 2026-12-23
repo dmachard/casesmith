@@ -468,22 +468,6 @@ export function measureStrokeText(
   return { width: maxW, height: totalH };
 }
 
-/** Computes padded axis-aligned exclusion dimensions `{ w, h }` (in mm) around a text feature for pattern/flute clearance. */
-export function getTextExclusionSize(
-  f: { text: string; fontSize: number; rotation?: number; font?: TextFont },
-  marginMm = 3,
-): { w: number; h: number } {
-  const font = f.font ?? "sans";
-  const { width, height } = measureStrokeText(f.text, f.fontSize, font);
-  const { strokeWidth } = getFontMetrics(f.fontSize, font);
-  const pad = marginMm * 2 + strokeWidth;
-  const quarter = Math.abs(f.rotation ?? 0) % 180 === 90;
-  return {
-    w: (quarter ? height : width) + pad,
-    h: (quarter ? width : height) + pad,
-  };
-}
-
 /**
  * Returns text stroke segments (single or multi-line) centered around (0, 0) in mm.
  */

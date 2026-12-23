@@ -173,6 +173,7 @@ export const state = {
   // --- Display ---
   showLid: true,
   showPcb: true,
+  showScreenFrames: true,
   lidExploded: true,
   lidViewMode: "exploded" as LidViewMode,
   stackPreviewCount: 0 as 0 | 1 | 2,

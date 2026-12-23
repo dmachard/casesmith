@@ -31,6 +31,7 @@ import {
 import { createCadWorkerClient, type CadBuildResult } from "./cadWorkerClient";
 import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
+  bindColorPickersAndSwatches,
   buildAssemblyInsertsGroup,
   buildAssemblyScrewsGroup,
   buildDinPivotGroup,
@@ -58,6 +59,7 @@ export interface SceneManagerDeps {
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
   refreshStackPreview: () => void;
+  syncScreenFramesVisibility: () => void;
   rebuild3D: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
@@ -84,6 +86,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let feetGroupObj: THREE.Group | null = null;
   let buttonsGroupObj: THREE.Group | null = null;
   let lidScreenFramesGroupObj: THREE.Group | null = null;
+  let wallScreenFramesGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let screwsGroupObj: THREE.Group | null = null;
@@ -234,7 +237,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
     const insertsGroup = buildAssemblyInsertsGroup(state.model);
     if (insertsGroup) root.add(insertsGroup);
-    if (screenFrames) root.add(meshDataToThreeGroup(screenFrames, 0x334155, 1));
+    if (screenFrames) {
+      wallScreenFramesGroupObj = meshDataToThreeGroup(screenFrames, 0x334155, 1);
+      wallScreenFramesGroupObj.visible = state.showScreenFrames;
+      root.add(wallScreenFramesGroupObj);
+    }
   }
 
   function resetSceneRefs() {
@@ -245,6 +252,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     feetGroupObj = null;
     buttonsGroupObj = null;
     lidScreenFramesGroupObj = null;
+    wallScreenFramesGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     screwsGroupObj = null;
@@ -296,6 +304,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidLipGroupObj = built.lidLipGroup;
       if (lidScreenFramesMeshData) {
         lidScreenFramesGroupObj = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
+        lidScreenFramesGroupObj.visible = state.showScreenFrames;
         built.lidGroup.add(lidScreenFramesGroupObj);
       }
       root.add(built.lidGroup);
@@ -476,50 +485,22 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   const section = createSectionController(viewport, () => sceneGroup);
 
-  // 3D material color swatches & custom color pickers
-  const applyColorPickers = (kind: "box" | "lid", cssHex: string) => {
-    const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
-    if (!Number.isFinite(parsed)) return;
-    const patch = kind === "box" ? { boxColor: parsed } : { lidColor: parsed };
-    actions.dispatchProject(patchBoxConfig(`Change ${kind} color`, patch));
-    syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    const mesh = kind === "box" ? boxMeshObj : lidMeshObj;
-    if (mesh?.material instanceof THREE.MeshStandardMaterial) {
-      mesh.material.color.setHex(parsed);
-    }
-    if (!boxMeshObj) rebuild3D();
+  bindColorPickersAndSwatches(
+    () => boxMeshObj,
+    () => lidMeshObj,
+    rebuild3D,
+  );
+
+  const syncScreenFramesVisibility = () => {
+    if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.visible = state.showScreenFrames;
+    if (wallScreenFramesGroupObj) wallScreenFramesGroupObj.visible = state.showScreenFrames;
+    viewport.invalidate();
   };
-
-  for (const id of ["box-color-input", "settings-box-color"]) {
-    document.getElementById(id)?.addEventListener("input", (e) => {
-      applyColorPickers("box", (e.currentTarget as HTMLInputElement).value);
-    });
-  }
-  for (const id of ["lid-color-input", "settings-lid-color"]) {
-    document.getElementById(id)?.addEventListener("input", (e) => {
-      applyColorPickers("lid", (e.currentTarget as HTMLInputElement).value);
-    });
-  }
-
-  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const boxColor = Number(btn.dataset.box);
-      const lidColor = Number(btn.dataset.lid);
-      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
-      syncColorControls(state.doc.boxColor, state.doc.lidColor);
-      if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        boxMeshObj.material.color.setHex(state.doc.boxColor);
-      }
-      if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        lidMeshObj.material.color.setHex(state.doc.lidColor);
-      }
-      if (!boxMeshObj) rebuild3D();
-    });
-  });
 
   return {
     refreshPcbPreviewGroup,
     refreshStackPreview,
+    syncScreenFramesVisibility,
     rebuild3D,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,

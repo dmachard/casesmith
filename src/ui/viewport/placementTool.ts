@@ -63,7 +63,6 @@ import {
   rebuildGhostGroup,
   type FeatureBox3D,
 } from "./placementOverlays";
-export type { FeatureBox3D };
 export interface PlacementTool {
   ghostGroup: THREE.Group;
   hidePlacementGuides: () => void;
