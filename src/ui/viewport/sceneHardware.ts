@@ -52,6 +52,7 @@ export function buildLidAssemblyGroup(
     lidLipGroup.position.set(0, lidPlateD, lidThickness + 2);
     lidGroup.add(lidLipGroup);
   }
+  if (buttonsGroup) buttonsGroup.visible = state.showButtons;
   return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
 }
 
@@ -252,4 +253,133 @@ export function bindColorPickersAndSwatches(
       if (!boxMesh) rebuild3D();
     });
   });
+}
+
+/** Binds mutually-exclusive popup menus (lid view + visibility) with outside-click and Escape close. */
+export function bindToolbarMenus(
+  quickLidBtn: HTMLButtonElement,
+  lidViewMenu: HTMLElement,
+  visibilityMenuWrap: HTMLElement,
+  visibilityMenuBtn: HTMLButtonElement,
+  visibilityMenu: HTMLElement,
+): { closeLidMenu: () => void } {
+  const closeMenu = (btn: HTMLButtonElement, menu: HTMLElement) => {
+    menu.style.display = "none";
+    btn.setAttribute("aria-expanded", "false");
+  };
+  const closeLidMenu = () => closeMenu(quickLidBtn, lidViewMenu);
+  const closeVisibilityMenu = () => closeMenu(visibilityMenuBtn, visibilityMenu);
+  const bindToggle = (btn: HTMLButtonElement, menu: HTMLElement, closeOther: () => void) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opening = menu.style.display === "none";
+      if (opening) closeOther();
+      menu.style.display = opening ? "flex" : "none";
+      btn.setAttribute("aria-expanded", String(opening));
+    });
+  };
+  bindToggle(quickLidBtn, lidViewMenu, closeVisibilityMenu);
+  bindToggle(visibilityMenuBtn, visibilityMenu, closeLidMenu);
+  document.addEventListener("click", (e) => {
+    const target = e.target as Node;
+    if (lidViewMenu.style.display !== "none" && !quickLidBtn.parentElement?.contains(target)) closeLidMenu();
+    if (visibilityMenu.style.display !== "none" && !visibilityMenuWrap.contains(target)) closeVisibilityMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeLidMenu();
+      closeVisibilityMenu();
+    }
+  });
+  return { closeLidMenu };
+}
+
+export interface VisibilitySceneRefs {
+  lid: THREE.Group | null;
+  pcb: THREE.Group | null;
+  lidFrame: THREE.Group | null;
+  wallFrame: THREE.Group | null;
+  buttons: THREE.Group | null;
+  screws: THREE.Group | null;
+  inserts: THREE.Group | null;
+  feet: THREE.Group | null;
+  din: THREE.Group | null;
+}
+
+type VisibilityKey =
+  | "showLid"
+  | "showPcb"
+  | "showLidScreenFrames"
+  | "showWallScreenFrames"
+  | "showButtons"
+  | "showScrews"
+  | "showInserts"
+  | "showFeet"
+  | "showDin";
+
+const VISIBILITY_ROWS: readonly {
+  ref: keyof VisibilitySceneRefs;
+  key: VisibilityKey;
+  labelKey: I18nKey;
+  syncLid?: boolean;
+}[] = [
+  { ref: "lid", key: "showLid", labelKey: "view.lid", syncLid: true },
+  { ref: "pcb", key: "showPcb", labelKey: "view.circuits" },
+  { ref: "lidFrame", key: "showLidScreenFrames", labelKey: "view.lidFrame" },
+  { ref: "wallFrame", key: "showWallScreenFrames", labelKey: "view.wallFrame" },
+  { ref: "buttons", key: "showButtons", labelKey: "view.buttons" },
+  { ref: "screws", key: "showScrews", labelKey: "view.screws", syncLid: true },
+  { ref: "inserts", key: "showInserts", labelKey: "view.inserts" },
+  { ref: "feet", key: "showFeet", labelKey: "view.feet" },
+  { ref: "din", key: "showDin", labelKey: "view.din" },
+];
+
+/** Populates the eye visibility dropdown with toggles for elements currently present in the 3D scene. */
+export function renderVisibilityMenu(
+  wrap: HTMLElement,
+  menu: HTMLElement,
+  refs: VisibilitySceneRefs,
+  t: (key: I18nKey) => string,
+  quickLidBtn: HTMLButtonElement,
+  onSyncLid: () => void,
+  onRedraw: () => void,
+): void {
+  const present = VISIBILITY_ROWS.filter((r) => refs[r.ref] !== null);
+  wrap.style.display = "inline-flex";
+  menu.replaceChildren();
+  if (present.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "hint";
+    empty.style.padding = "4px 8px";
+    empty.textContent = t("view.noElements");
+    menu.appendChild(empty);
+    return;
+  }
+  for (const row of present) {
+    const active = state[row.key];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `lid-view-item${active ? " active" : ""}`;
+    btn.setAttribute("role", "menuitemcheckbox");
+    btn.setAttribute("aria-checked", String(active));
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    const text = document.createElement("span");
+    text.textContent = t(row.labelKey);
+    btn.append(dot, text);
+    btn.addEventListener("click", () => {
+      const next = !state[row.key];
+      state[row.key] = next;
+      if (row.key === "showLid") quickLidBtn.classList.toggle("active", next);
+      if (row.syncLid) {
+        onSyncLid();
+      } else {
+        const obj = refs[row.ref];
+        if (obj) obj.visible = next;
+      }
+      onRedraw();
+      renderVisibilityMenu(wrap, menu, refs, t, quickLidBtn, onSyncLid, onRedraw);
+    });
+    menu.appendChild(btn);
+  }
 }

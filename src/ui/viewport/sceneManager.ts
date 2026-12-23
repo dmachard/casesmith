@@ -14,10 +14,12 @@ import {
   metricsEl,
   printWarningEl,
   quickLidBtn,
-  quickPcbBtn,
   sidebarEl,
   status3d,
   lidViewMenu,
+  visibilityMenu,
+  visibilityMenuBtn,
+  visibilityMenuWrap,
   lidViewBtns,
   viewBarEl,
 } from "../dom";
@@ -32,6 +34,7 @@ import { createCadWorkerClient, type CadBuildResult } from "./cadWorkerClient";
 import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
   bindColorPickersAndSwatches,
+  bindToolbarMenus,
   buildAssemblyInsertsGroup,
   buildAssemblyScrewsGroup,
   buildDinPivotGroup,
@@ -39,6 +42,7 @@ import {
   buildScrewGuidesGroup,
   canExportStlPart,
   renderPrintWarningsBanner,
+  renderVisibilityMenu,
   resolveStlExportFilename,
   syncColorControls,
   updateExportSelectOptions,
@@ -59,7 +63,6 @@ export interface SceneManagerDeps {
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
   refreshStackPreview: () => void;
-  syncScreenFramesVisibility: () => void;
   rebuild3D: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
@@ -90,6 +93,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let screwsGroupObj: THREE.Group | null = null;
+  let insertsGroupObj: THREE.Group | null = null;
   let stackGhostGroupObj: THREE.Group | null = null;
 
   function refreshStackPreview() {
@@ -156,9 +160,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       pcbGroupObj = null;
     }
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
-    if (!pcbRoot) return;
+    if (!pcbRoot) {
+      syncVisibilityMenu();
+      return;
+    }
+    pcbRoot.visible = state.showPcb;
     pcbGroupObj = pcbRoot;
     sceneGroup.add(pcbRoot);
+    syncVisibilityMenu();
     renderer.shadowMap.needsUpdate = true;
     viewport.invalidate();
   }
@@ -214,6 +223,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   ) {
     if (feetMeshData) {
       const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
+      feetGroup.visible = state.showFeet;
       if (state.lidExploded) feetGroup.position.z = -6;
       feetGroupObj = feetGroup;
       root.add(feetGroup);
@@ -236,10 +246,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       root.add(screwsRes.group);
     }
     const insertsGroup = buildAssemblyInsertsGroup(state.model);
-    if (insertsGroup) root.add(insertsGroup);
+    if (insertsGroup) {
+      insertsGroup.visible = state.showInserts;
+      insertsGroupObj = insertsGroup;
+      root.add(insertsGroup);
+    }
     if (screenFrames) {
       wallScreenFramesGroupObj = meshDataToThreeGroup(screenFrames, 0x334155, 1);
-      wallScreenFramesGroupObj.visible = state.showScreenFrames;
+      wallScreenFramesGroupObj.visible = state.showWallScreenFrames;
       root.add(wallScreenFramesGroupObj);
     }
   }
@@ -256,6 +270,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     screwsGroupObj = null;
+    insertsGroupObj = null;
     assemblyScrews = [];
     lidVisualOffset = { x: 0, y: 0 };
   }
@@ -304,7 +319,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidLipGroupObj = built.lidLipGroup;
       if (lidScreenFramesMeshData) {
         lidScreenFramesGroupObj = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
-        lidScreenFramesGroupObj.visible = state.showScreenFrames;
+        lidScreenFramesGroupObj.visible = state.showLidScreenFrames;
         built.lidGroup.add(lidScreenFramesGroupObj);
       }
       root.add(built.lidGroup);
@@ -319,6 +334,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
     if (dinMeshData) {
       const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
+      dinPivot.visible = state.showDin;
       dinGroupObj = dinPivot;
       root.add(dinPivot);
     }
@@ -367,7 +383,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     sidebarEl.style.display = hasBox ? "flex" : "none";
     viewBarEl.style.display = hasBox ? "flex" : "none";
     syncViewMenuVisibility(hasBox);
-    quickPcbBtn.style.display = state.doc.pcbs.length > 0 ? "inline-flex" : "none";
     boxSection.style.display = hasBox ? "flex" : "none";
     exportSection.style.display = hasBox ? "flex" : "none";
     deps.setSaveEnabled(hasBox);
@@ -397,51 +412,20 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   }
 
   // Quick view toggles
-  const closeLidMenu = () => {
-    lidViewMenu.style.display = "none";
-    quickLidBtn.setAttribute("aria-expanded", "false");
-  };
-  quickLidBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const opening = lidViewMenu.style.display === "none";
-    lidViewMenu.style.display = opening ? "flex" : "none";
-    quickLidBtn.setAttribute("aria-expanded", String(opening));
-  });
-  document.addEventListener("click", (e) => {
-    if (lidViewMenu.style.display !== "none" && !quickLidBtn.parentElement?.contains(e.target as Node)) {
-      closeLidMenu();
-    }
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && lidViewMenu.style.display !== "none") closeLidMenu();
-  });
-  quickPcbBtn.addEventListener("click", () => {
-    state.showPcb = !state.showPcb;
-    quickPcbBtn.classList.toggle("active", state.showPcb);
-    if (pcbGroupObj) {
-      pcbGroupObj.visible = state.showPcb;
-      renderer.shadowMap.needsUpdate = true;
-    } else {
-      rebuild3D();
-    }
-  });
+  const { closeLidMenu } = bindToolbarMenus(
+    quickLidBtn,
+    lidViewMenu,
+    visibilityMenuWrap,
+    visibilityMenuBtn,
+    visibilityMenu,
+  );
   for (const btn of lidViewBtns) {
     btn.addEventListener("click", () => {
       cancelLidAnimation(false);
       closeLidMenu();
       const prevMode = state.lidViewMode;
-      const choice = btn.dataset.lidView ?? "exploded";
+      const mode = (btn.dataset.lidView ?? "exploded") as "closed" | "exploded" | "flat";
       for (const b of lidViewBtns) b.classList.toggle("active", b === btn);
-      if (choice === "none") {
-        state.showLid = false;
-        quickLidBtn.classList.remove("active");
-        if (lidGroupObj) syncLidDisplay();
-        else renderer.shadowMap.needsUpdate = true;
-        return;
-      }
-      const mode = choice as "closed" | "exploded" | "flat";
-      state.showLid = true;
-      quickLidBtn.classList.add("active");
       state.lidViewMode = mode;
       state.lidExploded = mode === "exploded";
       if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
@@ -455,6 +439,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     });
   }
   animateLidBtn.addEventListener("click", () => {
+    closeLidMenu();
     toggleLidAnimation();
   });
   fitCameraBtn.addEventListener("click", () => {
@@ -491,16 +476,34 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     rebuild3D,
   );
 
-  const syncScreenFramesVisibility = () => {
-    if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.visible = state.showScreenFrames;
-    if (wallScreenFramesGroupObj) wallScreenFramesGroupObj.visible = state.showScreenFrames;
-    viewport.invalidate();
+  const syncVisibilityMenu = () => {
+    renderVisibilityMenu(
+      visibilityMenuWrap,
+      visibilityMenu,
+      {
+        lid: lidGroupObj,
+        pcb: pcbGroupObj,
+        lidFrame: lidScreenFramesGroupObj,
+        wallFrame: wallScreenFramesGroupObj,
+        buttons: buttonsGroupObj,
+        screws: screwsGroupObj,
+        inserts: insertsGroupObj,
+        feet: feetGroupObj,
+        din: dinGroupObj,
+      },
+      t,
+      quickLidBtn,
+      () => syncLidDisplay(),
+      () => {
+        renderer.shadowMap.needsUpdate = true;
+        viewport.invalidate();
+      },
+    );
   };
 
   return {
     refreshPcbPreviewGroup,
     refreshStackPreview,
-    syncScreenFramesVisibility,
     rebuild3D,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,

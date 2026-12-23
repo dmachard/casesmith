@@ -72,6 +72,7 @@ export type PlacingItem =
       screwSize: "M2" | "M2.5" | "M3";
       windowRadius?: number;
       windowChamfer?: number;
+      frameStyle?: "full" | "sides";
       rotation: number;
       width: number;
       height: number;
@@ -173,7 +174,13 @@ export const state = {
   // --- Display ---
   showLid: true,
   showPcb: true,
-  showScreenFrames: true,
+  showLidScreenFrames: true,
+  showWallScreenFrames: true,
+  showButtons: true,
+  showScrews: true,
+  showInserts: true,
+  showFeet: true,
+  showDin: true,
   lidExploded: true,
   lidViewMode: "exploded" as LidViewMode,
   stackPreviewCount: 0 as 0 | 1 | 2,

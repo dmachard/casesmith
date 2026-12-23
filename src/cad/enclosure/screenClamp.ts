@@ -287,27 +287,44 @@ export function collectWallScreenClampParts(model: EnclosureModel, adds: Manifol
   }
 }
 
-/** Builds a single rear clamping frame laid flat on Z = 0 for 3D printing. */
-function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: number): Manifold {
-  const m = getScreenClampMetrics(f, faceThickness);
+function buildFrameBaseSolids(f: ScreenClampFeature, m: ScreenClampMetrics, outerW: number, outerH: number): Manifold {
+  if (f.frameStyle === "sides") {
+    const barW = m.lipWidth + m.clearance;
+    const leftBar = boxAt(-(outerW / 2 - barW / 2), 0, 0, barW, outerH, m.clampThickness);
+    const rightBar = boxAt(outerW / 2 - barW / 2, 0, 0, barW, outerH, m.clampThickness);
+    return unionAll(leftBar, [rightBar]);
+  }
   const { CrossSection } = getApi();
-  const bossR = m.screwSpec.bossRadius;
-  const earW = m.pcbW + 2 * m.clearance + 2 * bossR + CLAMP_DEFAULTS.bossPadMm * 2;
-  const barParts: Manifold[] = [];
-  let frameBody: Manifold | null = null;
   let outerCs: CrossSection | null = null;
   let innerCs: CrossSection | null = null;
   let ringCs: CrossSection | null = null;
-  const holes: Manifold[] = [];
   try {
-    outerCs = CrossSection.square([m.pcbW + 2 * m.clearance, m.pcbH + 2 * m.clearance], true);
+    outerCs = CrossSection.square([outerW, outerH], true);
     innerCs = CrossSection.square([m.innerOpeningW, m.innerOpeningH], true);
     ringCs = outerCs.subtract(innerCs);
     safeDelete(outerCs, innerCs);
     outerCs = null;
     innerCs = null;
-    frameBody = extrude2D(ringCs, m.clampThickness, 0);
+    const solid = extrude2D(ringCs, m.clampThickness, 0);
     ringCs = null;
+    return solid;
+  } finally {
+    safeDelete(outerCs, innerCs, ringCs);
+  }
+}
+
+/** Builds a single rear clamping frame laid flat on Z = 0 for 3D printing. */
+function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: number): Manifold {
+  const m = getScreenClampMetrics(f, faceThickness);
+  const bossR = m.screwSpec.bossRadius;
+  const outerW = m.pcbW + 2 * m.clearance;
+  const outerH = m.pcbH + 2 * m.clearance;
+  const earW = outerW + 2 * bossR + CLAMP_DEFAULTS.bossPadMm * 2;
+  const barParts: Manifold[] = [];
+  let frameBody: Manifold | null = null;
+  const holes: Manifold[] = [];
+  try {
+    frameBody = buildFrameBaseSolids(f, m, outerW, outerH);
 
     const earHalfH = Math.max(bossR, (m.bossPositions[0]?.[1] ?? 0) === 0 ? bossR : Math.abs(m.bossPositions[0]![1]));
     for (const sign of [-1, 1] as const) {
@@ -333,7 +350,7 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
     holes.length = 0;
     return finalSolid;
   } finally {
-    safeDelete(frameBody, outerCs, innerCs, ringCs, ...barParts, ...holes);
+    safeDelete(frameBody, ...barParts, ...holes);
   }
 }
 

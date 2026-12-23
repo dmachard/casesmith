@@ -421,6 +421,7 @@ function commitScreenClampPlacement(
         screwSize: item.screwSize,
         windowRadius: item.windowRadius ?? 0,
         windowChamfer: item.windowChamfer ?? 0,
+        frameStyle: item.frameStyle ?? "full",
         rotation: item.rotation,
         ...(angleDeg !== undefined ? { angleDeg } : {}),
       },

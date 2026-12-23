@@ -426,6 +426,9 @@ select:focus {
 }
 .lid-view-item {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding: 6px 10px;
   border: 0;
   border-radius: 7px;
@@ -435,6 +438,16 @@ select:focus {
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+}
+.lid-view-item .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.lid-view-item.active .dot {
+  background: var(--accent);
 }
 .lid-view-item:hover {
   background: var(--panel);

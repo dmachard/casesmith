@@ -154,6 +154,8 @@ export type EnclosureFeature =
       windowRadius?: number;
       /** Outer 45° chamfer width around the visible window cutout (mm). Default 0. */
       windowChamfer?: number;
+      /** Clamping frame style: closed rectangular ring ("full") or 2 open side bars ("sides"). Default "full". */
+      frameStyle?: "full" | "sides";
       /** Free radial placement angle (degrees, 0=+X, 90=+Y, 180=-X, -90=-Y) on round enclosures. */
       angleDeg?: number;
       /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */

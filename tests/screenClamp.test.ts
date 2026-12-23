@@ -294,4 +294,30 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
     const loaded = parseProject(json);
     expect(loaded.customHoles[0]?.feature).toEqual(feat);
   });
+
+  it("supports open 2-bar sides frameStyle with less volume and zero collision", () => {
+    const full = makeOledClamp({ frameStyle: "full" });
+    const sides = makeOledClamp({ frameStyle: "sides" });
+    const modelSides = baseModel([sides]);
+    const expFull = buildScreenFramesExport(baseModel([full]));
+    const expSides = buildScreenFramesExport(modelSides);
+    const prevSides = buildScreenFramesPreview(modelSides);
+    const lid = buildLid(modelSides, { thickness: 2.4, lipHeight: 2 });
+    const lidWorld = lid.solid.rotate([180, 0, 0]).translate([0, modelSides.depth, modelSides.height + 2.4]);
+    const overlap = lidWorld.intersect(prevSides!.solid);
+    try {
+      expect(expSides!.solid.status()).toBe("NoError");
+      expect(expSides!.volume).toBeLessThan(expFull!.volume);
+      expect(overlap.volume()).toBeLessThan(0.01);
+      expect(parseEnclosureFeature(sides)).toEqual(sides);
+      expect(() => parseEnclosureFeature({ ...sides, frameStyle: "invalid" })).toThrow(CadError);
+    } finally {
+      expFull!.solid.delete();
+      expSides!.solid.delete();
+      prevSides!.solid.delete();
+      lid.solid.delete();
+      lidWorld.delete();
+      overlap.delete();
+    }
+  });
 });

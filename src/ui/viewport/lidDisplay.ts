@@ -47,7 +47,7 @@ function updateScrewsDisplay(
 ): void {
   const { screwsGroupObj, pcbGroupObj, assemblyScrews } = refs;
   if (!screwsGroupObj) return;
-  const showScrews = liftPcb || f > 0.001;
+  const showScrews = state.showScrews && (liftPcb || f > 0.001);
   screwsGroupObj.visible = showScrews;
   if (!showScrews) return;
   const isSlide = state.model.lidClosure === "slide";

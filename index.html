@@ -2038,6 +2038,17 @@ TEXT</textarea>
                     <option value="M3">M3</option>
                   </select>
                 </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.frameStyle">Frame</span>
+                  <div id="custom-screen-frame-style" class="seg-bar">
+                    <button class="seg-btn selected" data-style="full" type="button" data-i18n="screenClamp.frameFull">
+                      Full frame
+                    </button>
+                    <button class="seg-btn" data-style="sides" type="button" data-i18n="screenClamp.frameSides">
+                      2 side bars
+                    </button>
+                  </div>
+                </div>
                 <button
                   id="add-custom-screen"
                   class="small primary"
@@ -2259,21 +2270,20 @@ TEXT</textarea>
               type="button"
               aria-haspopup="menu"
               aria-expanded="false"
-              title="Lid"
-              data-i18n-title="view.lid"
+              title="View"
+              aria-label="View"
+              data-i18n-title="view.menu"
             >
               <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="2.5" y="4.5" width="11" height="2.6" rx="0.8" />
-                <path d="M3.5 7.5v4.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V7.5" />
+                <polygon points="8,2 14,5.5 8,9 2,5.5" />
+                <polyline points="2,8.5 8,12 14,8.5" />
+                <polyline points="2,11.5 8,15 14,11.5" />
               </svg>
               <svg class="btn-ico lid-caret" viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M3 4.5l3 3 3-3" />
               </svg>
             </button>
             <div id="lid-view-menu" class="lid-view-menu" role="menu" style="display: none">
-              <button class="lid-view-item" type="button" role="menuitem" data-lid-view="none" data-i18n="view.none">
-                None
-              </button>
               <button
                 class="lid-view-item"
                 type="button"
@@ -2295,23 +2305,41 @@ TEXT</textarea>
               <button class="lid-view-item" type="button" role="menuitem" data-lid-view="flat" data-i18n="view.flat">
                 Flat
               </button>
+              <button
+                id="animate-lid"
+                class="lid-view-item"
+                type="button"
+                role="menuitem"
+                title="Animate"
+                aria-label="Animate"
+                data-i18n-title="view.animate"
+                data-i18n="view.animate"
+              >
+                Animate
+              </button>
             </div>
           </div>
-          <button id="quick-pcb" class="view-pill active">
-            <span class="dot"></span><span data-i18n="view.circuits">PCB</span>
-          </button>
-          <button
-            id="animate-lid"
-            class="view-pill"
-            type="button"
-            title="Animate"
-            aria-label="Animate"
-            data-i18n-title="view.animate"
-          >
-            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
-              <polygon points="5,3.5 13,8 5,12.5" />
-            </svg>
-          </button>
+          <div id="visibility-menu-wrap" class="lid-view-wrap">
+            <button
+              id="visibility-menu-btn"
+              class="view-pill"
+              type="button"
+              title="Visibility"
+              aria-label="Visibility"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              data-i18n-title="view.visibility"
+            >
+              <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" />
+                <circle cx="8" cy="8" r="2" />
+              </svg>
+              <svg class="btn-ico lid-caret" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M3 4.5l3 3 3-3" />
+              </svg>
+            </button>
+            <div id="visibility-menu" class="lid-view-menu" role="menu" style="display: none"></div>
+          </div>
           <button
             id="fit-camera-btn"
             class="view-pill"

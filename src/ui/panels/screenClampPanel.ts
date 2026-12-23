@@ -3,6 +3,7 @@ import type { SavedCustomItem } from "../../cad/project/project";
 import { actions } from "../actions";
 import {
   addCustomScreenBtn,
+  customScreenFrameStyleBtns,
   customScreenLip,
   customScreenPcbH,
   customScreenPcbT,
@@ -16,7 +17,6 @@ import {
   customScreenWinW,
 } from "../dom";
 import { t } from "../i18n";
-import { state } from "../state";
 import { createRectDimRow, createScalarMmRow } from "./inspectorControls";
 
 type FeatureUpdater = (nextFeature: EnclosureFeature, nextLabel: string, nextSizeText: string) => void;
@@ -165,30 +165,43 @@ export function appendScreenClampInspectorControls(
     }),
   );
   appendScrewControls(container, selected, f, apply);
-  const visRow = document.createElement("label");
-  visRow.className = "toggle-row";
-  visRow.style.fontSize = "12px";
-  const visCb = document.createElement("input");
-  visCb.type = "checkbox";
-  visCb.checked = state.showScreenFrames;
-  visCb.addEventListener("change", () => {
-    state.showScreenFrames = visCb.checked;
-    actions.syncScreenFramesVisibility?.();
-  });
-  const visTxt = document.createElement("span");
-  visTxt.textContent = t("screenClamp.showFrame");
-  visRow.append(visCb, visTxt);
-  container.appendChild(visRow);
+  const styleRow = document.createElement("div");
+  styleRow.className = "row";
+  const styleLbl = document.createElement("span");
+  styleLbl.className = "hint";
+  styleLbl.textContent = t("screenClamp.frameStyle");
+  const styleBar = document.createElement("div");
+  styleBar.className = "seg-bar";
+  for (const [val, key] of [
+    ["full", "screenClamp.frameFull"],
+    ["sides", "screenClamp.frameSides"],
+  ] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `seg-btn${(f.frameStyle ?? "full") === val ? " selected" : ""}`;
+    b.textContent = t(key);
+    b.addEventListener("click", () => apply({ ...f, frameStyle: val }, selected.label, selected.sizeText));
+    styleBar.appendChild(b);
+  }
+  styleRow.append(styleLbl, styleBar);
+  container.appendChild(styleRow);
 }
 
 /** Wires the native `#custom-screen-row` inline editor in the Custom tab to enter 3D placement mode. */
 export function initScreenClampEditor(_onAdded: () => void): void {
   let screwCount: 2 | 4 = 4;
+  let frameStyle: "full" | "sides" = "full";
 
   for (const btn of customScreenScrewCountBtns) {
     btn.addEventListener("click", () => {
       screwCount = btn.dataset.count === "2" ? 2 : 4;
       for (const b of customScreenScrewCountBtns) b.classList.toggle("selected", b === btn);
+    });
+  }
+  for (const btn of customScreenFrameStyleBtns) {
+    btn.addEventListener("click", () => {
+      frameStyle = btn.dataset.style === "sides" ? "sides" : "full";
+      for (const b of customScreenFrameStyleBtns) b.classList.toggle("selected", b === btn);
     });
   }
   addCustomScreenBtn.addEventListener("click", () => {
@@ -207,6 +220,7 @@ export function initScreenClampEditor(_onAdded: () => void): void {
       screwSize: (customScreenScrewSize.value as "M2" | "M2.5" | "M3") || "M2.5",
       windowRadius: Math.max(0, Number(customScreenWinRadius.value) || 0),
       windowChamfer: Math.max(0, Number(customScreenWinChamfer.value) || 0),
+      frameStyle,
       rotation: 0,
       width: pcbWidth,
       height: pcbHeight,

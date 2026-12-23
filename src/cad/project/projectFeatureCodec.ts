@@ -326,6 +326,7 @@ type ScreenClampOptional = Pick<
   | "heatSetInserts"
   | "windowRadius"
   | "windowChamfer"
+  | "frameStyle"
   | "angleDeg"
   | "rotation"
 >;
@@ -343,19 +344,36 @@ const CLAMP_OPT_NUM_MINS: readonly [keyof ScreenClampOptional, number][] = [
 
 const CLAMP_SCREW_SIZES = new Set<string>(["M2", "M2.5", "M3"]);
 
+function readClampEnums(raw: Record<string, unknown>): Partial<ScreenClampOptional> | null {
+  const out: Partial<ScreenClampOptional> = {};
+  if (raw.screwCount !== undefined) {
+    if (raw.screwCount !== 2 && raw.screwCount !== 4) return null;
+    out.screwCount = raw.screwCount;
+  }
+  if (raw.screwSize !== undefined) {
+    if (!CLAMP_SCREW_SIZES.has(String(raw.screwSize))) return null;
+    out.screwSize = raw.screwSize as ScreenClampOptional["screwSize"];
+  }
+  if (raw.frameStyle !== undefined) {
+    if (raw.frameStyle !== "full" && raw.frameStyle !== "sides") return null;
+    out.frameStyle = raw.frameStyle;
+  }
+  if (raw.heatSetInserts !== undefined) {
+    if (typeof raw.heatSetInserts !== "boolean") return null;
+    out.heatSetInserts = raw.heatSetInserts;
+  }
+  return out;
+}
+
 function parseScreenClampOptional(raw: Record<string, unknown>): ScreenClampOptional | null {
-  if (raw.screwCount !== undefined && raw.screwCount !== 2 && raw.screwCount !== 4) return null;
-  if (raw.screwSize !== undefined && !CLAMP_SCREW_SIZES.has(String(raw.screwSize))) return null;
-  if (raw.heatSetInserts !== undefined && typeof raw.heatSetInserts !== "boolean") return null;
-  const out: ScreenClampOptional = {};
+  const enums = readClampEnums(raw);
+  if (!enums) return null;
+  const out: ScreenClampOptional = { ...enums };
   for (const [key, min] of CLAMP_OPT_NUM_MINS) {
     const res = readOptionalNum(raw, key, min);
     if (!res.ok) return null;
     if (res.value !== undefined) (out as Record<string, number>)[key] = res.value;
   }
-  if (raw.screwCount !== undefined) out.screwCount = raw.screwCount;
-  if (raw.screwSize !== undefined) out.screwSize = raw.screwSize as ScreenClampOptional["screwSize"];
-  if (raw.heatSetInserts !== undefined) out.heatSetInserts = raw.heatSetInserts;
   return out;
 }
 
