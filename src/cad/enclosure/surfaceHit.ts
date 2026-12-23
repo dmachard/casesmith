@@ -115,6 +115,21 @@ export function screenClampFeatureFromSurfaceHit(
   };
 }
 
+/** Projects a 3D wall raycast hit onto an external `sma-bracket` antenna shelf feature. */
+export function smaBracketFeatureFromSurfaceHit(
+  id: string,
+  dims: { width: number; depth: number; thickness: number; holeDiameter: number; cableHoleDiameter: number },
+  hit: SurfaceHit,
+  model: EnclosureModel,
+): { feature: Extract<EnclosureFeature, { kind: "sma-bracket" }>; faceLabel: string } | null {
+  const { face, u, v, faceLabel } = resolveLidOrWallCoords(hit, model, dims.width / 2, dims.thickness / 2);
+  if (face === "lid") return null;
+  return {
+    feature: { id, kind: "sma-bracket", face, u, v, ...dims },
+    faceLabel,
+  };
+}
+
 /** Projects a 3D surface raycast hit onto a wall or lid engraving feature with safe edge margins. */
 export function textFeatureFromSurfaceHit(
   id: string,

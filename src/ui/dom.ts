@@ -241,6 +241,7 @@ export const customStandoffHole = byId<HTMLInputElement>("custom-standoff-hole")
 export const customStandoffHeight = byId<HTMLInputElement>("custom-standoff-height");
 export const customStandoffSideBtns = queryAll<HTMLButtonElement>("#custom-standoff-side .seg-btn");
 export const customScreenBtn = byId<HTMLButtonElement>("custom-screen-btn");
+export const customSmaBtn = byId<HTMLButtonElement>("custom-sma-btn");
 export const customScreenRow = byId("custom-screen-row");
 export const customScreenWinW = byId<HTMLInputElement>("custom-screen-win-w");
 export const customScreenWinH = byId<HTMLInputElement>("custom-screen-win-h");

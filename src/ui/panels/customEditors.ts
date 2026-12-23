@@ -50,6 +50,7 @@ import {
   placeCustomStandoffBtn,
   customScreenBtn,
   customScreenRow,
+  customSmaBtn,
 } from "../dom";
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
@@ -79,6 +80,7 @@ function closeAllCustomEditors() {
   customSvgBtn.classList.remove("selected");
   customStandoffBtn.classList.remove("selected");
   customScreenBtn.classList.remove("selected");
+  customSmaBtn.classList.remove("selected");
   customPcbBtn.classList.remove("selected");
   customPcbPresetBtn.classList.remove("selected");
 }
@@ -464,6 +466,17 @@ function initStandoffEditor(): void {
   customScreenBtn.addEventListener("click", () => {
     const opening = customScreenRow.style.display !== "flex";
     openCustomEditor(customScreenBtn, customScreenRow, "custom.editorScreen", opening);
+  });
+  customSmaBtn.addEventListener("click", () => {
+    actions.setPlacingHole({
+      kind: "sma-bracket",
+      width: 13,
+      height: 2.8,
+      depth: 13,
+      thickness: 2.8,
+      holeDiameter: 6.5,
+      cableHoleDiameter: 4,
+    });
   });
   placeCustomStandoffBtn.addEventListener("click", startPlacingStandoff);
 }

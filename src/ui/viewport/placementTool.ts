@@ -123,6 +123,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (placing.kind === "screen-clamp") {
       return `${placing.windowWidth}×${placing.windowHeight} / PCB ${placing.pcbWidth}×${placing.pcbHeight} mm • ${placing.rotation}°`;
     }
+    if (placing.kind === "sma-bracket") return `SMA Ø${placing.holeDiameter} (${placing.width}×${placing.depth} mm)`;
     return placing.shape === "round"
       ? `${placing.label} Ø${placing.width} mm`
       : `${placing.label} ${placing.width}×${placing.height} mm`;

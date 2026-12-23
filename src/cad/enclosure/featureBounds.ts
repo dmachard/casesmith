@@ -28,7 +28,7 @@ function isWallFace(face?: string): boolean {
 }
 
 function isWallFeature(f: EnclosureFeature): boolean {
-  if (f.kind === "wall-cutout") return true;
+  if (f.kind === "wall-cutout" || f.kind === "sma-bracket") return true;
   if (f.kind === "screen-clamp") return isWallFace(f.face);
   return f.kind === "standoff" && isWallFace(f.face);
 }
@@ -341,6 +341,9 @@ function getFeatureEdgeDistance(f: EnclosureFeature, edge: EdgeKey, box: BoxDims
     return f.face === "lid"
       ? xyEdgeDist(f.u, f.v, hw, hh, edge, box)
       : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
+  }
+  if (f.kind === "sma-bracket") {
+    return wallEdgeDist(f.u, f.v, wallSpan(f.face, box), (f.width ?? 16) / 2, (f.thickness ?? 3.5) / 2, edge, box);
   }
   return null;
 }

@@ -1,4 +1,8 @@
-import type { EnclosureFeature } from "../../cad/enclosure/enclosure";
+import {
+  screenClampFeatureFromSurfaceHit,
+  smaBracketFeatureFromSurfaceHit,
+  type EnclosureFeature,
+} from "../../cad/enclosure/enclosure";
 import { measureTextBox } from "../../cad/enclosure/ttfFont";
 import type { SavedCustomItem } from "../../cad/project/project";
 import {
@@ -122,6 +126,99 @@ function prepareScreenClampEdit(f: Extract<EnclosureFeature, { kind: "screen-cla
   };
 }
 
+function prepareSmaBracketEdit(f: Extract<EnclosureFeature, { kind: "sma-bracket" }>): PlacingItem {
+  return {
+    kind: "sma-bracket",
+    width: f.width ?? 13,
+    height: f.thickness ?? 2.8,
+    depth: f.depth ?? 13,
+    thickness: f.thickness ?? 2.8,
+    holeDiameter: f.holeDiameter ?? 6.5,
+    cableHoleDiameter: f.cableHoleDiameter ?? 4,
+  };
+}
+
+/** Builds and saves a `screen-clamp` custom feature from a committed 3D placement hit. */
+export function commitScreenClampPlacement(
+  id: string,
+  item: Extract<PlacingItem, { kind: "screen-clamp" }>,
+  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
+  isEditingCustom: boolean,
+  saveCustomItem: (saved: SavedCustomItem, isEditing: boolean) => void,
+  angleDeg?: number,
+): void {
+  const created = screenClampFeatureFromSurfaceHit(
+    id,
+    {
+      windowWidth: item.windowWidth,
+      windowHeight: item.windowHeight,
+      pcbWidth: item.pcbWidth,
+      pcbHeight: item.pcbHeight,
+      pcbThickness: item.pcbThickness,
+    },
+    hitData,
+    state.model,
+  );
+  saveCustomItem(
+    {
+      id,
+      label: "Écran",
+      sizeText: `${item.windowWidth}×${item.windowHeight} mm`,
+      faceLabel: created.faceLabel,
+      feature: {
+        ...created.feature,
+        pocketDepth: item.pocketDepth,
+        lipWidth: item.lipWidth,
+        screwCount: item.screwCount,
+        screwSize: item.screwSize,
+        windowRadius: item.windowRadius ?? 0,
+        windowChamfer: item.windowChamfer ?? 0,
+        ...(item.windowMarginLeft !== undefined ? { windowMarginLeft: item.windowMarginLeft } : {}),
+        ...(item.windowMarginTop !== undefined ? { windowMarginTop: item.windowMarginTop } : {}),
+        frameStyle: item.frameStyle ?? "full",
+        rotation: item.rotation,
+        ...(angleDeg !== undefined ? { angleDeg } : {}),
+      },
+    },
+    isEditingCustom,
+  );
+}
+
+/** Builds and saves an `sma-bracket` custom feature from a committed 3D wall placement hit. */
+export function commitSmaBracketPlacement(
+  id: string,
+  item: Extract<PlacingItem, { kind: "sma-bracket" }>,
+  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
+  isEditingCustom: boolean,
+  saveCustomItem: (saved: SavedCustomItem, isEditing: boolean) => void,
+  angleDeg?: number,
+): boolean {
+  const created = smaBracketFeatureFromSurfaceHit(
+    id,
+    {
+      width: item.width,
+      depth: item.depth,
+      thickness: item.thickness,
+      holeDiameter: item.holeDiameter,
+      cableHoleDiameter: item.cableHoleDiameter,
+    },
+    hitData,
+    state.model,
+  );
+  if (!created) return false;
+  saveCustomItem(
+    {
+      id,
+      label: "Antenne SMA",
+      sizeText: `Ø${item.holeDiameter} mm`,
+      faceLabel: created.faceLabel,
+      feature: angleDeg !== undefined ? { ...created.feature, angleDeg } : created.feature,
+    },
+    isEditingCustom,
+  );
+  return true;
+}
+
 /** Syncs sidebar inputs for an existing custom feature and returns the corresponding `PlacingItem` to move it. */
 export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | null {
   const f = item.feature;
@@ -133,6 +230,7 @@ export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | nul
   if (f.kind === "text") return prepareTextEdit(f);
   if (f.kind === "svg") return prepareSvgEdit(f);
   if (f.kind === "screen-clamp") return prepareScreenClampEdit(f);
+  if (f.kind === "sma-bracket") return prepareSmaBracketEdit(f);
   if (f.kind === "standoff") {
     return {
       kind: "standoff",

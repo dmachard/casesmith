@@ -194,6 +194,10 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
   }
   if (f.kind === "text" || f.kind === "svg") return computeTextOrSvgBox3D(f, lidOffset);
   if (f.kind === "screen-clamp") return computeScreenClampBox3D(f, lidOffset, lidY);
+  if (f.kind === "sma-bracket") {
+    const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
+    return { center, normal, w: f.width ?? 16, h: f.thickness ?? 3.5, isRound: false, onLid: false };
+  }
   return null;
 }
 

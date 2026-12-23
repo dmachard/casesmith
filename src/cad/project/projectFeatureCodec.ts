@@ -422,6 +422,30 @@ function parseScreenClamp(raw: Record<string, unknown>, id: string): EnclosureFe
   };
 }
 
+const VALID_WALL_SIDES = new Set<string>(["front", "back", "left", "right"]);
+
+function parseSmaBracket(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
+  if (typeof raw.face !== "string" || !VALID_WALL_SIDES.has(raw.face)) return null;
+  if (!isFiniteNum(raw.u) || !isFiniteNum(raw.v)) return null;
+  const out: Extract<EnclosureFeature, { kind: "sma-bracket" }> = {
+    id,
+    kind: "sma-bracket",
+    face: raw.face as "front" | "back" | "left" | "right",
+    u: raw.u,
+    v: raw.v,
+  };
+  for (const key of ["width", "depth", "thickness", "holeDiameter", "cableHoleDiameter"] as const) {
+    if (raw[key] === undefined) continue;
+    if (!isFiniteNum(raw[key]) || raw[key] < 0) return null;
+    out[key] = raw[key];
+  }
+  if (raw.angleDeg !== undefined) {
+    if (!isFiniteNum(raw.angleDeg)) return null;
+    out.angleDeg = raw.angleDeg;
+  }
+  return out;
+}
+
 const FEATURE_PARSERS: Record<EnclosureFeature["kind"], FeatureParser> = {
   hole: parseHole,
   cutout: parseCutout,
@@ -432,6 +456,7 @@ const FEATURE_PARSERS: Record<EnclosureFeature["kind"], FeatureParser> = {
   text: parseTextFeature,
   svg: parseSvgFeature,
   "screen-clamp": parseScreenClamp,
+  "sma-bracket": parseSmaBracket,
 };
 
 export function parseEnclosureFeature(
