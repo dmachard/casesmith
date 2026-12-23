@@ -86,6 +86,35 @@ export function featureFromSurfaceHit(
   };
 }
 
+/** Projects a 3D surface raycast hit onto a `screen-clamp` feature centered at the hit point. */
+export function screenClampFeatureFromSurfaceHit(
+  id: string,
+  dims: { windowWidth: number; windowHeight: number; pcbWidth: number; pcbHeight: number; pcbThickness: number },
+  hit: SurfaceHit,
+  model: EnclosureModel,
+): { feature: Extract<EnclosureFeature, { kind: "screen-clamp" }>; faceLabel: string } {
+  const { face, u, v, faceLabel } = resolveLidOrWallCoords(hit, model, dims.pcbWidth / 2, dims.pcbHeight / 2);
+  return {
+    feature: {
+      id,
+      kind: "screen-clamp",
+      face,
+      u,
+      v,
+      ...dims,
+      clearance: 0.3,
+      pocketDepth: 0.6,
+      lipWidth: 2.5,
+      clampThickness: 2.4,
+      screwCount: 4,
+      screwSize: "M2.5",
+      heatSetInserts: false,
+      rotation: 0,
+    },
+    faceLabel,
+  };
+}
+
 /** Projects a 3D surface raycast hit onto a wall or lid engraving feature with safe edge margins. */
 export function textFeatureFromSurfaceHit(
   id: string,

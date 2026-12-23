@@ -16,16 +16,7 @@ import { actions, registerActions } from "./ui/actions";
 import { initMobileMenus } from "./ui/mobileMenus";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
-import {
-  appVersionEl,
-  pane3d,
-  quickPcbBtn,
-  redoProjectBtn,
-  sidebarTabBtns,
-  status3d,
-  lidViewBtns,
-  undoProjectBtn,
-} from "./ui/dom";
+import { appVersionEl, pane3d, redoProjectBtn, sidebarTabBtns, status3d, lidViewBtns, undoProjectBtn } from "./ui/dom";
 import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel";
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";
@@ -177,7 +168,6 @@ registerActions({
     actions.dispatchProject(importPcb(pcb, appendMode));
     state.hasImportedPcb = true;
     state.showPcb = true;
-    quickPcbBtn.classList.add("active");
     recomputeProposals(true);
     status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
   },

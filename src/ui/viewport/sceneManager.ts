@@ -14,10 +14,12 @@ import {
   metricsEl,
   printWarningEl,
   quickLidBtn,
-  quickPcbBtn,
   sidebarEl,
   status3d,
   lidViewMenu,
+  visibilityMenu,
+  visibilityMenuBtn,
+  visibilityMenuWrap,
   lidViewBtns,
   viewBarEl,
 } from "../dom";
@@ -28,9 +30,11 @@ import {
   meshDataToThreeGroup,
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
-import { createCadWorkerClient } from "./cadWorkerClient";
+import { createCadWorkerClient, type CadBuildResult } from "./cadWorkerClient";
 import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
+  bindColorPickersAndSwatches,
+  bindToolbarMenus,
   buildAssemblyInsertsGroup,
   buildAssemblyScrewsGroup,
   buildDinPivotGroup,
@@ -38,6 +42,7 @@ import {
   buildScrewGuidesGroup,
   canExportStlPart,
   renderPrintWarningsBanner,
+  renderVisibilityMenu,
   resolveStlExportFilename,
   syncColorControls,
   updateExportSelectOptions,
@@ -83,9 +88,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let dinGroupObj: THREE.Group | null = null;
   let feetGroupObj: THREE.Group | null = null;
   let buttonsGroupObj: THREE.Group | null = null;
+  let lidScreenFramesGroupObj: THREE.Group | null = null;
+  let wallScreenFramesGroupObj: THREE.Group | null = null;
   let lidGuidesGroupObj: THREE.Group | null = null;
   let pcbGroupObj: THREE.Group | null = null;
   let screwsGroupObj: THREE.Group | null = null;
+  let insertsGroupObj: THREE.Group | null = null;
   let stackGhostGroupObj: THREE.Group | null = null;
 
   function refreshStackPreview() {
@@ -129,14 +137,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     animateLidBtn.classList.remove("active");
     if (pcbGroupObj) pcbGroupObj.position.z = 0;
     if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
+    if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.position.z = 0;
     if (lidLipGroupObj) lidLipGroupObj.position.z = (state.model.lidThickness ?? state.doc.lidThickness) + 2;
     if (restorePose && lidGroupObj) syncLidDisplay();
   }
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
   const cadWorker = createCadWorkerClient({
-    onBuilt: ({ box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs }) => {
-      applyBuiltScene(box, lid, lidLip, din, buttons, feet, hingePin, totalVol, elapsedMs);
+    onBuilt: (res) => {
+      applyBuiltScene(res);
     },
     onError: (msg) => {
       status3d.textContent = t("status.error3d", { msg });
@@ -151,9 +160,14 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       pcbGroupObj = null;
     }
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
-    if (!pcbRoot) return;
+    if (!pcbRoot) {
+      syncVisibilityMenu();
+      return;
+    }
+    pcbRoot.visible = state.showPcb;
     pcbGroupObj = pcbRoot;
     sceneGroup.add(pcbRoot);
+    syncVisibilityMenu();
     renderer.shadowMap.needsUpdate = true;
     viewport.invalidate();
   }
@@ -167,6 +181,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         dinGroupObj,
         feetGroupObj,
         buttonsGroupObj,
+        lidScreenFramesGroupObj,
         lidGuidesGroupObj,
         pcbGroupObj,
         screwsGroupObj,
@@ -208,6 +223,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   ) {
     if (feetMeshData) {
       const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
+      feetGroup.visible = state.showFeet;
       if (state.lidExploded) feetGroup.position.z = -6;
       feetGroupObj = feetGroup;
       root.add(feetGroup);
@@ -221,7 +237,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
   }
 
-  function attachHardwareToRoot(root: THREE.Group) {
+  function attachHardwareToRoot(root: THREE.Group, screenFrames: CadBuildResult["screenFrames"]) {
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
     if (screwsRes) {
@@ -230,7 +246,16 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       root.add(screwsRes.group);
     }
     const insertsGroup = buildAssemblyInsertsGroup(state.model);
-    if (insertsGroup) root.add(insertsGroup);
+    if (insertsGroup) {
+      insertsGroup.visible = state.showInserts;
+      insertsGroupObj = insertsGroup;
+      root.add(insertsGroup);
+    }
+    if (screenFrames) {
+      wallScreenFramesGroupObj = meshDataToThreeGroup(screenFrames, 0x334155, 1);
+      wallScreenFramesGroupObj.visible = state.showWallScreenFrames;
+      root.add(wallScreenFramesGroupObj);
+    }
   }
 
   function resetSceneRefs() {
@@ -240,24 +265,30 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     dinGroupObj = null;
     feetGroupObj = null;
     buttonsGroupObj = null;
+    lidScreenFramesGroupObj = null;
+    wallScreenFramesGroupObj = null;
     lidGuidesGroupObj = null;
     pcbGroupObj = null;
     screwsGroupObj = null;
+    insertsGroupObj = null;
     assemblyScrews = [];
     lidVisualOffset = { x: 0, y: 0 };
   }
 
-  function applyBuiltScene(
-    boxMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
-    lidMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    lidLipMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    buttonsMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    hingePinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-    totalVol: number,
-    elapsedMs: number,
-  ) {
+  function applyBuiltScene(res: CadBuildResult) {
+    const {
+      box: boxMeshData,
+      lid: lidMeshData,
+      lidLip: lidLipMeshData,
+      din: dinMeshData,
+      buttons: buttonsMeshData,
+      feet: feetMeshData,
+      hingePin: hingePinMeshData,
+      screenFrames: screenFramesMeshData,
+      lidScreenFrames: lidScreenFramesMeshData,
+      totalVol,
+      elapsedMs,
+    } = res;
     if (sceneGroup) {
       scene.remove(sceneGroup);
       disposeSceneObject(sceneGroup);
@@ -286,6 +317,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidMeshObj = built.lidMesh;
       buttonsGroupObj = built.buttonsGroup;
       lidLipGroupObj = built.lidLipGroup;
+      if (lidScreenFramesMeshData) {
+        lidScreenFramesGroupObj = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
+        lidScreenFramesGroupObj.visible = state.showLidScreenFrames;
+        built.lidGroup.add(lidScreenFramesGroupObj);
+      }
       root.add(built.lidGroup);
 
       const guidesGroup = buildScrewGuidesGroup(state.model);
@@ -298,12 +334,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
     if (dinMeshData) {
       const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
+      dinPivot.visible = state.showDin;
       dinGroupObj = dinPivot;
       root.add(dinPivot);
     }
 
     attachFeetToRoot(root, feetMeshData);
-    attachHardwareToRoot(root);
+    attachHardwareToRoot(root, screenFramesMeshData);
 
     scene.add(root);
     sceneGroup = root;
@@ -335,6 +372,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       buttons: Boolean(buttonsMeshData),
       feet: Boolean(feetMeshData),
       hingePin: Boolean(hingePinMeshData),
+      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData),
     });
     viewport.invalidate();
   }
@@ -345,7 +383,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     sidebarEl.style.display = hasBox ? "flex" : "none";
     viewBarEl.style.display = hasBox ? "flex" : "none";
     syncViewMenuVisibility(hasBox);
-    quickPcbBtn.style.display = state.doc.pcbs.length > 0 ? "inline-flex" : "none";
     boxSection.style.display = hasBox ? "flex" : "none";
     exportSection.style.display = hasBox ? "flex" : "none";
     deps.setSaveEnabled(hasBox);
@@ -357,16 +394,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         sceneGroup = null;
       }
       boxMeshObj = null;
-      lidMeshObj = null;
-      lidGroupObj = null;
-      lidLipGroupObj = null;
-      dinGroupObj = null;
-      feetGroupObj = null;
-      buttonsGroupObj = null;
-      lidGuidesGroupObj = null;
-      pcbGroupObj = null;
-      screwsGroupObj = null;
-      assemblyScrews = [];
+      resetSceneRefs();
       pcbVisualGroups.clear();
       lidVisualOffset = { x: 0, y: 0 };
       viewport.setGroundZ(0);
@@ -384,51 +412,20 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   }
 
   // Quick view toggles
-  const closeLidMenu = () => {
-    lidViewMenu.style.display = "none";
-    quickLidBtn.setAttribute("aria-expanded", "false");
-  };
-  quickLidBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const opening = lidViewMenu.style.display === "none";
-    lidViewMenu.style.display = opening ? "flex" : "none";
-    quickLidBtn.setAttribute("aria-expanded", String(opening));
-  });
-  document.addEventListener("click", (e) => {
-    if (lidViewMenu.style.display !== "none" && !quickLidBtn.parentElement?.contains(e.target as Node)) {
-      closeLidMenu();
-    }
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && lidViewMenu.style.display !== "none") closeLidMenu();
-  });
-  quickPcbBtn.addEventListener("click", () => {
-    state.showPcb = !state.showPcb;
-    quickPcbBtn.classList.toggle("active", state.showPcb);
-    if (pcbGroupObj) {
-      pcbGroupObj.visible = state.showPcb;
-      renderer.shadowMap.needsUpdate = true;
-    } else {
-      rebuild3D();
-    }
-  });
+  const { closeLidMenu } = bindToolbarMenus(
+    quickLidBtn,
+    lidViewMenu,
+    visibilityMenuWrap,
+    visibilityMenuBtn,
+    visibilityMenu,
+  );
   for (const btn of lidViewBtns) {
     btn.addEventListener("click", () => {
       cancelLidAnimation(false);
       closeLidMenu();
       const prevMode = state.lidViewMode;
-      const choice = btn.dataset.lidView ?? "exploded";
+      const mode = (btn.dataset.lidView ?? "exploded") as "closed" | "exploded" | "flat";
       for (const b of lidViewBtns) b.classList.toggle("active", b === btn);
-      if (choice === "none") {
-        state.showLid = false;
-        quickLidBtn.classList.remove("active");
-        if (lidGroupObj) syncLidDisplay();
-        else renderer.shadowMap.needsUpdate = true;
-        return;
-      }
-      const mode = choice as "closed" | "exploded" | "flat";
-      state.showLid = true;
-      quickLidBtn.classList.add("active");
       state.lidViewMode = mode;
       state.lidExploded = mode === "exploded";
       if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
@@ -442,6 +439,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     });
   }
   animateLidBtn.addEventListener("click", () => {
+    closeLidMenu();
     toggleLidAnimation();
   });
   fitCameraBtn.addEventListener("click", () => {
@@ -472,46 +470,36 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   const section = createSectionController(viewport, () => sceneGroup);
 
-  // 3D material color swatches & custom color pickers
-  const applyColorPickers = (kind: "box" | "lid", cssHex: string) => {
-    const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
-    if (!Number.isFinite(parsed)) return;
-    const patch = kind === "box" ? { boxColor: parsed } : { lidColor: parsed };
-    actions.dispatchProject(patchBoxConfig(`Change ${kind} color`, patch));
-    syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    const mesh = kind === "box" ? boxMeshObj : lidMeshObj;
-    if (mesh?.material instanceof THREE.MeshStandardMaterial) {
-      mesh.material.color.setHex(parsed);
-    }
-    if (!boxMeshObj) rebuild3D();
+  bindColorPickersAndSwatches(
+    () => boxMeshObj,
+    () => lidMeshObj,
+    rebuild3D,
+  );
+
+  const syncVisibilityMenu = () => {
+    renderVisibilityMenu(
+      visibilityMenuWrap,
+      visibilityMenu,
+      {
+        lid: lidGroupObj,
+        pcb: pcbGroupObj,
+        lidFrame: lidScreenFramesGroupObj,
+        wallFrame: wallScreenFramesGroupObj,
+        buttons: buttonsGroupObj,
+        screws: screwsGroupObj,
+        inserts: insertsGroupObj,
+        feet: feetGroupObj,
+        din: dinGroupObj,
+      },
+      t,
+      quickLidBtn,
+      () => syncLidDisplay(),
+      () => {
+        renderer.shadowMap.needsUpdate = true;
+        viewport.invalidate();
+      },
+    );
   };
-
-  for (const id of ["box-color-input", "settings-box-color"]) {
-    document.getElementById(id)?.addEventListener("input", (e) => {
-      applyColorPickers("box", (e.currentTarget as HTMLInputElement).value);
-    });
-  }
-  for (const id of ["lid-color-input", "settings-lid-color"]) {
-    document.getElementById(id)?.addEventListener("input", (e) => {
-      applyColorPickers("lid", (e.currentTarget as HTMLInputElement).value);
-    });
-  }
-
-  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const boxColor = Number(btn.dataset.box);
-      const lidColor = Number(btn.dataset.lid);
-      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
-      syncColorControls(state.doc.boxColor, state.doc.lidColor);
-      if (boxMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        boxMeshObj.material.color.setHex(state.doc.boxColor);
-      }
-      if (lidMeshObj?.material instanceof THREE.MeshStandardMaterial) {
-        lidMeshObj.material.color.setHex(state.doc.lidColor);
-      }
-      if (!boxMeshObj) rebuild3D();
-    });
-  });
 
   return {
     refreshPcbPreviewGroup,

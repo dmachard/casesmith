@@ -9,8 +9,13 @@ import { ensureTtfFontLoaded } from "../../cad/enclosure/ttfFont";
 import { actions } from "../actions";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 import { localizeFeatureFace, t } from "../i18n";
+import { initCustomPanel as initBaseCustomPanel } from "./customEditors";
+import { appendScreenClampInspectorControls, initScreenClampEditor } from "./screenClampPanel";
 
-export { initCustomPanel } from "./customEditors";
+export function initCustomPanel(): void {
+  initBaseCustomPanel();
+  initScreenClampEditor(renderCustomHoles);
+}
 
 /**
  * Custom Cutouts & Text Engraving panel: renders user-placed cutouts/texts,
@@ -228,6 +233,8 @@ function renderSelectedCustomInspector(selected: SavedCustomItem): void {
     appendTextInspectorControls(selected, f, applyFeatureUpdate);
   } else if (f.kind === "standoff") {
     appendStandoffInspectorControls(selected, f, applyFeatureUpdate);
+  } else if (f.kind === "screen-clamp") {
+    appendScreenClampInspectorControls(customInspectorEl, selected, f, applyFeatureUpdate);
   } else if (f.kind === "svg") {
     customInspectorEl.appendChild(
       createScalarMmRow({

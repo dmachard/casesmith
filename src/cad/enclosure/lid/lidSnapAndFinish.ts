@@ -40,7 +40,7 @@ export function collectLidPatternExclusions(model: EnclosureModel): { cx: number
 }
 
 /** Computes shared snap-fit latch dimensions for left/right lip walls, or `null` if the wall is too short. */
-export function getSnapLatchMetrics(
+function getSnapLatchMetrics(
   model: EnclosureModel,
   plateD: number,
   lipHeight: number,

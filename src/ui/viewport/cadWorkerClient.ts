@@ -1,5 +1,5 @@
 import type { EnclosureModel } from "../../cad/enclosure/enclosure";
-import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer } from "../../cad/cadWorker";
+import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer, StlExportPart } from "../../cad/cadWorker";
 import { localizeError, t } from "../i18n";
 
 export interface CadBuildResult {
@@ -10,6 +10,8 @@ export interface CadBuildResult {
   buttons: MeshTransfer | null;
   feet: MeshTransfer | null;
   hingePin: MeshTransfer | null;
+  screenFrames: MeshTransfer | null;
+  lidScreenFrames: MeshTransfer | null;
   totalVol: number;
   elapsedMs: number;
 }
@@ -99,6 +101,8 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
               buttons: msg.buttons ?? null,
               feet: msg.feet ?? null,
               hingePin: msg.hingePin ?? null,
+              screenFrames: msg.screenFrames,
+              lidScreenFrames: msg.lidScreenFrames,
               totalVol: msg.totalVol,
               elapsedMs: msg.elapsedMs,
             });
@@ -196,9 +200,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
     });
   }
 
-  function exportStl(
-    part: "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin",
-  ): Promise<ArrayBuffer | null> {
+  function exportStl(part: StlExportPart): Promise<ArrayBuffer | null> {
     return requestBinaryExport((reqId) => ({ type: "exportStl", reqId, part }));
   }
 

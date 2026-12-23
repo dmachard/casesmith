@@ -286,7 +286,7 @@ export function getConsoleSlopeMetrics(model: EnclosureModel): {
 }
 
 /** Computes default `[x, y]` lid screw boss positions before user exclusions or manual overrides. */
-export function getBaseLidScrewPositions(model: EnclosureModel): [number, number][] {
+function getBaseLidScrewPositions(model: EnclosureModel): [number, number][] {
   if (model.screwPositions && model.screwPositions.length > 0) {
     return model.screwPositions;
   }

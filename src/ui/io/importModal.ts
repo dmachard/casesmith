@@ -11,7 +11,7 @@ import { localizeError, onLangChange, t } from "../i18n";
 import { createPhotoImportEditor } from "./photoImportEditor";
 import { parseAndBuildPcb3d } from "../viewport/sceneHelpers";
 
-export interface ImportedPcb3d {
+interface ImportedPcb3d {
   group: THREE.Group;
   info: ObjBoundsInfo;
   name: string;

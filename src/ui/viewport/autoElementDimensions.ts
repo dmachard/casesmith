@@ -182,7 +182,7 @@ export function getBlockedAutoSizes(el: BoxAutoElement, axis: AutoMoveAxis): Siz
 
 import type { ScrewSize } from "../../cad/enclosure/enclosure";
 
-export type AutoElementSizePatch = {
+type AutoElementSizePatch = {
   handleWidth?: number;
   handleHeight?: number;
   feetDiameter?: number;

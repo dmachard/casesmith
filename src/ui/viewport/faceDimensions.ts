@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 
-export type DimensionKey = "customWidth" | "customDepth" | "customHeight";
+type DimensionKey = "customWidth" | "customDepth" | "customHeight";
 
 export interface FaceSurfaceHit {
   point: THREE.Vector3;
@@ -9,7 +9,7 @@ export interface FaceSurfaceHit {
   onLid: boolean;
 }
 
-export interface FaceAxisDim {
+interface FaceAxisDim {
   key: DimensionKey;
   label: string;
   value: number;

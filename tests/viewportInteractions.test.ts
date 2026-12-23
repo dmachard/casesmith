@@ -24,6 +24,7 @@ vi.mock("../src/ui/dom", () => {
     customDiamRow: element(),
     customRectRow: element(),
     customTextRow: element(),
+    customScreenRow: element(),
     customSvgRow: element(),
     dimBadge1: element(),
     dimBadge2: element(),

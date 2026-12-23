@@ -41,10 +41,11 @@ function makeRotate90Btn(onClick: () => void): HTMLButtonElement {
   return btn;
 }
 
-/** Parses a numeric input string, falling back to `fallback` when empty/zero/NaN, and clamps to `[min, max]`. */
+/** Parses a numeric input string, falling back to `fallback` when empty/NaN (or zero when `min > 0`), and clamps to `[min, max]`. */
 function parseClamped(raw: string, fallback: number, min: number, max: number): number {
   const parsed = Number(raw);
-  const base = Number.isFinite(parsed) && parsed !== 0 ? parsed : fallback;
+  const valid = raw.trim() !== "" && Number.isFinite(parsed) && (min <= 0 || parsed !== 0);
+  const base = valid ? parsed : fallback;
   return Math.max(min, Math.min(max, base));
 }
 

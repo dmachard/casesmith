@@ -58,6 +58,26 @@ export type PlacingItem =
       side: "inner" | "outer";
       width: number;
       height: number;
+    }
+  | {
+      kind: "screen-clamp";
+      windowWidth: number;
+      windowHeight: number;
+      pcbWidth: number;
+      pcbHeight: number;
+      pcbThickness: number;
+      pocketDepth: number;
+      lipWidth: number;
+      screwCount: 2 | 4;
+      screwSize: "M2" | "M2.5" | "M3";
+      windowRadius?: number;
+      windowChamfer?: number;
+      windowMarginLeft?: number;
+      windowMarginTop?: number;
+      frameStyle?: "full" | "sides" | "corners";
+      rotation: number;
+      width: number;
+      height: number;
     };
 
 export type PlacingEditSource =
@@ -156,6 +176,13 @@ export const state = {
   // --- Display ---
   showLid: true,
   showPcb: true,
+  showLidScreenFrames: true,
+  showWallScreenFrames: true,
+  showButtons: true,
+  showScrews: true,
+  showInserts: true,
+  showFeet: true,
+  showDin: true,
   lidExploded: true,
   lidViewMode: "exploded" as LidViewMode,
   stackPreviewCount: 0 as 0 | 1 | 2,
@@ -235,7 +262,7 @@ export function rotateToolPlacement(): PlacingItem | null {
     updatePlacingItem(rotated);
     return rotated;
   }
-  if (cur.kind === "text" || cur.kind === "svg") {
+  if (cur.kind === "text" || cur.kind === "svg" || cur.kind === "screen-clamp") {
     const rotated: PlacingItem = {
       ...cur,
       width: cur.height,

@@ -6,6 +6,9 @@ import {
   isSplitSnapLid,
   type EnclosureModel,
 } from "../../cad/enclosure/enclosure";
+import { patchBoxConfig } from "../../cad/project/projectStore";
+import { actions } from "../actions";
+import { state } from "../state";
 import { t, type I18nKey } from "../i18n";
 import {
   collectAssemblyInserts,
@@ -49,6 +52,7 @@ export function buildLidAssemblyGroup(
     lidLipGroup.position.set(0, lidPlateD, lidThickness + 2);
     lidGroup.add(lidLipGroup);
   }
+  if (buttonsGroup) buttonsGroup.visible = state.showButtons;
   return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
 }
 
@@ -182,7 +186,7 @@ export function updateExportSelectOptions(selectEl: HTMLSelectElement, visibilit
   }
 }
 
-export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin";
+export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "screenFrames";
 
 export function resolveStlExportFilename(model: EnclosureModel, part: StlExportPart): string {
   const { width: w, depth: d, height: h } = model;
@@ -194,6 +198,7 @@ export function resolveStlExportFilename(model: EnclosureModel, part: StlExportP
     buttons: t("export.buttonsFile", { w, d }),
     hingePin: t("export.hingePinFile", { w, d }),
     feet: t("export.feetFile", { w, d }),
+    screenFrames: t("export.screenFramesFile", { w, d }),
   };
   return names[part];
 }
@@ -204,5 +209,177 @@ export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, pa
   if (part === "lidLip" && !isSplitSnapLid(model)) return false;
   if (part === "feet" && !feetEnabled) return false;
   if (part === "hingePin" && !(model.lidClosure === "hinge" && model.hingeStyle === "pin")) return false;
+  if (part === "screenFrames" && !model.features.some((f) => f.kind === "screen-clamp")) return false;
   return true;
+}
+
+/** Wires box/lid color pickers and preset swatch buttons to project state and active meshes. */
+export function bindColorPickersAndSwatches(
+  getBoxMesh: () => THREE.Mesh | null,
+  getLidMesh: () => THREE.Mesh | null,
+  rebuild3D: () => void,
+): void {
+  const applyColor = (kind: "box" | "lid", cssHex: string) => {
+    const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
+    if (!Number.isFinite(parsed)) return;
+    actions.dispatchProject(
+      patchBoxConfig(`Change ${kind} color`, kind === "box" ? { boxColor: parsed } : { lidColor: parsed }),
+    );
+    syncColorControls(state.doc.boxColor, state.doc.lidColor);
+    const mesh = kind === "box" ? getBoxMesh() : getLidMesh();
+    if (mesh?.material instanceof THREE.MeshStandardMaterial) mesh.material.color.setHex(parsed);
+    if (!getBoxMesh()) rebuild3D();
+  };
+  for (const id of ["box-color-input", "settings-box-color"]) {
+    document
+      .getElementById(id)
+      ?.addEventListener("input", (e) => applyColor("box", (e.currentTarget as HTMLInputElement).value));
+  }
+  for (const id of ["lid-color-input", "settings-lid-color"]) {
+    document
+      .getElementById(id)
+      ?.addEventListener("input", (e) => applyColor("lid", (e.currentTarget as HTMLInputElement).value));
+  }
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const boxColor = Number(btn.dataset.box);
+      const lidColor = Number(btn.dataset.lid);
+      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
+      syncColorControls(state.doc.boxColor, state.doc.lidColor);
+      const boxMesh = getBoxMesh();
+      const lidMesh = getLidMesh();
+      if (boxMesh?.material instanceof THREE.MeshStandardMaterial) boxMesh.material.color.setHex(state.doc.boxColor);
+      if (lidMesh?.material instanceof THREE.MeshStandardMaterial) lidMesh.material.color.setHex(state.doc.lidColor);
+      if (!boxMesh) rebuild3D();
+    });
+  });
+}
+
+/** Binds mutually-exclusive popup menus (lid view + visibility) with outside-click and Escape close. */
+export function bindToolbarMenus(
+  quickLidBtn: HTMLButtonElement,
+  lidViewMenu: HTMLElement,
+  visibilityMenuWrap: HTMLElement,
+  visibilityMenuBtn: HTMLButtonElement,
+  visibilityMenu: HTMLElement,
+): { closeLidMenu: () => void } {
+  const closeMenu = (btn: HTMLButtonElement, menu: HTMLElement) => {
+    menu.style.display = "none";
+    btn.setAttribute("aria-expanded", "false");
+  };
+  const closeLidMenu = () => closeMenu(quickLidBtn, lidViewMenu);
+  const closeVisibilityMenu = () => closeMenu(visibilityMenuBtn, visibilityMenu);
+  const bindToggle = (btn: HTMLButtonElement, menu: HTMLElement, closeOther: () => void) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opening = menu.style.display === "none";
+      if (opening) closeOther();
+      menu.style.display = opening ? "flex" : "none";
+      btn.setAttribute("aria-expanded", String(opening));
+    });
+  };
+  bindToggle(quickLidBtn, lidViewMenu, closeVisibilityMenu);
+  bindToggle(visibilityMenuBtn, visibilityMenu, closeLidMenu);
+  document.addEventListener("click", (e) => {
+    const target = e.target as Node;
+    if (lidViewMenu.style.display !== "none" && !quickLidBtn.parentElement?.contains(target)) closeLidMenu();
+    if (visibilityMenu.style.display !== "none" && !visibilityMenuWrap.contains(target)) closeVisibilityMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeLidMenu();
+      closeVisibilityMenu();
+    }
+  });
+  return { closeLidMenu };
+}
+
+export interface VisibilitySceneRefs {
+  lid: THREE.Group | null;
+  pcb: THREE.Group | null;
+  lidFrame: THREE.Group | null;
+  wallFrame: THREE.Group | null;
+  buttons: THREE.Group | null;
+  screws: THREE.Group | null;
+  inserts: THREE.Group | null;
+  feet: THREE.Group | null;
+  din: THREE.Group | null;
+}
+
+type VisibilityKey =
+  | "showLid"
+  | "showPcb"
+  | "showLidScreenFrames"
+  | "showWallScreenFrames"
+  | "showButtons"
+  | "showScrews"
+  | "showInserts"
+  | "showFeet"
+  | "showDin";
+
+const VISIBILITY_ROWS: readonly {
+  ref: keyof VisibilitySceneRefs;
+  key: VisibilityKey;
+  labelKey: I18nKey;
+  syncLid?: boolean;
+}[] = [
+  { ref: "lid", key: "showLid", labelKey: "view.lid", syncLid: true },
+  { ref: "pcb", key: "showPcb", labelKey: "view.circuits" },
+  { ref: "lidFrame", key: "showLidScreenFrames", labelKey: "view.lidFrame" },
+  { ref: "wallFrame", key: "showWallScreenFrames", labelKey: "view.wallFrame" },
+  { ref: "buttons", key: "showButtons", labelKey: "view.buttons" },
+  { ref: "screws", key: "showScrews", labelKey: "view.screws", syncLid: true },
+  { ref: "inserts", key: "showInserts", labelKey: "view.inserts" },
+  { ref: "feet", key: "showFeet", labelKey: "view.feet" },
+  { ref: "din", key: "showDin", labelKey: "view.din" },
+];
+
+/** Populates the eye visibility dropdown with toggles for elements currently present in the 3D scene. */
+export function renderVisibilityMenu(
+  wrap: HTMLElement,
+  menu: HTMLElement,
+  refs: VisibilitySceneRefs,
+  t: (key: I18nKey) => string,
+  quickLidBtn: HTMLButtonElement,
+  onSyncLid: () => void,
+  onRedraw: () => void,
+): void {
+  const present = VISIBILITY_ROWS.filter((r) => refs[r.ref] !== null);
+  wrap.style.display = "inline-flex";
+  menu.replaceChildren();
+  if (present.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "hint";
+    empty.style.padding = "4px 8px";
+    empty.textContent = t("view.noElements");
+    menu.appendChild(empty);
+    return;
+  }
+  for (const row of present) {
+    const active = state[row.key];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `lid-view-item${active ? " active" : ""}`;
+    btn.setAttribute("role", "menuitemcheckbox");
+    btn.setAttribute("aria-checked", String(active));
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    const text = document.createElement("span");
+    text.textContent = t(row.labelKey);
+    btn.append(dot, text);
+    btn.addEventListener("click", () => {
+      const next = !state[row.key];
+      state[row.key] = next;
+      if (row.key === "showLid") quickLidBtn.classList.toggle("active", next);
+      if (row.syncLid) {
+        onSyncLid();
+      } else {
+        const obj = refs[row.ref];
+        if (obj) obj.visible = next;
+      }
+      onRedraw();
+      renderVisibilityMenu(wrap, menu, refs, t, quickLidBtn, onSyncLid, onRedraw);
+    });
+    menu.appendChild(btn);
+  }
 }

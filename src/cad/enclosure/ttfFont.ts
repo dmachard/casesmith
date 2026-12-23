@@ -1,7 +1,7 @@
 import opentype, { type Font, type Path } from "opentype.js";
 import { measureStrokeText, type TextAlign, type TextFont, type TtfTextFont } from "./strokeFont";
 
-export const TTF_FONT_FILES: Record<TtfTextFont, string> = {
+const TTF_FONT_FILES: Record<TtfTextFont, string> = {
   inter: "inter.ttf",
   orbitron: "orbitron.ttf",
   "jetbrains-mono": "jetbrains-mono.ttf",
@@ -13,7 +13,7 @@ export const TTF_FONT_FILES: Record<TtfTextFont, string> = {
 const loadedFonts = new Map<TtfTextFont, Font>();
 const loadingPromises = new Map<TtfTextFont, Promise<boolean>>();
 
-export function isTtfTextFont(font: string | undefined): font is TtfTextFont {
+function isTtfTextFont(font: string | undefined): font is TtfTextFont {
   return Boolean(font && font in TTF_FONT_FILES);
 }
 

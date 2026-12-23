@@ -33,30 +33,28 @@ import {
   unionAll,
 } from "./manifoldPrimitives";
 import { makeSvgCutters, makeTextCutters } from "./faceCutters";
+import { collectWallScreenClampParts } from "./screenClamp";
 
 export {
   featureFromSurfaceHit,
-  getClamshellSplitZ,
   getConsoleSlopeMetrics,
   getFeetMetrics,
   getHandleMetrics,
   getLidScrewPositions,
-  getOuterSlideMetrics,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
-  getThreadMetrics,
   hasLid,
   svgFeatureFromSurfaceHit,
   textFeatureFromSurfaceHit,
 } from "./enclosureMetrics";
-export { getHingeMetrics, hasPinHinge } from "./hingeMetrics";
+export { screenClampFeatureFromSurfaceHit } from "./surfaceHit";
+export { getHingeMetrics } from "./hingeMetrics";
 export {
   getScrewSpec,
   SCREW_BOSS_RADIUS,
-  SCREW_MIN_PCB_MARGIN,
   type BoxAutoElement,
   type DividerDirection,
   type EnclosureFeature,
@@ -65,7 +63,6 @@ export {
   type SlideStyle,
   type TextMode,
   type SwivelMode,
-  type LidOptions,
   type MagnetSize,
   type HandlePlacement,
   type HandleStyle,
@@ -74,10 +71,7 @@ export {
   type HingeStyle,
   type MountingTabPlacement,
   type PcbCornerCradle,
-  type ProfileShape,
   type ScrewSize,
-  type ScrewSpec,
-  type SurfaceHit,
   type VentilationMode,
   type VentPattern,
   type VerticalPcbGuide,
@@ -86,12 +80,7 @@ export {
   type WallSide,
 } from "./enclosureTypes";
 export { buildDinClip, manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
-export {
-  buildButtonsExport,
-  buildLidButtonsPreview,
-  getLidButtonMetrics,
-  type LidButtonMetrics,
-} from "./enclosureButtons";
+export { buildButtonsExport, buildLidButtonsPreview, getLidButtonMetrics } from "./enclosureButtons";
 export {
   computeDividerElements,
   computeKeyholePositions,
@@ -101,16 +90,19 @@ export {
   computeVentElements,
   getMountingTabMetrics,
   getPrintWarnings,
-  getWallEffectiveHeight,
   getWallElementMoveBounds,
   isFootElementId,
   isHandleElementId,
   isSplitSnapLid,
   isTabElementId,
-  type MountingTabMetrics,
-  type PrintWarningKey,
-  type WallElementMoveBounds,
 } from "./enclosureElements";
+export {
+  buildLidScreenFramesPreview,
+  buildScreenFramesExport,
+  buildWallScreenFramesPreview,
+  getScreenClampEarMargin,
+  type ScreenClampFeature,
+} from "./screenClamp";
 export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
 
 export interface EnclosureBuildCtx {
@@ -226,6 +218,7 @@ function applySingleFeature(
 function addFeatureCutouts(ctx: EnclosureBuildCtx, skipText: boolean): void {
   const floorTop = ctx.model.hollow ? getEffectiveFloorThickness(ctx.model) : ctx.model.height;
   for (const f of ctx.model.features) applySingleFeature(ctx, f, floorTop, skipText);
+  collectWallScreenClampParts(ctx.model, ctx.adds, ctx.cuts);
 }
 
 function buildStackableOuterBody(

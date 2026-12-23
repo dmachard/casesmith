@@ -304,6 +304,124 @@ function parseSvgFeature(raw: Record<string, unknown>, id: string): EnclosureFea
   return feat;
 }
 
+function readOptionalNum(
+  raw: Record<string, unknown>,
+  key: string,
+  min = -Infinity,
+): { ok: true; value?: number } | { ok: false } {
+  const v = raw[key];
+  if (v === undefined) return { ok: true };
+  if (!isFiniteNum(v) || v < min) return { ok: false };
+  return { ok: true, value: v };
+}
+
+type ScreenClampOptional = Pick<
+  Extract<EnclosureFeature, { kind: "screen-clamp" }>,
+  | "clearance"
+  | "pocketDepth"
+  | "lipWidth"
+  | "clampThickness"
+  | "screwCount"
+  | "screwSize"
+  | "heatSetInserts"
+  | "windowRadius"
+  | "windowChamfer"
+  | "windowMarginLeft"
+  | "windowMarginTop"
+  | "frameStyle"
+  | "angleDeg"
+  | "rotation"
+>;
+
+const CLAMP_OPT_NUM_MINS: readonly [keyof ScreenClampOptional, number][] = [
+  ["clearance", 0],
+  ["pocketDepth", 0],
+  ["lipWidth", 0.5],
+  ["clampThickness", 0.5],
+  ["windowRadius", 0],
+  ["windowChamfer", 0],
+  ["windowMarginLeft", 0],
+  ["windowMarginTop", 0],
+  ["angleDeg", -360],
+  ["rotation", -Infinity],
+];
+
+const CLAMP_SCREW_SIZES = new Set<string>(["M2", "M2.5", "M3"]);
+
+function readClampEnums(raw: Record<string, unknown>): Partial<ScreenClampOptional> | null {
+  const out: Partial<ScreenClampOptional> = {};
+  if (raw.screwCount !== undefined) {
+    if (raw.screwCount !== 2 && raw.screwCount !== 4) return null;
+    out.screwCount = raw.screwCount;
+  }
+  if (raw.screwSize !== undefined) {
+    if (!CLAMP_SCREW_SIZES.has(String(raw.screwSize))) return null;
+    out.screwSize = raw.screwSize as ScreenClampOptional["screwSize"];
+  }
+  if (raw.frameStyle !== undefined) {
+    if (raw.frameStyle !== "full" && raw.frameStyle !== "sides" && raw.frameStyle !== "corners") return null;
+    out.frameStyle = raw.frameStyle;
+  }
+  if (raw.heatSetInserts !== undefined) {
+    if (typeof raw.heatSetInserts !== "boolean") return null;
+    out.heatSetInserts = raw.heatSetInserts;
+  }
+  return out;
+}
+
+function parseScreenClampOptional(raw: Record<string, unknown>): ScreenClampOptional | null {
+  const enums = readClampEnums(raw);
+  if (!enums) return null;
+  const out: ScreenClampOptional = { ...enums };
+  for (const [key, min] of CLAMP_OPT_NUM_MINS) {
+    const res = readOptionalNum(raw, key, min);
+    if (!res.ok) return null;
+    if (res.value !== undefined) (out as Record<string, number>)[key] = res.value;
+  }
+  return out;
+}
+
+function isValidScreenClampBase(raw: Record<string, unknown>): raw is Record<string, unknown> & {
+  face: "lid" | "front" | "back" | "left" | "right";
+  u: number;
+  v: number;
+  windowWidth: number;
+  windowHeight: number;
+  pcbWidth: number;
+  pcbHeight: number;
+  pcbThickness: number;
+} {
+  return (
+    isFeatureFace(raw.face) &&
+    isFiniteNum(raw.u) &&
+    isFiniteNum(raw.v) &&
+    isPositiveNum(raw.windowWidth) &&
+    isPositiveNum(raw.windowHeight) &&
+    isPositiveNum(raw.pcbWidth) &&
+    isPositiveNum(raw.pcbHeight) &&
+    isPositiveNum(raw.pcbThickness)
+  );
+}
+
+function parseScreenClamp(raw: Record<string, unknown>, id: string): EnclosureFeature | null {
+  if (!isValidScreenClampBase(raw)) return null;
+  const opt = parseScreenClampOptional(raw);
+  if (!opt) return null;
+  return {
+    id,
+    kind: "screen-clamp",
+    face: raw.face,
+    u: raw.u,
+    v: raw.v,
+    windowWidth: raw.windowWidth,
+    windowHeight: raw.windowHeight,
+    pcbWidth: raw.pcbWidth,
+    pcbHeight: raw.pcbHeight,
+    pcbThickness: raw.pcbThickness,
+    ...opt,
+  };
+}
+
 const FEATURE_PARSERS: Record<EnclosureFeature["kind"], FeatureParser> = {
   hole: parseHole,
   cutout: parseCutout,
@@ -313,6 +431,7 @@ const FEATURE_PARSERS: Record<EnclosureFeature["kind"], FeatureParser> = {
   "lid-button": parseLidButton,
   text: parseTextFeature,
   svg: parseSvgFeature,
+  "screen-clamp": parseScreenClamp,
 };
 
 export function parseEnclosureFeature(

@@ -94,7 +94,7 @@ const REINFORCEMENT = {
   clampEdgeMarginMm: 4,
 } as const;
 
-export function collectScrewBosses(
+function collectScrewBosses(
   model: EnclosureModel,
   excluded: ReadonlySet<string>,
 ): { x: number; y: number; r: number }[] {

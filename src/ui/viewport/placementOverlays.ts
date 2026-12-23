@@ -37,11 +37,7 @@ export function getLidTopWorldZ(): number {
   return state.model.height + lidT + (state.lidExploded ? 15 : 0);
 }
 
-export function wallCenterAndNormal(
-  wall: WallSide,
-  u: number,
-  z: number,
-): { center: THREE.Vector3; normal: THREE.Vector3 } {
+function wallCenterAndNormal(wall: WallSide, u: number, z: number): { center: THREE.Vector3; normal: THREE.Vector3 } {
   const m = state.model;
   if (m.profileShape === "cylinder") {
     const flat = getCylinderFlatSpec(m);
@@ -133,6 +129,51 @@ function computeTextOrSvgBox3D(
   return { center, normal, w, h, isRound: false, onLid: false };
 }
 
+const FACE_DEFAULT_ANGLE_DEG: Record<WallSide, number> = {
+  right: 0,
+  back: 90,
+  left: 180,
+  front: -90,
+};
+
+function computeScreenClampBox3D(
+  f: Extract<EnclosureFeature, { kind: "screen-clamp" }>,
+  lidOffset: { x: number; y: number },
+  lidY: (y: number) => number,
+): FeatureBox3D {
+  const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
+  const w = swapped ? f.pcbHeight : f.pcbWidth;
+  const h = swapped ? f.pcbWidth : f.pcbHeight;
+  if (f.face === "lid") {
+    return {
+      center: new THREE.Vector3(f.u + lidOffset.x, lidY(f.v), getLidTopWorldZ()),
+      normal: new THREE.Vector3(0, 0, 1),
+      w,
+      h,
+      isRound: false,
+      onLid: true,
+    };
+  }
+  const isChord = state.model.profileShape === "cylinder" && !getCylinderFlatSpec(state.model)?.sides.includes(f.face);
+  if (isChord) {
+    const deg = f.angleDeg ?? FACE_DEFAULT_ANGLE_DEG[f.face];
+    const rad = (deg * Math.PI) / 180;
+    const R = Math.min(state.model.width, state.model.depth) / 2;
+    const nx = Math.cos(rad);
+    const ny = Math.sin(rad);
+    return {
+      center: new THREE.Vector3(state.model.width / 2 + nx * R, state.model.depth / 2 + ny * R, f.v),
+      normal: new THREE.Vector3(nx, ny, 0),
+      w,
+      h,
+      isRound: false,
+      onLid: false,
+    };
+  }
+  const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
+  return { center, normal, w, h, isRound: false, onLid: false };
+}
+
 export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {
   const flatMirror = state.lidViewMode === "flat";
   const lidY = (y: number) => (flatMirror ? state.model.depth - y : y + lidOffset.y);
@@ -152,6 +193,7 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
   }
   if (f.kind === "text" || f.kind === "svg") return computeTextOrSvgBox3D(f, lidOffset);
+  if (f.kind === "screen-clamp") return computeScreenClampBox3D(f, lidOffset, lidY);
   return null;
 }
 
@@ -223,6 +265,32 @@ function addGhostSvgPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, 
   }
 }
 
+function addGhostScreenWindowPreview(
+  ghostGroup: THREE.Group,
+  item: Extract<PlacingItem, { kind: "screen-clamp" }>,
+): void {
+  const swapped = Math.abs(item.rotation) % 180 === 90;
+  const winGeom = new THREE.PlaneGeometry(
+    swapped ? item.windowHeight : item.windowWidth,
+    swapped ? item.windowWidth : item.windowHeight,
+  );
+  const winBorder = new THREE.LineSegments(
+    new THREE.EdgesGeometry(winGeom),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }),
+  );
+  winGeom.dispose();
+  const maxL = Math.max(0, item.pcbWidth - item.windowWidth);
+  const maxT = Math.max(0, item.pcbHeight - item.windowHeight);
+  const ml = item.windowMarginLeft === undefined ? maxL / 2 : Math.max(0, Math.min(maxL, item.windowMarginLeft));
+  const mt = item.windowMarginTop === undefined ? maxT / 2 : Math.max(0, Math.min(maxT, item.windowMarginTop));
+  const ox0 = ml + item.windowWidth / 2 - item.pcbWidth / 2;
+  const oy0 = item.pcbHeight / 2 - mt - item.windowHeight / 2;
+  const rad = (item.rotation * Math.PI) / 180;
+  winBorder.position.set(ox0 * Math.cos(rad) - oy0 * Math.sin(rad), ox0 * Math.sin(rad) + oy0 * Math.cos(rad), 0.08);
+  winBorder.renderOrder = 12;
+  ghostGroup.add(winBorder);
+}
+
 export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
   while (ghostGroup.children.length > 0) {
     const ch = ghostGroup.children[0];
@@ -254,6 +322,7 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
     // True-thickness preview (high-visibility white on dark background) for readability on any PLA color
     if (item.kind === "text") addGhostTextPreview(ghostGroup, item);
     else if (item.kind === "svg") addGhostSvgPreview(ghostGroup, item);
+    else if (item.kind === "screen-clamp") addGhostScreenWindowPreview(ghostGroup, item);
     return;
   }
 
@@ -320,9 +389,9 @@ export function buildFeatureHighlightGroup(
         color: colors.fill,
         transparent: true,
         opacity: colors.opacity,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
       }),
     );
     const pts: THREE.Vector3[] = [];
@@ -345,9 +414,9 @@ export function buildFeatureHighlightGroup(
         color: colors.fill,
         transparent: true,
         opacity: colors.opacity,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
       }),
     );
     const border = new THREE.LineSegments(

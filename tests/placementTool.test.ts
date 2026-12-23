@@ -454,4 +454,38 @@ describe("3D tool state machine & placement tool", () => {
     // Floor top is z=2.4 => inner standoff top is at z=7.4
     expect(innerFloorBox!.center.z).toBeCloseTo(7.4, 2);
   });
+
+  it("rotates screen-clamp placing item by 90° and preserves windowRadius/windowChamfer", () => {
+    enterPlacingTool(
+      {
+        kind: "screen-clamp",
+        windowWidth: 23,
+        windowHeight: 13,
+        pcbWidth: 30,
+        pcbHeight: 20,
+        pcbThickness: 1.6,
+        pocketDepth: 0.6,
+        lipWidth: 2.5,
+        screwCount: 4,
+        screwSize: "M2.5",
+        windowRadius: 1.5,
+        windowChamfer: 0.8,
+        rotation: 0,
+        width: 30,
+        height: 20,
+      },
+      null,
+    );
+    const r1 = rotateToolPlacement();
+    expect(r1).toMatchObject({
+      kind: "screen-clamp",
+      width: 20,
+      height: 30,
+      rotation: 90,
+      windowRadius: 1.5,
+      windowChamfer: 0.8,
+    });
+    const r2 = rotateToolPlacement();
+    expect(r2).toMatchObject({ width: 30, height: 20, rotation: 180 });
+  });
 });

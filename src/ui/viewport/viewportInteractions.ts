@@ -31,10 +31,8 @@ import {
   handleRibDragCommit,
   handleRibDragMove,
 } from "./viewportDrag";
-import { handlePlacementCommit, handlePlacementMove, snapToCenter } from "./viewportPlacement";
+import { handlePlacementCommit, handlePlacementMove } from "./viewportPlacement";
 import { handleDoubleClick, handleIdleClick, handleIdleHover, updateSelectionBadge } from "./viewportSelection";
-
-export { snapToCenter };
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;

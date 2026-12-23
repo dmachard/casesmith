@@ -4,7 +4,7 @@ export const WALL_SIDES = ["front", "back", "left", "right"] as const;
 export type WallSide = (typeof WALL_SIDES)[number];
 export type MagnetSize = "6x2" | "8x3";
 export type TextMode = "engrave" | "emboss" | "cutout";
-export type CutoutMode = "cutout" | "pocket" | "emboss";
+type CutoutMode = "cutout" | "pocket" | "emboss";
 export type LidClosure = "snap" | "screws" | "slide" | "clamshell" | "hinge" | "swivel" | "thread" | "open" | "tower";
 export type HingeStyle = "snap" | "pin" | "clip";
 export type HingeLatchStyle = "tab" | "pocket";
@@ -28,6 +28,9 @@ export const WALL_PATTERNS = [
 ] as const;
 export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
+
+type ScreenClampScrewCount = 2 | 4;
+type ScreenClampScrewSize = "M2" | "M2.5" | "M3";
 
 export type EnclosureFeature =
   | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number; mode?: CutoutMode }
@@ -116,6 +119,51 @@ export type EnclosureFeature =
       depth: number;
       rotation?: number;
       mode?: TextMode;
+    }
+  | {
+      id: string;
+      kind: "screen-clamp";
+      face: "lid" | WallSide;
+      /** Center U along face (X for lid/front/back, Y for left/right). */
+      u: number;
+      /** Center V along face (Y for lid, Z for walls). */
+      v: number;
+      /** Visible screen opening (through-cutout) width & height (mm). */
+      windowWidth: number;
+      windowHeight: number;
+      /** PCB outer dimensions (mm) to pocket & clamp behind the face. */
+      pcbWidth: number;
+      pcbHeight: number;
+      /** PCB thickness (mm), determines boss height so clamp presses flush against the back of the PCB. */
+      pcbThickness: number;
+      /** Radial fit clearance around the PCB in the pocket (mm). Default 0.3. */
+      clearance?: number;
+      /** Depth of inner pocket/recess into the face (mm). 0 = flat against inner face. Default 0.6. */
+      pocketDepth?: number;
+      /** Width of the back clamp lip pressing on the PCB perimeter (mm). Default 2.5. */
+      lipWidth?: number;
+      /** Clamp plate thickness (mm). Default 2.4. */
+      clampThickness?: number;
+      /** Number of mounting bosses / screws around the PCB (2 or 4). Default 4. */
+      screwCount?: ScreenClampScrewCount;
+      /** Screw size for the clamp bosses. Default "M2.5". */
+      screwSize?: ScreenClampScrewSize;
+      /** Use brass heat-set inserts instead of direct plastic tap. Default false. */
+      heatSetInserts?: boolean;
+      /** Distance from PCB left edge to window left edge (mm). Omit to center horizontally. */
+      windowMarginLeft?: number;
+      /** Distance from PCB top edge to window top edge (mm). Omit to center vertically. */
+      windowMarginTop?: number;
+      /** Corner radius of the visible window cutout (mm). Default 0. */
+      windowRadius?: number;
+      /** Outer 45° chamfer width around the visible window cutout (mm). Default 0. */
+      windowChamfer?: number;
+      /** Clamping frame style: closed ring ("full"), 2 open side bars ("sides"), or 4 corner tabs ("corners"). Default "full". */
+      frameStyle?: "full" | "sides" | "corners";
+      /** Free radial placement angle (degrees, 0=+X, 90=+Y, 180=-X, -90=-Y) on round enclosures. */
+      angleDeg?: number;
+      /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */
+      rotation?: number;
     };
 
 export interface VerticalPcbGuide {
@@ -381,4 +429,3 @@ export interface BoxAutoElement {
 }
 
 export const SCREW_BOSS_RADIUS = 3.0;
-export const SCREW_MIN_PCB_MARGIN = 9;

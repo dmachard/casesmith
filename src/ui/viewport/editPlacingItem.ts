@@ -97,6 +97,31 @@ function prepareCutoutEdit(
   return { kind: "hole", label, width: f.width, height: f.width, shape: "round", ...extras };
 }
 
+function prepareScreenClampEdit(f: Extract<EnclosureFeature, { kind: "screen-clamp" }>): PlacingItem {
+  const rot = (((f.rotation ?? 0) % 360) + 360) % 360;
+  const swap = rot === 90 || rot === 270;
+  return {
+    kind: "screen-clamp",
+    windowWidth: f.windowWidth,
+    windowHeight: f.windowHeight,
+    pcbWidth: f.pcbWidth,
+    pcbHeight: f.pcbHeight,
+    pcbThickness: f.pcbThickness,
+    pocketDepth: f.pocketDepth ?? 0.6,
+    lipWidth: f.lipWidth ?? 2.5,
+    screwCount: f.screwCount ?? 4,
+    screwSize: f.screwSize ?? "M2.5",
+    windowRadius: f.windowRadius ?? 0,
+    windowChamfer: f.windowChamfer ?? 0,
+    ...(f.windowMarginLeft !== undefined ? { windowMarginLeft: f.windowMarginLeft } : {}),
+    ...(f.windowMarginTop !== undefined ? { windowMarginTop: f.windowMarginTop } : {}),
+    frameStyle: f.frameStyle ?? "full",
+    rotation: rot,
+    width: swap ? f.pcbHeight : f.pcbWidth,
+    height: swap ? f.pcbWidth : f.pcbHeight,
+  };
+}
+
 /** Syncs sidebar inputs for an existing custom feature and returns the corresponding `PlacingItem` to move it. */
 export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | null {
   const f = item.feature;
@@ -107,6 +132,7 @@ export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | nul
 
   if (f.kind === "text") return prepareTextEdit(f);
   if (f.kind === "svg") return prepareSvgEdit(f);
+  if (f.kind === "screen-clamp") return prepareScreenClampEdit(f);
   if (f.kind === "standoff") {
     return {
       kind: "standoff",
