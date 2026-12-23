@@ -2,7 +2,7 @@ import type { Manifold } from "manifold-3d";
 import { getLidButtonMetrics, type LidButtonFeature } from "../enclosureButtons";
 import { getCylinderFlatSpec } from "../enclosureMetrics";
 import type { EnclosureModel } from "../enclosureTypes";
-import { boxAt, cylAt, diffAll, safeDelete, unionAll } from "../manifoldPrimitives";
+import { boxAt, cylAt, diffAll, getApi, safeDelete, unionAll } from "../manifoldPrimitives";
 
 const GUIDE = {
   minPlungerLenMm: 8,
@@ -51,6 +51,30 @@ function resolveNearestInnerWallAnchor(bx: number, by: number, model: EnclosureM
   return { wallX: bx, wallY: model.depth - wallT + ov, armLen: dBack + ov, angleRad: Math.PI / 2 };
 }
 
+/** Builds a 45° triangular support gusset beneath the arm so it prints without supports. */
+function makeArmGusset(armLen: number, outerR: number, armW: number, z0: number, maxDrop: number): Manifold | null {
+  const { CrossSection, Manifold } = getApi();
+  const reach = Math.max(0, armLen - outerR * 0.6);
+  const drop = Math.min(reach, maxDrop);
+  if (reach < 2 || drop < 2) return null;
+  const xWall = armLen;
+  // CCW triangle in XZ: top edge tucked 0.1 mm inside arm bottom, diagonal rises to wall bottom.
+  const cs = new CrossSection([
+    [
+      [xWall, z0 - drop],
+      [xWall, z0 + 0.1],
+      [xWall - reach, z0 + 0.1],
+    ],
+  ]);
+  let raw: Manifold | null = null;
+  try {
+    raw = Manifold.extrude(cs, armW * 0.75, 1, 0, [1, 1], true);
+    return raw.rotate([90, 0, 0]);
+  } finally {
+    safeDelete(cs, raw);
+  }
+}
+
 function buildSingleButtonGuide(f: LidButtonFeature, model: EnclosureModel): Manifold | null {
   const m = getLidButtonMetrics(f, model);
   if (m.plungerLen < GUIDE.minPlungerLenMm) return null;
@@ -75,8 +99,11 @@ function buildSingleButtonGuide(f: LidButtonFeature, model: EnclosureModel): Man
   try {
     ring = cylAt(f.x, f.y, z0, outerR, plateT, 24);
     const armRaw = boxAt(anchor.armLen / 2, 0, z0, anchor.armLen, armW, plateT);
-    const armRot = armRaw.rotate([0, 0, (anchor.angleRad * 180) / Math.PI]);
-    safeDelete(armRaw);
+    const maxDrop = Math.max(0, z0 - (model.floorThickness + 1));
+    const gusset = makeArmGusset(anchor.armLen, outerR, armW, z0, maxDrop);
+    const combinedArm = gusset ? unionAll(armRaw, [gusset]) : armRaw;
+    const armRot = combinedArm.rotate([0, 0, (anchor.angleRad * 180) / Math.PI]);
+    safeDelete(combinedArm);
     arm = armRot.translate([f.x, f.y, 0]);
     safeDelete(armRot);
     parts.push(arm);
@@ -94,7 +121,7 @@ function buildSingleButtonGuide(f: LidButtonFeature, model: EnclosureModel): Man
       const innerR = Math.max(2, Math.min(model.width, model.depth) / 2 - model.wallThickness + GUIDE.wallOverlapMm);
       const flat = getCylinderFlatSpec(model);
       if (!flat) {
-        clipCyl = cylAt(model.width / 2, model.depth / 2, z0 - 1, innerR, plateT + 2, 64);
+        clipCyl = cylAt(model.width / 2, model.depth / 2, 0, innerR, model.height, 64);
         const clipped = guide.intersect(clipCyl);
         safeDelete(guide, clipCyl);
         clipCyl = null;
