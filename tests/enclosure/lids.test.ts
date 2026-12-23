@@ -1066,6 +1066,50 @@ describe("3D Enclosure CSG Engine — lids", () => {
     baseBox.solid.delete();
   });
 
+  it("keeps snap-fit latches tucked inside flat sides on cylindrical enclosures with zero outer protrusion", () => {
+    const model: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 40,
+      hollow: true,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      cylinderFlatSides: ["left", "right"],
+      cylinderFlatDepth: 4,
+      lidClosure: "snap",
+      snapLatches: true,
+      lidThickness: 2.4,
+      lidClearance: 0.2,
+      features: [],
+    };
+    const latchBox = buildEnclosure(model);
+    const latchLid = buildLid(model);
+    const closedLid = latchLid.solid.rotate([180, 0, 0]).translate([0, model.depth, model.height + 2.4]);
+    const col = latchBox.solid.intersect(closedLid);
+    // Flat left wall outer plane is at x = 4; nothing from the lid may protrude to x < 3.95
+    const probe = manifoldApi.Manifold.cube([10, model.depth + 2, model.height + 10], true).translate([
+      -1.05,
+      model.depth / 2,
+      model.height / 2,
+    ]);
+    const leftOutside = closedLid.intersect(probe);
+    try {
+      expect(latchBox.solid.status()).toBe("NoError");
+      expect(latchLid.solid.status()).toBe("NoError");
+      expect(leftOutside.volume()).toBeLessThan(0.01);
+      expect(col.volume()).toBeLessThan(0.01);
+    } finally {
+      probe.delete();
+      latchBox.solid.delete();
+      latchLid.solid.delete();
+      closedLid.delete();
+      col.delete();
+      leftOutside.delete();
+    }
+  });
+
   it("supports configurable 1/2/3 hinge count with tighter tolerances and zero closed-lid collision", async () => {
     const { getHingeMetrics } = await import("../../src/cad/enclosure/hingeMetrics");
     const base: EnclosureModel = {
