@@ -72,7 +72,9 @@ export type PlacingItem =
       screwSize: "M2" | "M2.5" | "M3";
       windowRadius?: number;
       windowChamfer?: number;
-      frameStyle?: "full" | "sides";
+      windowMarginLeft?: number;
+      windowMarginTop?: number;
+      frameStyle?: "full" | "sides" | "corners";
       rotation: number;
       width: number;
       height: number;

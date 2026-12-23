@@ -279,7 +279,14 @@ function addGhostScreenWindowPreview(
     new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }),
   );
   winGeom.dispose();
-  winBorder.position.z = 0.08;
+  const maxL = Math.max(0, item.pcbWidth - item.windowWidth);
+  const maxT = Math.max(0, item.pcbHeight - item.windowHeight);
+  const ml = item.windowMarginLeft === undefined ? maxL / 2 : Math.max(0, Math.min(maxL, item.windowMarginLeft));
+  const mt = item.windowMarginTop === undefined ? maxT / 2 : Math.max(0, Math.min(maxT, item.windowMarginTop));
+  const ox0 = ml + item.windowWidth / 2 - item.pcbWidth / 2;
+  const oy0 = item.pcbHeight / 2 - mt - item.windowHeight / 2;
+  const rad = (item.rotation * Math.PI) / 180;
+  winBorder.position.set(ox0 * Math.cos(rad) - oy0 * Math.sin(rad), ox0 * Math.sin(rad) + oy0 * Math.cos(rad), 0.08);
   winBorder.renderOrder = 12;
   ghostGroup.add(winBorder);
 }
@@ -382,9 +389,9 @@ export function buildFeatureHighlightGroup(
         color: colors.fill,
         transparent: true,
         opacity: colors.opacity,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
       }),
     );
     const pts: THREE.Vector3[] = [];
@@ -407,9 +414,9 @@ export function buildFeatureHighlightGroup(
         color: colors.fill,
         transparent: true,
         opacity: colors.opacity,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
       }),
     );
     const border = new THREE.LineSegments(

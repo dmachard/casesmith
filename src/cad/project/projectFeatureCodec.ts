@@ -326,6 +326,8 @@ type ScreenClampOptional = Pick<
   | "heatSetInserts"
   | "windowRadius"
   | "windowChamfer"
+  | "windowMarginLeft"
+  | "windowMarginTop"
   | "frameStyle"
   | "angleDeg"
   | "rotation"
@@ -338,6 +340,8 @@ const CLAMP_OPT_NUM_MINS: readonly [keyof ScreenClampOptional, number][] = [
   ["clampThickness", 0.5],
   ["windowRadius", 0],
   ["windowChamfer", 0],
+  ["windowMarginLeft", 0],
+  ["windowMarginTop", 0],
   ["angleDeg", -360],
   ["rotation", -Infinity],
 ];
@@ -355,7 +359,7 @@ function readClampEnums(raw: Record<string, unknown>): Partial<ScreenClampOption
     out.screwSize = raw.screwSize as ScreenClampOptional["screwSize"];
   }
   if (raw.frameStyle !== undefined) {
-    if (raw.frameStyle !== "full" && raw.frameStyle !== "sides") return null;
+    if (raw.frameStyle !== "full" && raw.frameStyle !== "sides" && raw.frameStyle !== "corners") return null;
     out.frameStyle = raw.frameStyle;
   }
   if (raw.heatSetInserts !== undefined) {

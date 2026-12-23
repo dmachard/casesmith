@@ -1981,6 +1981,17 @@ TEXT</textarea>
                   </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; width: 100%">
+                  <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.margins">Margin L / T</span>
+                  <div class="input-unit">
+                    <input id="custom-screen-margin-l" type="number" min="0" max="160" step="0.2" placeholder="auto" />
+                    <span>/</span>
+                  </div>
+                  <div class="input-unit">
+                    <input id="custom-screen-margin-t" type="number" min="0" max="160" step="0.2" placeholder="auto" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; width: 100%">
                   <span class="o-title" style="min-width: 78px" data-i18n="screenClamp.pcb">PCB</span>
                   <div class="input-unit">
                     <input id="custom-screen-pcb-w" type="number" min="6" max="180" step="0.5" value="27.3" />
@@ -2046,6 +2057,9 @@ TEXT</textarea>
                     </button>
                     <button class="seg-btn" data-style="sides" type="button" data-i18n="screenClamp.frameSides">
                       2 side bars
+                    </button>
+                    <button class="seg-btn" data-style="corners" type="button" data-i18n="screenClamp.frameCorners">
+                      4 corners
                     </button>
                   </div>
                 </div>

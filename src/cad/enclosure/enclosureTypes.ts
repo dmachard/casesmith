@@ -150,12 +150,16 @@ export type EnclosureFeature =
       screwSize?: ScreenClampScrewSize;
       /** Use brass heat-set inserts instead of direct plastic tap. Default false. */
       heatSetInserts?: boolean;
+      /** Distance from PCB left edge to window left edge (mm). Omit to center horizontally. */
+      windowMarginLeft?: number;
+      /** Distance from PCB top edge to window top edge (mm). Omit to center vertically. */
+      windowMarginTop?: number;
       /** Corner radius of the visible window cutout (mm). Default 0. */
       windowRadius?: number;
       /** Outer 45° chamfer width around the visible window cutout (mm). Default 0. */
       windowChamfer?: number;
-      /** Clamping frame style: closed rectangular ring ("full") or 2 open side bars ("sides"). Default "full". */
-      frameStyle?: "full" | "sides";
+      /** Clamping frame style: closed ring ("full"), 2 open side bars ("sides"), or 4 corner tabs ("corners"). Default "full". */
+      frameStyle?: "full" | "sides" | "corners";
       /** Free radial placement angle (degrees, 0=+X, 90=+Y, 180=-X, -90=-Y) on round enclosures. */
       angleDeg?: number;
       /** Rotation in degrees (0 / 90 / 180 / 270) on the face plane. */

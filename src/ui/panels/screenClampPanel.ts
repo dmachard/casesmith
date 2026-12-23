@@ -5,6 +5,8 @@ import {
   addCustomScreenBtn,
   customScreenFrameStyleBtns,
   customScreenLip,
+  customScreenMarginL,
+  customScreenMarginT,
   customScreenPcbH,
   customScreenPcbT,
   customScreenPcbW,
@@ -104,6 +106,22 @@ export function appendScreenClampInspectorControls(
       onChange: (w, h) => apply({ ...f, pcbWidth: w, pcbHeight: h }, selected.label, selected.sizeText),
     }),
     createScalarMmRow({
+      label: t("screenClamp.marginLeft"),
+      value: f.windowMarginLeft ?? Math.max(0, (f.pcbWidth - f.windowWidth) / 2),
+      min: 0,
+      max: Math.max(0, f.pcbWidth - f.windowWidth),
+      step: 0.2,
+      onChange: (windowMarginLeft) => apply({ ...f, windowMarginLeft }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
+      label: t("screenClamp.marginTop"),
+      value: f.windowMarginTop ?? Math.max(0, (f.pcbHeight - f.windowHeight) / 2),
+      min: 0,
+      max: Math.max(0, f.pcbHeight - f.windowHeight),
+      step: 0.2,
+      onChange: (windowMarginTop) => apply({ ...f, windowMarginTop }, selected.label, selected.sizeText),
+    }),
+    createScalarMmRow({
       label: t("screenClamp.posU"),
       value: f.u,
       min: 0,
@@ -175,6 +193,7 @@ export function appendScreenClampInspectorControls(
   for (const [val, key] of [
     ["full", "screenClamp.frameFull"],
     ["sides", "screenClamp.frameSides"],
+    ["corners", "screenClamp.frameCorners"],
   ] as const) {
     const b = document.createElement("button");
     b.type = "button";
@@ -187,10 +206,16 @@ export function appendScreenClampInspectorControls(
   container.appendChild(styleRow);
 }
 
+function readOptionalMargin(input: HTMLInputElement): number | undefined {
+  const raw = input.value.trim();
+  if (raw === "") return undefined;
+  return Math.max(0, Number(raw) || 0);
+}
+
 /** Wires the native `#custom-screen-row` inline editor in the Custom tab to enter 3D placement mode. */
 export function initScreenClampEditor(_onAdded: () => void): void {
   let screwCount: 2 | 4 = 4;
-  let frameStyle: "full" | "sides" = "full";
+  let frameStyle: "full" | "sides" | "corners" = "full";
 
   for (const btn of customScreenScrewCountBtns) {
     btn.addEventListener("click", () => {
@@ -200,13 +225,16 @@ export function initScreenClampEditor(_onAdded: () => void): void {
   }
   for (const btn of customScreenFrameStyleBtns) {
     btn.addEventListener("click", () => {
-      frameStyle = btn.dataset.style === "sides" ? "sides" : "full";
+      const s = btn.dataset.style;
+      frameStyle = s === "sides" || s === "corners" ? s : "full";
       for (const b of customScreenFrameStyleBtns) b.classList.toggle("selected", b === btn);
     });
   }
   addCustomScreenBtn.addEventListener("click", () => {
     const pcbWidth = Math.max(6, Number(customScreenPcbW.value) || 27.3);
     const pcbHeight = Math.max(6, Number(customScreenPcbH.value) || 27.3);
+    const windowMarginLeft = readOptionalMargin(customScreenMarginL);
+    const windowMarginTop = readOptionalMargin(customScreenMarginT);
     actions.setPlacingHole({
       kind: "screen-clamp",
       windowWidth: Math.max(4, Number(customScreenWinW.value) || 23),
@@ -220,6 +248,8 @@ export function initScreenClampEditor(_onAdded: () => void): void {
       screwSize: (customScreenScrewSize.value as "M2" | "M2.5" | "M3") || "M2.5",
       windowRadius: Math.max(0, Number(customScreenWinRadius.value) || 0),
       windowChamfer: Math.max(0, Number(customScreenWinChamfer.value) || 0),
+      ...(windowMarginLeft !== undefined ? { windowMarginLeft } : {}),
+      ...(windowMarginTop !== undefined ? { windowMarginTop } : {}),
       frameStyle,
       rotation: 0,
       width: pcbWidth,

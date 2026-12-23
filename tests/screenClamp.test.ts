@@ -320,4 +320,101 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
       overlap.delete();
     }
   });
+
+  it("supports 4 corner tabs frameStyle clearing all 4 edges with zero collision", () => {
+    const sides = makeOledClamp({ frameStyle: "sides" });
+    const corners = makeOledClamp({ frameStyle: "corners" });
+    const modelCorners = baseModel([corners]);
+    const expSides = buildScreenFramesExport(baseModel([sides]));
+    const expCorners = buildScreenFramesExport(modelCorners);
+    const prevCorners = buildScreenFramesPreview(modelCorners);
+    const lid = buildLid(modelCorners, { thickness: 2.4, lipHeight: 2 });
+    const lidWorld = lid.solid.rotate([180, 0, 0]).translate([0, modelCorners.depth, modelCorners.height + 2.4]);
+    const overlap = lidWorld.intersect(prevCorners!.solid);
+    try {
+      expect(expCorners!.solid.status()).toBe("NoError");
+      expect(expCorners!.volume).toBeLessThan(expSides!.volume);
+      expect(overlap.volume()).toBeLessThan(0.01);
+      expect(parseEnclosureFeature(corners)).toEqual(corners);
+    } finally {
+      expSides!.solid.delete();
+      expCorners!.solid.delete();
+      prevCorners!.solid.delete();
+      lid.solid.delete();
+      lidWorld.delete();
+      overlap.delete();
+    }
+  });
+
+  it("offsets the window cutout from PCB left/top margins and round-trips in codec", () => {
+    const centered = makeOledClamp({ face: "lid", u: 50, v: 35 });
+    const shifted = makeOledClamp({
+      face: "lid",
+      u: 50,
+      v: 35,
+      windowMarginLeft: 1,
+      windowMarginTop: 3,
+      windowChamfer: 0.5,
+    });
+    const mCentered = getScreenClampMetrics(centered, 2.4);
+    const mShifted = getScreenClampMetrics(shifted, 2.4);
+    expect(mCentered.winOffsetX).toBeCloseTo(0, 3);
+    expect(mCentered.winOffsetY).toBeCloseTo(0, 3);
+    // 1 + 23/2 - 27.3/2 = -1.15 ; 27.3/2 - 3 - 13/2 = +4.15
+    expect(mShifted.winOffsetX).toBeCloseTo(-1.15, 3);
+    expect(mShifted.winOffsetY).toBeCloseTo(4.15, 3);
+
+    const lid = buildLid(baseModel([shifted]), { thickness: 2.4, lipHeight: 2 });
+    const lidWorld = lid.solid.rotate([180, 0, 0]).translate([0, 70, 40 + 2.4]);
+    // Probe at the shifted window center (should be empty hole)
+    const probeHole = getApi()
+      .Manifold.cylinder(10, 1, 1, 12)
+      .translate([50 + mShifted.winOffsetX, 35 + mShifted.winOffsetY, 38]);
+    // Probe near bottom of PCB where the glass moved away from (should still be solid lid)
+    const probeSolid = getApi()
+      .Manifold.cylinder(10, 1, 1, 12)
+      .translate([50, 35 - 5.5, 38]);
+    const inHole = lidWorld.intersect(probeHole);
+    const inSolid = lidWorld.intersect(probeSolid);
+    try {
+      expect(lid.solid.status()).toBe("NoError");
+      expect(inHole.volume()).toBeLessThan(0.01);
+      expect(inSolid.volume()).toBeGreaterThan(2);
+      expect(parseEnclosureFeature(shifted)).toEqual(shifted);
+      expect(() => parseEnclosureFeature({ ...shifted, windowMarginTop: -1 })).toThrow(CadError);
+    } finally {
+      lid.solid.delete();
+      lidWorld.delete();
+      probeHole.delete();
+      probeSolid.delete();
+      inHole.delete();
+      inSolid.delete();
+    }
+  });
+
+  it("never lets the rear clamping frame intrude into the visible window opening", () => {
+    const shifted = makeOledClamp({
+      face: "lid",
+      u: 50,
+      v: 35,
+      lipWidth: 3.5,
+      windowMarginLeft: 1,
+      windowMarginTop: 3,
+    });
+    const m = getScreenClampMetrics(shifted, 2.4);
+    const model = baseModel([shifted]);
+    const prev = buildScreenFramesPreview(model);
+    const winPrism = getApi()
+      .Manifold.cube([m.winW - 0.02, m.winH - 0.02, 40], true)
+      .translate([50 + m.winOffsetX, 35 + m.winOffsetY, 35]);
+    const intrusion = prev!.solid.intersect(winPrism);
+    try {
+      expect(prev!.solid.status()).toBe("NoError");
+      expect(intrusion.volume()).toBeLessThan(0.01);
+    } finally {
+      prev!.solid.delete();
+      winPrism.delete();
+      intrusion.delete();
+    }
+  });
 });

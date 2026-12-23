@@ -42,6 +42,8 @@ export interface ScreenClampMetrics {
   clampThickness: number;
   innerOpeningW: number;
   innerOpeningH: number;
+  winOffsetX: number;
+  winOffsetY: number;
   windowRadius: number;
   windowChamfer: number;
   clampStartZ: number;
@@ -58,6 +60,22 @@ export function getScreenClampEarMargin(
 ): number {
   const spec = getScrewSpec(screwSize, heatSetInserts);
   return clearance + spec.bossRadius * 2 + CLAMP_DEFAULTS.bossPadMm;
+}
+
+function computeWindowOffset(f: ScreenClampFeature, rot: number): { winOffsetX: number; winOffsetY: number } {
+  const maxL = Math.max(0, f.pcbWidth - f.windowWidth);
+  const maxT = Math.max(0, f.pcbHeight - f.windowHeight);
+  const ml = f.windowMarginLeft === undefined ? maxL / 2 : Math.max(0, Math.min(maxL, f.windowMarginLeft));
+  const mt = f.windowMarginTop === undefined ? maxT / 2 : Math.max(0, Math.min(maxT, f.windowMarginTop));
+  const ox0 = ml + f.windowWidth / 2 - f.pcbWidth / 2;
+  const oy0 = f.pcbHeight / 2 - mt - f.windowHeight / 2;
+  const rad = (rot * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return {
+    winOffsetX: ox0 * c - oy0 * s,
+    winOffsetY: ox0 * s + oy0 * c,
+  };
 }
 
 function clampWindowStyle(winW: number, winH: number, f: ScreenClampFeature) {
@@ -102,6 +120,7 @@ export function getScreenClampMetrics(f: ScreenClampFeature, faceThickness: numb
   const clampStartZ = faceThickness - pocketDepth + pcbT;
   const bossH = Math.max(0, clampStartZ - faceThickness);
   const { windowRadius, windowChamfer } = clampWindowStyle(winW, winH, f);
+  const { winOffsetX, winOffsetY } = computeWindowOffset(f, rot);
   return {
     winW,
     winH,
@@ -117,6 +136,8 @@ export function getScreenClampMetrics(f: ScreenClampFeature, faceThickness: numb
     clampThickness,
     innerOpeningW: Math.max(2, pcbW - 2 * lipWidth),
     innerOpeningH: Math.max(2, pcbH - 2 * lipWidth),
+    winOffsetX,
+    winOffsetY,
     windowRadius,
     windowChamfer,
     clampStartZ,
@@ -174,14 +195,18 @@ function placeLocalOnLidBuild(
   lidThickness: number,
   mirrorY: boolean,
 ): Manifold {
-  if (mirrorY) return local.translate([f.u, model.depth - f.v, 0]);
-  return local.rotate([180, 0, 0]).translate([f.u, f.v, lidThickness]);
+  if (mirrorY) return local.mirror([0, 1, 0]).translate([f.u, model.depth - f.v, 0]);
+  return transformAndDispose(local.mirror([0, 1, 0]), (s) =>
+    transformAndDispose(s.rotate([180, 0, 0]), (r) => r.translate([f.u, f.v, lidThickness])),
+  );
 }
 
 function placeLocalOnLidWorld(local: Manifold, f: ScreenClampFeature, model: EnclosureModel): Manifold {
   const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
   const lidTopZ = model.lidClosure === "clamshell" ? model.height : model.height + lidT;
-  return local.rotate([180, 0, 0]).translate([f.u, f.v, lidTopZ]);
+  return transformAndDispose(local.mirror([0, 1, 0]), (s) =>
+    transformAndDispose(s.rotate([180, 0, 0]), (r) => r.translate([f.u, f.v, lidTopZ])),
+  );
 }
 
 function transformAndDispose(local: Manifold, fn: (m: Manifold) => Manifold): Manifold {
@@ -215,9 +240,18 @@ function buildLocalFaceParts(
 ): { adds: Manifold[]; cuts: Manifold[] } {
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
-  cuts.push(makeWindowSolid(m.winW, m.winH, outerWinZ, m.faceThickness - outerWinZ + 1, m.windowRadius));
+  cuts.push(
+    transformAndDispose(
+      makeWindowSolid(m.winW, m.winH, outerWinZ, m.faceThickness - outerWinZ + 1, m.windowRadius),
+      (s) => s.translate([m.winOffsetX, m.winOffsetY, 0]),
+    ),
+  );
   if (m.windowChamfer > 0.05) {
-    cuts.push(makeWindowChamferCutter(m.winW, m.winH, chamferZ, m.windowChamfer, m.windowRadius));
+    cuts.push(
+      transformAndDispose(makeWindowChamferCutter(m.winW, m.winH, chamferZ, m.windowChamfer, m.windowRadius), (s) =>
+        s.translate([m.winOffsetX, m.winOffsetY, 0]),
+      ),
+    );
   }
   if (m.pocketDepth > 0.05) {
     cuts.push(boxAt(0, 0, m.faceThickness - m.pocketDepth, m.pocketW, m.pocketH, m.pocketDepth + 1));
@@ -288,6 +322,16 @@ export function collectWallScreenClampParts(model: EnclosureModel, adds: Manifol
 }
 
 function buildFrameBaseSolids(f: ScreenClampFeature, m: ScreenClampMetrics, outerW: number, outerH: number): Manifold {
+  if (f.frameStyle === "corners") {
+    const tabW = m.lipWidth + m.clearance;
+    const tabH = m.screwSpec.bossRadius * 2;
+    const tabs = m.bossPositions.map(([bx, by]) => {
+      const sign = bx < 0 ? -1 : 1;
+      const cx = sign * (outerW / 2 - tabW / 2);
+      return boxAt(cx, by, 0, tabW, tabH, m.clampThickness);
+    });
+    return unionAll(tabs[0]!, tabs.slice(1));
+  }
   if (f.frameStyle === "sides") {
     const barW = m.lipWidth + m.clearance;
     const leftBar = boxAt(-(outerW / 2 - barW / 2), 0, 0, barW, outerH, m.clampThickness);
@@ -343,6 +387,8 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
       barParts.push(cylAt(bx, by, 0, bossR, m.clampThickness, 24));
       holes.push(cylAt(bx, by, -0.5, m.screwSpec.throughRadius, m.clampThickness + 1, 20));
     }
+    // Always keep the visible screen opening clear regardless of lipWidth or window margins.
+    holes.push(boxAt(m.winOffsetX, m.winOffsetY, -0.5, m.winW, m.winH, m.clampThickness + 1));
     const merged = unionAll(frameBody, barParts);
     frameBody = null;
     barParts.length = 0;
