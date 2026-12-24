@@ -362,7 +362,7 @@ function collectProposalPorts(
       kind: "wall-cutout",
       wall: "left",
       pos: Math.round((first.y + first.depth / 2) * 10) / 10,
-      z: Math.round((pcbTopZ + 2.2) * 10) / 10,
+      z: Math.round((pcbTopZ + 1.6) * 10) / 10,
       width: 11.5,
       height: 5.2,
       shape: "slot",

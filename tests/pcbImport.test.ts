@@ -26,7 +26,11 @@ describe("inferConnectorPort heuristics", () => {
   });
 
   it("still matches real USB, JST/CONN, barrel jack, and switch connectors", () => {
-    expect(inferConnectorPort("USB-C-SMD_TYPE-C16PIN")?.label).toBe("USB-C");
+    expect(inferConnectorPort("USB-C-SMD_TYPE-C16PIN")).toMatchObject({
+      label: "USB-C",
+      centerAbovePcb: 1.6,
+      height: 5.2,
+    });
     expect(inferConnectorPort("MICRO-USB-B_SMD")?.label).toBe("Micro-USB");
     expect(inferConnectorPort("USB-A_FEMALE")?.label).toBe("USB-A");
     expect(inferConnectorPort("CONN-TH_S2B-PH-K-S-GW")?.label).toBe("JST / Conn");
