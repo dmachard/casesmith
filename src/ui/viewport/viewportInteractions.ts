@@ -121,8 +121,17 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
     faceDims.refresh();
   });
-  onToolChange(({ next }) => {
+  const formatPcbBadge = (pcbId: string): string => state.doc.pcbs.find((p) => p.id === pcbId)?.name || "PCB";
+
+  onToolChange(({ prev, next }) => {
     if (next.mode !== "idle") faceDims.clear();
+    if (next.mode === "movingPcb") updateSelectionBadge(formatPcbBadge(next.pcbId), "moving");
+    else if (prev.mode === "movingPcb" && next.mode === "idle") {
+      updateSelectionBadge(
+        state.selectedPcbId ? formatPcbBadge(state.selectedPcbId) : null,
+        state.selectedPcbId ? "selected" : null,
+      );
+    }
   });
 
   const raycastHorizontalPlane: HorizontalRaycaster = (e, zPlane) => {
@@ -363,18 +372,11 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
     if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
-    if (state.tool.mode === "idle" && !state.pointerDownXY) {
-      const screw = findScrewAtPointer(e);
-      if (screw) {
-        renderer.domElement.style.cursor = "pointer";
-        if (!selectedScrewGroup) updateSelectionBadge(formatScrewBadge(screw.spec), "hover");
-        return;
-      }
-      handleIdleHover(e, raycastEnclosure, renderer.domElement, deps);
-    }
+    if (state.tool.mode === "idle" && !state.pointerDownXY) handleIdleMove(e);
   });
   renderer.domElement.addEventListener("pointerleave", () => {
     renderer.domElement.style.cursor = "";
+    setHoveredPcb(null);
     placement.setHoverHighlight?.(null);
   });
 
@@ -413,6 +415,49 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }),
   );
 
+  const selectPcbFromClick = (pcbId: string) => {
+    faceDims.clear();
+    state.selectedCustomId = null;
+    state.selectedBoxElemId = null;
+    state.selectedPcbId = pcbId;
+    deps.switchSidebarTab("custom");
+    updateSelectionBadge(formatPcbBadge(pcbId), "selected");
+    renderCustomHoles();
+    renderBoxElements();
+    renderPcbList();
+    deps.sceneManager.refreshPcbPreviewGroup?.();
+  };
+
+  const setHoveredPcb = (pcbId: string | null) => {
+    if (state.hoveredPcbId === pcbId) return;
+    state.hoveredPcbId = pcbId;
+    deps.sceneManager.refreshPcbPreviewGroup?.();
+  };
+
+  const handleIdleMove = (e: PointerEvent) => {
+    const screw = findScrewAtPointer(e);
+    if (screw) {
+      setHoveredPcb(null);
+      renderer.domElement.style.cursor = "pointer";
+      if (!selectedScrewGroup) updateSelectionBadge(formatScrewBadge(screw.spec), "hover");
+      return;
+    }
+    if (state.editMode3d) {
+      const pcbId = findPcbAtPointer(e);
+      if (pcbId) {
+        setHoveredPcb(pcbId);
+        renderer.domElement.style.cursor = "pointer";
+        placement.setHoverHighlight?.(null);
+        if (!state.selectedCustomId && !state.selectedBoxElemId && !selectedScrewGroup) {
+          updateSelectionBadge(formatPcbBadge(pcbId), "hover");
+        }
+        return;
+      }
+    }
+    setHoveredPcb(null);
+    handleIdleHover(e, raycastEnclosure, renderer.domElement, deps);
+  };
+
   const handleIdleOrScrewClick = (e: MouseEvent) => {
     const screw = findScrewAtPointer(e);
     if (screw) {
@@ -421,6 +466,10 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       return;
     }
     clearScrewSelection();
+    if (state.editMode3d) {
+      const pcbId = findPcbAtPointer(e);
+      if (pcbId) return selectPcbFromClick(pcbId);
+    }
     handleIdleClick(e, raycastEnclosure, deps, faceDims);
   };
 

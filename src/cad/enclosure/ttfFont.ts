@@ -120,6 +120,43 @@ export function getTextExclusionBox(
   };
 }
 
+/** Computes padded axis-aligned exclusion box (with center offset) around an SVG feature's actual rotated polygons. */
+export function getSvgExclusionBox(
+  f: { polygons: readonly (readonly (readonly number[])[])[]; size: number; aspect: number; rotation?: number },
+  marginMm = 3,
+): { offsetX: number; offsetY: number; w: number; h: number } {
+  const rad = ((f.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const poly of f.polygons) {
+    for (const [px, py] of poly) {
+      const sx = px * f.size;
+      const sy = py * f.size;
+      const rx = sx * cos - sy * sin;
+      const ry = sx * sin + sy * cos;
+      if (rx < minX) minX = rx;
+      if (rx > maxX) maxX = rx;
+      if (ry < minY) minY = ry;
+      if (ry > maxY) maxY = ry;
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
+    const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
+    return { offsetX: 0, offsetY: 0, w: rawW + marginMm * 2, h: rawH + marginMm * 2 };
+  }
+  return {
+    offsetX: (minX + maxX) / 2,
+    offsetY: (minY + maxY) / 2,
+    w: maxX - minX + marginMm * 2,
+    h: maxY - minY + marginMm * 2,
+  };
+}
+
 function polygonArea2(pts: [number, number][]): number {
   let area = 0;
   for (let i = 0; i < pts.length; i++) {

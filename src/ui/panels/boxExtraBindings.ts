@@ -44,6 +44,7 @@ import {
   handlesBtn,
   keyholeMountsBtn,
   lidPryNotchBtn,
+  lidButtonSleevesBtn,
   mountingTabsBtn,
   mountingTabsCountBtns,
   mountingTabsLinkedBtn,
@@ -115,6 +116,10 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   lidPryNotchBtn.addEventListener("click", () => {
     if (lidPryNotchBtn.disabled) return;
     dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
+  });
+  lidButtonSleevesBtn.addEventListener("click", () => {
+    if (lidButtonSleevesBtn.disabled) return;
+    dispatchConfig("Toggle lid button sleeves", { lidButtonSleeves: state.doc.lidButtonSleeves === false });
   });
   dividersBtn.addEventListener("click", () => {
     if (dividersBtn.disabled) return;

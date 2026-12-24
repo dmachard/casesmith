@@ -56,7 +56,7 @@ export function getLidButtonMetrics(f: LidButtonFeature, model: EnclosureModel):
   const sleeveInH = collarH + 2 * clearance;
   const sleeveOutW = sleeveInW + 2 * BUTTON.sleeveWallMm;
   const sleeveOutH = sleeveInH + 2 * BUTTON.sleeveWallMm;
-  const rawSleeveH = Math.min(collarT, lidInnerWorldZ - f.contactZ - 0.5);
+  const rawSleeveH = model.lidButtonSleeves === false ? 0 : Math.min(collarT, lidInnerWorldZ - f.contactZ - 0.5);
   const sleeveH = rawSleeveH >= BUTTON.minSleeveHeightMm ? rawSleeveH : 0;
 
   const headH = lidThickness + BUTTON.protrusionMm;

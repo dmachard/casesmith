@@ -151,7 +151,11 @@ function getFaceThickness(model: EnclosureModel, face: ScreenClampFeature["face"
   return face === "lid" ? Math.max(1.2, model.lidThickness ?? 2.4) : Math.max(1.2, model.wallThickness);
 }
 
-function getCylinderChordInset(f: ScreenClampFeature, model: EnclosureModel): { inset: number; isChord: boolean } {
+/** Computes the chord inset for a wall-mounted `screen-clamp` inside a cylinder so window and screw bosses clear the wall. */
+export function getCylinderChordInset(
+  f: ScreenClampFeature,
+  model: EnclosureModel,
+): { inset: number; isChord: boolean } {
   if (model.profileShape !== "cylinder" || f.face === "lid") return { inset: 0, isChord: false };
   const flat = getCylinderFlatSpec(model);
   if (flat?.sides.includes(f.face)) return { inset: flat.depth, isChord: false };
@@ -161,7 +165,26 @@ function getCylinderChordInset(f: ScreenClampFeature, model: EnclosureModel): { 
   const earHalf = m.pcbW / 2 + m.clearance + m.screwSpec.bossRadius * 2 + CLAMP_DEFAULTS.bossPadMm;
   const innerR = Math.max(2, R - m.faceThickness);
   const yInnerAtEar = R - Math.sqrt(Math.max(0, innerR * innerR - Math.min(innerR * 0.95, earHalf) ** 2));
-  return { inset: Math.max(winSag, yInnerAtEar - m.clampStartZ + 0.4), isChord: true };
+  const minSkin = model.wallFlutes ? 1.2 : CLAMP_DEFAULTS.minFaceWallMm;
+  const rSkin = Math.max(2, R - minSkin);
+  const holeOuterX = Math.abs(m.bossPositions[0]?.[0] ?? 0) + m.screwSpec.pilotRadius;
+  const ySkinAtHole = Math.sqrt(Math.max(0, rSkin * rSkin - Math.min(rSkin * 0.95, holeOuterX) ** 2));
+  const desiredDepth = Math.min(m.bossH + 1.5, 3.5);
+  const minInsetForBosses = Math.max(0, R - ySkinAtHole - (m.faceThickness + m.bossH - desiredDepth));
+  return { inset: Math.max(winSag, yInnerAtEar - m.clampStartZ + 0.4, minInsetForBosses), isChord: true };
+}
+
+function getBossPilotStartZ(
+  bx: number,
+  m: ScreenClampMetrics,
+  chord?: { R: number; inset: number; minSkin: number },
+): number {
+  const baseStart = Math.min(m.faceThickness - 0.25, CLAMP_DEFAULTS.minFaceWallMm);
+  if (!chord) return baseStart;
+  const rSkin = Math.max(2, chord.R - chord.minSkin);
+  const holeOuterX = Math.abs(bx) + m.screwSpec.pilotRadius;
+  const ySkinAtHole = Math.sqrt(Math.max(0, rSkin * rSkin - Math.min(rSkin * 0.95, holeOuterX) ** 2));
+  return Math.max(baseStart, chord.R - chord.inset - ySkinAtHole);
 }
 
 const FACE_DEFAULT_ANGLE_DEG: Record<Exclude<ScreenClampFeature["face"], "lid">, number> = {
@@ -237,6 +260,7 @@ function buildLocalFaceParts(
   m: ScreenClampMetrics,
   outerWinZ = -1,
   chamferZ = 0,
+  chord?: { R: number; inset: number; minSkin: number },
 ): { adds: Manifold[]; cuts: Manifold[] } {
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
@@ -258,8 +282,10 @@ function buildLocalFaceParts(
   }
   if (m.bossH > 0.05) {
     for (const [bx, by] of m.bossPositions) {
+      const pilotStartZ = getBossPilotStartZ(bx, m, chord);
+      const pilotH = Math.max(0.4, m.faceThickness + m.bossH - pilotStartZ + 0.35);
       adds.push(cylAt(bx, by, m.faceThickness - 0.2, m.screwSpec.bossRadius, m.bossH + 0.2, 24));
-      cuts.push(cylAt(bx, by, m.faceThickness - 0.25, m.screwSpec.pilotRadius, m.bossH + 0.6, 20));
+      cuts.push(cylAt(bx, by, pilotStartZ, m.screwSpec.pilotRadius, pilotH, 20));
       if (f.heatSetInserts) {
         cuts.push(insertEntryChamfer(bx, by, m.faceThickness + m.bossH, m.screwSpec.pilotRadius));
       }
@@ -312,7 +338,14 @@ export function collectWallScreenClampParts(model: EnclosureModel, adds: Manifol
     const m = getScreenClampMetrics(f, Math.max(1.2, model.wallThickness));
     const { inset, isChord } = getCylinderChordInset(f, model);
     if (isChord) adds.push(buildCylinderChordPad(f, m, model, inset));
-    const local = buildLocalFaceParts(f, m, isChord ? -(inset + 2) : -1, isChord ? -inset : 0);
+    const chord = isChord
+      ? {
+          R: Math.min(model.width, model.depth) / 2,
+          inset,
+          minSkin: model.wallFlutes ? 1.2 : CLAMP_DEFAULTS.minFaceWallMm,
+        }
+      : undefined;
+    const local = buildLocalFaceParts(f, m, isChord ? -(inset + 2) : -1, isChord ? -inset : 0, chord);
     for (const s of local.adds) {
       const world = transformAndDispose(s, (p) => placeLocalOnWallWorld(p, f, model));
       adds.push(isChord ? clipToOuterCylinder(world, model) : world);
@@ -363,7 +396,6 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
   const bossR = m.screwSpec.bossRadius;
   const outerW = m.pcbW + 2 * m.clearance;
   const outerH = m.pcbH + 2 * m.clearance;
-  const earW = outerW + 2 * bossR + CLAMP_DEFAULTS.bossPadMm * 2;
   const barParts: Manifold[] = [];
   let frameBody: Manifold | null = null;
   const holes: Manifold[] = [];
@@ -371,8 +403,9 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
     frameBody = buildFrameBaseSolids(f, m, outerW, outerH);
 
     const earHalfH = Math.max(bossR, (m.bossPositions[0]?.[1] ?? 0) === 0 ? bossR : Math.abs(m.bossPositions[0]![1]));
+    const earCenterX = Math.abs(m.bossPositions[0]?.[0] ?? outerW / 2 + bossR + CLAMP_DEFAULTS.bossPadMm);
     for (const sign of [-1, 1] as const) {
-      const xOuter = sign * (earW / 2 - bossR);
+      const xOuter = sign * earCenterX;
       const bridgeStart = sign * (m.pcbW / 2 + m.clearance);
       const bridgeW = Math.abs(xOuter - bridgeStart) + 0.4;
       const bridgeCx = (bridgeStart + xOuter) / 2;

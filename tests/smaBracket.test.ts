@@ -73,10 +73,10 @@ describe("sma-bracket feature (external SMA antenna shelf)", () => {
     const { Manifold } = getApi();
     // SMA center: back face y=70, projects outward +Y by depth/2 = 8 -> y=78, shelf top at z=28
     const smaProbe = Manifold.cylinder(10, 2.2, 2.2, 16).translate([40, 78, 22]);
-    // Coax hole center: wall at y=70, lower drop below shelf for smooth cable bend (v - thickness - 10 = 14.5)
+    // Coax hole center: wall at y=70, dropped 20 mm below shelf to clear rigid heat-shrink (v - thickness - 20 = 4.5)
     const coaxProbe = Manifold.cylinder(8, 1.2, 1.2, 16)
       .rotate([90, 0, 0])
-      .translate([40, 74, 28 - 3.5 - 10]);
+      .translate([40, 74, 28 - 3.5 - 20]);
     // Outer lip beyond the SMA hole (y = 70 + 14 = 84) must be solid closed plastic
     const outerLipProbe = Manifold.cube([2, 1.5, 2], true).translate([40, 84, 26.25]);
     const smaHit = built.solid.intersect(smaProbe);

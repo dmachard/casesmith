@@ -163,6 +163,8 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
     if (!pcbRoot) {
       syncVisibilityMenu();
+      renderer.shadowMap.needsUpdate = true;
+      viewport.invalidate();
       return;
     }
     pcbRoot.visible = state.showPcb;
@@ -398,12 +400,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       resetSceneRefs();
       pcbVisualGroups.clear();
       lidVisualOffset = { x: 0, y: 0 };
+      state.hoveredPcbId = null;
+      actions.setEditMode3d?.(false);
       viewport.setGroundZ(0);
       cadWorker.clear();
       metricsEl.textContent = t("status.noCircuit");
       status3d.textContent = t("status.importStart");
       export3mfBtn.disabled = true;
       exportStlSelect.disabled = true;
+      renderer.shadowMap.needsUpdate = true;
       viewport.invalidate();
       return;
     }

@@ -79,11 +79,49 @@ describe("collectAssemblyScrews metadata", () => {
     const model = makeModel({
       lidClosure: "snap",
       features: [
+        { id: "so-m17", kind: "standoff", x: 5, y: 10, outerDiameter: 4.5, holeDiameter: 1.5, height: 4 },
         { id: "so-m2", kind: "standoff", x: 10, y: 10, outerDiameter: 5, holeDiameter: 1.8, height: 4 },
         { id: "so-m25", kind: "standoff", x: 20, y: 10, outerDiameter: 5.5, holeDiameter: 2.2, height: 4 },
       ],
     });
     const screws = collectAssemblyScrews(model, 2.4, true);
-    expect(screws.map((s) => s.size)).toEqual(["M2", "M2.5"]);
+    expect(screws.map((s) => s.size)).toEqual(["M1.7", "M2", "M2.5"]);
+  });
+
+  it("keeps screen-clamp screw tips inside the outer wall (even with flutes or thin walls)", () => {
+    const model = makeModel({
+      lidClosure: "snap",
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      width: 70,
+      depth: 70,
+      wallThickness: 2.0,
+      wallFlutes: true,
+      features: [
+        {
+          id: "scr-oled",
+          kind: "screen-clamp",
+          face: "front",
+          u: 35,
+          v: 22,
+          windowWidth: 23,
+          windowHeight: 13,
+          pcbWidth: 27.3,
+          pcbHeight: 27.3,
+          pcbThickness: 3.3,
+          screwCount: 4,
+          screwSize: "M1.7",
+        },
+      ],
+    });
+    const R = 35;
+    const screws = collectAssemblyScrews(model, 2.0, false);
+    expect(screws).toHaveLength(4);
+    for (const s of screws) {
+      const shaftDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(...s.rot!, "ZYX"));
+      const tipX = s.x + shaftDir.x * s.length;
+      const tipY = s.y + shaftDir.y * s.length;
+      expect(Math.hypot(tipX - R, tipY - R)).toBeLessThanOrEqual(R - 1.2);
+    }
   });
 });

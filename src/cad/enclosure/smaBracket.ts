@@ -118,9 +118,9 @@ export function collectWallSmaBracketParts(model: EnclosureModel, adds: Manifold
     );
     cuts.push(transformAndDispose(smaCut, (c) => placeSmaOnWallWorld(c, f, model)));
 
-    // Optional coax pass-through lower on the wall so the cable bends smoothly up into the SMA connector.
+    // Optional coax pass-through dropped low enough to clear the rigid heat-shrink sleeve under the SMA nut.
     if (cableD > 0.5) {
-      const drop = Math.min(Math.max(9, gussetH + 1), Math.max(cableD / 2 + 2, f.v - thickness - 3));
+      const drop = Math.min(20, Math.max(cableD / 2 + 2, f.v - thickness - 3));
       const coaxY = -thickness - drop;
       const coaxCut = cylAt(0, coaxY, -2, cableD / 2, wallT + 6, 20);
       cuts.push(transformAndDispose(coaxCut, (c) => placeSmaOnWallWorld(c, f, model)));

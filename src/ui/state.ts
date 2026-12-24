@@ -69,7 +69,7 @@ export type PlacingItem =
       pocketDepth: number;
       lipWidth: number;
       screwCount: 2 | 4;
-      screwSize: "M2" | "M2.5" | "M3";
+      screwSize: "M1.7" | "M2" | "M2.5" | "M3";
       windowRadius?: number;
       windowChamfer?: number;
       windowMarginLeft?: number;
@@ -174,6 +174,7 @@ export const state = {
 
   // --- Selection & active 3D tool ---
   selectedPcbId: null as string | null,
+  hoveredPcbId: null as string | null,
   selectedCustomId: null as string | null,
   selectedBoxElemId: null as string | null,
   tool: { mode: "idle" } as ToolState,

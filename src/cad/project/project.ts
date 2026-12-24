@@ -186,6 +186,7 @@ export function buildProposalFromConfig(doc: ProjectSnapshot): EnclosureProposal
       handleWidth: doc.handleWidth,
       handleHeight: doc.handleHeight,
       lidPryNotch: doc.lidPryNotch,
+      lidButtonSleeves: doc.lidButtonSleeves !== false,
       dividers: doc.dividers,
       dividerDir: doc.dividerDir,
       dividerCount: doc.dividerCount,

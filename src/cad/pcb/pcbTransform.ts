@@ -1,12 +1,21 @@
 import type { EnclosureModel, LidClosure, WallSide } from "../enclosure/enclosure";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 
+export const DEFAULT_PCB_THICKNESS_MM = 1.6;
+
+/** Returns a PCB's substrate thickness in mm, defaulting to 1.6 mm FR-4. */
+export function getPcbThickness(spec?: { thickness?: number }): number {
+  return spec?.thickness && spec.thickness > 0 ? spec.thickness : DEFAULT_PCB_THICKNESS_MM;
+}
+
 export interface PcbSpec {
   id: string;
   name: string;
   width: number;
   depth: number;
   height: number;
+  /** Board substrate thickness in mm (defaults to 1.6 mm FR-4). */
+  thickness?: number;
   holeInset: number;
   /** User rotation in 90° steps (0, 90, 180, 270) */
   rotationDeg?: number;

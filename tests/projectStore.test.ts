@@ -6,6 +6,7 @@ import {
   serializeProject,
 } from "../src/cad/project/project";
 import { parseProject } from "../src/cad/project/projectCodec";
+import { setPcbThickness } from "../src/cad/project/pcbCommands";
 import {
   ProjectStore,
   addPcbButton,
@@ -390,5 +391,40 @@ describe("Project commands", () => {
     expect(store.getSnapshot().autoElementEdits.sizeOverrides).toBeUndefined();
     expect(store.redo()).toBe(true);
     expect(store.getSnapshot().autoElementEdits.sizeOverrides).toEqual({ __foot_0__: 18.2 });
+  });
+
+  it("restores freeBox mode when deleting the last PCB, with undo and redo", () => {
+    const store = new ProjectStore({ ...createDefaultProjectConfig(), freeBox: false });
+    const pcb = { id: "pcb-only", name: "Main", width: 50, depth: 30, height: 12, holeInset: 3 };
+    store.dispatch(importPcb(pcb, false));
+    expect(store.getSnapshot().freeBox).toBe(false);
+
+    store.dispatch(deletePcb("pcb-only"));
+    expect(store.getSnapshot().pcbs).toEqual([]);
+    expect(store.getSnapshot().freeBox).toBe(true);
+
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().pcbs).toHaveLength(1);
+    expect(store.getSnapshot().freeBox).toBe(false);
+
+    expect(store.redo()).toBe(true);
+    expect(store.getSnapshot().pcbs).toEqual([]);
+    expect(store.getSnapshot().freeBox).toBe(true);
+  });
+
+  it("updates PCB thickness with clamping, default omission, undo, and redo", () => {
+    const store = new ProjectStore(createDefaultProjectConfig());
+    const pcb = { id: "pcb-t", name: "Main", width: 50, depth: 30, height: 12, holeInset: 3 };
+    store.dispatch(importPcb(pcb, false));
+
+    store.dispatch(setPcbThickness("pcb-t", 1.24));
+    expect(store.getSnapshot().pcbs[0].thickness).toBe(1.2);
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().pcbs[0].thickness).toBeUndefined();
+    expect(store.redo()).toBe(true);
+    expect(store.getSnapshot().pcbs[0].thickness).toBe(1.2);
+
+    store.dispatch(setPcbThickness("pcb-t", 1.6));
+    expect(store.getSnapshot().pcbs[0].thickness).toBeUndefined();
   });
 });

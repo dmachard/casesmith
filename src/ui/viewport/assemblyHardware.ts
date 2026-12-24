@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import {
-  getCylinderFlatSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
@@ -14,7 +13,7 @@ import {
   type ScrewSpec,
   type WallSide,
 } from "../../cad/enclosure/enclosureTypes";
-import { getScreenClampMetrics, type ScreenClampFeature } from "../../cad/enclosure/screenClamp";
+import { getCylinderChordInset, getScreenClampMetrics, type ScreenClampFeature } from "../../cad/enclosure/screenClamp";
 
 export interface AssemblyScrewSpec {
   x: number;
@@ -123,29 +122,33 @@ function screenScrewPose(
   return { x: model.width - inset - zBack, y: f.u - bx, z: f.v + by, dir: 1, rot: [0, -Math.PI / 2, 0] };
 }
 
-function computeChordInset(model: EnclosureModel, m: ReturnType<typeof getScreenClampMetrics>): number {
+function clampScreenScrewLength(
+  model: EnclosureModel,
+  f: ScreenClampFeature,
+  m: ReturnType<typeof getScreenClampMetrics>,
+  isChord: boolean,
+  inset: number,
+  bx: number,
+): number {
+  const zBack = m.clampStartZ + m.clampThickness;
+  const rawLen = Math.max(4, Math.round((m.clampThickness + m.bossH + 1.5) * 2) / 2);
+  const minSkin = f.face !== "lid" && model.wallFlutes ? 1.2 : 0.8;
   const R = Math.min(model.width, model.depth) / 2;
-  const winSag = R - Math.sqrt(Math.max(0, R * R - Math.min(R * 0.9, m.winW / 2) ** 2));
-  const earHalf = m.pcbW / 2 + m.clearance + m.screwSpec.bossRadius * 2 + 0.4;
-  const innerR = Math.max(2, R - m.faceThickness);
-  const yInnerAtEar = R - Math.sqrt(Math.max(0, innerR * innerR - Math.min(innerR * 0.95, earHalf) ** 2));
-  return Math.max(winSag, yInnerAtEar - m.clampStartZ + 0.4);
+  const maxLen = isChord ? Math.sqrt(Math.max(0, (R - minSkin) ** 2 - bx * bx)) - (R - inset - zBack) : zBack - minSkin;
+  return Math.max(2, Math.floor(Math.min(rawLen, maxLen) * 2) / 2);
 }
 
 function collectScreenClampScrews(model: EnclosureModel, lidT: number): AssemblyScrewSpec[] {
   const out: AssemblyScrewSpec[] = [];
-  const flat = model.profileShape === "cylinder" ? getCylinderFlatSpec(model) : null;
   for (const f of model.features) {
     if (f.kind !== "screen-clamp" || f.windowWidth <= 0 || f.windowHeight <= 0) continue;
     const faceT = f.face === "lid" ? lidT : Math.max(1.2, model.wallThickness);
     const m = getScreenClampMetrics(f, faceT);
     const size: ScrewSize = f.screwSize ?? "M2.5";
-    const isFlatSide = Boolean(flat && f.face !== "lid" && flat.sides.includes(f.face));
-    const isChord = model.profileShape === "cylinder" && f.face !== "lid" && !isFlatSide;
-    const inset = isChord ? computeChordInset(model, m) : isFlatSide ? flat!.depth : 0;
+    const { inset, isChord } = getCylinderChordInset(f, model);
     const zBack = m.clampStartZ + m.clampThickness;
-    const length = Math.max(4, Math.round((m.clampThickness + m.bossH + 1.5) * 2) / 2);
     for (const [bx, by] of m.bossPositions) {
+      const length = clampScreenScrewLength(model, f, m, isChord, inset, bx);
       const pose = screenScrewPose(f, model, bx, by, zBack, inset, isChord);
       out.push({ ...pose, spec: m.screwSpec, size, length, group: "screen" });
     }
@@ -154,6 +157,7 @@ function collectScreenClampScrews(model: EnclosureModel, lidT: number): Assembly
 }
 
 function inferStandoffScrewSize(holeDiameter: number): ScrewSize {
+  if (holeDiameter <= 1.6) return "M1.7";
   if (holeDiameter <= 1.9) return "M2";
   if (holeDiameter <= 2.3) return "M2.5";
   if (holeDiameter <= 3.1) return "M3";

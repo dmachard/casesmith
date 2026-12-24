@@ -9,7 +9,7 @@ import {
   type ObjBoundsInfo,
 } from "../../cad/importers/easyedaObj";
 import type { PcbHole, PcbPort } from "../../cad/importers/pcbImport";
-import type { PcbSpec } from "../../cad/pcb/pcbLayout";
+import { DEFAULT_PCB_THICKNESS_MM, type PcbSpec } from "../../cad/pcb/pcbLayout";
 import { unrotateHolePoint } from "../../cad/importers/photoPcb";
 import type { SavedPcb3dSource } from "../../cad/project/project";
 import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
@@ -141,7 +141,7 @@ function makePcbSlabGroup(
   edgeMat: THREE.LineBasicMaterial,
 ): { group: THREE.Group; shape: THREE.Shape; thickness: number } {
   const g = new THREE.Group();
-  const pcbThick = 1.6;
+  const pcbThick = DEFAULT_PCB_THICKNESS_MM;
 
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);

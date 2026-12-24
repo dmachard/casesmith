@@ -23,8 +23,10 @@ import { applyEnclosureModifiers, resolveConfigOpts, type BuildThicknessOpts } f
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
 import { adjustLayoutForLidClosure, findSmartScrewPositions, makeProposal } from "./pcbMountHelpers";
 import {
+  DEFAULT_PCB_THICKNESS_MM,
   clampPcbPosition,
   flipPcbSpecX,
+  getPcbThickness,
   rotatePcbSpec90,
   shiftModelAndPlacements,
   type BoxForm,
@@ -38,10 +40,12 @@ import {
 import { buildTowerProposal } from "./pcbVerticalProposals";
 
 export {
+  DEFAULT_PCB_THICKNESS_MM,
   adjustLayoutForLidClosure,
   clampPcbPosition,
   findSmartScrewPositions,
   flipPcbSpecX,
+  getPcbThickness,
   rotatePcbSpec90,
   type BoxForm,
   type CornerStyle,
@@ -87,6 +91,7 @@ export interface ResolvedConfigOpts {
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
+  lidButtonSleeves?: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
   dividerCount: number;

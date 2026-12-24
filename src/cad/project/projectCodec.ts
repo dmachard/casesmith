@@ -34,7 +34,7 @@ const VENT_PATTERNS: readonly VentPattern[] = ["slots", "hex", "dots", "grid", "
 const BOX_FORMS: readonly BoxForm[] = ["box", "round"];
 const CORNER_STYLES: readonly CornerStyle[] = ["rounded", "chamfer", "square"];
 const LID_STYLES: readonly LidStyle[] = ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "thread", "open"];
-const SCREW_SIZES: readonly ScrewSize[] = ["M2", "M2.5", "M3", "M4", "M5"];
+const SCREW_SIZES: readonly ScrewSize[] = ["M1.7", "M2", "M2.5", "M3", "M4", "M5"];
 const SCREW_COUNTS = [2, 4, 6] as const;
 const PATTERN_MODES = ["emboss", "cutout"] as const;
 const SLIDE_STYLES = ["inner", "outer", "flush"] as const;
@@ -162,6 +162,12 @@ function isValidPcbBase(raw: unknown): raw is Record<string, unknown> & {
   );
 }
 
+function applyOptionalPcbThickness(spec: PcbSpec, value: unknown): void {
+  if (value === undefined) return;
+  if (!isPositiveNum(value)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB thickness in project file.");
+  spec.thickness = value;
+}
+
 function parsePcbSpec(raw: unknown): PcbSpec {
   if (!isValidPcbBase(raw)) {
     throw new CadError("ERR_PROJECT_PCB", "Invalid PCB specification in project file.");
@@ -175,6 +181,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     height: raw.height,
     holeInset: raw.holeInset,
   };
+  applyOptionalPcbThickness(spec, raw.thickness);
   if (raw.rotationDeg !== undefined) {
     if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB rotation in project file.");
     spec.rotationDeg = raw.rotationDeg;
@@ -369,6 +376,7 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
     lidPattern: readEnum(obj.lidPattern, WALL_PATTERNS, def.lidPattern),
     lidPatternMode: readEnum(obj.lidPatternMode, PATTERN_MODES, def.lidPatternMode),
     lidPryNotch: Boolean(obj.lidPryNotch),
+    lidButtonSleeves: obj.lidButtonSleeves === false ? false : true,
     domedLid: Boolean(obj.domedLid),
     magnetClosure: Boolean(obj.magnetClosure),
     magnetSize: (obj.magnetSize === "8x3" ? "8x3" : "6x2") as "6x2" | "8x3",

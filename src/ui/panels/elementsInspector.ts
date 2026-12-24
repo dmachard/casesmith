@@ -108,7 +108,7 @@ function renderScrewSizePicker(container: HTMLElement): void {
   const seg = document.createElement("div");
   seg.className = "seg-bar";
   seg.style.width = "auto";
-  for (const sz of ["M2", "M2.5", "M3", "M4", "M5"] as ScrewSize[]) {
+  for (const sz of ["M1.7", "M2", "M2.5", "M3", "M4", "M5"] as ScrewSize[]) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = state.doc.screwSize === sz ? "seg-btn selected" : "seg-btn";

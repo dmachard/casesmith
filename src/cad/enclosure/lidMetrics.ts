@@ -17,10 +17,14 @@ export function getSlideEntryWall(model: EnclosureModel): WallSide {
 
 /** Default lid fit clearance per side in mm, tuned for a typical FDM printer. */
 export const DEFAULT_LID_CLEARANCE = 0.2;
+/** Tighter default fit clearance per side (mm) for cylindrical snap-fit lids to prevent loose spinning. */
+const DEFAULT_CYLINDER_SNAP_CLEARANCE = 0.1;
 
 /** Returns the lid fit clearance per side (in mm) used by every lid closure. */
 export function getLidClearance(model: EnclosureModel): number {
-  return model.lidClearance ?? DEFAULT_LID_CLEARANCE;
+  if (model.lidClearance !== undefined) return model.lidClearance;
+  if (model.profileShape === "cylinder" && model.lidClosure === "snap") return DEFAULT_CYLINDER_SNAP_CLEARANCE;
+  return DEFAULT_LID_CLEARANCE;
 }
 
 /** Computes sliding-lid thickness, groove height (with clearance), top rail thickness, and groove Z base (in mm). */

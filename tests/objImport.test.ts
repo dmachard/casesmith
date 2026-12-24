@@ -85,6 +85,18 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     expect(info.minY * info.scale + fallback.y).toBeCloseTo(0, 5);
   });
 
+  it("shifts aligned OBJ down when minZ > 0, and leaves Z at 0 when bottom pins give minZ <= 0", () => {
+    const lifted = analyzeEasyEdaObj("v 4046.765 -3203.665 6.3\nv 4401.289 -3047.207 75.2\n");
+    const liftedOffset = computeObjOffset(lifted, { minX: 4050, maxY: 3203 });
+    expect(liftedOffset.alignedToJson).toBe(true);
+    expect(liftedOffset.z).toBeCloseTo(-lifted.minZ * lifted.scale, 5);
+
+    const withBottomPins = analyzeEasyEdaObj("v 4046.765 -3203.665 -8\nv 4401.289 -3047.207 68.9\n");
+    const pinsOffset = computeObjOffset(withBottomPins, { minX: 4050, maxY: 3203 });
+    expect(pinsOffset.alignedToJson).toBe(true);
+    expect(pinsOffset.z).toBe(0);
+  });
+
   it("scans a 50,000-vertex EasyEDA OBJ (CRLF, comments, faces) in under 250 ms with zero string allocations", () => {
     const chunks: string[] = ["# EasyEDA 3D export\r\n", "v 4000.000 -3200.000 -3.000\r\n"];
     for (let i = 1; i < 49_999; i++) {

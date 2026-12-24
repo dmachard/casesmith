@@ -221,11 +221,14 @@ export function importPcb(pcb: PcbSpec, appendMode: boolean): ProjectCommand {
   };
 }
 
-/** Removes a PCB from the project by ID. */
+/** Removes a PCB from the project by ID (restoring free-box mode when the last PCB is removed). */
 export function deletePcb(pcbId: string): ProjectCommand {
   return {
     label: "Delete PCB",
-    reduce: (doc) => ({ ...doc, pcbs: doc.pcbs.filter((pcb) => pcb.id !== pcbId) }),
+    reduce: (doc) => {
+      const nextPcbs = doc.pcbs.filter((pcb) => pcb.id !== pcbId);
+      return nextPcbs.length === 0 ? { ...doc, pcbs: nextPcbs, freeBox: true } : { ...doc, pcbs: nextPcbs };
+    },
   };
 }
 

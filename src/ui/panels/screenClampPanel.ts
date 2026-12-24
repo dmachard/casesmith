@@ -70,6 +70,7 @@ function appendScrewControls(
     createSelectRow(
       t("screenClamp.screwSize"),
       [
+        { value: "M1.7", label: "M1.7" },
         { value: "M2", label: "M2" },
         { value: "M2.5", label: "M2.5" },
         { value: "M3", label: "M3" },
@@ -245,7 +246,7 @@ export function initScreenClampEditor(_onAdded: () => void): void {
       pocketDepth: Math.max(0, Number(customScreenPocket.value) || 0),
       lipWidth: Math.max(1.2, Number(customScreenLip.value) || 2.5),
       screwCount,
-      screwSize: (customScreenScrewSize.value as "M2" | "M2.5" | "M3") || "M2.5",
+      screwSize: (customScreenScrewSize.value as "M1.7" | "M2" | "M2.5" | "M3") || "M2.5",
       windowRadius: Math.max(0, Number(customScreenWinRadius.value) || 0),
       windowChamfer: Math.max(0, Number(customScreenWinChamfer.value) || 0),
       ...(windowMarginLeft !== undefined ? { windowMarginLeft } : {}),

@@ -1,5 +1,11 @@
 import type { EnclosureFeature, VerticalPcbGuide } from "../enclosure/enclosure";
-import type { EnclosureProposal, MultiLayout, PcbPlacement, PcbSpec } from "./pcbTransform";
+import {
+  getPcbThickness,
+  type EnclosureProposal,
+  type MultiLayout,
+  type PcbPlacement,
+  type PcbSpec,
+} from "./pcbTransform";
 
 const TOWER = {
   /** Minimum wall thickness enforced on vertical tower enclosures. */
@@ -77,7 +83,7 @@ function appendTowerPortFeatures(
   nextIdx: () => number,
 ): void {
   for (const u of pcb.ports ?? []) {
-    const compOffset = TOWER.pcbThicknessMm + u.centerAbovePcb;
+    const compOffset = getPcbThickness(pcb) + u.centerAbovePcb;
     const portY = Math.round((flipped ? pcbY + compOffset : pcbY - compOffset) * 10) / 10;
     if (u.wall === "left" || u.wall === "right") {
       const portZ = flipped ? pcbZ + (pcb.depth - u.pos) : pcbZ + u.pos;

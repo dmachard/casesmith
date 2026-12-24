@@ -10,7 +10,9 @@ import {
   pcbInspectorEl,
 } from "../dom";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
+import { getPcbThickness } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount } from "../../cad/project/project";
+import { setPcbThickness } from "../../cad/project/pcbCommands";
 import {
   addPcbButton,
   deletePcb,
@@ -136,6 +138,7 @@ export function renderPcbList() {
         del: true,
         onClick: () => {
           if (state.selectedPcbId === pcb.id) state.selectedPcbId = null;
+          if (state.hoveredPcbId === pcb.id) state.hoveredPcbId = null;
           actions.dispatchProject(deletePcb(pcb.id));
           actions.recomputeProposals(true);
           actions.evictPcb3dCache(pcb.id);
@@ -200,6 +203,29 @@ export function renderPcbList() {
   actionsEl.appendChild(rotBtn);
   actionsEl.appendChild(flipBtn);
   pcbInspectorEl.appendChild(actionsEl);
+
+  const thickRow = document.createElement("div");
+  thickRow.className = "row";
+  const thickLabel = document.createElement("label");
+  thickLabel.textContent = t("circuits.thickness");
+  const thickInput = document.createElement("input");
+  thickInput.type = "number";
+  thickInput.min = "0.4";
+  thickInput.max = "5";
+  thickInput.step = "0.1";
+  thickInput.value = String(getPcbThickness(selected));
+  thickInput.style.width = "64px";
+  thickInput.addEventListener("change", () => {
+    const val = Number(thickInput.value);
+    if (!Number.isFinite(val)) return;
+    actions.dispatchProject(setPcbThickness(selected.id, val));
+    actions.recomputeProposals(true);
+  });
+  const thickUnit = document.createElement("span");
+  thickUnit.className = "hint";
+  thickUnit.textContent = "mm";
+  thickRow.append(thickLabel, thickInput, thickUnit);
+  pcbInspectorEl.appendChild(thickRow);
 
   if (selected.manualPos) {
     const resetPosBtn = document.createElement("button");

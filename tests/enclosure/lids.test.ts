@@ -14,6 +14,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
+import { getLidClearance } from "../../src/cad/enclosure/lidMetrics";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -1108,6 +1109,22 @@ describe("3D Enclosure CSG Engine — lids", () => {
       col.delete();
       leftOutside.delete();
     }
+  });
+
+  it("uses tighter 0.1 mm default fit clearance for cylindrical snap-fit lids", () => {
+    const base: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 35,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      features: [],
+    };
+    expect(getLidClearance({ ...base, profileShape: "cylinder" })).toBe(0.1);
+    expect(getLidClearance({ ...base, profileShape: "cylinder", lidClearance: 0.25 })).toBe(0.25);
+    expect(getLidClearance(base)).toBe(0.2);
   });
 
   it("supports configurable 1/2/3 hinge count with tighter tolerances and zero closed-lid collision", async () => {

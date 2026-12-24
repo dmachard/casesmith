@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getPcbThickness } from "../../cad/pcb/pcbLayout";
 import { clonePcbSpec } from "../../cad/project/project";
 import { state } from "../state";
 import { makePcbGroup, makePhotoPcbGroup, resolvePreviewPcbHoles } from "./sceneHelpers";
@@ -25,6 +26,7 @@ function addPcbSelectionHighlight(
   pl: (typeof state.activePlacements)[number],
   zBase: number,
   hMm: number,
+  mode: "hover" | "selected" | "moving",
 ): void {
   const pad = 0.8;
   const bx = pl.width;
@@ -33,14 +35,15 @@ function addPcbSelectionHighlight(
   const cx = pl.x + pl.width / 2;
   const cy = pl.vertical ? (pl.flipped ? pl.y + by / 2 : pl.y - by / 2) : pl.y + pl.depth / 2;
   const cz = pl.vertical ? zBase + pl.depth / 2 : zBase + bz / 2;
-  const isMoveTarget = state.tool.mode === "movingPcb" && state.tool.pcbId === pl.pcbId;
+  const fill = mode === "moving" ? 0x22c55e : mode === "selected" ? 0xf97316 : 0x3b82f6;
+  const wire = mode === "moving" ? 0x4ade80 : mode === "selected" ? 0xfacc15 : 0x60a5fa;
   const hlGeom = new THREE.BoxGeometry(bx + pad, by + pad, bz + pad);
   const hlMesh = new THREE.Mesh(
     hlGeom,
     new THREE.MeshBasicMaterial({
-      color: isMoveTarget ? 0x22c55e : 0xf97316,
+      color: fill,
       transparent: true,
-      opacity: 0.28,
+      opacity: mode === "hover" ? 0.22 : 0.28,
       depthWrite: false,
     }),
   );
@@ -48,7 +51,7 @@ function addPcbSelectionHighlight(
   hlMesh.renderOrder = 9;
   const hlWire = new THREE.LineSegments(
     new THREE.EdgesGeometry(hlGeom),
-    new THREE.LineBasicMaterial({ color: isMoveTarget ? 0x4ade80 : 0xfacc15, depthTest: false }),
+    new THREE.LineBasicMaterial({ color: wire, depthTest: false }),
   );
   hlWire.position.set(cx, cy, cz);
   hlWire.renderOrder = 10;
@@ -106,6 +109,13 @@ function placePcbRotWrapper(
   return rotWrapper;
 }
 
+function resolvePcbHighlightMode(pcbId: string): "hover" | "selected" | "moving" | null {
+  if (state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId) return "moving";
+  if (state.selectedPcbId === pcbId) return "selected";
+  if (state.hoveredPcbId === pcbId) return "hover";
+  return null;
+}
+
 /** Builds a Three.js preview group for all active PCB placements (3D model, photo, or extruded slab + highlight). */
 export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>): THREE.Group | null {
   pcbVisualGroups.clear();
@@ -116,7 +126,6 @@ export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>):
   const firstStandoff = state.model.features.find((f) => f.kind === "standoff");
   const standoffH = firstStandoff && firstStandoff.kind === "standoff" ? firstStandoff.height : 4;
   const pcbZ = (state.model.hollow ? state.model.floorThickness : state.model.height) + standoffH;
-  const pcbThick = 1.6;
   const pcbMat = new THREE.MeshStandardMaterial({ color: 0x24724b, roughness: 0.45, metalness: 0.1 });
   const edgeMat = new THREE.LineBasicMaterial({ color: 0x0d3d2a });
 
@@ -140,8 +149,15 @@ export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>):
     );
     perPcbGroup.add(placePcbRotWrapper(pl, innerClone, zBase));
 
-    if (state.selectedPcbId === pl.pcbId) {
-      addPcbSelectionHighlight(perPcbGroup, pl, zBase, Math.max(pcbThick, spec?.height ?? 4));
+    const highlightMode = resolvePcbHighlightMode(pl.pcbId);
+    if (highlightMode) {
+      addPcbSelectionHighlight(
+        perPcbGroup,
+        pl,
+        zBase,
+        Math.max(getPcbThickness(spec), spec?.height ?? 4),
+        highlightMode,
+      );
     }
   }
   return pcbRoot;

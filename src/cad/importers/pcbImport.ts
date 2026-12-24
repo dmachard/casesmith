@@ -75,7 +75,7 @@ export function inferPushButton(identifier: string, reference = ""): Omit<PcbBut
 const CONNECTOR_RULES: { match: (upper: string) => boolean; hint: ConnectorPortHint }[] = [
   {
     match: (u) => u.includes("TYPE-C") || u.includes("TYPEC") || u.includes("USB-C") || u.includes("USBC"),
-    hint: { label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 2.2, shape: "slot", maxEdgeDist: 9 },
+    hint: { label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot", maxEdgeDist: 9 },
   },
   {
     match: (u) => u.includes("MICRO") && u.includes("USB"),

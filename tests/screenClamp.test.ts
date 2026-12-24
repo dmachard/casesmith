@@ -417,4 +417,105 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
       intrusion.delete();
     }
   });
+
+  it("extends screen-clamp pilot holes into the wall while preserving the outer skin", () => {
+    const feat = makeOledClamp({ face: "front", u: 50, v: 20, screwSize: "M2", pocketDepth: 0 });
+    const m = getScreenClampMetrics(feat, 2.4);
+    const model = baseModel([feat]);
+    const box = buildEnclosure(model);
+    const [bx, by] = m.bossPositions[0];
+    // On front wall: outer face at y = 0, inner face at y = wallThickness (2.4). Local x -> u + bx, local y -> v - by.
+    const holeProbe = getApi()
+      .Manifold.cylinder(0.4, 0.3, 0.3, 16)
+      .rotate([-90, 0, 0])
+      .translate([feat.u - bx, 1.3, feat.v + by]);
+    const skinProbe = getApi()
+      .Manifold.cylinder(0.4, 0.3, 0.3, 16)
+      .rotate([-90, 0, 0])
+      .translate([feat.u - bx, 0.2, feat.v + by]);
+    const inHole = box.solid.intersect(holeProbe);
+    const inSkin = box.solid.intersect(skinProbe);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(inHole.volume()).toBeLessThan(0.01);
+      expect(inSkin.volume()).toBeGreaterThan(0.08);
+    } finally {
+      box.solid.delete();
+      holeProbe.delete();
+      skinProbe.delete();
+      inHole.delete();
+      inSkin.delete();
+    }
+  });
+
+  it("bridges corner clamp tabs to the full width of M1.7 screw ears without a pinched neck", () => {
+    const feat = makeOledClamp({ face: "lid", u: 50, v: 35, screwSize: "M1.7", frameStyle: "corners" });
+    const m = getScreenClampMetrics(feat, 2.4);
+    const model = baseModel([feat]);
+    const exp = buildScreenFramesExport(model);
+    expect(exp).not.toBeNull();
+    const [bx, by] = m.bossPositions[0];
+    // Probe the corner between the inner edge of the round ear and the bridge at y = by + 0.75 * bossR
+    const bossR = m.screwSpec.bossRadius;
+    const spanX = m.pcbW + 2 * m.clearance + 4 * bossR + 1;
+    const earInnerX = spanX / 2 + bx + bossR; // bx < 0 for bossPositions[0]
+    const neckProbe = getApi()
+      .Manifold.cube([0.4, 0.4, m.clampThickness], true)
+      .translate([earInnerX - 0.15, by + bossR * 0.75, m.clampThickness / 2]);
+    const neckHit = exp!.solid.intersect(neckProbe);
+    try {
+      expect(exp!.solid.status()).toBe("NoError");
+      expect(neckHit.volume()).toBeGreaterThan(0.1);
+    } finally {
+      exp!.solid.delete();
+      neckProbe.delete();
+      neckHit.delete();
+    }
+  });
+
+  it("never punches screen-clamp pilot holes through a fluted cylinder wall while keeping screw depth", () => {
+    const feat = makeOledClamp({
+      face: "front",
+      u: 35,
+      v: 25,
+      pcbWidth: 27.3,
+      pcbHeight: 27.3,
+      pcbThickness: 3.3,
+      screwSize: "M1.7",
+      pocketDepth: 0,
+    });
+    const cylModel: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 55,
+      hollow: true,
+      wallThickness: 2.0,
+      floorThickness: 2.4,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      wallFlutes: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [feat],
+    };
+    const m = getScreenClampMetrics(feat, 2.0);
+    const box = buildEnclosure(cylModel);
+    // Probe the outer cylinder surface directly at each boss's (x, z) radial angle
+    const R = 35;
+    const [bx, by] = m.bossPositions[0];
+    const outerY = R - Math.sqrt(R * R - bx * bx) + 0.35;
+    const skinProbe = getApi()
+      .Manifold.cylinder(0.35, 0.35, 0.35, 16)
+      .rotate([-90, 0, 0])
+      .translate([feat.u - bx, outerY, feat.v + by]);
+    const inSkin = box.solid.intersect(skinProbe);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(inSkin.volume()).toBeGreaterThan(0.08);
+    } finally {
+      box.solid.delete();
+      skinProbe.delete();
+      inSkin.delete();
+    }
+  });
 });

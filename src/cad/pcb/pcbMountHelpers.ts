@@ -9,6 +9,7 @@ import {
 } from "../enclosure/enclosure";
 import {
   clampPcbPosition,
+  getPcbThickness,
   type EnclosureProposal,
   type MultiLayout,
   type PcbPlacement,
@@ -335,7 +336,7 @@ function collectProposalPorts(
     const spec = byId.get(pl.pcbId);
     if (!spec?.ports) continue;
     hasCustomPorts = true;
-    const pcbTopZ = (pl.z ?? floor + standoffH) + 1.6;
+    const pcbTopZ = (pl.z ?? floor + standoffH) + getPcbThickness(spec);
     for (const u of spec.ports) {
       if (!portTouchesWall(u.wall, pl, width, depth, wall, opts)) continue;
       const pos =
@@ -356,13 +357,13 @@ function collectProposalPorts(
   }
   if (!hasCustomPorts && placements.length > 0) {
     const first = placements[0];
-    const pcbTopZ = (first.z ?? floor + standoffH) + 1.6;
+    const pcbTopZ = (first.z ?? floor + standoffH) + getPcbThickness(byId.get(first.pcbId));
     out.push({
       id: `usb_${first.pcbId}`,
       kind: "wall-cutout",
       wall: "left",
       pos: Math.round((first.y + first.depth / 2) * 10) / 10,
-      z: Math.round((pcbTopZ + 2.2) * 10) / 10,
+      z: Math.round((pcbTopZ + 1.6) * 10) / 10,
       width: 11.5,
       height: 5.2,
       shape: "slot",
@@ -383,7 +384,7 @@ function collectProposalButtons(
     const spec = byId.get(pl.pcbId);
     if (!spec?.buttons || spec.buttons.length === 0) continue;
     const plZ = pl.z ?? floor + standoffH;
-    const pcbTopZ = plZ + 1.6;
+    const pcbTopZ = plZ + getPcbThickness(spec);
     for (let i = 0; i < spec.buttons.length; i++) {
       const b = spec.buttons[i];
       const bx = Math.round((pl.x + b.x) * 10) / 10;

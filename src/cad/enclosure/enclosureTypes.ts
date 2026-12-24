@@ -30,7 +30,7 @@ export type WallPattern = (typeof WALL_PATTERNS)[number];
 export type VentilationMode = "none" | "lid" | "sides" | "both";
 
 type ScreenClampScrewCount = 2 | 4;
-type ScreenClampScrewSize = "M2" | "M2.5" | "M3";
+type ScreenClampScrewSize = "M1.7" | "M2" | "M2.5" | "M3";
 
 export type EnclosureFeature =
   | { id: string; kind: "hole"; x: number; y: number; diameter: number; depth?: number; mode?: CutoutMode }
@@ -201,7 +201,7 @@ export interface VerticalPcbGuide {
   pcbBottomZ?: number;
 }
 
-export type ScrewSize = "M2" | "M2.5" | "M3" | "M4" | "M5";
+export type ScrewSize = "M1.7" | "M2" | "M2.5" | "M3" | "M4" | "M5";
 export type SwivelMode = "screw" | "snap";
 export type SlideStyle = "inner" | "outer" | "flush";
 export type VentPattern = "slots" | "hex" | "dots" | "grid" | "diagonal";
@@ -218,7 +218,14 @@ export interface ScrewSpec {
 }
 
 /** Heat-set brass insert bore radius (mm) per screw size (M2 Ø3.2, M2.5 Ø3.8, M3 Ø4.0, M4 Ø5.6, M5 Ø6.6). */
-const INSERT_BORE_RADIUS: Record<ScrewSize, number> = { M2: 1.6, "M2.5": 1.9, M3: 2.0, M4: 2.8, M5: 3.3 };
+const INSERT_BORE_RADIUS: Record<ScrewSize, number> = {
+  "M1.7": 1.4,
+  M2: 1.6,
+  "M2.5": 1.9,
+  M3: 2.0,
+  M4: 2.8,
+  M5: 3.3,
+};
 /** Minimum plastic wall (mm) kept around a heat-set insert bore. */
 const INSERT_MIN_WALL = 1.3;
 
@@ -234,6 +241,9 @@ export function getScrewSpec(size: ScrewSize = "M3", heatSet = false): ScrewSpec
 }
 
 function getBaseScrewSpec(size: ScrewSize): ScrewSpec {
+  if (size === "M1.7") {
+    return { bossRadius: 2.1, pilotRadius: 0.72, throughRadius: 1.0, counterboreRadius: 1.85, minPcbMargin: 6.8 };
+  }
   if (size === "M2") {
     return { bossRadius: 2.4, pilotRadius: 0.95, throughRadius: 1.2, counterboreRadius: 2.1, minPcbMargin: 7.5 };
   }
@@ -406,6 +416,8 @@ export interface EnclosureModel {
   handleHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
+  /** Concentric guide sleeves under the lid around push-button collars (defaults to true) */
+  lidButtonSleeves?: boolean;
   /** Interior compartment divider walls */
   dividers?: boolean;
   dividerDir?: DividerDirection;
