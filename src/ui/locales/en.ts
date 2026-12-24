@@ -435,6 +435,7 @@ export const en = {
   "view.screws": "Screws",
   "screw.lid": "Lid screw",
   "screw.pcb": "PCB screw",
+  "screw.screen": "Screen screw",
   "view.inserts": "Inserts",
   "view.feet": "Feet",
   "view.din": "DIN rail",

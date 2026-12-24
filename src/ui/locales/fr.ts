@@ -437,6 +437,7 @@ export const fr: Record<I18nKey, string> = {
   "view.screws": "Vis",
   "screw.lid": "Vis couvercle",
   "screw.pcb": "Vis PCB",
+  "screw.screen": "Vis écran",
   "view.inserts": "Inserts",
   "view.feet": "Pieds",
   "view.din": "Rail DIN",

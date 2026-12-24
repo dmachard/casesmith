@@ -207,8 +207,8 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     selectedScrewGroup = null;
   };
   const formatScrewBadge = (sp: AssemblyScrewSpec): string => {
-    const role = t(sp.group === "lid" ? "screw.lid" : "screw.pcb");
-    return `${role} • ${sp.size} × ${Math.round(sp.length * 10) / 10} mm`;
+    const key = sp.group === "lid" ? "screw.lid" : sp.group === "screen" ? "screw.screen" : "screw.pcb";
+    return `${t(key)} • ${sp.size} × ${Math.round(sp.length * 10) / 10} mm`;
   };
   const selectScrew = (hit: { group: THREE.Object3D; spec: AssemblyScrewSpec }) => {
     clearScrewSelection();

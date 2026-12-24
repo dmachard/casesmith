@@ -102,6 +102,10 @@ export function buildAssemblyScrewsGroup(
   for (const sp of screwSpecs) {
     const mesh = makeScrewMesh(sp.spec, sp.length, sp.dir, screwMat, screwEdgeMat);
     mesh.position.set(sp.x, sp.y, sp.z);
+    if (sp.rot) {
+      mesh.rotation.order = "ZYX";
+      mesh.rotation.set(sp.rot[0], sp.rot[1], sp.rot[2]);
+    }
     mesh.userData.screwSpec = sp;
     sGroup.add(mesh);
     items.push({ mesh, spec: sp });

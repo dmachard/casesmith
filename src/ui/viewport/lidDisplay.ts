@@ -57,6 +57,13 @@ function updateScrewsDisplay(
       mesh.visible = state.showPcb && Boolean(pcbGroupObj);
       mesh.position.z = spec.z + pcbLift * pcbF + (hasVisiblePcb ? 10 * screwF : 0);
       mesh.rotation.z = screwF * Math.PI * 4;
+    } else if (spec.group === "screen") {
+      mesh.visible = state.showWallScreenFrames || state.showLidScreenFrames;
+      mesh.position.set(spec.x, spec.y, spec.z);
+      if (spec.rot) {
+        mesh.rotation.order = "ZYX";
+        mesh.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+      }
     } else {
       mesh.visible = state.showLid;
       mesh.position.z = spec.z + spec.dir * lidScrewLift + stackTopOffset;
