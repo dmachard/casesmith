@@ -8,7 +8,7 @@ import {
 } from "../enclosureElements";
 import { type EnclosureFeature, type WallPattern, type WallSide } from "../enclosureTypes";
 import { getSlideGrooveMetrics, getThreadMetrics, isStackableActive, STACKABLE } from "../enclosureMetrics";
-import { getTextExclusionBox } from "../ttfFont";
+import { getSvgExclusionBox, getTextExclusionBox } from "../ttfFont";
 import { buildWallPattern2D, getWallPatternPeriodX } from "../wallPatterns";
 import { extrude2D, extrudeProfileRing, makeProfile2D, rotateAndTranslate, safeDelete } from "../manifoldPrimitives";
 
@@ -314,9 +314,8 @@ function collectWallExclusions(
       const { w, h } = getTextExclusionBox(f);
       exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w, h });
     } else if (f.kind === "svg" && f.face === wallSide) {
-      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-      exclusions.push({ cx: f.u - wallCenterU, cy: f.v - wallCenterZ, w: rawW + 2, h: rawH + 2 });
+      const { offsetX, offsetY, w, h } = getSvgExclusionBox(f);
+      exclusions.push({ cx: f.u + offsetX - wallCenterU, cy: f.v + offsetY - wallCenterZ, w, h });
     }
   }
   const sideLayout = env.layoutByWall[wallSide];

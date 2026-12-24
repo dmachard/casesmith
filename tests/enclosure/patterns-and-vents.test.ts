@@ -7,6 +7,7 @@ import {
   setManifold,
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
+import { collectLidPatternExclusions } from "../../src/cad/enclosure/lid/lidSnapAndFinish";
 import { getWallPatternPeriodX } from "../../src/cad/enclosure/wallPatterns";
 
 let manifoldApi: ManifoldToplevel;
@@ -859,5 +860,63 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       plain.solid.delete();
       hexCyl.solid.delete();
     }
+  });
+
+  it("clears rotated/off-center SVG icons and lid buttons with full pattern padding", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 25,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      lidClosure: "snap",
+      lidFlutes: true,
+      lidPattern: "flutes",
+      features: [
+        {
+          id: "svg_rot",
+          kind: "svg",
+          name: "icon",
+          face: "lid",
+          u: 40,
+          v: 40,
+          size: 20,
+          depth: 0.6,
+          aspect: 2,
+          rotation: 90,
+          mode: "engrave",
+          polygons: [
+            [
+              [-0.5, 0],
+              [0.5, 0],
+              [0.5, 0.5],
+              [-0.5, 0.5],
+            ],
+          ],
+        },
+        {
+          id: "btn_1",
+          kind: "lid-button",
+          x: 20,
+          y: 20,
+          shape: "round",
+          width: 5.5,
+          height: 5.5,
+          contactZ: 15,
+        },
+      ],
+    };
+    const exclusions = collectLidPatternExclusions(model);
+    const svgEx = exclusions[0]!;
+    const btnEx = exclusions[1]!;
+
+    // Rotated 90°: polygon X span [-10, 10] becomes Y span (height = 20 + 6 = 26 mm)
+    expect(svgEx.h).toBeGreaterThanOrEqual(26);
+    // Polygon Y span [0, 0.5]*20 = [0, 10] rotated 90° shifts X offset to -5 mm
+    expect(Math.abs(svgEx.cx)).toBeGreaterThan(2);
+    // Lid button keeps 3 mm margin per side (same as text)
+    expect(btnEx.w).toBeCloseTo(11.5, 3);
+    expect(btnEx.h).toBeCloseTo(11.5, 3);
   });
 });

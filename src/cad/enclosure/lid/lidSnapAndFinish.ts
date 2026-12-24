@@ -1,7 +1,7 @@
 import type { Manifold } from "manifold-3d";
 import { computeVentElements } from "../enclosureElements";
 import { getCylinderFlatSpec, getLidScrewPositions } from "../enclosureMetrics";
-import { getTextExclusionBox } from "../ttfFont";
+import { getSvgExclusionBox, getTextExclusionBox } from "../ttfFont";
 import { type CylinderFlatSpec, type EnclosureModel, type ProfileShape } from "../enclosureTypes";
 import { boxAt, diffAll, extrude2D, extrudeProfileRing, getApi, safeDelete, unionAll } from "../manifoldPrimitives";
 
@@ -11,15 +11,16 @@ export function collectLidPatternExclusions(model: EnclosureModel): { cx: number
   const cy = depth / 2;
   const exclusions: { cx: number; cy: number; w: number; h: number }[] = [];
   for (const f of model.features) {
-    if (f.kind === "lid-cutout" || f.kind === "lid-button") {
+    if (f.kind === "lid-cutout") {
       exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 4, h: f.height + 4 });
+    } else if (f.kind === "lid-button") {
+      exclusions.push({ cx: f.x - cx, cy: depth - f.y - cy, w: f.width + 6, h: f.height + 6 });
     } else if (f.kind === "text" && f.face === "lid") {
       const { w, h } = getTextExclusionBox(f);
       exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w, h });
     } else if (f.kind === "svg" && f.face === "lid") {
-      const rawW = f.aspect >= 1 ? f.size : f.size * f.aspect;
-      const rawH = f.aspect >= 1 ? f.size / f.aspect : f.size;
-      exclusions.push({ cx: f.u - cx, cy: depth - f.v - cy, w: rawW + 2, h: rawH + 2 });
+      const { offsetX, offsetY, w, h } = getSvgExclusionBox(f);
+      exclusions.push({ cx: f.u + offsetX - cx, cy: depth - (f.v + offsetY) - cy, w, h });
     }
   }
   if (model.lidClosure === "screws" || (model.lidClosure === "clamshell" && model.clamshellScrews)) {

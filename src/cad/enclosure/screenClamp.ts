@@ -257,9 +257,11 @@ function buildLocalFaceParts(
     cuts.push(boxAt(0, 0, m.faceThickness - m.pocketDepth, m.pocketW, m.pocketH, m.pocketDepth + 1));
   }
   if (m.bossH > 0.05) {
+    const pilotStartZ = Math.min(m.faceThickness - 0.25, CLAMP_DEFAULTS.minFaceWallMm);
+    const pilotH = m.faceThickness + m.bossH - pilotStartZ + 0.35;
     for (const [bx, by] of m.bossPositions) {
       adds.push(cylAt(bx, by, m.faceThickness - 0.2, m.screwSpec.bossRadius, m.bossH + 0.2, 24));
-      cuts.push(cylAt(bx, by, m.faceThickness - 0.25, m.screwSpec.pilotRadius, m.bossH + 0.6, 20));
+      cuts.push(cylAt(bx, by, pilotStartZ, m.screwSpec.pilotRadius, pilotH, 20));
       if (f.heatSetInserts) {
         cuts.push(insertEntryChamfer(bx, by, m.faceThickness + m.bossH, m.screwSpec.pilotRadius));
       }
@@ -363,7 +365,6 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
   const bossR = m.screwSpec.bossRadius;
   const outerW = m.pcbW + 2 * m.clearance;
   const outerH = m.pcbH + 2 * m.clearance;
-  const earW = outerW + 2 * bossR + CLAMP_DEFAULTS.bossPadMm * 2;
   const barParts: Manifold[] = [];
   let frameBody: Manifold | null = null;
   const holes: Manifold[] = [];
@@ -371,8 +372,9 @@ function buildSingleScreenClampSolid(f: ScreenClampFeature, faceThickness: numbe
     frameBody = buildFrameBaseSolids(f, m, outerW, outerH);
 
     const earHalfH = Math.max(bossR, (m.bossPositions[0]?.[1] ?? 0) === 0 ? bossR : Math.abs(m.bossPositions[0]![1]));
+    const earCenterX = Math.abs(m.bossPositions[0]?.[0] ?? outerW / 2 + bossR + CLAMP_DEFAULTS.bossPadMm);
     for (const sign of [-1, 1] as const) {
-      const xOuter = sign * (earW / 2 - bossR);
+      const xOuter = sign * earCenterX;
       const bridgeStart = sign * (m.pcbW / 2 + m.clearance);
       const bridgeW = Math.abs(xOuter - bridgeStart) + 0.4;
       const bridgeCx = (bridgeStart + xOuter) / 2;
