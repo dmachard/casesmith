@@ -6,7 +6,7 @@ import {
   getSwivelMetrics,
   resolveLidScrews,
 } from "../../cad/enclosure/enclosureMetrics";
-import { getScrewSpec, type EnclosureModel, type ScrewSpec } from "../../cad/enclosure/enclosureTypes";
+import { getScrewSpec, type EnclosureModel, type ScrewSize, type ScrewSpec } from "../../cad/enclosure/enclosureTypes";
 
 export interface AssemblyScrewSpec {
   x: number;
@@ -14,6 +14,7 @@ export interface AssemblyScrewSpec {
   z: number;
   dir: 1 | -1;
   spec: ScrewSpec;
+  size: ScrewSize;
   length: number;
   group: "lid" | "pcb";
 }
@@ -33,21 +34,24 @@ function hasSlideLockScrew(model: EnclosureModel, excluded: Set<string>): boolea
 
 function collectLidScrews(model: EnclosureModel, lidT: number, excluded: Set<string>): AssemblyScrewSpec[] {
   if (hasCornerOrClamshellScrews(model)) {
-    const spec = getScrewSpec(model.screwSize ?? "M3");
+    const size: ScrewSize = model.screwSize ?? "M3";
+    const spec = getScrewSpec(size);
     const dir: 1 | -1 = model.screwsInverted ? -1 : 1;
     const z = model.screwsInverted ? 0 : model.height + (model.lidClosure === "clamshell" ? 0 : lidT);
     const length = Math.min(12, Math.max(5, model.screwsInverted ? model.floorThickness + 5 : lidT + 4));
-    return resolveLidScrews(model).map(({ x, y }) => ({ x, y, z, dir, spec, length, group: "lid" as const }));
+    return resolveLidScrews(model).map(({ x, y }) => ({ x, y, z, dir, spec, size, length, group: "lid" as const }));
   }
   if (hasSlideLockScrew(model, excluded)) {
     const [lx, ly] = getSlideLockScrewPos(model);
+    const size: ScrewSize = model.screwSize ?? "M3";
     return [
       {
         x: lx,
         y: ly,
         z: getSlideGrooveMetrics(model).grooveZ + 0.15 + lidT,
         dir: 1,
-        spec: getScrewSpec(model.screwSize ?? "M3"),
+        spec: getScrewSpec(size),
+        size,
         length: Math.min(10, Math.max(4, lidT + 3)),
         group: "lid",
       },
@@ -62,6 +66,7 @@ function collectLidScrews(model: EnclosureModel, lidT: number, excluded: Set<str
         z: model.height + lidT,
         dir: 1,
         spec: getScrewSpec("M3"),
+        size: "M3",
         length: Math.min(10, Math.max(5, lidT + 4)),
         group: "lid",
       },
@@ -82,7 +87,16 @@ export function collectAssemblyScrews(
     const pcbSpec = getScrewSpec("M3");
     for (const f of model.features) {
       if (f.kind === "standoff") {
-        out.push({ x: f.x, y: f.y, z: floor + f.height + 1.6, dir: 1, spec: pcbSpec, length: 5, group: "pcb" });
+        out.push({
+          x: f.x,
+          y: f.y,
+          z: floor + f.height + 1.6,
+          dir: 1,
+          spec: pcbSpec,
+          size: "M3",
+          length: 5,
+          group: "pcb",
+        });
       }
     }
   }

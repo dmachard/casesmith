@@ -68,6 +68,7 @@ export interface SceneManager {
   getSceneGroup: () => THREE.Group | null;
   getBoxMesh: () => THREE.Mesh | null;
   getLidMesh: () => THREE.Mesh | null;
+  getScrewsGroup?: () => THREE.Group | null;
   getLidVisualOffset: () => { x: number; y: number };
   getPcbVisualGroups: () => { pcbId: string; group: THREE.Group }[];
   setPcbVisualOffset: (pcbId: string, x: number, y: number) => void;
@@ -509,6 +510,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     getSceneGroup: () => sceneGroup,
     getBoxMesh: () => boxMeshObj,
     getLidMesh: () => lidMeshObj,
+    getScrewsGroup: () => screwsGroupObj,
     getLidVisualOffset: () => ({ ...lidVisualOffset }),
     getPcbVisualGroups: () => [...pcbVisualGroups].map(([pcbId, group]) => ({ pcbId, group })),
     setPcbVisualOffset: (pcbId, x, y) => pcbVisualGroups.get(pcbId)?.position.set(x, y, 0),
