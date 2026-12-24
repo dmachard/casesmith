@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   recomputeProposals: vi.fn(),
   action: vi.fn(),
   setMovingRib: vi.fn(),
+  setMovingPcb: vi.fn(),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -49,7 +50,7 @@ vi.mock("../src/ui/panels/elementsPanel", () => ({
 vi.mock("../src/ui/panels/pcbPanel", () => ({
   renderPcbList: vi.fn(),
   rotateMovingPcb: vi.fn(),
-  setMovingPcb: vi.fn(),
+  setMovingPcb: mocks.setMovingPcb,
 }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
@@ -968,5 +969,75 @@ describe("viewport interactions", () => {
     canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
     canvasListeners.get("pointercancel")?.({ button: 0 });
     expect(state.pointerDownXY).toBeNull();
+  });
+
+  it("handles PCB hover, single-click selection, and double-click move in 3D edit mode", () => {
+    cancelActiveTool({ restoreBackup: false });
+    state.editMode3d = true;
+    state.showPcb = true;
+    state.hoveredPcbId = null;
+    state.selectedPcbId = null;
+    mocks.setMovingPcb.mockClear();
+
+    const canvasListeners = new Map<string, (event: unknown) => void>();
+    const windowListeners = new Map<string, (event: unknown) => void>();
+    Object.assign(globalThis, {
+      window: {
+        addEventListener: (event: string, listener: (event: unknown) => void) => windowListeners.set(event, listener),
+      },
+    });
+    const canvas = {
+      style: {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+      addEventListener: (event: string, listener: (event: unknown) => void) => canvasListeners.set(event, listener),
+    };
+    const pcbGroup = new THREE.Group();
+    const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(50, 30, 4));
+    pcbMesh.position.set(35, 35, 8);
+    pcbGroup.add(pcbMesh);
+    pcbGroup.updateMatrixWorld(true);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(35, 35, 100);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(35, 35, 8);
+    camera.updateMatrixWorld(true);
+    const refreshPcbPreviewGroup = vi.fn();
+
+    initViewportInteractions({ camera, renderer: { domElement: canvas }, controls: { enabled: true } } as never, {
+      placement: {
+        hidePlacementGuides: vi.fn(),
+        setHoverHighlight: vi.fn(),
+        getCustomFeatureBox3D: () => null,
+        refreshCustomHighlight: vi.fn(),
+        getLidTopWorldZ: () => 28,
+        setDimGuideLines: vi.fn(),
+        positionBadge: vi.fn(),
+      } as never,
+      sceneManager: {
+        getBoxMesh: () => null,
+        getLidMesh: () => null,
+        getLidVisualOffset: () => ({ x: 0, y: 0 }),
+        getPcbVisualGroups: () => [{ pcbId: "pcb_1", group: pcbGroup }],
+        refreshPcbPreviewGroup,
+        resetPcbVisualOffset: vi.fn(),
+        setPcbVisualOffset: vi.fn(),
+      } as never,
+      getMeasureTool: () => null,
+      setMeasureMode: vi.fn(),
+      switchSidebarTab: vi.fn(),
+      recomputeProposals: mocks.recomputeProposals,
+      rebuild3D: vi.fn(),
+    });
+
+    canvasListeners.get("pointermove")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.hoveredPcbId).toBe("pcb_1");
+    expect(refreshPcbPreviewGroup).toHaveBeenCalled();
+
+    canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedPcbId).toBe("pcb_1");
+
+    canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(mocks.setMovingPcb).toHaveBeenCalledWith("pcb_1");
   });
 });

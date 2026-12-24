@@ -62,6 +62,7 @@ export const fr: Record<I18nKey, string> = {
   "circuits.delete": "Supprimer ce PCB",
   "circuits.rotate90": "↻ Pivoter 90°",
   "circuits.flip": "⇄ Miroir",
+  "circuits.thickness": "Épaisseur PCB",
   "circuits.moveTooltipOk": "Glisser ce PCB librement dans le boîtier 3D",
   "circuits.moveTooltipDisabled": "Déplacement libre disponible en mode Rect. ou Rond",
   "circuits.moveDone": "✓ Terminer le déplacement",

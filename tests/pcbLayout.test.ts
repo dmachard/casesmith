@@ -881,4 +881,31 @@ describe("PCB Layout & Enclosure Generator", () => {
       tallBtn && tallBtn.kind === "lid-button" ? tallCfg.model.height - tallBtn.contactZ : 0,
     ).toBeGreaterThanOrEqual(2.5);
   });
+
+  it("uses per-PCB thickness for port cutout Z and lid-button contactZ (defaults to 1.6 mm)", () => {
+    const base: PcbSpec = {
+      id: "t-pcb",
+      name: "Thin",
+      width: 40,
+      depth: 30,
+      height: 10,
+      holeInset: 3,
+      ports: [{ wall: "left", pos: 15, label: "USB-C", width: 11.5, height: 5.2, centerAbovePcb: 1.6, shape: "slot" }],
+      buttons: [{ x: 20, y: 15, label: "SW1", shape: "round", capDiameter: 5.5, actuatorHeight: 3.5 }],
+    };
+    const defaultCfg = buildEnclosureConfig([base], "box", "col", "snap");
+    const thinCfg = buildEnclosureConfig([{ ...base, thickness: 1.2 }], "box", "col", "snap");
+
+    const defPort = defaultCfg.model.features.find((f) => f.kind === "wall-cutout");
+    const thinPort = thinCfg.model.features.find((f) => f.kind === "wall-cutout");
+    const defBtn = defaultCfg.model.features.find((f) => f.kind === "lid-button");
+    const thinBtn = thinCfg.model.features.find((f) => f.kind === "lid-button");
+
+    expect(
+      defPort?.kind === "wall-cutout" && thinPort?.kind === "wall-cutout" ? defPort.z - thinPort.z : 0,
+    ).toBeCloseTo(0.4, 1);
+    expect(
+      defBtn?.kind === "lid-button" && thinBtn?.kind === "lid-button" ? defBtn.contactZ - thinBtn.contactZ : 0,
+    ).toBeCloseTo(0.4, 1);
+  });
 });

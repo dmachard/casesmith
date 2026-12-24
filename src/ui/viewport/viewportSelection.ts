@@ -125,16 +125,18 @@ function formatTargetBadge(target: IdleHitTarget): string {
   return `${loc.label} • ${loc.sizeText}`;
 }
 
-export function updateSelectionBadge(text: string | null, mode: "hover" | "selected" | null): void {
+export function updateSelectionBadge(text: string | null, mode: "hover" | "selected" | "moving" | null): void {
   if (!text || !mode) {
     selectionBadgeEl.style.display = "none";
     selectionBadgeEl.classList.toggle("hover", false);
     selectionBadgeEl.classList.toggle("selected", false);
+    selectionBadgeEl.classList.toggle("moving", false);
     return;
   }
   selectionBadgeEl.textContent = text;
   selectionBadgeEl.classList.toggle("hover", mode === "hover");
   selectionBadgeEl.classList.toggle("selected", mode === "selected");
+  selectionBadgeEl.classList.toggle("moving", mode === "moving");
   selectionBadgeEl.style.display = "block";
 }
 
@@ -250,7 +252,7 @@ export function handleIdleHover(
   rendererDom.style.cursor = target ? "pointer" : "";
   if (!target) {
     deps.placement.setHoverHighlight?.(null);
-    if (!state.selectedCustomId && !state.selectedBoxElemId) updateSelectionBadge(null, null);
+    if (!state.selectedCustomId && !state.selectedBoxElemId && !state.selectedPcbId) updateSelectionBadge(null, null);
     return;
   }
   const hover =
@@ -420,12 +422,12 @@ export function handleDoubleClick(
   if (state.tool.mode === "placing" || state.tool.mode === "measuring") return;
   const hit = raycastEnclosure(e);
   if (!state.editMode3d) return handleDoubleClickOutsideEdit(e, hit, deps, onEmptyFace);
-  if (tryDoubleClickMove(e, hit, deps)) return;
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
     deps.switchSidebarTab("custom");
     setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
     return;
   }
+  if (tryDoubleClickMove(e, hit, deps)) return;
   if (hit && onEmptyFace) onEmptyFace(hit);
 }

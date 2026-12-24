@@ -96,9 +96,14 @@ describe("PCB inspector cache lifecycle", () => {
 
     renderPcbList();
     const nums = inspector.querySelectorAll<HTMLInputElement>('input[type="number"]');
-    expect(nums.length).toBeGreaterThanOrEqual(4);
-    nums[3].value = "5.5";
-    nums[3].dispatchEvent(new Event("change"));
+    expect(nums.length).toBeGreaterThanOrEqual(5);
+    nums[0].value = "1.2";
+    nums[0].dispatchEvent(new Event("change"));
+    expect(state.doc.pcbs[0].thickness).toBe(1.2);
+
+    const heightInput = nums[nums.length - 1];
+    heightInput.value = "5.5";
+    heightInput.dispatchEvent(new Event("change"));
     expect(state.doc.pcbs[0].buttons?.[0].actuatorHeight).toBe(5.5);
 
     const delBtn = inspector.querySelector<HTMLButtonElement>('[data-btn-del="0"]');

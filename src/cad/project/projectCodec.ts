@@ -162,6 +162,12 @@ function isValidPcbBase(raw: unknown): raw is Record<string, unknown> & {
   );
 }
 
+function applyOptionalPcbThickness(spec: PcbSpec, value: unknown): void {
+  if (value === undefined) return;
+  if (!isPositiveNum(value)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB thickness in project file.");
+  spec.thickness = value;
+}
+
 function parsePcbSpec(raw: unknown): PcbSpec {
   if (!isValidPcbBase(raw)) {
     throw new CadError("ERR_PROJECT_PCB", "Invalid PCB specification in project file.");
@@ -175,6 +181,7 @@ function parsePcbSpec(raw: unknown): PcbSpec {
     height: raw.height,
     holeInset: raw.holeInset,
   };
+  applyOptionalPcbThickness(spec, raw.thickness);
   if (raw.rotationDeg !== undefined) {
     if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB rotation in project file.");
     spec.rotationDeg = raw.rotationDeg;

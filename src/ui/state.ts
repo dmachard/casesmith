@@ -174,6 +174,7 @@ export const state = {
 
   // --- Selection & active 3D tool ---
   selectedPcbId: null as string | null,
+  hoveredPcbId: null as string | null,
   selectedCustomId: null as string | null,
   selectedBoxElemId: null as string | null,
   tool: { mode: "idle" } as ToolState,

@@ -161,7 +161,7 @@ export function computeObjOffset(
     const localMinX = info.minX * info.scale + ox;
     const localMinY = info.minY * info.scale + oy;
     if (Math.abs(localMinX) <= 5 && Math.abs(localMinY) <= 5) {
-      return { x: ox, y: oy, z: 0, alignedToJson: true };
+      return { x: ox, y: oy, z: info.minZ > 0 ? -info.minZ * info.scale : 0, alignedToJson: true };
     }
   }
   return {

@@ -60,6 +60,7 @@ export const en = {
   "circuits.delete": "Delete this PCB",
   "circuits.rotate90": "↻ Rotate 90°",
   "circuits.flip": "⇄ Mirror",
+  "circuits.thickness": "PCB thickness",
   "circuits.moveTooltipOk": "Drag this PCB freely inside the 3D enclosure",
   "circuits.moveTooltipDisabled": "Free drag is available in Rectangular or Round mode",
   "circuits.moveDone": "✓ Finish moving",
