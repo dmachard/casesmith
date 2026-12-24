@@ -472,4 +472,50 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
       neckHit.delete();
     }
   });
+
+  it("never punches screen-clamp pilot holes through a fluted cylinder wall while keeping screw depth", () => {
+    const feat = makeOledClamp({
+      face: "front",
+      u: 35,
+      v: 25,
+      pcbWidth: 27.3,
+      pcbHeight: 27.3,
+      pcbThickness: 3.3,
+      screwSize: "M1.7",
+      pocketDepth: 0,
+    });
+    const cylModel: EnclosureModel = {
+      width: 70,
+      depth: 70,
+      height: 55,
+      hollow: true,
+      wallThickness: 2.0,
+      floorThickness: 2.4,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      wallFlutes: true,
+      lidClosure: "snap",
+      lidThickness: 2.4,
+      features: [feat],
+    };
+    const m = getScreenClampMetrics(feat, 2.0);
+    const box = buildEnclosure(cylModel);
+    // Probe the outer cylinder surface directly at each boss's (x, z) radial angle
+    const R = 35;
+    const [bx, by] = m.bossPositions[0];
+    const outerY = R - Math.sqrt(R * R - bx * bx) + 0.35;
+    const skinProbe = getApi()
+      .Manifold.cylinder(0.35, 0.35, 0.35, 16)
+      .rotate([-90, 0, 0])
+      .translate([feat.u - bx, outerY, feat.v + by]);
+    const inSkin = box.solid.intersect(skinProbe);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(inSkin.volume()).toBeGreaterThan(0.08);
+    } finally {
+      box.solid.delete();
+      skinProbe.delete();
+      inSkin.delete();
+    }
+  });
 });

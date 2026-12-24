@@ -415,7 +415,7 @@ export const fr: Record<I18nKey, string> = {
   "screenClamp.add": "+ Ajouter",
   "screenClamp.posU": "Pos U",
   "screenClamp.posV": "Pos V",
-  "screenClamp.pcbThick": "Ép. PCB",
+  "screenClamp.pcbThick": "Ép. module",
   "screenClamp.pocket": "Encastrement",
   "screenClamp.lip": "Appui",
   "screenClamp.windowRadius": "Coins",

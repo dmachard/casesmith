@@ -413,7 +413,7 @@ export const en = {
   "screenClamp.add": "+ Add",
   "screenClamp.posU": "Pos U",
   "screenClamp.posV": "Pos V",
-  "screenClamp.pcbThick": "PCB t.",
+  "screenClamp.pcbThick": "Module t.",
   "screenClamp.pocket": "Recess",
   "screenClamp.lip": "Clamp lip",
   "screenClamp.windowRadius": "Corner r.",
