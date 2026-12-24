@@ -153,6 +153,7 @@ export const fr: Record<I18nKey, string> = {
   "box.opt.patVoronoi": "Cellules",
   "box.opt.baseChamfer": "Chanfrein base",
   "box.opt.lidPryNotch": "Encoche d'ouverture",
+  "box.opt.lidButtonSleeves": "Manchons boutons (couvercle)",
   "box.opt.dividers": "Séparations",
   "box.opt.divVertical": "Vertical",
   "box.opt.divHorizontal": "Horizontal",

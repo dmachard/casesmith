@@ -110,6 +110,7 @@ import {
   baseChamferSizeRow,
   baseChamferSizeInput,
   lidPryNotchBtn,
+  lidButtonSleevesBtn,
   dividersBtn,
   dividersOptsRow,
   dividersDimsRow,
@@ -383,7 +384,10 @@ function syncPatternAndInteriorControls(sloped: boolean): void {
 
   const pryOk = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell");
   setBtnEnabled(lidPryNotchBtn, pryOk);
-  lidPryNotchBtn.classList.toggle("selected", doc.lidPryNotch);
+  lidPryNotchBtn.classList.toggle("selected", pryOk && doc.lidPryNotch);
+  const hasLidBtns = hasActiveLidButtons(doc);
+  setBtnEnabled(lidButtonSleevesBtn, hasLidBtns);
+  lidButtonSleevesBtn.classList.toggle("selected", hasLidBtns && doc.lidButtonSleeves !== false);
 
   setBtnEnabled(dividersBtn, !sloped);
   dividersBtn.classList.toggle("selected", doc.dividers);

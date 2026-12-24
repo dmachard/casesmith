@@ -673,4 +673,43 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
     plain.solid.delete();
     withHandles.solid.delete();
   });
+
+  it("omits concentric guide sleeves under the lid when lidButtonSleeves is false", () => {
+    const btn = {
+      id: "btn_flat",
+      kind: "lid-button" as const,
+      x: 40,
+      y: 35,
+      shape: "round" as const,
+      width: 6,
+      height: 6,
+      contactZ: 15,
+    };
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 70,
+      height: 30,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      cornerRadius: 4,
+      hollow: true,
+      lidClosure: "screws",
+      lidThickness: 2.4,
+      lidButtonSleeves: false,
+      features: [btn],
+    };
+    const m = getLidButtonMetrics(btn, model);
+    expect(m.sleeveH).toBe(0);
+    const lid = buildLid(model, { thickness: 2.4 });
+    const sleeveProbe = probeBox(1.0, 1.0, 40 + (m.sleeveInW + m.sleeveOutW) / 4, 70 - 35, 2.5, 0.8);
+    const sleeveHit = lid.solid.intersect(sleeveProbe);
+    try {
+      expect(lid.solid.status()).toBe("NoError");
+      expect(sleeveHit.volume()).toBeLessThan(0.01);
+    } finally {
+      sleeveHit.delete();
+      sleeveProbe.delete();
+      lid.solid.delete();
+    }
+  });
 });

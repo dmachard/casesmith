@@ -376,6 +376,7 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
     lidPattern: readEnum(obj.lidPattern, WALL_PATTERNS, def.lidPattern),
     lidPatternMode: readEnum(obj.lidPatternMode, PATTERN_MODES, def.lidPatternMode),
     lidPryNotch: Boolean(obj.lidPryNotch),
+    lidButtonSleeves: obj.lidButtonSleeves === false ? false : true,
     domedLid: Boolean(obj.domedLid),
     magnetClosure: Boolean(obj.magnetClosure),
     magnetSize: (obj.magnetSize === "8x3" ? "8x3" : "6x2") as "6x2" | "8x3",

@@ -150,6 +150,7 @@ export const baseChamferBtn = byId<HTMLButtonElement>("base-chamfer-btn");
 export const baseChamferSizeRow = byId("base-chamfer-size-row");
 export const baseChamferSizeInput = byId<HTMLInputElement>("base-chamfer-size-input");
 export const lidPryNotchBtn = byId<HTMLButtonElement>("lid-pry-notch-btn");
+export const lidButtonSleevesBtn = byId<HTMLButtonElement>("lid-button-sleeves-btn");
 export const dividersBtn = byId<HTMLButtonElement>("dividers-btn");
 export const dividersOptsRow = byId("dividers-opts-row");
 export const dividersDimsRow = byId("dividers-dims-row");

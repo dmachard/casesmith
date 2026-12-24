@@ -416,6 +416,8 @@ export interface EnclosureModel {
   handleHeight?: number;
   /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
   lidPryNotch?: boolean;
+  /** Concentric guide sleeves under the lid around push-button collars (defaults to true) */
+  lidButtonSleeves?: boolean;
   /** Interior compartment divider walls */
   dividers?: boolean;
   dividerDir?: DividerDirection;

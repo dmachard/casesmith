@@ -139,6 +139,7 @@ export interface ProjectConfig {
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
+  lidButtonSleeves?: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
   dividerCount: number;
@@ -247,6 +248,7 @@ type OptionalSerializeKeys =
   | "handleWidth"
   | "handleHeight"
   | "lidPryNotch"
+  | "lidButtonSleeves"
   | "dividers"
   | "dividerDir"
   | "dividerCount"
@@ -363,6 +365,7 @@ export function createDefaultProjectConfig(): ProjectConfig {
     handleWidth: undefined,
     handleHeight: undefined,
     lidPryNotch: false,
+    lidButtonSleeves: true,
     dividers: false,
     dividerDir: "vertical",
     dividerCount: 3,

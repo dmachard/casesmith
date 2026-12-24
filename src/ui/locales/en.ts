@@ -151,6 +151,7 @@ export const en = {
   "box.opt.patVoronoi": "Voronoi",
   "box.opt.baseChamfer": "Base chamfer",
   "box.opt.lidPryNotch": "Lid pry notch",
+  "box.opt.lidButtonSleeves": "Lid button sleeves",
   "box.opt.dividers": "Dividers",
   "box.opt.divVertical": "Vertical",
   "box.opt.divHorizontal": "Horizontal",

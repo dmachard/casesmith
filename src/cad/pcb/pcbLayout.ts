@@ -91,6 +91,7 @@ export interface ResolvedConfigOpts {
   handleWidth?: number;
   handleHeight?: number;
   lidPryNotch: boolean;
+  lidButtonSleeves?: boolean;
   dividers: boolean;
   dividerDir: DividerDirection;
   dividerCount: number;
