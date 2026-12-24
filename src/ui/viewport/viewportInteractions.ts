@@ -33,6 +33,7 @@ import {
 } from "./viewportDrag";
 import { handlePlacementCommit, handlePlacementMove } from "./viewportPlacement";
 import { handleDoubleClick, handleIdleClick, handleIdleHover, updateSelectionBadge } from "./viewportSelection";
+import type { AssemblyScrewSpec } from "./assemblyHardware";
 
 export interface ViewportInteractionsDeps {
   placement: PlacementTool;
@@ -177,6 +178,53 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     return lidMesh ? raycastLidOpeningFallback() : null;
   };
 
+  const findScrewAtPointer = (e: MouseEvent): { group: THREE.Object3D; spec: AssemblyScrewSpec } | null => {
+    const screwsGroup = deps.sceneManager.getScrewsGroup?.();
+    if (!screwsGroup || !screwsGroup.visible) return null;
+    setPointerNdc(e, renderer.domElement, pointerNdc);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects(screwsGroup.children, true);
+    for (const hit of hits) {
+      let cur: THREE.Object3D | null = hit.object;
+      while (cur && cur !== screwsGroup) {
+        const spec = cur.userData.screwSpec as AssemblyScrewSpec | undefined;
+        if (spec && cur.visible) return { group: cur, spec };
+        cur = cur.parent;
+      }
+    }
+    return null;
+  };
+
+  let selectedScrewGroup: THREE.Object3D | null = null;
+  let savedScrewMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  let activeScrewHlMat: THREE.Material | null = null;
+  const clearScrewSelection = () => {
+    if (!selectedScrewGroup) return;
+    for (const [mesh, mat] of savedScrewMats) mesh.material = mat;
+    savedScrewMats.clear();
+    activeScrewHlMat?.dispose();
+    activeScrewHlMat = null;
+    selectedScrewGroup = null;
+  };
+  const formatScrewBadge = (sp: AssemblyScrewSpec): string => {
+    const role = t(sp.group === "lid" ? "screw.lid" : "screw.pcb");
+    return `${role} • ${sp.size} × ${Math.round(sp.length * 10) / 10} mm`;
+  };
+  const selectScrew = (hit: { group: THREE.Object3D; spec: AssemblyScrewSpec }) => {
+    clearScrewSelection();
+    selectedScrewGroup = hit.group;
+    savedScrewMats = new Map();
+    const hlMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.4, roughness: 0.3 });
+    activeScrewHlMat = hlMat;
+    hit.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        savedScrewMats.set(o, o.material);
+        o.material = hlMat;
+      }
+    });
+    updateSelectionBadge(formatScrewBadge(hit.spec), "selected");
+  };
+
   const findPcbAtPointer = (e: MouseEvent): string | null => {
     if (!state.showPcb || isVerticalPcbMount(state.doc)) return null;
     const pcbVisualGroups = deps.sceneManager.getPcbVisualGroups();
@@ -232,6 +280,11 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   actions.setEditMode3d = setEditMode3d;
 
   const handleEscapeKey = () => {
+    if (selectedScrewGroup) {
+      clearScrewSelection();
+      updateSelectionBadge(null, null);
+      return;
+    }
     if (state.tool.mode !== "idle") {
       faceDims.clear();
       cancelActiveTool();
@@ -310,8 +363,15 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
     if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
-    if (state.tool.mode === "idle" && !state.pointerDownXY)
+    if (state.tool.mode === "idle" && !state.pointerDownXY) {
+      const screw = findScrewAtPointer(e);
+      if (screw) {
+        renderer.domElement.style.cursor = "pointer";
+        if (!selectedScrewGroup) updateSelectionBadge(formatScrewBadge(screw.spec), "hover");
+        return;
+      }
       handleIdleHover(e, raycastEnclosure, renderer.domElement, deps);
+    }
   });
   renderer.domElement.addEventListener("pointerleave", () => {
     renderer.domElement.style.cursor = "";
@@ -353,6 +413,17 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }),
   );
 
+  const handleIdleOrScrewClick = (e: MouseEvent) => {
+    const screw = findScrewAtPointer(e);
+    if (screw) {
+      clearAllSelections();
+      selectScrew(screw);
+      return;
+    }
+    clearScrewSelection();
+    handleIdleClick(e, raycastEnclosure, deps, faceDims);
+  };
+
   renderer.domElement.addEventListener("pointerup", (e) => {
     if (state.tool.mode === "movingPcb" && state.tool.drag && e.button === 0) return handlePcbDragEnd(viewport, deps);
     if (!state.pointerDownXY || e.button !== 0) return;
@@ -366,7 +437,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       return; // User orbited the camera
     }
 
-    if (state.tool.mode === "idle") return handleIdleClick(e, raycastEnclosure, deps, faceDims);
+    if (state.tool.mode === "idle") return handleIdleOrScrewClick(e);
     if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
     if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);

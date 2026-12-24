@@ -433,6 +433,8 @@ export const en = {
   "view.wallFrame": "Screen frame",
   "view.buttons": "Buttons",
   "view.screws": "Screws",
+  "screw.lid": "Lid screw",
+  "screw.pcb": "PCB screw",
   "view.inserts": "Inserts",
   "view.feet": "Feet",
   "view.din": "DIN rail",
