@@ -74,4 +74,16 @@ describe("collectAssemblyScrews metadata", () => {
     expect(shaftDir.y).toBeCloseTo(Math.sin(rad), 4);
     expect(shaftDir.z).toBeCloseTo(0, 4);
   });
+
+  it("infers PCB standoff screw size from standoff holeDiameter instead of hardcoding M3", () => {
+    const model = makeModel({
+      lidClosure: "snap",
+      features: [
+        { id: "so-m2", kind: "standoff", x: 10, y: 10, outerDiameter: 5, holeDiameter: 1.8, height: 4 },
+        { id: "so-m25", kind: "standoff", x: 20, y: 10, outerDiameter: 5.5, holeDiameter: 2.2, height: 4 },
+      ],
+    });
+    const screws = collectAssemblyScrews(model, 2.4, true);
+    expect(screws.map((s) => s.size)).toEqual(["M2", "M2.5"]);
+  });
 });

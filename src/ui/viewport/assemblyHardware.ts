@@ -153,6 +153,14 @@ function collectScreenClampScrews(model: EnclosureModel, lidT: number): Assembly
   return out;
 }
 
+function inferStandoffScrewSize(holeDiameter: number): ScrewSize {
+  if (holeDiameter <= 1.9) return "M2";
+  if (holeDiameter <= 2.3) return "M2.5";
+  if (holeDiameter <= 3.1) return "M3";
+  if (holeDiameter <= 4.1) return "M4";
+  return "M5";
+}
+
 /** Collects world-space screw positions and sizes for assembly/exploded visualization. */
 export function collectAssemblyScrews(
   model: EnclosureModel,
@@ -163,16 +171,16 @@ export function collectAssemblyScrews(
   const out = collectLidScrews(model, lidT, new Set(model.excludedElementIds ?? []));
   if (includePcbScrews) {
     const floor = model.floorThickness ?? 2;
-    const pcbSpec = getScrewSpec("M3");
     for (const f of model.features) {
       if (f.kind === "standoff") {
+        const size = inferStandoffScrewSize(f.holeDiameter);
         out.push({
           x: f.x,
           y: f.y,
           z: floor + f.height + 1.6,
           dir: 1,
-          spec: pcbSpec,
-          size: "M3",
+          spec: getScrewSpec(size),
+          size,
           length: 5,
           group: "pcb",
         });
