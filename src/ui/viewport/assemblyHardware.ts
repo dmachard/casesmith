@@ -1,12 +1,20 @@
 import * as THREE from "three";
 import {
+  getCylinderFlatSpec,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
   getSlideStyle,
   getSwivelMetrics,
   resolveLidScrews,
 } from "../../cad/enclosure/enclosureMetrics";
-import { getScrewSpec, type EnclosureModel, type ScrewSize, type ScrewSpec } from "../../cad/enclosure/enclosureTypes";
+import {
+  getScrewSpec,
+  type EnclosureModel,
+  type ScrewSize,
+  type ScrewSpec,
+  type WallSide,
+} from "../../cad/enclosure/enclosureTypes";
+import { getScreenClampMetrics, type ScreenClampFeature } from "../../cad/enclosure/screenClamp";
 
 export interface AssemblyScrewSpec {
   x: number;
@@ -16,7 +24,8 @@ export interface AssemblyScrewSpec {
   spec: ScrewSpec;
   size: ScrewSize;
   length: number;
-  group: "lid" | "pcb";
+  group: "lid" | "pcb" | "screen";
+  rot?: [number, number, number];
 }
 
 function hasCornerOrClamshellScrews(model: EnclosureModel): boolean {
@@ -75,13 +84,83 @@ function collectLidScrews(model: EnclosureModel, lidT: number, excluded: Set<str
   return [];
 }
 
+const FACE_ANGLE_DEG: Record<WallSide, number> = { right: 0, back: 90, left: 180, front: -90 };
+
+function screenScrewPose(
+  f: ScreenClampFeature,
+  model: EnclosureModel,
+  bx: number,
+  by: number,
+  zBack: number,
+  inset: number,
+  isChord: boolean,
+): { x: number; y: number; z: number; dir: 1 | -1; rot?: [number, number, number] } {
+  if (f.face === "lid") {
+    const lidT = Math.max(1.2, model.lidThickness ?? 2.4);
+    const lidTopZ = model.lidClosure === "clamshell" ? model.height : model.height + lidT;
+    return { x: f.u + bx, y: f.v + by, z: lidTopZ - zBack, dir: -1 };
+  }
+  if (isChord) {
+    const deg = f.angleDeg ?? FACE_ANGLE_DEG[f.face];
+    const rad = (deg * Math.PI) / 180;
+    const R = Math.min(model.width, model.depth) / 2;
+    const nx = Math.cos(rad);
+    const ny = Math.sin(rad);
+    const tx = Math.sin(rad);
+    const ty = -Math.cos(rad);
+    return {
+      x: model.width / 2 + nx * (R - inset - zBack) + tx * bx,
+      y: model.depth / 2 + ny * (R - inset - zBack) + ty * bx,
+      z: f.v + by,
+      dir: 1,
+      rot: [Math.PI / 2, 0, rad - Math.PI / 2],
+    };
+  }
+  if (f.face === "front") return { x: f.u - bx, y: inset + zBack, z: f.v + by, dir: 1, rot: [-Math.PI / 2, 0, 0] };
+  if (f.face === "back")
+    return { x: f.u + bx, y: model.depth - inset - zBack, z: f.v + by, dir: 1, rot: [Math.PI / 2, 0, 0] };
+  if (f.face === "left") return { x: inset + zBack, y: f.u + bx, z: f.v + by, dir: 1, rot: [0, Math.PI / 2, 0] };
+  return { x: model.width - inset - zBack, y: f.u - bx, z: f.v + by, dir: 1, rot: [0, -Math.PI / 2, 0] };
+}
+
+function computeChordInset(model: EnclosureModel, m: ReturnType<typeof getScreenClampMetrics>): number {
+  const R = Math.min(model.width, model.depth) / 2;
+  const winSag = R - Math.sqrt(Math.max(0, R * R - Math.min(R * 0.9, m.winW / 2) ** 2));
+  const earHalf = m.pcbW / 2 + m.clearance + m.screwSpec.bossRadius * 2 + 0.4;
+  const innerR = Math.max(2, R - m.faceThickness);
+  const yInnerAtEar = R - Math.sqrt(Math.max(0, innerR * innerR - Math.min(innerR * 0.95, earHalf) ** 2));
+  return Math.max(winSag, yInnerAtEar - m.clampStartZ + 0.4);
+}
+
+function collectScreenClampScrews(model: EnclosureModel, lidT: number): AssemblyScrewSpec[] {
+  const out: AssemblyScrewSpec[] = [];
+  const flat = model.profileShape === "cylinder" ? getCylinderFlatSpec(model) : null;
+  for (const f of model.features) {
+    if (f.kind !== "screen-clamp" || f.windowWidth <= 0 || f.windowHeight <= 0) continue;
+    const faceT = f.face === "lid" ? lidT : Math.max(1.2, model.wallThickness);
+    const m = getScreenClampMetrics(f, faceT);
+    const size: ScrewSize = f.screwSize ?? "M2.5";
+    const isFlatSide = Boolean(flat && f.face !== "lid" && flat.sides.includes(f.face));
+    const isChord = model.profileShape === "cylinder" && f.face !== "lid" && !isFlatSide;
+    const inset = isChord ? computeChordInset(model, m) : isFlatSide ? flat!.depth : 0;
+    const zBack = m.clampStartZ + m.clampThickness;
+    const length = Math.max(4, Math.round((m.clampThickness + m.bossH + 1.5) * 2) / 2);
+    for (const [bx, by] of m.bossPositions) {
+      const pose = screenScrewPose(f, model, bx, by, zBack, inset, isChord);
+      out.push({ ...pose, spec: m.screwSpec, size, length, group: "screen" });
+    }
+  }
+  return out;
+}
+
 /** Collects world-space screw positions and sizes for assembly/exploded visualization. */
 export function collectAssemblyScrews(
   model: EnclosureModel,
   lidThickness: number,
   includePcbScrews: boolean,
 ): AssemblyScrewSpec[] {
-  const out = collectLidScrews(model, Math.max(1.2, lidThickness), new Set(model.excludedElementIds ?? []));
+  const lidT = Math.max(1.2, lidThickness);
+  const out = collectLidScrews(model, lidT, new Set(model.excludedElementIds ?? []));
   if (includePcbScrews) {
     const floor = model.floorThickness ?? 2;
     const pcbSpec = getScrewSpec("M3");
@@ -100,6 +179,7 @@ export function collectAssemblyScrews(
       }
     }
   }
+  out.push(...collectScreenClampScrews(model, lidT));
   return out;
 }
 

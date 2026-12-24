@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import type { EnclosureModel } from "../src/cad/enclosure/enclosure";
 import { collectAssemblyScrews } from "../src/ui/viewport/assemblyHardware";
 
@@ -37,5 +38,40 @@ describe("collectAssemblyScrews metadata", () => {
     expect(screws[0]?.group).toBe("lid");
     expect(screws[0]?.size).toBe("M3");
     expect(screws[0]?.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("populates oriented screen-clamp screws matching screwCount and screwSize", () => {
+    const model = makeModel({
+      lidClosure: "snap",
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      width: 70,
+      depth: 70,
+      features: [
+        {
+          id: "scr-1",
+          kind: "screen-clamp",
+          face: "front",
+          u: 35,
+          v: 22,
+          windowWidth: 23,
+          windowHeight: 13,
+          pcbWidth: 27.3,
+          pcbHeight: 27.3,
+          pcbThickness: 1.6,
+          screwCount: 4,
+          screwSize: "M2",
+          angleDeg: -37,
+        },
+      ],
+    });
+    const screws = collectAssemblyScrews(model, 2.4, false);
+    expect(screws).toHaveLength(4);
+    expect(screws.every((s) => s.group === "screen" && s.size === "M2" && s.rot !== undefined)).toBe(true);
+    const rad = (-37 * Math.PI) / 180;
+    const shaftDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(...screws[0]!.rot!, "ZYX"));
+    expect(shaftDir.x).toBeCloseTo(Math.cos(rad), 4);
+    expect(shaftDir.y).toBeCloseTo(Math.sin(rad), 4);
+    expect(shaftDir.z).toBeCloseTo(0, 4);
   });
 });
