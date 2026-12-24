@@ -154,6 +154,7 @@ function collectScreenClampScrews(model: EnclosureModel, lidT: number): Assembly
 }
 
 function inferStandoffScrewSize(holeDiameter: number): ScrewSize {
+  if (holeDiameter <= 1.6) return "M1.7";
   if (holeDiameter <= 1.9) return "M2";
   if (holeDiameter <= 2.3) return "M2.5";
   if (holeDiameter <= 3.1) return "M3";

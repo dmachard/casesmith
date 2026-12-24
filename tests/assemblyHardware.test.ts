@@ -79,11 +79,12 @@ describe("collectAssemblyScrews metadata", () => {
     const model = makeModel({
       lidClosure: "snap",
       features: [
+        { id: "so-m17", kind: "standoff", x: 5, y: 10, outerDiameter: 4.5, holeDiameter: 1.5, height: 4 },
         { id: "so-m2", kind: "standoff", x: 10, y: 10, outerDiameter: 5, holeDiameter: 1.8, height: 4 },
         { id: "so-m25", kind: "standoff", x: 20, y: 10, outerDiameter: 5.5, holeDiameter: 2.2, height: 4 },
       ],
     });
     const screws = collectAssemblyScrews(model, 2.4, true);
-    expect(screws.map((s) => s.size)).toEqual(["M2", "M2.5"]);
+    expect(screws.map((s) => s.size)).toEqual(["M1.7", "M2", "M2.5"]);
   });
 });

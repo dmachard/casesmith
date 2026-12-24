@@ -346,7 +346,7 @@ const CLAMP_OPT_NUM_MINS: readonly [keyof ScreenClampOptional, number][] = [
   ["rotation", -Infinity],
 ];
 
-const CLAMP_SCREW_SIZES = new Set<string>(["M2", "M2.5", "M3"]);
+const CLAMP_SCREW_SIZES = new Set<string>(["M1.7", "M2", "M2.5", "M3"]);
 
 function readClampEnums(raw: Record<string, unknown>): Partial<ScreenClampOptional> | null {
   const out: Partial<ScreenClampOptional> = {};

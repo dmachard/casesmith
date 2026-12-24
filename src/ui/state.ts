@@ -69,7 +69,7 @@ export type PlacingItem =
       pocketDepth: number;
       lipWidth: number;
       screwCount: 2 | 4;
-      screwSize: "M2" | "M2.5" | "M3";
+      screwSize: "M1.7" | "M2" | "M2.5" | "M3";
       windowRadius?: number;
       windowChamfer?: number;
       windowMarginLeft?: number;

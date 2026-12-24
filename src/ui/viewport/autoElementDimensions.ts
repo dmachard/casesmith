@@ -210,6 +210,7 @@ export function isResizableAutoElement(el: BoxAutoElement): boolean {
 }
 
 function nearestScrewSize(d: number): ScrewSize {
+  if (d <= 1.85) return "M1.7";
   if (d <= 2.25) return "M2";
   if (d <= 2.75) return "M2.5";
   if (d <= 3.5) return "M3";
