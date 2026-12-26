@@ -583,15 +583,12 @@ describe("Casesmith Project Save / Load", () => {
     const base = { ...createDefaultProjectConfig(), freeBox: false, pcbs: [btnPcb] };
 
     expect(hasActiveLidButtons(base)).toBe(true);
-    expect(getAllowedLids("box", false, false, true)).toEqual([
-      "snap",
-      "screws",
-      "clamshell",
-      "hinge",
-      "swivel",
-      "open",
-    ]);
+    expect(getAllowedLids("box", false, false, true)).toEqual(["snap", "screws", "clamshell", "hinge", "open"]);
     expect(getAllowedLids("box", false, false, true)).not.toContain("slide");
+    expect(getAllowedLids("box", false, false, true)).not.toContain("swivel");
+    expect(getAllowedLids("round", false, false, true)).toEqual(["snap", "screws", "clamshell", "open"]);
+    expect(getAllowedLids("round", false, false, true)).not.toContain("swivel");
+    expect(getAllowedLids("round", false, false, true)).not.toContain("thread");
     expect(getAllowedLids("box", false, false, true)).toContain("open");
     expect(getAllowedLids("round", false, false, false)).toContain("thread");
     expect(getAllowedLids("round", false, false, false)).toContain("clamshell");
@@ -892,5 +889,77 @@ describe("Casesmith Project Save / Load", () => {
         }),
       ),
     ).toThrow(/automatic element edits/i);
+  });
+
+  it("disables clamshell lid in normalizeProjectLid when a wall-mounted screen-clamp or sma-bracket exists", () => {
+    const base = createDefaultProjectConfig();
+    const withWallScreen = {
+      ...base,
+      boxForm: "round" as const,
+      lidStyle: "clamshell" as const,
+      customHoles: [
+        {
+          id: "scr_1",
+          label: "Screen",
+          sizeText: "20×10 mm",
+          faceLabel: "Front",
+          feature: {
+            id: "scr_1",
+            kind: "screen-clamp" as const,
+            face: "front" as const,
+            u: 30,
+            v: 18,
+            windowWidth: 20,
+            windowHeight: 10,
+            pcbWidth: 26,
+            pcbHeight: 16,
+            pcbThickness: 1.6,
+            pocketDepth: 0,
+            lipWidth: 2,
+            screwCount: 2 as const,
+            screwSize: "M2" as const,
+            rotation: 0,
+          },
+        },
+      ],
+    };
+    expect(normalizeProjectLid(withWallScreen).lidStyle).toBe("snap");
+
+    const withWallSma = {
+      ...base,
+      boxForm: "box" as const,
+      lidStyle: "clamshell" as const,
+      customHoles: [
+        {
+          id: "sma_1",
+          label: "SMA",
+          sizeText: "SMA",
+          faceLabel: "Right",
+          feature: {
+            id: "sma_1",
+            kind: "sma-bracket" as const,
+            face: "right" as const,
+            u: 30,
+            v: 18,
+            holeDiameter: 6.5,
+            holeOffset: 10,
+            armLength: 14,
+            thickness: 3,
+          },
+        },
+      ],
+    };
+    expect(normalizeProjectLid(withWallSma).lidStyle).toBe("snap");
+
+    const withLidScreen = {
+      ...withWallScreen,
+      customHoles: [
+        {
+          ...withWallScreen.customHoles[0],
+          feature: { ...withWallScreen.customHoles[0].feature, face: "lid" as const },
+        },
+      ],
+    };
+    expect(normalizeProjectLid(withLidScreen).lidStyle).toBe("clamshell");
   });
 });

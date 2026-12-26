@@ -174,4 +174,42 @@ describe("Round enclosure flat wall (méplat)", () => {
     expect(store.getSnapshot().cylinderFlatSides).toEqual(["left"]);
     expect(store.getSnapshot().cylinderFlatDepth).toBeGreaterThan(10);
   });
+
+  it("builds a valid flat-sided cylindrical clamshell enclosure and upper shell with zero collision", () => {
+    const model: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 30,
+      hollow: true,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      lidThickness: 2.4,
+      profileShape: "cylinder",
+      cylinderFlatSides: ["back"],
+      cylinderFlatDepth: 10,
+      lidClosure: "clamshell",
+      features: [
+        { id: "btn1", kind: "lid-button", x: 35, y: 35, shape: "round", width: 5.5, height: 5.5, contactZ: 12 },
+      ],
+    };
+    const box = buildEnclosure(model);
+    const lid = buildLid(model, { thickness: 2.4 });
+    const lidWorld = lid.solid.rotate([180, 0, 0]).translate([0, model.depth, model.height]);
+    const overlap = box.solid.intersect(lidWorld);
+    try {
+      expect(box.solid.status()).toBe("NoError");
+      expect(lid.solid.status()).toBe("NoError");
+      const lidBb = lidWorld.boundingBox();
+      // Back flat is at y = depth - 10 = 70
+      expect(lidBb.max[1]).toBeCloseTo(70, 0.5);
+      // Upper shell must be a real half-shell (taller than just the flat lid plate)
+      expect(lidBb.max[2] - lidBb.min[2]).toBeGreaterThan(10);
+      expect(overlap.volume()).toBeLessThan(0.01);
+    } finally {
+      box.solid.delete();
+      lid.solid.delete();
+      lidWorld.delete();
+      overlap.delete();
+    }
+  });
 });

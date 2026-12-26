@@ -325,4 +325,42 @@ describe("SVG importer & built-in icon library", () => {
       box.solid.delete();
     }
   });
+
+  it("applies nested <g> and shape transform attributes (including negative-Y matrix flips)", () => {
+    // Mirrors PDF-to-Inkscape exports (e.g. LoRa Alliance logo):
+    // - A group translates the whole graphic
+    // - An upright stem/cap shape is authored in Y-up space and flipped with scaleY < 0
+    // - A second shape is positioned far to the right via translateX
+    const svg = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(-10, -20)">
+        <path
+          id="cap"
+          d="M 0,0 L 10,0 L 10,10 L 0,10 Z M 0,10 L 5,20 L 10,10 Z"
+          transform="matrix(2, 0, 0, -2, 10, 60)"
+        />
+        <rect
+          id="right"
+          x="0" y="0" width="10" height="10"
+          transform="translate(90, 40) scale(2, 2)"
+        />
+      </g>
+    </svg>`;
+    const res = parseSvgPaths(svg);
+    expect(res.polygons.length).toBeGreaterThanOrEqual(3);
+
+    // Overall width spans [0..100], height spans [0..40] => aspect ~ 2.5
+    expect(res.aspect).toBeCloseTo(2.5, 2);
+
+    // The triangle cap (apex at local y=20) after matrix(2,0,0,-2,10,60) has SVG y = 60 - 40 = 20 (top!)
+    // Since parseSvgPaths outputs math Y-up (top = positive y), the apex must sit at the TOP (+y), not bottom.
+    const capPoly = res.polygons.find((poly) => poly.length === 3);
+    expect(capPoly).toBeDefined();
+    const ys = capPoly!.map((p) => p[1]);
+    // Apex is the single vertex with max y, base has two vertices at lower y
+    const maxY = Math.max(...ys);
+    const minY = Math.min(...ys);
+    const apexCount = ys.filter((y) => Math.abs(y - maxY) < 1e-3).length;
+    expect(apexCount).toBe(1);
+    expect(maxY).toBeGreaterThan(minY);
+  });
 });

@@ -90,14 +90,29 @@ export function getAllowedLids(
   slopedFace = false,
   hasLidButtons = false,
 ): LidStyle[] {
-  if (form === "round") return ["snap", "screws", "clamshell", "swivel", "thread", "open"];
+  if (form === "round") {
+    return hasLidButtons
+      ? ["snap", "screws", "clamshell", "open"]
+      : ["snap", "screws", "clamshell", "swivel", "thread", "open"];
+  }
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "swivel", "open"];
+  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "open"];
   return ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
 }
 
-/** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, or active lid buttons. */
+/** Returns `true` when any custom wall-mounted `screen-clamp` or `sma-bracket` exists (not yet supported in clamshell split mode). */
+export function hasWallMountedAttachment(doc: {
+  customHoles?: readonly { feature: { kind: string; face?: string } }[];
+}): boolean {
+  return Boolean(
+    doc.customHoles?.some(
+      (h) => (h.feature.kind === "screen-clamp" || h.feature.kind === "sma-bracket") && h.feature.face !== "lid",
+    ),
+  );
+}
+
+/** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, active lid buttons, or wall attachments. */
 export function normalizeProjectLid<
   T extends {
     boxForm: BoxForm;
@@ -106,12 +121,15 @@ export function normalizeProjectLid<
     verticalMount?: boolean;
     slopedFace?: boolean;
     pcbs: readonly (Partial<Immutable<PcbSpec>> & { id: string })[];
+    customHoles?: readonly { feature: { kind: string; face?: string } }[];
     autoElementEdits?: Partial<Immutable<AutoElementEdits>>;
   },
 >(doc: T): T {
   const hasButtons = hasActiveLidButtons(doc);
   const nextDoc = hasButtons && doc.slopedFace ? { ...doc, slopedFace: false } : doc;
-  const allowed = getAllowedLids(nextDoc.boxForm, isVerticalPcbMount(nextDoc), isSlopedBox(nextDoc), hasButtons);
+  const rawAllowed = getAllowedLids(nextDoc.boxForm, isVerticalPcbMount(nextDoc), isSlopedBox(nextDoc), hasButtons);
+  const hasWallMount = hasWallMountedAttachment(nextDoc);
+  const allowed = hasWallMount ? rawAllowed.filter((lid) => lid !== "clamshell") : rawAllowed;
   return allowed.includes(nextDoc.lidStyle) ? nextDoc : { ...nextDoc, lidStyle: allowed[0] };
 }
 

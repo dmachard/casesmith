@@ -6,6 +6,7 @@ import {
   type WallSide,
 } from "../../cad/enclosure/enclosure";
 import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
+import { getSmaBracketVerticalSpan } from "../../cad/enclosure/smaBracket";
 import { state, type PlacingItem } from "../state";
 export { createDimensionGuides } from "./dimensionGuides";
 
@@ -195,8 +196,9 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
   if (f.kind === "text" || f.kind === "svg") return computeTextOrSvgBox3D(f, lidOffset);
   if (f.kind === "screen-clamp") return computeScreenClampBox3D(f, lidOffset, lidY);
   if (f.kind === "sma-bracket") {
-    const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
-    return { center, normal, w: f.width ?? 16, h: f.thickness ?? 3.5, isRound: false, onLid: false };
+    const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
+    const { center, normal } = wallCenterAndNormal(f.face, f.u, centerV);
+    return { center, normal, w: width, h: totalH, isRound: false, onLid: false };
   }
   return null;
 }
@@ -295,6 +297,23 @@ function addGhostScreenWindowPreview(
   ghostGroup.add(winBorder);
 }
 
+function getGhostRectMetrics(item: PlacingItem): { h: number; offsetY: number } {
+  if (item.kind !== "sma-bracket") return { h: item.height, offsetY: 0 };
+  const h = getSmaBracketVerticalSpan({
+    id: "",
+    kind: "sma-bracket",
+    face: "front",
+    u: 0,
+    v: 999,
+    width: item.width,
+    depth: item.depth,
+    thickness: item.thickness,
+    holeDiameter: item.holeDiameter,
+    cableHoleDiameter: item.cableHoleDiameter,
+  }).totalH;
+  return { h, offsetY: -h / 2 };
+}
+
 export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): void {
   while (ghostGroup.children.length > 0) {
     const ch = ghostGroup.children[0];
@@ -304,7 +323,8 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
   const shape = item.kind === "hole" ? item.shape : item.kind === "standoff" ? "round" : "rect";
   if (shape === "rect" || shape === "slot") {
     const isText = item.kind === "text" || item.kind === "svg";
-    const planeGeom = new THREE.PlaneGeometry(item.width, item.height);
+    const { h: ghostH, offsetY } = getGhostRectMetrics(item);
+    const planeGeom = new THREE.PlaneGeometry(item.width, ghostH);
     const fill = new THREE.Mesh(
       planeGeom,
       new THREE.MeshBasicMaterial({
@@ -319,6 +339,8 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
       new THREE.EdgesGeometry(planeGeom),
       new THREE.LineBasicMaterial({ color: isText ? 0xfbbf24 : 0x2563eb, depthTest: false }),
     );
+    fill.position.y = offsetY;
+    border.position.y = offsetY;
     fill.renderOrder = 10;
     border.renderOrder = 11;
     ghostGroup.add(fill, border);

@@ -919,4 +919,38 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
     expect(btnEx.w).toBeCloseTo(11.5, 3);
     expect(btnEx.h).toBeCloseTo(11.5, 3);
   });
+
+  it("keeps cylindrical wall pattern tiles on the side opposite a wall cutout", () => {
+    const base: EnclosureModel = {
+      width: 80,
+      depth: 80,
+      height: 32,
+      hollow: true,
+      wallThickness: 2.4,
+      floorThickness: 2.4,
+      profileShape: "cylinder",
+      lidClosure: "snap",
+      features: [
+        { id: "usb_back", kind: "wall-cutout", wall: "back", pos: 40, z: 18, width: 12, height: 6, shape: "slot" },
+      ],
+    };
+    const plain = buildEnclosure(base);
+    const hex = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex" });
+    const frontProbe = probeBox(12, 2.5, 40, 0.5, 10, 14);
+    try {
+      const plainFront = plain.solid.intersect(frontProbe);
+      const hexFront = hex.solid.intersect(frontProbe);
+      try {
+        expect(hex.solid.status()).toBe("NoError");
+        expect(plainFront.volume() - hexFront.volume()).toBeGreaterThan(1.0);
+      } finally {
+        plainFront.delete();
+        hexFront.delete();
+      }
+    } finally {
+      frontProbe.delete();
+      plain.solid.delete();
+      hex.solid.delete();
+    }
+  });
 });

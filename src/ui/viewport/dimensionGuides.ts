@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getSmaBracketVerticalSpan } from "../../cad/enclosure/smaBracket";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, pane3d } from "../dom";
 import { state } from "../state";
@@ -95,7 +96,12 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     }
     el.style.left = `${((projected.x + 1) / 2) * pane3d.clientWidth}px`;
     el.style.top = `${((-projected.y + 1) / 2) * pane3d.clientHeight}px`;
-    el.textContent = text;
+    const valSpan = el.querySelector<HTMLElement>(":scope > span");
+    if (valSpan && el.querySelector(":scope > .dim-lock-btn")) {
+      valSpan.textContent = text;
+    } else {
+      el.textContent = text;
+    }
     el.classList.toggle("centered", centered);
     el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
   }
@@ -145,9 +151,28 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     let hh = 0;
     if (state.tool.mode === "placing") {
       const item = state.tool.item;
-      const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
-      hw = (swapped ? item.height : item.width) / 2;
-      hh = (swapped ? item.width : item.height) / 2;
+      if (item.kind === "sma-bracket") {
+        const span = getSmaBracketVerticalSpan({
+          id: "",
+          kind: "sma-bracket",
+          face: "front",
+          u: 0,
+          v: 999,
+          width: item.width,
+          depth: item.depth,
+          thickness: item.thickness,
+          holeDiameter: item.holeDiameter,
+          cableHoleDiameter: item.cableHoleDiameter,
+        });
+        hw = span.width / 2;
+        hh = span.totalH / 2;
+        localPt.z -= hh;
+        p.z -= hh;
+      } else {
+        const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
+        hw = (swapped ? item.height : item.width) / 2;
+        hh = (swapped ? item.width : item.height) / 2;
+      }
     }
     if (dims.plane === "lid") {
       const dL = Math.max(0, localPt.x - hw);

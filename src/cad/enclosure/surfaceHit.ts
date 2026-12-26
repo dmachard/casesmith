@@ -122,8 +122,10 @@ export function smaBracketFeatureFromSurfaceHit(
   hit: SurfaceHit,
   model: EnclosureModel,
 ): { feature: Extract<EnclosureFeature, { kind: "sma-bracket" }>; faceLabel: string } | null {
-  const { face, u, v, faceLabel } = resolveLidOrWallCoords(hit, model, dims.width / 2, dims.thickness / 2);
+  const { face, u, faceLabel } = resolveLidOrWallCoords(hit, model, dims.width / 2, dims.thickness / 2);
   if (face === "lid") return null;
+  const minV = model.floorThickness + dims.thickness + 1;
+  const v = r1(clamp(hit.z, minV, Math.max(minV, model.height)));
   return {
     feature: { id, kind: "sma-bracket", face, u, v, ...dims },
     faceLabel,

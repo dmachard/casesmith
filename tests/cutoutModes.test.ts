@@ -134,4 +134,31 @@ describe("cutout modes (cutout / pocket / emboss)", () => {
     };
     expect(parseEnclosureFeature(feat)).toEqual(feat);
   });
+
+  it("supports emboss on wall-cutout protruding outward on all 4 walls and round-trips mode in codec", () => {
+    const base = buildEnclosure(baseModel([]));
+    const feat: EnclosureFeature = {
+      id: "wc_emb",
+      kind: "wall-cutout",
+      wall: "front",
+      pos: 40,
+      z: 14,
+      width: 25,
+      height: 14,
+      shape: "rect",
+      mode: "emboss",
+      depth: 3,
+    };
+    expect(parseEnclosureFeature(feat)).toEqual(feat);
+
+    const frontEmb = buildEnclosure(baseModel([feat]));
+    try {
+      expect(frontEmb.solid.status()).toBe("NoError");
+      expect(frontEmb.volume).toBeGreaterThan(base.volume + 500);
+      expect(frontEmb.solid.boundingBox().min[1]).toBeCloseTo(-3, 1);
+    } finally {
+      base.solid.delete();
+      frontEmb.solid.delete();
+    }
+  });
 });

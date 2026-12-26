@@ -136,7 +136,7 @@ function buildSingleButtonGuide(f: LidButtonFeature, model: EnclosureModel): Man
 
 /** Appends wall-anchored horizontal button guide rings for tall `lid-button` stems (`plungerLen >= 8 mm`). */
 export function collectWallButtonGuideParts(model: EnclosureModel, adds: Manifold[]): void {
-  if (!model.hollow) return;
+  if (!model.hollow || model.lidClosure === "clamshell") return;
   for (const f of model.features) {
     if (f.kind !== "lid-button" || f.width <= 0 || f.height <= 0) continue;
     const guide = buildSingleButtonGuide(f, model);

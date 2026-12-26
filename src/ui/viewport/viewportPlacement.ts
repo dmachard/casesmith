@@ -90,7 +90,7 @@ function snapPlacementPoint(
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
     const earMargin = item.kind === "screen-clamp" ? getScreenClampEarMargin(item.screwSize) : 0;
     hw = (swapped ? item.height : item.width) / 2 + earMargin;
-    hh = (swapped ? item.width : item.height) / 2;
+    hh = item.kind === "sma-bracket" ? 0 : (swapped ? item.width : item.height) / 2;
   }
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;
@@ -328,7 +328,7 @@ function commitHolePlacement(
   const feature =
     baseFeature.kind === "lid-cutout"
       ? { ...baseFeature, ...(mode ? { mode } : {}), ...(preservedSide ? { side: preservedSide } : {}) }
-      : baseFeature.kind === "hole" || baseFeature.kind === "cutout"
+      : baseFeature.kind === "hole" || baseFeature.kind === "cutout" || baseFeature.kind === "wall-cutout"
         ? { ...baseFeature, ...(mode ? { mode } : {}) }
         : baseFeature;
   const depthSuffix = placingHole.depth ? ` × ${placingHole.depth}` : "";
@@ -420,6 +420,26 @@ function commitSvgPlacement(
   );
 }
 
+function commitScreenOrBracket(
+  id: string,
+  item: Extract<PlacingItem, { kind: "screen-clamp" | "sma-bracket" }>,
+  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
+  isEditingCustom: boolean,
+  angleDeg?: number,
+): boolean {
+  if (item.kind === "screen-clamp") {
+    return commitScreenClampPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
+  }
+  return commitSmaBracketPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
+}
+
+function nextCustomHoleId(): string {
+  const existing = new Set(state.doc.customHoles.map((h) => h.id));
+  let id = `user_hole_${++state.customHoleSeq}`;
+  while (existing.has(id)) id = `user_hole_${++state.customHoleSeq}`;
+  return id;
+}
+
 export function handlePlacementCommit(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -431,7 +451,7 @@ export function handlePlacementCommit(
   if (!res) return;
 
   const isEditingCustom = editing?.kind === "custom";
-  const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
+  const id = isEditingCustom ? editing.backup.id : nextCustomHoleId();
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const rawN = snapPlacementNormal(res.normal, res.onLid, res.point);
   const rawPt = clampPointToLockedDims(
@@ -446,10 +466,8 @@ export function handlePlacementCommit(
 
   if (placingHole.kind === "text") {
     commitTextPlacement(id, placingHole, hitData, isEditingCustom);
-  } else if (placingHole.kind === "screen-clamp") {
-    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg);
-  } else if (placingHole.kind === "sma-bracket") {
-    if (!commitSmaBracketPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg)) return;
+  } else if (placingHole.kind === "screen-clamp" || placingHole.kind === "sma-bracket") {
+    if (!commitScreenOrBracket(id, placingHole, hitData, isEditingCustom, angleDeg)) return;
   } else if (placingHole.kind === "standoff") {
     commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "svg") {

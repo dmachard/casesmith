@@ -1,4 +1,5 @@
 import { CadError } from "../errors";
+import { applyMatrix, IDENTITY_MATRIX, mulMatrix, parseSvgTransform, type Matrix2D } from "./svgTransform";
 
 export interface SvgShapeData {
   polygons: [number, number][][];
@@ -354,73 +355,102 @@ function expandStroke(pts: [number, number][], halfW: number, closed: boolean): 
   return polys;
 }
 
-function appendSvgRectAndEllipseShapes(
-  cleaned: string,
-  addShape: (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed?: boolean) => void,
-): void {
-  for (const m of cleaned.matchAll(/<rect\b[^>]*>/gi)) {
-    const [x, y, w, h] = [numAttr(m[0], "x"), numAttr(m[0], "y"), numAttr(m[0], "width"), numAttr(m[0], "height")];
-    if (w > 0 && h > 0) {
-      addShape(
-        m[0],
-        [
-          {
-            pts: [
-              [x, y],
-              [x + w, y],
-              [x + w, y + h],
-              [x, y + h],
-            ],
-            closed: true,
-          },
+type AddShapeFn = (
+  tag: string,
+  subpaths: { pts: [number, number][]; closed: boolean }[],
+  mat: Matrix2D,
+  forceClosed?: boolean,
+) => void;
+
+function appendRectShape(tag: string, mat: Matrix2D, addShape: AddShapeFn): void {
+  const [x, y, w, h] = [numAttr(tag, "x"), numAttr(tag, "y"), numAttr(tag, "width"), numAttr(tag, "height")];
+  if (w <= 0 || h <= 0) return;
+  addShape(
+    tag,
+    [
+      {
+        pts: [
+          [x, y],
+          [x + w, y],
+          [x + w, y + h],
+          [x, y + h],
         ],
-        true,
-      );
-    }
-  }
-  for (const m of cleaned.matchAll(/<(circle|ellipse)\b[^>]*>/gi)) {
-    const [cx, cy] = [numAttr(m[0], "cx"), numAttr(m[0], "cy")];
-    const rx = m[1].toLowerCase() === "circle" ? numAttr(m[0], "r") : numAttr(m[0], "rx");
-    const ry = m[1].toLowerCase() === "circle" ? rx : numAttr(m[0], "ry");
-    if (rx > 0 && ry > 0) {
-      const pts: [number, number][] = Array.from({ length: 24 }, (_, k) => {
-        const a = (k / 24) * Math.PI * 2;
-        return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
-      });
-      addShape(m[0], [{ pts, closed: true }], true);
-    }
+        closed: true,
+      },
+    ],
+    mat,
+    true,
+  );
+}
+
+function appendEllipseShape(tag: string, tagName: string, mat: Matrix2D, addShape: AddShapeFn): void {
+  const [cx, cy] = [numAttr(tag, "cx"), numAttr(tag, "cy")];
+  const rx = tagName === "circle" ? numAttr(tag, "r") : numAttr(tag, "rx");
+  const ry = tagName === "circle" ? rx : numAttr(tag, "ry");
+  if (rx <= 0 || ry <= 0) return;
+  const pts: [number, number][] = Array.from({ length: 24 }, (_, k) => {
+    const a = (k / 24) * Math.PI * 2;
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+  });
+  addShape(tag, [{ pts, closed: true }], mat, true);
+}
+
+function appendPolyShape(tag: string, tagName: string, mat: Matrix2D, addShape: AddShapeFn): void {
+  const nums = (getAttr(tag, "points") ?? "").match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
+  const pts: [number, number][] = [];
+  for (let k = 0; k + 1 < nums.length; k += 2) pts.push([nums[k], nums[k + 1]]);
+  if (pts.length < 2) return;
+  const closed = tagName === "polygon";
+  addShape(tag, [{ pts, closed }], mat, closed);
+}
+
+function dispatchShapeTag(tag: string, tagName: string, mat: Matrix2D, addShape: AddShapeFn): void {
+  if (tagName === "path") {
+    const d = getAttr(tag, "d");
+    if (d) addShape(tag, parsePathData(d), mat);
+  } else if (tagName === "rect") {
+    appendRectShape(tag, mat, addShape);
+  } else if (tagName === "circle" || tagName === "ellipse") {
+    appendEllipseShape(tag, tagName, mat, addShape);
+  } else if (tagName === "polygon" || tagName === "polyline") {
+    appendPolyShape(tag, tagName, mat, addShape);
   }
 }
 
 function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][][]; fillRule: "EvenOdd" | "NonZero" } {
   let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
   const rawPolys: [number, number][][] = [];
-  const addShape = (tag: string, subpaths: { pts: [number, number][]; closed: boolean }[], forceClosed = false) => {
+  const addShape: AddShapeFn = (tag, subpaths, mat, forceClosed = false) => {
     const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
     const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
     const strokeW = Math.max(0.5, numAttr(tag, "stroke-width", 1.5));
     const hasFill = fillAttr !== "none";
     const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
+    const transformPoly = (poly: [number, number][]) => poly.map((p) => applyMatrix(mat, p));
     for (const sp of subpaths) {
-      if (hasFill && sp.pts.length >= 3) rawPolys.push(sp.pts);
+      if (hasFill && sp.pts.length >= 3) rawPolys.push(transformPoly(sp.pts));
       else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
-        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed));
+        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed).map(transformPoly));
         fillRule = "NonZero";
       }
     }
   };
-  for (const m of cleaned.matchAll(/<path\b[^>]*>/gi)) {
-    const d = getAttr(m[0], "d");
-    if (d) addShape(m[0], parsePathData(d));
-  }
-  appendSvgRectAndEllipseShapes(cleaned, addShape);
-  for (const m of cleaned.matchAll(/<(polygon|polyline)\b[^>]*>/gi)) {
-    const nums = (getAttr(m[0], "points") ?? "").match(/[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
-    const pts: [number, number][] = [];
-    for (let k = 0; k + 1 < nums.length; k += 2) pts.push([nums[k], nums[k + 1]]);
-    if (pts.length >= 2) {
-      const closed = m[1].toLowerCase() === "polygon";
-      addShape(m[0], [{ pts, closed }], closed);
+  const stack: Matrix2D[] = [IDENTITY_MATRIX];
+  for (const m of cleaned.matchAll(/<(\/?)(g|path|rect|circle|ellipse|polygon|polyline)\b[^>]*>/gi)) {
+    const isClose = m[1] === "/";
+    const tagName = m[2].toLowerCase();
+    const tag = m[0];
+    if (tagName === "g") {
+      if (isClose) {
+        if (stack.length > 1) stack.pop();
+      } else if (!/\/\s*>$/.test(tag)) {
+        stack.push(mulMatrix(stack[stack.length - 1], parseSvgTransform(getAttr(tag, "transform"))));
+      }
+      continue;
+    }
+    if (!isClose) {
+      const elMat = mulMatrix(stack[stack.length - 1], parseSvgTransform(getAttr(tag, "transform")));
+      dispatchShapeTag(tag, tagName, elMat, addShape);
     }
   }
   return { rawPolys, fillRule };

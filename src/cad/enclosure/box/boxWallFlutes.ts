@@ -228,11 +228,7 @@ function addCylinderPatternTiles(env: FluteEnv, radius: number, pattern: WallPat
       const px = width / 2 + Math.cos(angle) * radius;
       const py = depth / 2 + Math.sin(angle) * radius;
       if (model.mountingTabs && Math.abs(py - depth / 2) < WALL_FLUTES.mountingTabClearanceMm) continue;
-      const hitsPort = env.wallCutouts.some((p) => {
-        const dist = p.wall === "front" || p.wall === "back" ? Math.abs(px - p.pos) : Math.abs(py - p.pos);
-        return dist < p.width / 2 + actualW / 2 + WALL_FLUTES.portMarginMm;
-      });
-      if (hitsPort) continue;
+      if (hitsCylinderPort(env.wallCutouts, px, py, width, depth, actualW / 2)) continue;
       const rot = tileProto.rotate([90, 0, (angle * 180) / Math.PI + 90]);
       try {
         (env.patternMode === "emboss" ? adds : cuts).push(rot.translate([px, py, (env.zMin + zMax) / 2]));
@@ -245,8 +241,15 @@ function addCylinderPatternTiles(env: FluteEnv, radius: number, pattern: WallPat
   }
 }
 
-function hitsCylinderPort(cutouts: WallCutout[], px: number, py: number, width: number, depth: number): boolean {
-  const halfSlot = WALL_FLUTES.slotWidthMm / 2 + WALL_FLUTES.portMarginMm;
+function hitsCylinderPort(
+  cutouts: WallCutout[],
+  px: number,
+  py: number,
+  width: number,
+  depth: number,
+  halfWidth = WALL_FLUTES.slotWidthMm / 2,
+): boolean {
+  const halfSlot = halfWidth + WALL_FLUTES.portMarginMm;
   return cutouts.some((p) => {
     if (p.wall === "front" && py < depth / 2) return Math.abs(px - p.pos) < p.width / 2 + halfSlot;
     if (p.wall === "back" && py > depth / 2) return Math.abs(px - p.pos) < p.width / 2 + halfSlot;

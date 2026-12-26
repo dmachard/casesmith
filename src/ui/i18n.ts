@@ -147,6 +147,8 @@ export function localizeError(err: unknown, code?: CadErrorCode): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+const FACE_FIELD_KINDS = new Set(["text", "svg", "screen-clamp", "sma-bracket"]);
+
 /** Dynamically localizes the face badge of an `EnclosureFeature` (`Front`/`Avant`, `Lid`/`Couvercle`, etc.). */
 export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): string {
   if (feature.kind === "wall-cutout") return t(`elem.wall.${feature.wall}`);
@@ -157,7 +159,7 @@ export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): s
     }
     return feature.onLid || feature.face === "lid" ? t("elem.wall.lid") : t("elem.wall.floor");
   }
-  if (feature.kind === "text") {
+  if (FACE_FIELD_KINDS.has(feature.kind) && "face" in feature) {
     return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
   }
   return fallback;

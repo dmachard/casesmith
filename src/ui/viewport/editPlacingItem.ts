@@ -3,6 +3,8 @@ import {
   smaBracketFeatureFromSurfaceHit,
   type EnclosureFeature,
 } from "../../cad/enclosure/enclosure";
+import { doesScreenClampFitFace } from "../../cad/enclosure/screenClamp";
+import { t } from "../i18n";
 import { measureTextBox } from "../../cad/enclosure/ttfFont";
 import type { SavedCustomItem } from "../../cad/project/project";
 import {
@@ -81,7 +83,7 @@ function prepareCutoutEdit(
   label: string,
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ): PlacingItem {
-  const mode = f.kind === "lid-cutout" ? f.mode : undefined;
+  const mode = f.mode;
   const side = f.kind === "lid-cutout" ? f.side : undefined;
   const extras = {
     ...(f.depth ? { depth: f.depth } : {}),
@@ -138,7 +140,7 @@ function prepareSmaBracketEdit(f: Extract<EnclosureFeature, { kind: "sma-bracket
   };
 }
 
-/** Builds and saves a `screen-clamp` custom feature from a committed 3D placement hit. */
+/** Builds and saves a `screen-clamp` custom feature from a committed 3D placement hit, rejecting oversized placements. */
 export function commitScreenClampPlacement(
   id: string,
   item: Extract<PlacingItem, { kind: "screen-clamp" }>,
@@ -146,7 +148,7 @@ export function commitScreenClampPlacement(
   isEditingCustom: boolean,
   saveCustomItem: (saved: SavedCustomItem, isEditing: boolean) => void,
   angleDeg?: number,
-): void {
+): boolean {
   const created = screenClampFeatureFromSurfaceHit(
     id,
     {
@@ -159,29 +161,32 @@ export function commitScreenClampPlacement(
     hitData,
     state.model,
   );
+  const feature = {
+    ...created.feature,
+    pocketDepth: item.pocketDepth,
+    lipWidth: item.lipWidth,
+    screwCount: item.screwCount,
+    screwSize: item.screwSize,
+    windowRadius: item.windowRadius ?? 0,
+    windowChamfer: item.windowChamfer ?? 0,
+    ...(item.windowMarginLeft !== undefined ? { windowMarginLeft: item.windowMarginLeft } : {}),
+    ...(item.windowMarginTop !== undefined ? { windowMarginTop: item.windowMarginTop } : {}),
+    frameStyle: item.frameStyle ?? "full",
+    rotation: item.rotation,
+    ...(angleDeg !== undefined ? { angleDeg } : {}),
+  };
+  if (!doesScreenClampFitFace(feature, state.model)) return false;
   saveCustomItem(
     {
       id,
-      label: "Écran",
+      label: t("custom.screen"),
       sizeText: `${item.windowWidth}×${item.windowHeight} mm`,
       faceLabel: created.faceLabel,
-      feature: {
-        ...created.feature,
-        pocketDepth: item.pocketDepth,
-        lipWidth: item.lipWidth,
-        screwCount: item.screwCount,
-        screwSize: item.screwSize,
-        windowRadius: item.windowRadius ?? 0,
-        windowChamfer: item.windowChamfer ?? 0,
-        ...(item.windowMarginLeft !== undefined ? { windowMarginLeft: item.windowMarginLeft } : {}),
-        ...(item.windowMarginTop !== undefined ? { windowMarginTop: item.windowMarginTop } : {}),
-        frameStyle: item.frameStyle ?? "full",
-        rotation: item.rotation,
-        ...(angleDeg !== undefined ? { angleDeg } : {}),
-      },
+      feature,
     },
     isEditingCustom,
   );
+  return true;
 }
 
 /** Builds and saves an `sma-bracket` custom feature from a committed 3D wall placement hit. */
@@ -209,7 +214,7 @@ export function commitSmaBracketPlacement(
   saveCustomItem(
     {
       id,
-      label: "Antenne SMA",
+      label: t("custom.sma"),
       sizeText: `Ø${item.holeDiameter} mm`,
       faceLabel: created.faceLabel,
       feature: angleDeg !== undefined ? { ...created.feature, angleDeg } : created.feature,

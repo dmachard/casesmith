@@ -1,6 +1,7 @@
 import { r1 } from "../math";
 import { type EnclosureFeature } from "./enclosureTypes";
 import { getScreenClampEarMargin } from "./screenClamp";
+import { getSmaBracketVerticalSpan } from "./smaBracket";
 
 export type EdgeKey = "minX" | "maxX" | "minY" | "maxY" | "minZ" | "maxZ";
 export type SizeKey = "diameter" | "width" | "height";
@@ -113,6 +114,22 @@ function applyWallEdge<T>(f: T, span: number, hw: number, hh: number, edge: Edge
   return patch[edge] ? { ...f, ...patch[edge] } : f;
 }
 
+function applySmaBracketEdge(
+  f: Extract<EnclosureFeature, { kind: "sma-bracket" }>,
+  edge: EdgeKey,
+  d: number,
+  box: BoxDims,
+): EnclosureFeature {
+  const { width, totalH } = getSmaBracketVerticalSpan(f);
+  const span = wallSpan(f.face, box);
+  const minV = Math.min(box.height, totalH);
+  if (edge === "minX" || edge === "minY") return { ...f, u: clampCenter(d + width / 2, width / 2, span) };
+  if (edge === "maxX" || edge === "maxY") return { ...f, u: clampCenter(span - d - width / 2, width / 2, span) };
+  if (edge === "maxZ") return { ...f, v: r1(Math.max(minV, Math.min(box.height, box.height - d))) };
+  if (edge === "minZ") return { ...f, v: r1(Math.max(minV, Math.min(box.height, d + totalH))) };
+  return f;
+}
+
 /** Returns a cloned `EnclosureFeature` repositioned so its edge sits `dist` mm from the given box face edge (clamped inside the box). */
 export function applyEdgeDistance(f: EnclosureFeature, edge: EdgeKey, dist: number, box: BoxDims): EnclosureFeature {
   const d = Math.max(0, dist);
@@ -130,6 +147,7 @@ export function applyEdgeDistance(f: EnclosureFeature, edge: EdgeKey, dist: numb
     return applyWallEdge(f, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, d, box);
   }
   if (f.kind === "screen-clamp") return applyScreenClampEdge(f, edge, d, box);
+  if (f.kind === "sma-bracket") return applySmaBracketEdge(f, edge, d, box);
   return f;
 }
 
@@ -343,7 +361,8 @@ function getFeatureEdgeDistance(f: EnclosureFeature, edge: EdgeKey, box: BoxDims
       : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
   }
   if (f.kind === "sma-bracket") {
-    return wallEdgeDist(f.u, f.v, wallSpan(f.face, box), (f.width ?? 16) / 2, (f.thickness ?? 3.5) / 2, edge, box);
+    const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
+    return wallEdgeDist(f.u, centerV, wallSpan(f.face, box), width / 2, totalH / 2, edge, box);
   }
   return null;
 }

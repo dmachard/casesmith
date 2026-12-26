@@ -166,4 +166,46 @@ describe("Face dimensions overlay & inline editing", () => {
     const firstDir = capturedLines[1].clone().sub(capturedLines[0]);
     expect(Math.abs(firstDir.y)).toBeGreaterThan(Math.abs(firstDir.x));
   });
+
+  it("reuses the lock button DOM node across refresh() so clicks are never swallowed during orbit damping", () => {
+    const badge1 = document.createElement("div");
+    const badge2 = document.createElement("div");
+    let lockedKeys: string[] = [];
+    const onToggleLock = vi.fn((key: string) => {
+      lockedKeys = lockedKeys.includes(key) ? lockedKeys.filter((k) => k !== key) : [...lockedKeys, key];
+    });
+
+    const ctrl = createFaceDimensionController({
+      badges: [badge1, badge2],
+      getModel: () => model,
+      isFreeBox: () => true,
+      getLidVisualOffset: () => new THREE.Vector3(0, 0, 0),
+      getLidTopWorldZ: () => 38.4,
+      setDimGuideLines: vi.fn(),
+      positionBadge: (el, _pos, text) => {
+        const span = el.querySelector<HTMLElement>(":scope > span");
+        if (span && el.querySelector(":scope > .dim-lock-btn")) span.textContent = text;
+        else el.textContent = text;
+        el.style.display = "inline-flex";
+      },
+      hideGuides: vi.fn(),
+      onCommitDimension: vi.fn(),
+      getLockedKeys: () => lockedKeys,
+      onToggleLock,
+    });
+
+    ctrl.showForHit({ point: new THREE.Vector3(50, 0, 18), normal: new THREE.Vector3(0, -1, 0), onLid: false });
+    const lockBtnBefore = badge1.querySelector<HTMLButtonElement>(".dim-lock-btn")!;
+    expect(lockBtnBefore).not.toBeNull();
+
+    // Simulate an OrbitControls damping "change" event occurring between pointerdown and click
+    ctrl.refresh();
+    const lockBtnAfter = badge1.querySelector<HTMLButtonElement>(".dim-lock-btn")!;
+    expect(lockBtnAfter).toBe(lockBtnBefore);
+
+    lockBtnBefore.click();
+    expect(onToggleLock).toHaveBeenCalledTimes(1);
+    expect(onToggleLock).toHaveBeenCalledWith("customWidth");
+    expect(badge1.classList.contains("locked")).toBe(true);
+  });
 });

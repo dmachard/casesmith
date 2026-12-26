@@ -12,6 +12,7 @@ import {
   buildScreenFramesExport,
   buildScreenFramesPreview,
   buildWallScreenFramesPreview,
+  doesScreenClampFitFace,
   getScreenClampMetrics,
   type ScreenClampFeature,
 } from "../src/cad/enclosure/screenClamp";
@@ -517,5 +518,14 @@ describe("screen-clamp feature (recessed screen + rear clamping frame)", () => {
       skinProbe.delete();
       inSkin.delete();
     }
+  });
+
+  it("rejects screen-clamp placements larger than the target wall or lid face", () => {
+    const model = baseModel([]); // 100 x 70 x 45, floor 2.4 -> wall availH = 42.6
+    expect(doesScreenClampFitFace(makeOledClamp({ face: "front", pcbWidth: 28, pcbHeight: 28 }), model)).toBe(true);
+    expect(doesScreenClampFitFace(makeOledClamp({ face: "front", pcbWidth: 28, pcbHeight: 44 }), model)).toBe(false);
+    expect(doesScreenClampFitFace(makeOledClamp({ face: "left", pcbWidth: 66, pcbHeight: 20 }), model)).toBe(false);
+    expect(doesScreenClampFitFace(makeOledClamp({ face: "lid", pcbWidth: 28, pcbHeight: 72 }), model)).toBe(false);
+    expect(doesScreenClampFitFace(makeOledClamp({ face: "lid", pcbWidth: 28, pcbHeight: 28 }), model)).toBe(true);
   });
 });
