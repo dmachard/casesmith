@@ -24,6 +24,7 @@ import { initImportModal } from "./ui/io/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
 import { renderPcbList } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
+import { initAutoSave } from "./ui/io/autoSave";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { SAMPLES } from "./ui/samples";
 import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
@@ -296,6 +297,37 @@ initImportModal({
 });
 
 // --- Project Save / Open ---
+const applyLoadedProject = async (data: ProjectFileData) => {
+  state.needsCameraFit = true;
+  clearLoadedPcb3dCache();
+  cancelActiveTool({ restoreBackup: false });
+
+  // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
+  projectIo?.setLoadingProgress(t("status.generatingBox"));
+  projectStore.replace(projectDataToConfig(data));
+  const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+  state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
+  const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+  state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
+
+  const entries = Object.entries(data.pcb3dSources);
+  for (let i = 0; i < entries.length; i++) {
+    const [id, src] = entries[i];
+    const progressText = t("status.loading3dModel", { i: i + 1, total: entries.length });
+    projectIo?.setLoadingProgress(progressText);
+    status3d.textContent = progressText;
+    await nextPaint();
+    const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
+    state.loadedPcb3dSources.set(id, built.source);
+  }
+  if (entries.length > 0) {
+    sceneManager?.refreshPcbPreviewGroup();
+    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
+  }
+};
+
+let autoSave: ReturnType<typeof initAutoSave> | null = null;
 projectIo = initProjectIo({
   hasActiveEnclosure,
   getDefaultName: () => state.doc.pcbs[0]?.name || t("save.defaultName"),
@@ -310,36 +342,11 @@ projectIo = initProjectIo({
       ),
       snapshotAutoElementEdits(),
     ),
-  applyLoadedProject: async (data: ProjectFileData) => {
-    state.needsCameraFit = true;
-    clearLoadedPcb3dCache();
-    cancelActiveTool({ restoreBackup: false });
-
-    // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
-    projectIo?.setLoadingProgress(t("status.generatingBox"));
-    projectStore.replace(projectDataToConfig(data));
-    const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
-    state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
-    const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
-    state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
-
-    const entries = Object.entries(data.pcb3dSources);
-    for (let i = 0; i < entries.length; i++) {
-      const [id, src] = entries[i];
-      const progressText = t("status.loading3dModel", { i: i + 1, total: entries.length });
-      projectIo?.setLoadingProgress(progressText);
-      status3d.textContent = progressText;
-      await nextPaint();
-      const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
-      state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
-      state.loadedPcb3dSources.set(id, built.source);
-    }
-    if (entries.length > 0) {
-      sceneManager?.refreshPcbPreviewGroup();
-      status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
-    }
-  },
+  applyLoadedProject,
+  onProjectSaved: () => autoSave?.markSaved(),
+  onProjectLoaded: () => autoSave?.markSaved(),
 });
+autoSave = initAutoSave({ applyLoadedProject });
 
 // --- Built-in Sample Projects ---
 const samplesBtn = document.getElementById("samples-btn") as HTMLButtonElement | null;

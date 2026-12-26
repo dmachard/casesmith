@@ -20,6 +20,8 @@ export interface ProjectIoCallbacks {
   buildProjectJson: () => string;
   setStatus: (text: string) => void;
   applyLoadedProject: (data: ProjectFileData) => Promise<void>;
+  onProjectSaved?: () => void;
+  onProjectLoaded?: () => void;
 }
 
 /** Yields past the next browser paint so loading overlays render before heavy sync work. */
@@ -87,6 +89,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
       .replace(/[^a-zA-Z0-9._-]+/g, "_");
     currentProjectName = cleanName;
     downloadBlob(new Blob([cb.buildProjectJson()], { type: "application/json" }), `${cleanName}.casesmith.json`);
+    cb.onProjectSaved?.();
     closeSaveModal();
   };
 
@@ -98,6 +101,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     if (currentFileHandle) {
       try {
         await writeToHandle(currentFileHandle, json);
+        cb.onProjectSaved?.();
         cb.setStatus(t("status.savedTo", { name: currentFileHandle.name }));
         return;
       } catch {
@@ -120,6 +124,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
         await writeToHandle(handle, json);
         currentFileHandle = handle;
         currentProjectName = handle.name.replace(/\.casesmith\.json$/i, "").replace(/\.json$/i, "");
+        cb.onProjectSaved?.();
         cb.setStatus(t("status.savedTo", { name: handle.name }));
         return;
       } catch (err) {
@@ -138,6 +143,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
       currentFileHandle = handle;
       currentProjectName = fileName.replace(/\.casesmith\.json$/i, "").replace(/\.json$/i, "");
       await cb.applyLoadedProject(data);
+      cb.onProjectLoaded?.();
     } finally {
       setLoadingProgress(null);
     }
