@@ -115,9 +115,9 @@ export function createPhotoImportEditor(cb: PhotoImportEditorCallbacks): PhotoIm
     const wVal = photoWInput.value || "?";
     const dVal = photoDInput.value || "?";
     const hVal = photoHInput.value || "?";
-    drawCanvasPill(ctx, cw, ch, `↔ L ${wVal} mm`, rx + rw / 2, ry + rh - 11);
-    drawCanvasPill(ctx, cw, ch, `↕ P ${dVal} mm`, rx + rw - 38, ry + rh / 2);
-    drawCanvasPill(ctx, cw, ch, `▲ H ${hVal} mm`, rx + 40, ry + 11, "rgba(30, 58, 138, 0.9)");
+    drawCanvasPill(ctx, cw, ch, t("import.pillWidth", { val: wVal }), rx + rw / 2, ry + rh - 11);
+    drawCanvasPill(ctx, cw, ch, t("import.pillDepth", { val: dVal }), rx + rw - 38, ry + rh / 2);
+    drawCanvasPill(ctx, cw, ch, t("import.pillHeight", { val: hVal }), rx + 40, ry + 11, "rgba(30, 58, 138, 0.9)");
 
     const wMm = Math.max(5, Number(photoWInput.value) || 20);
     const pxPerMm = rw / wMm;
@@ -239,9 +239,7 @@ export function createPhotoImportEditor(cb: PhotoImportEditorCallbacks): PhotoIm
   });
 
   photoCanvas.addEventListener("pointerup", () => {
-    if (!photoCropDragStart) return;
     photoCropDragStart = null;
-    if (photoCrop.w > 0.08 && photoCrop.h > 0.08) setPhotoTool("hole");
   });
 
   return {
