@@ -1,6 +1,7 @@
 import { r1 } from "../math";
 import { type EnclosureFeature } from "./enclosureTypes";
 import { getScreenClampEarMargin } from "./screenClamp";
+import { getSmaBracketVerticalSpan } from "./smaBracket";
 
 export type EdgeKey = "minX" | "maxX" | "minY" | "maxY" | "minZ" | "maxZ";
 export type SizeKey = "diameter" | "width" | "height";
@@ -343,7 +344,8 @@ function getFeatureEdgeDistance(f: EnclosureFeature, edge: EdgeKey, box: BoxDims
       : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
   }
   if (f.kind === "sma-bracket") {
-    return wallEdgeDist(f.u, f.v, wallSpan(f.face, box), (f.width ?? 16) / 2, (f.thickness ?? 3.5) / 2, edge, box);
+    const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
+    return wallEdgeDist(f.u, centerV, wallSpan(f.face, box), width / 2, totalH / 2, edge, box);
   }
   return null;
 }

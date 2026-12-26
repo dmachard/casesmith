@@ -4,6 +4,7 @@ import { r1 } from "../../cad/math";
 import {
   getAllowedLids,
   hasActiveLidButtons,
+  hasWallMountedAttachment,
   isAutoSplitLidConfig,
   isSlopedBox,
   isVerticalPcbMount,
@@ -312,7 +313,8 @@ function syncClosureOptionSections(allowed: readonly LidStyle[]): void {
 export function renderConfigSelectors() {
   const { doc } = state;
   const sloped = isSlopedBox(doc);
-  const allowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
+  const rawAllowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
+  const allowed = hasWallMountedAttachment(doc) ? rawAllowed.filter((lid) => lid !== "clamshell") : rawAllowed;
   syncFormAndLidPills(allowed, sloped);
   wallThickInput.value = String(doc.wallThickness);
   floorThickInput.value = String(doc.floorThickness);

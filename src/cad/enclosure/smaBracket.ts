@@ -69,14 +69,31 @@ function makeSideGusset(xCenter: number, thickness: number, depth: number, yTop:
   }
 }
 
+/** Computes the vertical span of a wall `sma-bracket` (shelf top at `f.v`, extending down through its gussets). */
+export function getSmaBracketVerticalSpan(f: SmaBracketFeature): {
+  width: number;
+  depth: number;
+  thickness: number;
+  cornerR: number;
+  gussetH: number;
+  totalH: number;
+  centerV: number;
+} {
+  const width = Math.max(10, f.width ?? SMA_BRACKET_DEFAULTS.width);
+  const depth = Math.max(8, f.depth ?? SMA_BRACKET_DEFAULTS.depth);
+  const thickness = Math.max(2, f.thickness ?? SMA_BRACKET_DEFAULTS.thickness);
+  const cornerR = Math.min(width / 2 - 0.1, depth * 0.35, 4);
+  const gussetH = Math.min(depth - cornerR, 9, Math.max(4, f.v - thickness - 1));
+  const totalH = thickness + gussetH;
+  return { width, depth, thickness, cornerR, gussetH, totalH, centerV: f.v - totalH / 2 };
+}
+
 /** Appends external SMA antenna shelves, 45° side gussets, vertical SMA holes, and coax pass-throughs. */
 export function collectWallSmaBracketParts(model: EnclosureModel, adds: Manifold[], cuts: Manifold[]): void {
   const wallT = Math.max(1.2, model.wallThickness);
   for (const f of model.features) {
     if (f.kind !== "sma-bracket") continue;
-    const width = Math.max(10, f.width ?? SMA_BRACKET_DEFAULTS.width);
-    const depth = Math.max(8, f.depth ?? SMA_BRACKET_DEFAULTS.depth);
-    const thickness = Math.max(2, f.thickness ?? SMA_BRACKET_DEFAULTS.thickness);
+    const { width, depth, thickness, cornerR, gussetH } = getSmaBracketVerticalSpan(f);
     const holeD = Math.max(2, f.holeDiameter ?? SMA_BRACKET_DEFAULTS.holeDiameter);
     const cableD = Math.max(0, f.cableHoleDiameter ?? SMA_BRACKET_DEFAULTS.cableHoleDiameter);
     const ov = SMA_BRACKET_DEFAULTS.wallOverlap;
@@ -84,7 +101,6 @@ export function collectWallSmaBracketParts(model: EnclosureModel, adds: Manifold
 
     // Shelf top at local y = 0, projecting outward from z = +ov (flat inside wall) to z = -depth (rounded outside).
     // Extend the rounded back past the wall and clip to z <= ov so the wall junction stays crisp and square.
-    const cornerR = Math.min(width / 2 - 0.1, depth * 0.35, 4);
     const totalLen = depth + cornerR;
     const shelfProfile = makeProfile2D(width, totalLen, cornerR, "rounded");
     let shelfRaw: Manifold | null = null;
@@ -106,7 +122,6 @@ export function collectWallSmaBracketParts(model: EnclosureModel, adds: Manifold
     // Two flush outer side gussets end cleanly where the front corner curve begins,
     // leaving the full center width open for the SMA hole, hex nut, and coax cable.
     const gussetX = width / 2 - gt / 2;
-    const gussetH = Math.min(depth - cornerR, 9, Math.max(4, f.v - thickness - 1));
     for (const sign of [-1, 1] as const) {
       const g = makeSideGusset(sign * gussetX, gt, gussetH, -thickness, ov);
       adds.push(transformAndDispose(g, (s) => placeSmaOnWallWorld(s, f, model)));

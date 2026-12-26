@@ -6,6 +6,7 @@ import {
   type EnclosureModel,
   type SmaBracketFeature,
 } from "../src/cad/enclosure/enclosure";
+import { getSmaBracketVerticalSpan } from "../src/cad/enclosure/smaBracket";
 import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 import { CadError } from "../src/cad/errors";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
@@ -163,5 +164,15 @@ describe("sma-bracket feature (external SMA antenna shelf)", () => {
       extFluted.delete();
       extPlain.delete();
     }
+  });
+
+  it("computes the vertical span covering the full shelf + gussets with top flush at f.v", () => {
+    const bracket = makeBracket({ face: "front", u: 40, v: 40, width: 13, depth: 13, thickness: 2.8 });
+    const span = getSmaBracketVerticalSpan(bracket);
+    // cornerR = min(6.4, 4.55, 4) = 4; gussetH = min(9, 9, 36.2) = 9; totalH = 2.8 + 9 = 11.8
+    expect(span.width).toBeCloseTo(13, 2);
+    expect(span.totalH).toBeCloseTo(11.8, 2);
+    expect(span.centerV + span.totalH / 2).toBeCloseTo(40, 2);
+    expect(span.centerV - span.totalH / 2).toBeCloseTo(28.2, 2);
   });
 });
