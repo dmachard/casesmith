@@ -396,7 +396,7 @@ export function buildPcb3dFromText(
       m.name === "mtl1" ||
       (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
     const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
-    if (isBoardSubstrate) baseColor.setHex(0x143e73);
+    if (isBoardSubstrate) baseColor.setHex(0x24724b);
     else if (lum < 0.28) baseColor.setHex(0x2a303a);
     const isNeutral = !isBoardSubstrate && Math.abs(srgb.r - srgb.b) < 0.08;
     const isSilverMetal = isNeutral && lum > 0.62 && lum <= 0.88;

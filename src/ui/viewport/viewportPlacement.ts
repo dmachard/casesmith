@@ -420,6 +420,19 @@ function commitSvgPlacement(
   );
 }
 
+function commitScreenOrBracket(
+  id: string,
+  item: Extract<PlacingItem, { kind: "screen-clamp" | "sma-bracket" }>,
+  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
+  isEditingCustom: boolean,
+  angleDeg?: number,
+): boolean {
+  if (item.kind === "screen-clamp") {
+    return commitScreenClampPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
+  }
+  return commitSmaBracketPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
+}
+
 export function handlePlacementCommit(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -446,10 +459,8 @@ export function handlePlacementCommit(
 
   if (placingHole.kind === "text") {
     commitTextPlacement(id, placingHole, hitData, isEditingCustom);
-  } else if (placingHole.kind === "screen-clamp") {
-    commitScreenClampPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg);
-  } else if (placingHole.kind === "sma-bracket") {
-    if (!commitSmaBracketPlacement(id, placingHole, hitData, isEditingCustom, saveCustomItem, angleDeg)) return;
+  } else if (placingHole.kind === "screen-clamp" || placingHole.kind === "sma-bracket") {
+    if (!commitScreenOrBracket(id, placingHole, hitData, isEditingCustom, angleDeg)) return;
   } else if (placingHole.kind === "standoff") {
     commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
   } else if (placingHole.kind === "svg") {

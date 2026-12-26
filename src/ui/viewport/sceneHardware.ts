@@ -329,9 +329,9 @@ const VISIBILITY_ROWS: readonly {
   syncLid?: boolean;
 }[] = [
   { ref: "lid", key: "showLid", labelKey: "view.lid", syncLid: true },
-  { ref: "pcb", key: "showPcb", labelKey: "view.circuits" },
-  { ref: "lidFrame", key: "showLidScreenFrames", labelKey: "view.lidFrame" },
-  { ref: "wallFrame", key: "showWallScreenFrames", labelKey: "view.wallFrame" },
+  { ref: "pcb", key: "showPcb", labelKey: "view.circuits", syncLid: true },
+  { ref: "lidFrame", key: "showLidScreenFrames", labelKey: "view.lidFrame", syncLid: true },
+  { ref: "wallFrame", key: "showWallScreenFrames", labelKey: "view.wallFrame", syncLid: true },
   { ref: "buttons", key: "showButtons", labelKey: "view.buttons" },
   { ref: "screws", key: "showScrews", labelKey: "view.screws", syncLid: true },
   { ref: "inserts", key: "showInserts", labelKey: "view.inserts" },
@@ -376,12 +376,9 @@ export function renderVisibilityMenu(
       const next = !state[row.key];
       state[row.key] = next;
       if (row.key === "showLid") quickLidBtn.classList.toggle("active", next);
-      if (row.syncLid) {
-        onSyncLid();
-      } else {
-        const obj = refs[row.ref];
-        if (obj) obj.visible = next;
-      }
+      const obj = refs[row.ref];
+      if (obj) obj.visible = next;
+      if (row.syncLid) onSyncLid();
       onRedraw();
       renderVisibilityMenu(wrap, menu, refs, t, quickLidBtn, onSyncLid, onRedraw);
     });

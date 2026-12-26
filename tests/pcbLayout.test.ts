@@ -908,4 +908,16 @@ describe("PCB Layout & Enclosure Generator", () => {
       defBtn?.kind === "lid-button" && thinBtn?.kind === "lid-button" ? defBtn.contactZ - thinBtn.contactZ : 0,
     ).toBeCloseTo(0.4, 1);
   });
+
+  it("preserves every allowed lid style for PCB + round and PCB + box proposals", () => {
+    const pcb: PcbSpec = { id: "p-lids", name: "Main", width: 40, depth: 30, height: 12, holeInset: 3 };
+    for (const lid of ["snap", "screws", "clamshell", "swivel", "thread", "open"] as const) {
+      const prop = buildEnclosureConfig([pcb], "round", "col", lid);
+      expect(prop.model.lidClosure, `round/${lid}`).toBe(lid);
+    }
+    for (const lid of ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"] as const) {
+      const prop = buildEnclosureConfig([pcb], "box", "col", lid);
+      expect(prop.model.lidClosure, `box/${lid}`).toBe(lid);
+    }
+  });
 });

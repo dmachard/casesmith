@@ -101,6 +101,7 @@ Finish each code task with a short "Structure check":
 - Suggested follow-up extraction (file + subsystem), if any.
 
 Do not silently leave a smell: either fix it now or list it in the Structure check above.
+Always end every code task with a ready-to-copy conventional commit message.
 
 ## Codebase Conventions
 
