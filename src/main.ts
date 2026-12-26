@@ -346,7 +346,15 @@ projectIo = initProjectIo({
   onProjectSaved: () => autoSave?.markSaved(),
   onProjectLoaded: () => autoSave?.markSaved(),
 });
-autoSave = initAutoSave({ applyLoadedProject });
+autoSave = initAutoSave({
+  applyLoadedProject: async (data) => {
+    try {
+      await applyLoadedProject(data);
+    } finally {
+      projectIo?.setLoadingProgress(null);
+    }
+  },
+});
 
 // --- Built-in Sample Projects ---
 const samplesBtn = document.getElementById("samples-btn") as HTMLButtonElement | null;

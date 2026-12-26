@@ -120,6 +120,7 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
   const storage = getStorage(deps.storage);
   const debounceMs = deps.debounceMs ?? AUTO_SAVE_DEBOUNCE_MS;
   let dirty = false;
+  let needsStorageSave = false;
   let suppressNextChange = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let banner: HTMLElement | null = null;
@@ -148,9 +149,11 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
     try {
       const json = serializeProjectConfig(state.doc, {}, snapshotAutoElementEdits());
       storage.setItem(AUTO_SAVE_KEY, json);
+      needsStorageSave = false;
       clearQuotaBanner();
       return true;
     } catch {
+      needsStorageSave = true;
       // QuotaExceededError or blocked storage: warn user without crashing
       if (!quotaBanner && typeof document !== "undefined") {
         quotaBanner = showQuotaWarningBanner(() => {
@@ -163,6 +166,7 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
 
   const markSaved = () => {
     dirty = false;
+    needsStorageSave = false;
     cancelTimer();
     clearQuotaBanner();
   };
@@ -177,11 +181,13 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
     }
     if (!hasActiveEnclosure()) {
       dirty = false;
+      needsStorageSave = false;
       cancelTimer();
       clearAutoSave(storage ?? undefined);
       return;
     }
     dirty = true;
+    needsStorageSave = true;
     cancelTimer();
     timer = setTimeout(() => {
       timer = null;
@@ -190,7 +196,7 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
   });
 
   const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-    if (!dirty || !hasActiveEnclosure()) return;
+    if (!needsStorageSave || !hasActiveEnclosure()) return;
     event.preventDefault();
     event.returnValue = "";
   };
