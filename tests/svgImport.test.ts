@@ -363,4 +363,17 @@ describe("SVG importer & built-in icon library", () => {
     expect(apexCount).toBe(1);
     expect(maxY).toBeGreaterThan(minY);
   });
+
+  it("rejects oversized SVG inputs, excessive <g> nesting, and excessive vertex counts with CadError", () => {
+    const huge = `<svg viewBox="0 0 10 10">${" ".repeat(5 * 1024 * 1024 + 1)}</svg>`;
+    expect(() => parseSvgPaths(huge)).toThrow(/too large/i);
+
+    const deepOpen = "<g>".repeat(80);
+    const deepClose = "</g>".repeat(80);
+    expect(() => parseSvgPaths(`<svg>${deepOpen}<rect width="10" height="10"/>${deepClose}</svg>`)).toThrow(/nest/i);
+
+    // 1,200 circles * 24 vertices = 28,800 points (> 25,000 cap)
+    const manyCircles = `<circle cx="5" cy="5" r="4"/>`.repeat(1200);
+    expect(() => parseSvgPaths(`<svg>${manyCircles}</svg>`)).toThrow(/complex|point/i);
+  });
 });

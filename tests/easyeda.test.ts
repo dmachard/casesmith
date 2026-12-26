@@ -235,4 +235,21 @@ describe("EasyEDA JSON Import -> 3D Enclosure", () => {
       expect(parsed.holes.length).toBeGreaterThanOrEqual(fixture.minimumHoles);
     }
   });
+
+  it("handles >100k outline points without overflowing the call stack and rejects excessive shape lists", () => {
+    const x0 = 1000;
+    const y0 = 1000;
+    const pts: string[] = [];
+    for (let i = 0; i < 100_000; i++) {
+      pts.push(`${x0 + (i % 200)} ${y0 + (i % 150)}`);
+    }
+    const parsed = parseEasyEdaJson({
+      shape: [`TRACK~1~10~~${pts.join(" ")}~gge1~0`],
+    });
+    expect(parsed.width).toBeGreaterThan(5);
+    expect(parsed.depth).toBeGreaterThan(5);
+
+    const tooManyShapes = Array.from({ length: 100_001 }, () => "");
+    expect(() => parseEasyEdaJson({ shape: tooManyShapes })).toThrow(/too large/i);
+  });
 });

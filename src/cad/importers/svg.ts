@@ -1,6 +1,10 @@
 import { CadError } from "../errors";
 import { applyMatrix, IDENTITY_MATRIX, mulMatrix, parseSvgTransform, type Matrix2D } from "./svgTransform";
 
+const MAX_SVG_CHARS = 5 * 1024 * 1024;
+const MAX_SVG_DEPTH = 64;
+const MAX_SVG_POINTS = 25_000;
+
 export interface SvgShapeData {
   polygons: [number, number][][];
   aspect: number;
@@ -420,6 +424,17 @@ function dispatchShapeTag(tag: string, tagName: string, mat: Matrix2D, addShape:
 function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][][]; fillRule: "EvenOdd" | "NonZero" } {
   let fillRule: "EvenOdd" | "NonZero" = /\bfill-rule\s*=\s*["']evenodd["']/i.test(cleaned) ? "EvenOdd" : "NonZero";
   const rawPolys: [number, number][][] = [];
+  let totalPoints = 0;
+  const pushPoly = (poly: [number, number][]) => {
+    totalPoints += poly.length;
+    if (totalPoints > MAX_SVG_POINTS) {
+      throw new CadError(
+        "ERR_SVG_PARSE",
+        `SVG is too complex (exceeds ${MAX_SVG_POINTS} vector points). Simplify it before importing.`,
+      );
+    }
+    rawPolys.push(poly);
+  };
   const addShape: AddShapeFn = (tag, subpaths, mat, forceClosed = false) => {
     const fillAttr = getAttr(tag, "fill")?.trim().toLowerCase();
     const strokeAttr = getAttr(tag, "stroke")?.trim().toLowerCase();
@@ -428,9 +443,11 @@ function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][
     const hasStroke = Boolean(strokeAttr && strokeAttr !== "none");
     const transformPoly = (poly: [number, number][]) => poly.map((p) => applyMatrix(mat, p));
     for (const sp of subpaths) {
-      if (hasFill && sp.pts.length >= 3) rawPolys.push(transformPoly(sp.pts));
+      if (hasFill && sp.pts.length >= 3) pushPoly(transformPoly(sp.pts));
       else if (hasStroke || (!hasFill && sp.pts.length >= 2)) {
-        rawPolys.push(...expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed).map(transformPoly));
+        for (const strokePoly of expandStroke(sp.pts, strokeW / 2, forceClosed || sp.closed)) {
+          pushPoly(transformPoly(strokePoly));
+        }
         fillRule = "NonZero";
       }
     }
@@ -444,6 +461,9 @@ function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][
       if (isClose) {
         if (stack.length > 1) stack.pop();
       } else if (!/\/\s*>$/.test(tag)) {
+        if (stack.length > MAX_SVG_DEPTH) {
+          throw new CadError("ERR_SVG_PARSE", `SVG nesting is too deep (exceeds ${MAX_SVG_DEPTH} <g> levels).`);
+        }
         stack.push(mulMatrix(stack[stack.length - 1], parseSvgTransform(getAttr(tag, "transform"))));
       }
       continue;
@@ -456,8 +476,27 @@ function collectSvgShapePolygons(cleaned: string): { rawPolys: [number, number][
   return { rawPolys, fillRule };
 }
 
+function computePolygonBounds(polys: [number, number][][]): { minX: number; maxX: number; minY: number; maxY: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const poly of polys) {
+    for (const [x, y] of poly) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, maxX, minY, maxY };
+}
+
 /** Parses an SVG string into normalized `[-0.5..0.5]` 2D polygons for Manifold extrusion. */
 export function parseSvgPaths(svgText: string): SvgShapeData {
+  if (svgText.length > MAX_SVG_CHARS) {
+    throw new CadError("ERR_SVG_PARSE", `SVG file is too large (exceeds ${MAX_SVG_CHARS / (1024 * 1024)} MB).`);
+  }
   const cleaned = svgText.replace(/<!--[\s\S]*?-->/g, "").replace(/<(defs|clipPath|mask)[\s\S]*?<\/\1>/gi, "");
   if (!/<svg\b[^>]*>/i.test(cleaned)) {
     throw new CadError("ERR_SVG_PARSE", "Invalid SVG: missing <svg> root element.");
@@ -467,11 +506,7 @@ export function parseSvgPaths(svgText: string): SvgShapeData {
     throw new CadError("ERR_SVG_PARSE", "SVG contains no supported filled or stroked vector shapes.");
   }
 
-  const allPts = rawPolys.flat();
-  const minX = Math.min(...allPts.map((p) => p[0]));
-  const maxX = Math.max(...allPts.map((p) => p[0]));
-  const minY = Math.min(...allPts.map((p) => p[1]));
-  const maxY = Math.max(...allPts.map((p) => p[1]));
+  const { minX, maxX, minY, maxY } = computePolygonBounds(rawPolys);
   const spanX = Math.max(1e-6, maxX - minX);
   const spanY = Math.max(1e-6, maxY - minY);
   const scale = Math.max(spanX, spanY);
