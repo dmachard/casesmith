@@ -137,33 +137,23 @@ const FACE_DEFAULT_ANGLE_DEG: Record<WallSide, number> = {
   front: -90,
 };
 
-function computeScreenClampBox3D(
-  f: Extract<EnclosureFeature, { kind: "screen-clamp" }>,
-  lidOffset: { x: number; y: number },
-  lidY: (y: number) => number,
+function wallAttachmentBox3D(
+  face: WallSide,
+  u: number,
+  v: number,
+  w: number,
+  h: number,
+  angleDeg?: number,
 ): FeatureBox3D {
-  const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
-  const w = swapped ? f.pcbHeight : f.pcbWidth;
-  const h = swapped ? f.pcbWidth : f.pcbHeight;
-  if (f.face === "lid") {
-    return {
-      center: new THREE.Vector3(f.u + lidOffset.x, lidY(f.v), getLidTopWorldZ()),
-      normal: new THREE.Vector3(0, 0, 1),
-      w,
-      h,
-      isRound: false,
-      onLid: true,
-    };
-  }
-  const isChord = state.model.profileShape === "cylinder" && !getCylinderFlatSpec(state.model)?.sides.includes(f.face);
+  const isChord = state.model.profileShape === "cylinder" && !getCylinderFlatSpec(state.model)?.sides.includes(face);
   if (isChord) {
-    const deg = f.angleDeg ?? FACE_DEFAULT_ANGLE_DEG[f.face];
+    const deg = angleDeg ?? FACE_DEFAULT_ANGLE_DEG[face];
     const rad = (deg * Math.PI) / 180;
     const R = Math.min(state.model.width, state.model.depth) / 2;
     const nx = Math.cos(rad);
     const ny = Math.sin(rad);
     return {
-      center: new THREE.Vector3(state.model.width / 2 + nx * R, state.model.depth / 2 + ny * R, f.v),
+      center: new THREE.Vector3(state.model.width / 2 + nx * R, state.model.depth / 2 + ny * R, v),
       normal: new THREE.Vector3(nx, ny, 0),
       w,
       h,
@@ -171,7 +161,7 @@ function computeScreenClampBox3D(
       onLid: false,
     };
   }
-  const { center, normal } = wallCenterAndNormal(f.face, f.u, f.v);
+  const { center, normal } = wallCenterAndNormal(face, u, v);
   return { center, normal, w, h, isRound: false, onLid: false };
 }
 
@@ -206,11 +196,24 @@ const BOX3D_RESOLVERS: { [K in EnclosureFeature["kind"]]: Box3DResolver<K> } = {
   },
   text: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
   svg: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
-  "screen-clamp": (f, lidOffset, lidY) => computeScreenClampBox3D(f, lidOffset, lidY),
+  "screen-clamp": (f, lidOffset, lidY) => {
+    const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
+    const w = swapped ? f.pcbHeight : f.pcbWidth;
+    const h = swapped ? f.pcbWidth : f.pcbHeight;
+    return f.face === "lid"
+      ? {
+          center: new THREE.Vector3(f.u + lidOffset.x, lidY(f.v), getLidTopWorldZ()),
+          normal: new THREE.Vector3(0, 0, 1),
+          w,
+          h,
+          isRound: false,
+          onLid: true,
+        }
+      : wallAttachmentBox3D(f.face, f.u, f.v, w, h, f.angleDeg);
+  },
   "sma-bracket": (f) => {
     const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
-    const { center, normal } = wallCenterAndNormal(f.face, f.u, centerV);
-    return { center, normal, w: width, h: totalH, isRound: false, onLid: false };
+    return wallAttachmentBox3D(f.face, f.u, centerV, width, totalH, f.angleDeg);
   },
 };
 

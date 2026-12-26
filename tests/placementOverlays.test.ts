@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/ui/dom", () => ({}));
 
-import { rebuildGhostGroup } from "../src/ui/viewport/placementOverlays";
-import type { PlacingItem } from "../src/ui/state";
+import { computeFeatureBox3D, rebuildGhostGroup } from "../src/ui/viewport/placementOverlays";
+import { state, type PlacingItem } from "../src/ui/state";
 
 function collectDisposables(group: THREE.Group): {
   geometries: THREE.BufferGeometry[];
@@ -66,5 +66,40 @@ describe("rebuildGhostGroup", () => {
     const screenSecond = collectDisposables(group);
     for (const spy of screenGeomSpies) expect(spy).toHaveBeenCalledOnce();
     expect(screenSecond.materials).toEqual(screenFirst.materials);
+  });
+});
+
+describe("computeFeatureBox3D on cylinder", () => {
+  it("positions sma-bracket highlight box on the cylinder wall at angleDeg", () => {
+    state.model = {
+      width: 80,
+      depth: 80,
+      height: 50,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 0,
+      profileShape: "cylinder",
+      features: [],
+    };
+    const box = computeFeatureBox3D(
+      {
+        id: "sma-1",
+        kind: "sma-bracket",
+        face: "front",
+        u: 65,
+        v: 35,
+        angleDeg: -135,
+      },
+      { x: 0, y: 0 },
+    );
+    expect(box).not.toBeNull();
+    const rad = (-135 * Math.PI) / 180;
+    const expectedX = 40 + Math.cos(rad) * 40;
+    const expectedY = 40 + Math.sin(rad) * 40;
+    expect(box!.center.x).toBeCloseTo(expectedX, 3);
+    expect(box!.center.y).toBeCloseTo(expectedY, 3);
+    expect(box!.normal.x).toBeCloseTo(Math.cos(rad), 3);
+    expect(box!.normal.y).toBeCloseTo(Math.sin(rad), 3);
   });
 });
