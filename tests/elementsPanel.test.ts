@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { upsertCustomFeature } from "../src/cad/project/projectStore";
-import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+import { cancelActiveTool, clearSelection, projectStore, selectBoxElem, state } from "../src/ui/state";
 import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
@@ -63,8 +63,7 @@ describe("elements panel model helpers", () => {
     state.model.keyholeMounts = false;
     state.model.gasketGroove = false;
     state.model.dinRailClip = false;
-    state.selectedBoxElemId = null;
-    state.selectedCustomId = null;
+    clearSelection();
     mocks.hoverActions = [];
   });
 
@@ -155,7 +154,7 @@ describe("elements panel model helpers", () => {
         contactZ: 12.1,
       },
     ];
-    state.selectedBoxElemId = "lid_btn_p1_1";
+    selectBoxElem("lid_btn_p1_1");
 
     renderBoxElements();
     const lidList = document.getElementById("lid-elements-list")!;
@@ -194,7 +193,7 @@ describe("elements panel model helpers", () => {
         box: { cx: 40, cy: 58, z0: 14, w: 30, d: 2, h: 8 },
       },
     ]);
-    state.selectedBoxElemId = "vent_back";
+    selectBoxElem("vent_back");
 
     renderBoxElements();
     const inspector = document.getElementById("box-elem-inspector")!;

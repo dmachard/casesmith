@@ -30,6 +30,7 @@ import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelper
 import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,
+  clearSelection,
   hasActiveEnclosure,
   onToolChange,
   projectStore,
@@ -140,7 +141,6 @@ function applyProposal(prop: EnclosureProposal) {
 function recomputeProposals() {
   renderPcbList();
   renderConfigSelectors();
-  state.hasImportedPcb = state.doc.pcbs.length > 0;
   if (state.doc.pcbs.length === 0) state.activePlacements = [];
   if (hasActiveEnclosure()) {
     applyProposal(buildProposalFromConfig(state.doc));
@@ -189,8 +189,7 @@ function hasGeometryChange(prev: ProjectSnapshot, next: ProjectSnapshot): boolea
 
 function refreshAfterHistoryTravel() {
   cancelActiveTool({ restoreBackup: true });
-  state.selectedBoxElemId = null;
-  state.selectedCustomId = null;
+  clearSelection();
 }
 
 let lastDoc = projectStore.getSnapshot();
@@ -338,7 +337,6 @@ projectIo = initProjectIo({
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
-    state.hasImportedPcb = state.doc.pcbs.length > 0;
 
     const entries = Object.entries(data.pcb3dSources);
     for (let i = 0; i < entries.length; i++) {

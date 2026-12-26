@@ -1,4 +1,4 @@
-import { endPcbDrag, enterMovingPcbTool, onToolChange, state } from "../state";
+import { endPcbDrag, enterMovingPcbTool, onToolChange, selectPcb, state } from "../state";
 import {
   placeBarEl,
   placeRotateBtn,
@@ -86,7 +86,7 @@ function buildPcbRowTags(pcb: (typeof state.doc.pcbs)[number]): string[] {
 export function renderPcbList() {
   tabCountCustom.textContent = String(state.doc.pcbs.length + state.doc.customHoles.length);
   if (state.selectedPcbId && !state.doc.pcbs.some((p) => p.id === state.selectedPcbId)) {
-    state.selectedPcbId = null;
+    selectPcb(null);
   }
   const activeMovingPcbId = state.tool.mode === "movingPcb" ? state.tool.pcbId : null;
   pcbListEl.replaceChildren();
@@ -105,7 +105,7 @@ export function renderPcbList() {
       selected: isSelected,
       onClick: () => {
         if (activeMovingPcbId && activeMovingPcbId !== pcb.id) setMovingPcb(null);
-        state.selectedPcbId = isSelected ? null : pcb.id;
+        selectPcb(isSelected ? null : pcb.id);
         if (!state.selectedPcbId && activeMovingPcbId) setMovingPcb(null);
         renderPcbList();
         actions.refreshPcbPreviewGroup();
@@ -126,7 +126,7 @@ export function renderPcbList() {
         icon: "✎",
         title: t("circuits.editOptions"),
         onClick: () => {
-          state.selectedPcbId = pcb.id;
+          selectPcb(pcb.id);
           renderPcbList();
           actions.refreshPcbPreviewGroup();
           pcbInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -137,7 +137,7 @@ export function renderPcbList() {
         title: t("circuits.delete"),
         del: true,
         onClick: () => {
-          if (state.selectedPcbId === pcb.id) state.selectedPcbId = null;
+          if (state.selectedPcbId === pcb.id) selectPcb(null);
           if (state.hoveredPcbId === pcb.id) state.hoveredPcbId = null;
           actions.dispatchProject(deletePcb(pcb.id));
           actions.evictPcb3dCache(pcb.id);

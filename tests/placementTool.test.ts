@@ -62,6 +62,7 @@ vi.mock("../src/ui/i18n", () => ({
 import { createPlacementTool } from "../src/ui/viewport/placementTool";
 import {
   cancelActiveTool,
+  clearSelection,
   enterMeasureTool,
   enterMovingPcbTool,
   enterMovingRibTool,
@@ -69,6 +70,7 @@ import {
   projectStore,
   recordMeasurePoint,
   rotateToolPlacement,
+  selectBoxElem,
   state,
 } from "../src/ui/state";
 
@@ -91,9 +93,7 @@ describe("3D tool state machine & placement tool", () => {
     projectStore.replace(createDefaultProjectConfig());
     cancelActiveTool({ restoreBackup: false });
     state.model.features = [];
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
-    state.selectedPcbId = null;
+    clearSelection();
   });
 
   it("places a rectangular hole, rotates it, then returns to idle on cancel", () => {
@@ -248,7 +248,7 @@ describe("3D tool state machine & placement tool", () => {
     state.model.dividers = true;
     state.model.dividerDir = "vertical";
     state.model.dividerCount = 3;
-    state.selectedBoxElemId = "div_x_0";
+    selectBoxElem("div_x_0");
     tool.refreshCustomHighlight();
     const highlightGroup = scene.children.find(
       (c) => c instanceof THREE.Group && c !== tool.ghostGroup && c.children.length > 0,
@@ -402,8 +402,7 @@ describe("3D tool state machine & placement tool", () => {
     state.model.dividers = true;
     state.model.dividerDir = "vertical";
     state.model.dividerCount = 3;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = "div_x_0";
+    selectBoxElem("div_x_0");
     shadowMap.needsUpdate = false;
     onChange?.();
     expect(shadowMap.needsUpdate).toBe(false);

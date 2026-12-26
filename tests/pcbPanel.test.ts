@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { importPcb } from "../src/cad/project/projectStore";
-import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+import { cancelActiveTool, projectStore, selectPcb, state } from "../src/ui/state";
 import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
@@ -45,7 +45,7 @@ describe("PCB inspector cache lifecycle", () => {
     projectStore.dispatch(
       importPcb({ id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 }, false),
     );
-    state.selectedPcbId = "pcb-1";
+    selectPcb("pcb-1");
     mocks.evictPcb3dCache.mockClear();
     mocks.refreshPcbPreviewGroup.mockClear();
     mocks.attachRowHoverActions.mockClear();

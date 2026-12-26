@@ -15,6 +15,7 @@ import {
   cancelActiveTool,
   endPcbDrag,
   getLockedAutoDims,
+  selectBoxElem,
   startPcbDrag,
   state,
   updateMovingRibPos,
@@ -237,7 +238,7 @@ export function handleRibDragCommit(): void {
           ? { [id]: movingRib.curY, [`${id}_z`]: movingRib.curZ }
           : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
   cancelActiveTool();
-  state.selectedBoxElemId = id;
+  selectBoxElem(id);
   actions.dispatchProject(moveAutoElement(positions));
 }
 

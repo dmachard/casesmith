@@ -11,7 +11,7 @@ import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/proj
 import { actions } from "../actions";
 import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
-import { cancelActiveTool, state, type PlacingItem } from "../state";
+import { cancelActiveTool, selectBoxElem, state, type PlacingItem } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
@@ -482,7 +482,7 @@ export function handlePlacementCommit(
       placingHole.shape,
     );
     cancelActiveTool({ restoreBackup: false });
-    state.selectedBoxElemId = autoId;
+    selectBoxElem(autoId);
     actions.dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
     return;
   } else {

@@ -20,7 +20,7 @@ import {
   setAutoPortOverride,
   suppressAutoElement,
 } from "../../cad/project/projectStore";
-import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
+import { enterPlacingTool, selectBoxElem, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
@@ -118,26 +118,25 @@ type ElementListItem =
   | { id: BoxOptionId; kind: "opt"; title: string; meta: string; tag: string };
 
 function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
-  state.selectedCustomId = null;
-  state.selectedBoxElemId = id;
+  selectBoxElem(id);
   actions.setEditMode3d?.(true);
   renderBoxElements();
   inspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function deleteAutoPort(id: string): void {
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
   actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
 }
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
   actions.dispatchProject(removeAutoElement(id, label));
 }
 
 function disableBoxOption(id: BoxOptionId): void {
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
   actions.dispatchProject(removeAutoElement(id));
 }
 
@@ -152,8 +151,7 @@ function createElementRow(
     tags: [it.tag],
     selected: isSel,
     onClick: () => {
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = isSel ? null : it.id;
+      selectBoxElem(isSel ? null : it.id);
       if (state.selectedBoxElemId) actions.setEditMode3d?.(true);
       renderBoxElements();
     },
@@ -311,7 +309,7 @@ export function renderBoxElements() {
     ...lidAutoEls.map((e) => e.id),
   ]);
   if (state.selectedBoxElemId && !allValidIds.has(state.selectedBoxElemId)) {
-    state.selectedBoxElemId = null;
+    selectBoxElem(null);
   }
 
   boxElementsListEl.replaceChildren();
@@ -488,12 +486,12 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib" && isLidAutoElementId(state.tool.id)) actions.setMovingRib(null);
-    if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
+    if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) selectBoxElem(null);
     actions.dispatchProject(resetLidAutoElements());
   });
   resetAutoPortsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib") actions.setMovingRib(null);
-    state.selectedBoxElemId = null;
+    selectBoxElem(null);
     actions.dispatchProject(resetAllAutoElements());
   });
 }

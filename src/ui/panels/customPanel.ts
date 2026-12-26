@@ -1,5 +1,5 @@
 import { tabCountCustom, customHolesListEl, customInspectorSection, customInspectorEl } from "../dom";
-import { state } from "../state";
+import { selectCustom, state } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
 import { type SavedCustomItem } from "../../cad/project/project";
@@ -28,8 +28,7 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
     tags: [localizeFeatureFace(item.feature, item.faceLabel)],
     selected: isSelected,
     onClick: () => {
-      state.selectedBoxElemId = null;
-      state.selectedCustomId = isSelected ? null : item.id;
+      selectCustom(isSelected ? null : item.id);
       if (state.selectedCustomId) actions.setEditMode3d?.(true);
       renderCustomHoles();
     },
@@ -40,8 +39,7 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
       icon: "✎",
       title: t("elem.edit"),
       onClick: () => {
-        state.selectedBoxElemId = null;
-        state.selectedCustomId = item.id;
+        selectCustom(item.id);
         actions.setEditMode3d?.(true);
         renderCustomHoles();
         customInspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -52,7 +50,7 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
       title: t("elem.deleteBtn"),
       del: true,
       onClick: () => {
-        if (state.selectedCustomId === item.id) state.selectedCustomId = null;
+        if (state.selectedCustomId === item.id) selectCustom(null);
         actions.dispatchProject(deleteCustomFeature(item.id));
       },
     },
@@ -63,7 +61,7 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
 export function renderCustomHoles() {
   tabCountCustom.textContent = String(state.doc.pcbs.length + state.doc.customHoles.length);
   if (state.selectedCustomId && !state.doc.customHoles.some((h) => h.id === state.selectedCustomId)) {
-    state.selectedCustomId = null;
+    selectCustom(null);
   }
   customHolesListEl.replaceChildren();
   if (state.doc.customHoles.length === 0) {

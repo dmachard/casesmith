@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
-import { projectStore, state } from "../src/ui/state";
+import { projectStore, selectPcb, state } from "../src/ui/state";
 
 const mocks = vi.hoisted(() => ({
   setEditMode3d: vi.fn(),
@@ -99,7 +99,7 @@ describe("sceneManager.rebuild3D when enclosure is removed", () => {
     projectStore.replace({ ...createDefaultProjectConfig(), freeBox: false, pcbs: [] });
     state.activePlacements = [];
     state.hoveredPcbId = "pcb_1";
-    state.selectedPcbId = "pcb_1";
+    selectPcb("pcb_1");
     state.editMode3d = true;
     mocks.setEditMode3d.mockClear();
     mocks.workerClear.mockClear();

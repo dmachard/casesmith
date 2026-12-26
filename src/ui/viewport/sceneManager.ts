@@ -432,7 +432,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const mode = (btn.dataset.lidView ?? "exploded") as "closed" | "exploded" | "flat";
       for (const b of lidViewBtns) b.classList.toggle("active", b === btn);
       state.lidViewMode = mode;
-      state.lidExploded = mode === "exploded";
       if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
       if (lidGroupObj) syncLidDisplay();
       else rebuild3D();

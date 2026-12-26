@@ -47,7 +47,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/ui/**/*.ts"],
+    files: ["src/main.ts", "src/ui/**/*.ts"],
+    ignores: ["src/ui/state.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -55,6 +56,11 @@ export default tseslint.config(
           selector: "MemberExpression[object.name='actions'][property.name=/^(rebuild3D|recomputeProposals)$/]",
           message:
             "UI modules must only dispatch state changes; doc rebuilds via projectStore.subscribe and tool state via onToolChange.",
+        },
+        {
+          selector:
+            "AssignmentExpression > MemberExpression.left[object.name='state'][property.name=/^(selection|tool)$/]",
+          message: "Mutate state.selection and state.tool only through named transitions in src/ui/state.ts.",
         },
       ],
     },

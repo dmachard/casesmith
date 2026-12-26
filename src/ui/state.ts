@@ -94,6 +94,9 @@ export type PlacingEditSource =
   | { kind: "autoPort"; backup: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }> }
   | null;
 
+export type SelectionState =
+  { kind: "none" } | { kind: "pcb"; id: string } | { kind: "custom"; id: string } | { kind: "boxElem"; id: string };
+
 export interface PcbDragState {
   startHitX: number;
   startHitY: number;
@@ -156,7 +159,9 @@ export const state = {
   customHoleSeq: 0,
   loadedPcb3dMap: new Map<string, { group: THREE.Group; info: ObjBoundsInfo; alignedToJson: boolean }>(),
   loadedPcb3dSources: new Map<string, SavedPcb3dSource>(),
-  hasImportedPcb: false,
+  get hasImportedPcb(): boolean {
+    return projectStore.getSnapshot().pcbs.length > 0;
+  },
 
   // --- Derived model (applied proposal) ---
   activePlacements: [] as PcbPlacement[],
@@ -173,15 +178,21 @@ export const state = {
   } as EnclosureModel,
 
   // --- Selection & active 3D tool ---
-  selectedPcbId: null as string | null,
+  selection: { kind: "none" } as SelectionState,
+  get selectedPcbId(): string | null {
+    return this.selection.kind === "pcb" ? this.selection.id : null;
+  },
+  get selectedCustomId(): string | null {
+    return this.selection.kind === "custom" ? this.selection.id : null;
+  },
+  get selectedBoxElemId(): string | null {
+    return this.selection.kind === "boxElem" ? this.selection.id : null;
+  },
   hoveredPcbId: null as string | null,
-  selectedCustomId: null as string | null,
-  selectedBoxElemId: null as string | null,
   tool: { mode: "idle" } as ToolState,
   currentTextAlign: "center" as TextAlign,
   currentTextMode: "engrave" as TextMode,
   currentTextFont: "inter" as TextFont,
-  pointerDownXY: null as [number, number] | null,
 
   // --- Display ---
   showLid: true,
@@ -193,8 +204,10 @@ export const state = {
   showInserts: true,
   showFeet: true,
   showDin: true,
-  lidExploded: true,
   lidViewMode: "exploded" as LidViewMode,
+  get lidExploded(): boolean {
+    return this.lidViewMode === "exploded";
+  },
   stackPreviewCount: 0 as 0 | 1 | 2,
   editMode3d: false,
   needsCameraFit: true,
@@ -222,11 +235,30 @@ function restoreDetachedEditBackup(tool: ToolState, shouldRestore: boolean): Pla
   return tool.editing;
 }
 
+/** Selects a PCB (or clears selection when `id` is null). */
+export function selectPcb(id: string | null): void {
+  state.selection = id ? { kind: "pcb", id } : { kind: "none" };
+}
+
+/** Selects a custom cutout/text item (or clears selection when `id` is null). */
+export function selectCustom(id: string | null): void {
+  state.selection = id ? { kind: "custom", id } : { kind: "none" };
+}
+
+/** Selects an automatic box/lid element or port (or clears selection when `id` is null). */
+export function selectBoxElem(id: string | null): void {
+  state.selection = id ? { kind: "boxElem", id } : { kind: "none" };
+}
+
+/** Clears any active PCB, custom item, or box/lid element selection. */
+export function clearSelection(): void {
+  state.selection = { kind: "none" };
+}
+
 /** Exits any active 3D tool back to `idle`, optionally restoring an uncommitted edited cutout/port. */
 export function cancelActiveTool(opts?: { restoreBackup?: boolean }): ToolTransitionEvent {
   const restoreBackup = opts?.restoreBackup ?? true;
   const prev = state.tool;
-  state.pointerDownXY = null;
   if (prev.mode === "idle") return { prev, next: prev, restoredBackup: null };
 
   const restoredBackup = restoreDetachedEditBackup(prev, restoreBackup);
@@ -240,7 +272,6 @@ export function cancelActiveTool(opts?: { restoreBackup?: boolean }): ToolTransi
 /** Enters 3D hole/text placement mode, detaching `editing.backup` from `state.model.features` when relocating an existing item. */
 export function enterPlacingTool(item: PlacingItem, editing: PlacingEditSource = null): ToolTransitionEvent {
   const prev = state.tool;
-  state.pointerDownXY = null;
   const restoredBackup = restoreDetachedEditBackup(prev, true);
   if (editing) {
     const targetId = editing.backup.id;
@@ -292,9 +323,8 @@ export function enterMovingPcbTool(pcbId: string | null): boolean {
     return false;
   }
   const prev = state.tool;
-  state.pointerDownXY = null;
   const restoredBackup = restoreDetachedEditBackup(prev, true);
-  state.selectedPcbId = pcbId;
+  selectPcb(pcbId);
   const next: ToolState = { mode: "movingPcb", pcbId, drag: null };
   state.tool = next;
   notifyToolChange({ prev, next, restoredBackup });
@@ -330,10 +360,8 @@ export function enterMovingRibTool(el: BoxAutoElement | null, axis: MovingRibSta
     return false;
   }
   const prev = state.tool;
-  state.pointerDownXY = null;
   const restoredBackup = restoreDetachedEditBackup(prev, true);
-  state.selectedCustomId = null;
-  state.selectedBoxElemId = el.id;
+  selectBoxElem(el.id);
   const next: ToolState = {
     mode: "movingRib",
     id: el.id,
@@ -363,7 +391,6 @@ export function enterMeasureTool(active = true): boolean {
     return false;
   }
   const prev = state.tool;
-  state.pointerDownXY = null;
   const restoredBackup = restoreDetachedEditBackup(prev, true);
   const next: ToolState = { mode: "measuring", ptA: null, ptB: null };
   state.tool = next;

@@ -471,7 +471,7 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().boxForm).toBe("round");
     expect(projectStore.getSnapshot().lidStyle).toBe("thread");
 
-    state.lidExploded = false;
+    state.lidViewMode = "closed";
     animateLidBtn.click();
     expect(state.showLid).toBe(true);
     expect(animateLidBtn.classList.contains("active")).toBe(true);

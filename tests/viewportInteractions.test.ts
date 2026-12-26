@@ -57,9 +57,13 @@ import { initViewportInteractions } from "../src/ui/viewport/viewportInteraction
 import { handlePlacementCommit, handlePlacementMove } from "../src/ui/viewport/viewportPlacement";
 import {
   cancelActiveTool,
+  clearSelection,
   enterMovingPcbTool,
   enterPlacingTool,
   projectStore,
+  selectBoxElem,
+  selectCustom,
+  selectPcb,
   startPcbDrag,
   state,
 } from "../src/ui/state";
@@ -210,8 +214,7 @@ describe("viewport interactions", () => {
   it("selects a custom hole by direct raycast even when the mesh ray misses the empty opening", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.showLid = true;
     state.model = {
       width: 80,
@@ -278,7 +281,7 @@ describe("viewport interactions", () => {
   it("blocks double-click move only when both position axes are locked", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = false;
-    state.selectedCustomId = "hole_locked_mv";
+    selectCustom("hole_locked_mv");
     projectStore.dispatch(
       upsertCustomFeature({
         id: "hole_locked_mv",
@@ -459,7 +462,7 @@ describe("viewport interactions", () => {
         },
       }),
     );
-    state.selectedCustomId = "hole_del";
+    selectCustom("hole_del");
     const windowListeners = new Map<string, (event: unknown) => void>();
     Object.assign(globalThis, {
       window: { addEventListener: (ev: string, fn: (e: unknown) => void) => windowListeners.set(ev, fn) },
@@ -685,8 +688,7 @@ describe("viewport interactions", () => {
   it("selects the front handle instead of the back handle when clicking straight through its opening", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.model = {
       width: 80,
       depth: 60,
@@ -815,8 +817,7 @@ describe("viewport interactions", () => {
   it("enters rib move mode when double-clicking inside a frontNotch handle opening (ray misses front wall)", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = "__handles__";
+    selectBoxElem("__handles__");
     state.model = {
       width: 80,
       depth: 60,
@@ -872,8 +873,7 @@ describe("viewport interactions", () => {
 
   it("ignores selection click when pointer orbited far and returned near start, or on pointercancel", () => {
     cancelActiveTool({ restoreBackup: false });
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.model = {
       width: 80,
       depth: 60,
@@ -950,10 +950,11 @@ describe("viewport interactions", () => {
     canvasListeners.get("pointerup")?.({ button: 0, clientX: 109, clientY: 100 });
     expect(state.selectedCustomId).toBeNull();
 
-    // pointercancel clears pointerDownXY
+    // pointercancel clears local pointerDownXY so subsequent pointerup is ignored
     canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
     canvasListeners.get("pointercancel")?.({ button: 0 });
-    expect(state.pointerDownXY).toBeNull();
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedCustomId).toBeNull();
   });
 
   it("handles PCB hover, single-click selection, and double-click move in 3D edit mode", () => {
@@ -961,7 +962,7 @@ describe("viewport interactions", () => {
     state.editMode3d = true;
     state.showPcb = true;
     state.hoveredPcbId = null;
-    state.selectedPcbId = null;
+    selectPcb(null);
     mocks.setMovingPcb.mockClear();
 
     const canvasListeners = new Map<string, (event: unknown) => void>();

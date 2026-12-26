@@ -19,7 +19,7 @@ import { localizeAutoElement, t } from "../i18n";
 import { renderCustomHoles } from "../panels/customPanel";
 import { getAutoPortFeatures, isMovableRib, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
 import { renderPcbList, setMovingPcb } from "../panels/pcbPanel";
-import { state } from "../state";
+import { clearSelection, selectBoxElem, selectCustom, state } from "../state";
 import type { FaceDimensionController } from "./faceDimensions";
 import type { PlacementTool } from "./placementTool";
 import type { EnclosureRaycaster, ViewportSurfaceHit, ViewportInteractionsDeps } from "./viewportInteractions";
@@ -267,7 +267,7 @@ export function handleIdleHover(
 
 function clearPcbSelection(deps: ViewportInteractionsDeps): void {
   if (!state.selectedPcbId) return;
-  state.selectedPcbId = null;
+  clearSelection();
   renderPcbList();
   deps.sceneManager.refreshPcbPreviewGroup?.();
 }
@@ -280,13 +280,11 @@ function selectIdleHitTarget(
   faceDims.clear();
   clearPcbSelection(deps);
   if (target.kind === "custom") {
-    state.selectedBoxElemId = null;
-    state.selectedCustomId = target.item.id;
+    selectCustom(target.item.id);
     deps.switchSidebarTab("custom");
   } else {
     const id = target.kind === "autoElem" ? target.element.id : target.feature.id;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = id;
+    selectBoxElem(id);
     deps.switchSidebarTab(isLidAutoElementId(id) ? "lid" : "box");
   }
   updateSelectionBadge(formatTargetBadge(target), "selected");
@@ -296,8 +294,7 @@ function selectIdleHitTarget(
 
 function clearCustomAndAutoSelection(): void {
   if (!state.selectedCustomId && !state.selectedBoxElemId) return;
-  state.selectedCustomId = null;
-  state.selectedBoxElemId = null;
+  clearSelection();
   renderCustomHoles();
   renderBoxElements();
 }
@@ -387,8 +384,7 @@ function tryDoubleClickMove(e: MouseEvent, hit: ViewportSurfaceHit | null, deps:
   const bestItem = findCustomHitOrRay(e, hit, deps);
   if (bestItem) {
     deps.switchSidebarTab("custom");
-    state.selectedBoxElemId = null;
-    state.selectedCustomId = bestItem.id;
+    selectCustom(bestItem.id);
     if (isFullyPositionLocked(bestItem)) renderCustomHoles();
     else deps.placement.startEditingItem(bestItem);
     return true;
@@ -396,16 +392,14 @@ function tryDoubleClickMove(e: MouseEvent, hit: ViewportSurfaceHit | null, deps:
   const bestAuto = hit ? findNearestFeatureHit(getAutoPortFeatures(), (f) => f, hit, deps.placement) : null;
   if (bestAuto) {
     deps.switchSidebarTab(isLidAutoElementId(bestAuto.id) ? "lid" : "box");
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = bestAuto.id;
+    selectBoxElem(bestAuto.id);
     startEditingAutoPort(bestAuto);
     return true;
   }
   const bestElem = findAutoHitOrRay(e, hit, deps);
   if (bestElem && isMovableRib(bestElem)) {
     deps.switchSidebarTab(isLidAutoElementId(bestElem.id) ? "lid" : "box");
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = bestElem.id;
+    selectBoxElem(bestElem.id);
     actions.setMovingRib(bestElem);
     return true;
   }
