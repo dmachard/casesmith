@@ -1,3 +1,4 @@
+import { blocksClamshell, FEATURE_CAPABILITIES, type FeatureKind } from "../enclosure/featureRegistry";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -101,15 +102,11 @@ export function getAllowedLids(
   return ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
 }
 
-/** Returns `true` when any custom wall-mounted `screen-clamp` or `sma-bracket` exists (not yet supported in clamshell split mode). */
+/** Returns `true` when any custom attachment disables clamshell split mode on its current face. */
 export function hasWallMountedAttachment(doc: {
-  customHoles?: readonly { feature: { kind: string; face?: string } }[];
+  customHoles?: readonly { feature: { kind: FeatureKind; face?: string } }[];
 }): boolean {
-  return Boolean(
-    doc.customHoles?.some(
-      (h) => (h.feature.kind === "screen-clamp" || h.feature.kind === "sma-bracket") && h.feature.face !== "lid",
-    ),
-  );
+  return Boolean(doc.customHoles?.some((h) => blocksClamshell(h.feature)));
 }
 
 /** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, active lid buttons, or wall attachments. */
@@ -121,7 +118,7 @@ export function normalizeProjectLid<
     verticalMount?: boolean;
     slopedFace?: boolean;
     pcbs: readonly (Partial<Immutable<PcbSpec>> & { id: string })[];
-    customHoles?: readonly { feature: { kind: string; face?: string } }[];
+    customHoles?: readonly { feature: { kind: FeatureKind; face?: string } }[];
     autoElementEdits?: Partial<Immutable<AutoElementEdits>>;
   },
 >(doc: T): T {
@@ -142,8 +139,10 @@ function hasTopLidEmboss(
     (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
     doc.customHoles.some(
       (c) =>
-        (c.feature.kind === "text" || c.feature.kind === "svg") &&
+        FEATURE_CAPABILITIES[c.feature.kind].canEmbossTopLid &&
+        "face" in c.feature &&
         c.feature.face === "lid" &&
+        "mode" in c.feature &&
         c.feature.mode === "emboss",
     )
   );

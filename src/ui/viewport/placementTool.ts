@@ -39,6 +39,7 @@ import {
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { clampFeatureToBox } from "../../cad/enclosure/measure";
+import { canRotatePlacingItem, formatPlacingLabel } from "./placingRegistry";
 import { prepareEditPlacingItem } from "./editPlacingItem";
 import {
   buildAutoElementDimensionTarget,
@@ -113,33 +114,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     rotateToolPlacement();
   }
 
-  function formatPlacingLabel(placing: PlacingItem): string {
-    if (placing.kind === "text") {
-      return `"${placing.text.replace(/\s+/g, " ").toUpperCase()}" (${placing.fontSize} mm • ${placing.rotation}°)`;
-    }
-    if (placing.kind === "svg") return `${placing.name} (${placing.size} mm • ${placing.rotation}°)`;
-    if (placing.kind === "standoff") {
-      return `Ø${placing.outerDiameter} / Ø${placing.holeDiameter} × ${placing.standoffHeight} mm`;
-    }
-    if (placing.kind === "screen-clamp") {
-      return `${placing.windowWidth}×${placing.windowHeight} / PCB ${placing.pcbWidth}×${placing.pcbHeight} mm • ${placing.rotation}°`;
-    }
-    if (placing.kind === "sma-bracket") return `SMA Ø${placing.holeDiameter} (${placing.width}×${placing.depth} mm)`;
-    return placing.shape === "round"
-      ? `${placing.label} Ø${placing.width} mm`
-      : `${placing.label} ${placing.width}×${placing.height} mm`;
-  }
-
   function applyPlacingToolUi(placing: PlacingItem) {
     pane3d.style.cursor = "crosshair";
     renderer.domElement.style.cursor = "";
     placeBarEl.style.display = "flex";
-    const canRotate =
-      placing.kind === "text" ||
-      placing.kind === "svg" ||
-      placing.kind === "screen-clamp" ||
-      (placing.kind === "hole" && (placing.shape === "rect" || placing.shape === "slot"));
-    placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
+    placeRotateBtn.style.display = canRotatePlacingItem(placing) ? "inline-flex" : "none";
     placeBarLabelEl.textContent = formatPlacingLabel(placing);
     rebuildGhostGroup(ghostGroup, placing);
   }

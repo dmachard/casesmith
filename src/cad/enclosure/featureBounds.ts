@@ -1,5 +1,6 @@
 import { r1 } from "../math";
 import { type EnclosureFeature } from "./enclosureTypes";
+import { isWallFace, isWallMountedFeature } from "./featureRegistry";
 import { getScreenClampEarMargin } from "./screenClamp";
 import { getSmaBracketVerticalSpan } from "./smaBracket";
 
@@ -8,7 +9,6 @@ export type SizeKey = "diameter" | "width" | "height";
 type BoxDims = { width: number; depth: number; height: number };
 
 const EDGE_KEYS: readonly EdgeKey[] = ["minX", "maxX", "minY", "maxY", "minZ", "maxZ"];
-const WALL_FACES = new Set(["front", "back", "left", "right"]);
 const OPPOSITE_EDGE: Record<EdgeKey, EdgeKey> = {
   minX: "maxX",
   maxX: "minX",
@@ -24,14 +24,8 @@ function clampCenter(val: number, half: number, span: number): number {
   return r1(Math.max(min, Math.min(max, val)));
 }
 
-function isWallFace(face?: string): boolean {
-  return face !== undefined && WALL_FACES.has(face);
-}
-
 function isWallFeature(f: EnclosureFeature): boolean {
-  if (f.kind === "wall-cutout" || f.kind === "sma-bracket") return true;
-  if (f.kind === "screen-clamp") return isWallFace(f.face);
-  return f.kind === "standoff" && isWallFace(f.face);
+  return isWallMountedFeature(f);
 }
 
 function screenClampHalfDims(f: Extract<EnclosureFeature, { kind: "screen-clamp" }>): {

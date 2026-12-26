@@ -12,6 +12,7 @@ import {
   type SavedPcb3dSource,
 } from "../cad/project/project";
 import { ProjectStore, type ProjectCommand } from "../cad/project/projectStore";
+import { rotatePlacingItem } from "./viewport/placingRegistry";
 
 export type LidViewMode = "closed" | "exploded" | "flat";
 
@@ -294,26 +295,13 @@ export function updatePlacingItem(item: PlacingItem): boolean {
   return true;
 }
 
-/** Rotates the active rectangular/slot cutout or text placement by 90°, preserving any active edit backup. */
+/** Rotates the active rotatable placement by 90°, preserving any active edit backup. */
 export function rotateToolPlacement(): PlacingItem | null {
   if (state.tool.mode !== "placing") return null;
-  const cur = state.tool.item;
-  if (cur.kind === "hole" && (cur.shape === "rect" || cur.shape === "slot")) {
-    const rotated: PlacingItem = { ...cur, width: cur.height, height: cur.width };
-    updatePlacingItem(rotated);
-    return rotated;
-  }
-  if (cur.kind === "text" || cur.kind === "svg" || cur.kind === "screen-clamp") {
-    const rotated: PlacingItem = {
-      ...cur,
-      width: cur.height,
-      height: cur.width,
-      rotation: (cur.rotation + 90) % 360,
-    };
-    updatePlacingItem(rotated);
-    return rotated;
-  }
-  return null;
+  const rotated = rotatePlacingItem(state.tool.item);
+  if (!rotated) return null;
+  updatePlacingItem(rotated);
+  return rotated;
 }
 
 /** Enters (or exits when `pcbId` is null/invalid) 3D PCB drag mode. */
