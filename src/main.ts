@@ -8,6 +8,7 @@ import {
   projectDataToConfig,
   serializeProjectConfig,
   type ProjectFileData,
+  type ProjectSnapshot,
 } from "./cad/project/project";
 import { clampFeatureToBox } from "./cad/enclosure/measure";
 import { importPcb } from "./cad/project/projectStore";
@@ -23,17 +24,22 @@ import { initImportModal } from "./ui/io/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
 import { renderPcbList } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
+import { initAutoSave } from "./ui/io/autoSave";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { SAMPLES } from "./ui/samples";
 import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
 import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,
+  dispatchProject,
   hasActiveEnclosure,
   onToolChange,
   projectStore,
+  redoProject,
   snapshotAutoElementEdits,
   state,
+  subscribeProjectHistory,
+  undoProject,
 } from "./ui/state";
 import { createThreeViewport } from "./ui/viewport/threeViewport";
 import { initViewportInteractions } from "./ui/viewport/viewportInteractions";
@@ -136,54 +142,84 @@ function applyProposal(prop: EnclosureProposal) {
   sceneManager?.rebuild3D();
 }
 
-function recomputeProposals(autoApply: boolean) {
+function recomputeProposals() {
   renderPcbList();
   renderConfigSelectors();
-  state.hasImportedPcb = state.doc.pcbs.length > 0;
   if (state.doc.pcbs.length === 0) state.activePlacements = [];
-  if (hasActiveEnclosure() && autoApply) {
+  if (hasActiveEnclosure()) {
     applyProposal(buildProposalFromConfig(state.doc));
-  } else if (!hasActiveEnclosure()) {
+  } else {
     sceneManager?.rebuild3D();
   }
 }
 
-function refreshAfterHistoryTravel() {
-  cancelActiveTool({ restoreBackup: true });
-  state.selectedBoxElemId = null;
-  state.selectedCustomId = null;
-  recomputeProposals(true);
-  renderCustomHoles();
-  syncColorControls(state.doc.boxColor, state.doc.lidColor);
+const NON_GEOMETRY_KEYS = new Set<keyof ProjectSnapshot>([
+  "boxColor",
+  "lidColor",
+  "lockedFaceDims",
+  "customHoles",
+  "autoElementEdits",
+]);
+
+function sameCustomGeometry(prev: ProjectSnapshot["customHoles"], next: ProjectSnapshot["customHoles"]): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  return prev.every((item, i) => item.id === next[i].id && item.feature === next[i].feature);
 }
+
+function sameAutoEditsGeometry(
+  prev: ProjectSnapshot["autoElementEdits"],
+  next: ProjectSnapshot["autoElementEdits"],
+): boolean {
+  if (prev === next) return true;
+  return (
+    prev.suppressedIds === next.suppressedIds &&
+    prev.featureOverrides === next.featureOverrides &&
+    prev.ribPositionOverrides === next.ribPositionOverrides &&
+    prev.sizeOverrides === next.sizeOverrides
+  );
+}
+
+function hasGeometryChange(prev: ProjectSnapshot, next: ProjectSnapshot): boolean {
+  if (!sameCustomGeometry(prev.customHoles, next.customHoles)) return true;
+  if (!sameAutoEditsGeometry(prev.autoElementEdits, next.autoElementEdits)) return true;
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof ProjectSnapshot>;
+  for (const key of keys) {
+    if (NON_GEOMETRY_KEYS.has(key)) continue;
+    if (prev[key] !== next[key]) return true;
+  }
+  return false;
+}
+
+let lastDoc = projectStore.getSnapshot();
+projectStore.subscribe((doc) => {
+  const prev = lastDoc;
+  lastDoc = doc;
+  if (prev === doc) return;
+
+  if (prev.pcbs !== doc.pcbs) {
+    pruneUnreferencedPcb3dCache();
+  }
+  if (prev.boxColor !== doc.boxColor || prev.lidColor !== doc.lidColor) {
+    syncColorControls(doc.boxColor, doc.lidColor);
+  }
+  if (hasGeometryChange(prev, doc)) {
+    recomputeProposals();
+  } else if (prev.lockedFaceDims !== doc.lockedFaceDims) {
+    syncBoxInputs();
+  }
+  if (prev.customHoles !== doc.customHoles) {
+    renderCustomHoles();
+  }
+});
 
 // --- Register Cross-Module UI Actions ---
 registerActions({
-  dispatchProject: (command) => {
-    const changed = projectStore.dispatch(command);
-    if (changed) pruneUnreferencedPcb3dCache();
-    return changed;
-  },
   importPcbSpec: (pcb, appendMode, statusText) => {
-    actions.dispatchProject(importPcb(pcb, appendMode));
-    state.hasImportedPcb = true;
     state.showPcb = true;
-    recomputeProposals(true);
+    dispatchProject(importPcb(pcb, appendMode));
     status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
   },
-  undoProject: () => {
-    const changed = projectStore.undo();
-    if (changed) refreshAfterHistoryTravel();
-    return changed;
-  },
-  redoProject: () => {
-    const changed = projectStore.redo();
-    if (changed) refreshAfterHistoryTravel();
-    return changed;
-  },
-  subscribeProjectHistory: (listener) => projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo)),
-  rebuild3D: () => sceneManager?.rebuild3D(),
-  recomputeProposals,
   setPlacingHole: placement.setPlacingHole,
   startEditingItem: placement.startEditingItem,
   setMovingRib: placement.setMovingRib,
@@ -201,12 +237,12 @@ registerActions({
   },
 });
 
-actions.subscribeProjectHistory((canUndo, canRedo) => {
+subscribeProjectHistory((canUndo, canRedo) => {
   undoProjectBtn.disabled = !canUndo;
   redoProjectBtn.disabled = !canRedo;
 });
-undoProjectBtn.addEventListener("click", () => actions.undoProject());
-redoProjectBtn.addEventListener("click", () => actions.redoProject());
+undoProjectBtn.addEventListener("click", () => undoProject());
+redoProjectBtn.addEventListener("click", () => redoProject());
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   const target = event.target as HTMLElement | null;
@@ -216,11 +252,11 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "z") {
     event.preventDefault();
-    if (event.shiftKey) actions.redoProject();
-    else actions.undoProject();
+    if (event.shiftKey) redoProject();
+    else undoProject();
   } else if (key === "y") {
     event.preventDefault();
-    actions.redoProject();
+    redoProject();
   }
 });
 
@@ -234,7 +270,6 @@ initViewportInteractions(viewport, {
   getMeasureTool: () => measureTool,
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   switchSidebarTab,
-  recomputeProposals,
   rebuild3D: () => sceneManager?.rebuild3D(),
 });
 
@@ -262,6 +297,37 @@ initImportModal({
 });
 
 // --- Project Save / Open ---
+const applyLoadedProject = async (data: ProjectFileData) => {
+  state.needsCameraFit = true;
+  clearLoadedPcb3dCache();
+  cancelActiveTool({ restoreBackup: false });
+
+  // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
+  projectIo?.setLoadingProgress(t("status.generatingBox"));
+  projectStore.replace(projectDataToConfig(data));
+  const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+  state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
+  const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+  state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
+
+  const entries = Object.entries(data.pcb3dSources);
+  for (let i = 0; i < entries.length; i++) {
+    const [id, src] = entries[i];
+    const progressText = t("status.loading3dModel", { i: i + 1, total: entries.length });
+    projectIo?.setLoadingProgress(progressText);
+    status3d.textContent = progressText;
+    await nextPaint();
+    const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
+    state.loadedPcb3dSources.set(id, built.source);
+  }
+  if (entries.length > 0) {
+    sceneManager?.refreshPcbPreviewGroup();
+    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
+  }
+};
+
+let autoSave: ReturnType<typeof initAutoSave> | null = null;
 projectIo = initProjectIo({
   hasActiveEnclosure,
   getDefaultName: () => state.doc.pcbs[0]?.name || t("save.defaultName"),
@@ -276,41 +342,11 @@ projectIo = initProjectIo({
       ),
       snapshotAutoElementEdits(),
     ),
-  applyLoadedProject: async (data: ProjectFileData) => {
-    state.needsCameraFit = true;
-    projectStore.replace(projectDataToConfig(data));
-    const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
-    state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
-    const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
-    state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
-    state.hasImportedPcb = state.doc.pcbs.length > 0;
-
-    clearLoadedPcb3dCache();
-    syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    cancelActiveTool({ restoreBackup: false });
-    renderCustomHoles();
-
-    // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
-    projectIo?.setLoadingProgress(t("status.generatingBox"));
-    recomputeProposals(true);
-
-    const entries = Object.entries(data.pcb3dSources);
-    for (let i = 0; i < entries.length; i++) {
-      const [id, src] = entries[i];
-      const progressText = t("status.loading3dModel", { i: i + 1, total: entries.length });
-      projectIo?.setLoadingProgress(progressText);
-      status3d.textContent = progressText;
-      await nextPaint();
-      const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
-      state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
-      state.loadedPcb3dSources.set(id, built.source);
-    }
-    if (entries.length > 0) {
-      sceneManager?.refreshPcbPreviewGroup();
-      status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
-    }
-  },
+  applyLoadedProject,
+  onProjectSaved: () => autoSave?.markSaved(),
+  onProjectLoaded: () => autoSave?.markSaved(),
 });
+autoSave = initAutoSave({ applyLoadedProject });
 
 // --- Built-in Sample Projects ---
 const samplesBtn = document.getElementById("samples-btn") as HTMLButtonElement | null;
@@ -381,5 +417,5 @@ applyI18n();
 renderCustomHoles();
 switchSidebarTab("box");
 sceneManager.warmUp();
-recomputeProposals(true);
+recomputeProposals();
 resize3D();

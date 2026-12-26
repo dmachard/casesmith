@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { CadError } from "../../cad/errors";
 import { parseEasyEdaJson } from "../../cad/importers/easyeda";
 import { parseEagleBrd } from "../../cad/importers/eagle";
 import { parseKicadPcb } from "../../cad/importers/kicad";
@@ -179,16 +180,26 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
     }
   };
 
+  const MAX_PCB_FILE_BYTES = 20 * 1024 * 1024;
   const parsePcbFile = async (file: File) => {
     const isEagleBoard = file.name.toLowerCase().endsWith(".brd");
     const isKicadBoard = file.name.toLowerCase().endsWith(".kicad_pcb");
+    if (file.size > MAX_PCB_FILE_BYTES) {
+      throw new CadError(
+        isEagleBoard ? "ERR_EAGLE_TOO_LARGE" : isKicadBoard ? "ERR_KICAD_TOO_LARGE" : "ERR_EASYEDA_JSON",
+        `PCB file is too large (exceeds ${MAX_PCB_FILE_BYTES / (1024 * 1024)} MB).`,
+      );
+    }
     const text = await file.text();
-    const parsed = isEagleBoard
-      ? parseEagleBrd(text)
-      : isKicadBoard
-        ? parseKicadPcb(text)
-        : parseEasyEdaJson(JSON.parse(text) as unknown);
-    return { parsed, isEagleBoard, isKicadBoard };
+    if (isEagleBoard) return { parsed: parseEagleBrd(text), isEagleBoard, isKicadBoard };
+    if (isKicadBoard) return { parsed: parseKicadPcb(text), isEagleBoard, isKicadBoard };
+    let json: unknown;
+    try {
+      json = JSON.parse(text) as unknown;
+    } catch {
+      throw new CadError("ERR_EASYEDA_JSON", "Invalid EasyEDA JSON file.");
+    }
+    return { parsed: parseEasyEdaJson(json), isEagleBoard, isKicadBoard };
   };
 
   const loadPendingPcbFile = (file: File) => {

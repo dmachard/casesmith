@@ -2,11 +2,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { importPcb } from "../src/cad/project/projectStore";
-import { cancelActiveTool, projectStore, state } from "../src/ui/state";
+import { cancelActiveTool, projectStore, selectPcb, state } from "../src/ui/state";
 import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
-  recomputeProposals: vi.fn(),
   evictPcb3dCache: vi.fn(),
   refreshPcbPreviewGroup: vi.fn(),
   setOrbitEnabled: vi.fn(),
@@ -17,8 +16,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
-    recomputeProposals: mocks.recomputeProposals,
     evictPcb3dCache: mocks.evictPcb3dCache,
     refreshPcbPreviewGroup: mocks.refreshPcbPreviewGroup,
     setOrbitEnabled: mocks.setOrbitEnabled,
@@ -47,8 +44,7 @@ describe("PCB inspector cache lifecycle", () => {
     projectStore.dispatch(
       importPcb({ id: "pcb-1", name: "Board", width: 50, depth: 30, height: 10, holeInset: 0 }, false),
     );
-    state.selectedPcbId = "pcb-1";
-    mocks.recomputeProposals.mockClear();
+    selectPcb("pcb-1");
     mocks.evictPcb3dCache.mockClear();
     mocks.refreshPcbPreviewGroup.mockClear();
     mocks.attachRowHoverActions.mockClear();
@@ -63,7 +59,6 @@ describe("PCB inspector cache lifecycle", () => {
     rotateButton!.click();
 
     expect(state.doc.pcbs[0].rotationDeg).toBe(90);
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
     expect(mocks.evictPcb3dCache).not.toHaveBeenCalled();
   });
 
@@ -80,7 +75,6 @@ describe("PCB inspector cache lifecycle", () => {
     deleteAction!.onClick();
 
     expect(state.doc.pcbs).toHaveLength(0);
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
     expect(mocks.evictPcb3dCache).toHaveBeenCalledWith("pcb-1");
   });
 
@@ -92,7 +86,6 @@ describe("PCB inspector cache lifecycle", () => {
     addBtn!.click();
 
     expect(state.doc.pcbs[0].buttons).toHaveLength(1);
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
 
     renderPcbList();
     const nums = inspector.querySelectorAll<HTMLInputElement>('input[type="number"]');

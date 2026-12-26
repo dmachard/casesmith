@@ -54,6 +54,8 @@ export {
   textFeatureFromSurfaceHit,
 } from "./enclosureMetrics";
 export { screenClampFeatureFromSurfaceHit, smaBracketFeatureFromSurfaceHit } from "./surfaceHit";
+export { FEATURE_CAPABILITIES, isFaceUVFeature, isWallFace } from "./featureRegistry";
+export { LID_CAPABILITIES } from "./lidCapabilities";
 export { getHingeMetrics } from "./hingeMetrics";
 export {
   getScrewSpec,

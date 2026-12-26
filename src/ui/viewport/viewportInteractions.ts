@@ -11,7 +11,6 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
-import { syncBoxInputs } from "../panels/boxConfigSync";
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
@@ -19,7 +18,7 @@ import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
 import { getLidTopWorldZ } from "./placementOverlays";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import { cancelActiveTool, onToolChange, state } from "../state";
+import { cancelActiveTool, clearSelection, dispatchProject, onToolChange, selectPcb, state } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { actions } from "../actions";
 import { createFaceDimensionController } from "./faceDimensions";
@@ -41,7 +40,6 @@ export interface ViewportInteractionsDeps {
   getMeasureTool: () => MeasureTool | null;
   setMeasureMode: (active: boolean) => void;
   switchSidebarTab: (tab: "box" | "lid" | "custom") => void;
-  recomputeProposals: (autoApply: boolean) => void;
   rebuild3D: () => void;
   getCamera?: () => THREE.Camera;
   getDomElement?: () => HTMLElement;
@@ -97,8 +95,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
             ? "enclosureWidth"
             : "enclosureDepth"
           : key;
-      actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
-      deps.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
     },
     getLockedKeys: () => state.doc.lockedFaceDims ?? [],
     onToggleLock: (key) => {
@@ -106,10 +103,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (cur.has(key)) cur.delete(key);
       else cur.add(key);
       const next = Array.from(cur);
-      actions.dispatchProject(
+      dispatchProject(
         patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: next.length > 0 ? next : undefined }),
       );
-      syncBoxInputs();
     },
   });
   deps.getCamera = () => camera;
@@ -264,9 +260,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   const clearAllSelections = () => {
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
-    state.selectedPcbId = null;
+    clearSelection();
     updateSelectionBadge(null, null);
     renderCustomHoles();
     renderBoxElements();
@@ -313,20 +307,16 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.selectedCustomId) {
       e.preventDefault();
       const id = state.selectedCustomId;
-      state.selectedCustomId = null;
-      actions.dispatchProject(deleteCustomFeature(id));
-      deps.recomputeProposals(true);
-      renderCustomHoles();
+      clearSelection();
+      dispatchProject(deleteCustomFeature(id));
       return true;
     }
     if (state.selectedBoxElemId) {
       e.preventDefault();
       const id = state.selectedBoxElemId;
-      state.selectedBoxElemId = null;
+      clearSelection();
       updateSelectionBadge(null, null);
-      actions.dispatchProject(removeAutoElement(id, "Delete element"));
-      deps.recomputeProposals(true);
-      renderBoxElements();
+      dispatchProject(removeAutoElement(id, "Delete element"));
       return true;
     }
     return false;
@@ -359,11 +349,16 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     viewport.setTouchOrbitEnabled?.(!touchEditMode);
   });
 
+  let pointerDownXY: [number, number] | null = null;
   let maxPointerDragDist = 0;
+  onToolChange(() => {
+    pointerDownXY = null;
+    maxPointerDragDist = 0;
+  });
 
   renderer.domElement.addEventListener("pointermove", (e) => {
-    if (state.pointerDownXY) {
-      const moveDist = Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]);
+    if (pointerDownXY) {
+      const moveDist = Math.hypot(e.clientX - pointerDownXY[0], e.clientY - pointerDownXY[1]);
       if (moveDist > maxPointerDragDist) maxPointerDragDist = moveDist;
     }
     if (state.tool.mode === "movingRib") {
@@ -372,7 +367,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
     if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
-    if (state.tool.mode === "idle" && !state.pointerDownXY) handleIdleMove(e);
+    if (state.tool.mode === "idle" && !pointerDownXY) handleIdleMove(e);
   });
   renderer.domElement.addEventListener("pointerleave", () => {
     renderer.domElement.style.cursor = "";
@@ -381,7 +376,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   });
 
   renderer.domElement.addEventListener("pointercancel", () => {
-    state.pointerDownXY = null;
+    pointerDownXY = null;
     maxPointerDragDist = 0;
   });
 
@@ -394,7 +389,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
         state.tool.mode === "movingRib") &&
       e.button === 0
     ) {
-      state.pointerDownXY = [e.clientX, e.clientY];
+      pointerDownXY = [e.clientX, e.clientY];
       maxPointerDragDist = 0;
       if (touchEditMode) {
         if (state.tool.mode === "movingRib") {
@@ -417,9 +412,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
   const selectPcbFromClick = (pcbId: string) => {
     faceDims.clear();
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
-    state.selectedPcbId = pcbId;
+    selectPcb(pcbId);
     deps.switchSidebarTab("custom");
     updateSelectionBadge(formatPcbBadge(pcbId), "selected");
     renderCustomHoles();
@@ -475,19 +468,16 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
 
   renderer.domElement.addEventListener("pointerup", (e) => {
     if (state.tool.mode === "movingPcb" && state.tool.drag && e.button === 0) return handlePcbDragEnd(viewport, deps);
-    if (!state.pointerDownXY || e.button !== 0) return;
-    const dist = Math.max(
-      maxPointerDragDist,
-      Math.hypot(e.clientX - state.pointerDownXY[0], e.clientY - state.pointerDownXY[1]),
-    );
-    state.pointerDownXY = null;
+    if (!pointerDownXY || e.button !== 0) return;
+    const dist = Math.max(maxPointerDragDist, Math.hypot(e.clientX - pointerDownXY[0], e.clientY - pointerDownXY[1]));
+    pointerDownXY = null;
     maxPointerDragDist = 0;
     if (dist > 8 && !(touchEditMode && (state.tool.mode === "movingRib" || state.tool.mode === "placing"))) {
       return; // User orbited the camera
     }
 
     if (state.tool.mode === "idle") return handleIdleOrScrewClick(e);
-    if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
+    if (state.tool.mode === "movingRib") return handleRibDragCommit();
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
     if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);
   });

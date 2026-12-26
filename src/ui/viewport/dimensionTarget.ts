@@ -17,9 +17,8 @@ import {
   toggleAutoElementLock,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { getRibMoveAxis } from "../panels/elementsPanel";
-import { getLockedAutoDims } from "../state";
+import { dispatchProject, getLockedAutoDims } from "../state";
 import {
   buildAutoElementBox3D,
   computeAutoElementMove,
@@ -44,16 +43,27 @@ export interface DimensionTarget {
   onToggleLock: (key: string) => void;
 }
 
+type SizeTextFormatter<K extends EnclosureFeature["kind"]> = (
+  f: Extract<EnclosureFeature, { kind: K }>,
+  fallback: string,
+) => string;
+
+const CUSTOM_SIZE_TEXT_FORMATTERS: { [K in EnclosureFeature["kind"]]: SizeTextFormatter<K> } = {
+  hole: (f) => `Ø${f.diameter} mm`,
+  standoff: (f) => `Ø${f.outerDiameter} / Ø${f.holeDiameter} × ${f.height} mm`,
+  cutout: (f) => `${f.width}×${f.height} mm`,
+  "lid-cutout": (f) => (f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`),
+  "wall-cutout": (f) => (f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`),
+  text: (f) => `${f.fontSize} mm`,
+  svg: (f) => `${f.size} mm`,
+  "lid-button": (_f, fallback) => fallback,
+  "screen-clamp": (_f, fallback) => fallback,
+  "sma-bracket": (_f, fallback) => fallback,
+};
+
 function formatCustomSizeText(f: EnclosureFeature, fallback: string): string {
-  if (f.kind === "hole") return `Ø${f.diameter} mm`;
-  if (f.kind === "standoff") return `Ø${f.outerDiameter} / Ø${f.holeDiameter} × ${f.height} mm`;
-  if (f.kind === "cutout") return `${f.width}×${f.height} mm`;
-  if (f.kind === "lid-cutout" || f.kind === "wall-cutout") {
-    return f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-  }
-  if (f.kind === "text") return `${f.fontSize} mm`;
-  if (f.kind === "svg") return `${f.size} mm`;
-  return fallback;
+  const format = CUSTOM_SIZE_TEXT_FORMATTERS[f.kind] as SizeTextFormatter<EnclosureFeature["kind"]>;
+  return format(f, fallback);
 }
 
 function applyUvSize(
@@ -121,8 +131,7 @@ export function buildCustomDimensionTarget(
         clamped.kind === "text" || clamped.kind === "svg"
           ? applyUvEdgeDistance(clamped, edge, dist, box, model)
           : applyEdgeDistance(clamped, edge, dist, model);
-      actions.dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat }, "Edit dimension"));
-      actions.recomputeProposals(true);
+      dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat }, "Edit dimension"));
     },
     onEditSize: (dim, value) => {
       const nextFeat =
@@ -130,15 +139,14 @@ export function buildCustomDimensionTarget(
           ? applyUvSize(clamped, dim, value)
           : applyFeatureSizeWithLocks(clamped, dim, value, model, lockedDims);
       const sizeText = formatCustomSizeText(nextFeat, item.sizeText);
-      actions.dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat, sizeText }, "Resize feature"));
-      actions.recomputeProposals(true);
+      dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat, sizeText }, "Resize feature"));
     },
     onToggleLock: (key) => {
       const cur = new Set(item.lockedDims ?? []);
       if (cur.has(key)) cur.delete(key);
       else cur.add(key);
       const nextLocked = Array.from(cur);
-      actions.dispatchProject(
+      dispatchProject(
         upsertCustomFeature(
           { ...item, lockedDims: nextLocked.length > 0 ? nextLocked : undefined },
           "Toggle dimension lock",
@@ -167,19 +175,17 @@ export function buildAutoPortDimensionTarget(
       if (isEdgeEditBlocked(edge, lockedDims)) return;
       const nextFeat = applyEdgeDistance(portFeat, edge, dist, model);
       if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
-        actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Edit port dimension"));
-        actions.recomputeProposals(true);
+        dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Edit port dimension"));
       }
     },
     onEditSize: (dim, value) => {
       const nextFeat = applyFeatureSizeWithLocks(portFeat, dim, value, model, lockedDims);
       if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
-        actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
-        actions.recomputeProposals(true);
+        dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
       }
     },
     onToggleLock: (key) => {
-      actions.dispatchProject(toggleAutoElementLock(portFeat.id, key));
+      dispatchProject(toggleAutoElementLock(portFeat.id, key));
       onLockChanged();
     },
   };
@@ -199,17 +205,16 @@ function dispatchAutoSizeEdit(
   patch: ReturnType<typeof computeAutoElementSizeWithLocks>,
 ): void {
   if (!patch) return;
-  if (patch.positions) actions.dispatchProject(moveAutoElement(patch.positions));
+  if (patch.positions) dispatchProject(moveAutoElement(patch.positions));
   if (el.id.startsWith("__foot_") && patch.patch.feetDiameter !== undefined) {
-    actions.dispatchProject(setAutoElementSizeOverride(el.id, patch.patch.feetDiameter));
+    dispatchProject(setAutoElementSizeOverride(el.id, patch.patch.feetDiameter));
   } else if (isDivider && patch.patch.dividerHeight !== undefined) {
-    actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, patch.patch.dividerHeight));
+    dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, patch.patch.dividerHeight));
   } else if (isDivider && patch.patch.dividerThickness !== undefined) {
-    actions.dispatchProject(setAutoElementSizeOverride(`${el.id}_t`, patch.patch.dividerThickness));
+    dispatchProject(setAutoElementSizeOverride(`${el.id}_t`, patch.patch.dividerThickness));
   } else {
-    actions.dispatchProject(patchBoxConfig(`Resize ${el.kind}`, patch.patch));
+    dispatchProject(patchBoxConfig(`Resize ${el.kind}`, patch.patch));
   }
-  actions.recomputeProposals(true);
 }
 
 /** Builds a `DimensionTarget` for any auto-generated element (handles, vents, feet, screws, tabs, ribs, dividers). */
@@ -249,15 +254,14 @@ export function buildAutoElementDimensionTarget(
       if (isEdgeEditBlocked(edge, lockedDims)) return;
       const positions = computeAutoElementMove(el, axis, edge, dist, model);
       if (!positions) return;
-      actions.dispatchProject(moveAutoElement(positions));
-      actions.recomputeProposals(true);
+      dispatchProject(moveAutoElement(positions));
     },
     onEditSize: (dim, value) => {
       if (!sizeEditable) return;
       dispatchAutoSizeEdit(el, isDivider, computeAutoElementSizeWithLocks(el, axis, dim, value, model, lockedDims));
     },
     onToggleLock: (key) => {
-      actions.dispatchProject(toggleAutoElementLock(el.id, key));
+      dispatchProject(toggleAutoElementLock(el.id, key));
       onLockChanged();
     },
   };

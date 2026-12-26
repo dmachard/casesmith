@@ -6,9 +6,8 @@ import {
   type ScrewSize,
 } from "../../cad/enclosure/enclosure";
 import { moveAutoElement, patchBoxConfig } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { t } from "../i18n";
-import { state } from "../state";
+import { dispatchProject, state } from "../state";
 import { createListHint, createRectDimRow, createScalarMmRow } from "./inspectorControls";
 
 function appendMoveTogetherSwitch(container: HTMLElement, isLinked: boolean, onToggle: (next: boolean) => void): void {
@@ -41,8 +40,7 @@ function renderHandleInspector(container: HTMLElement): void {
     b.textContent = t(key);
     b.addEventListener("click", () => {
       if (active) return;
-      actions.dispatchProject(patchBoxConfig("Change handle style", { handleStyle: styleVal }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Change handle style", { handleStyle: styleVal }));
     });
     styleRow.appendChild(b);
   }
@@ -70,8 +68,7 @@ function renderHandleInspector(container: HTMLElement): void {
     b.textContent = t(labelKey);
     b.addEventListener("click", () => {
       if (isAct) return;
-      actions.dispatchProject(patchBoxConfig("Change handle wall placement", { handlePlacement: val }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Change handle wall placement", { handlePlacement: val }));
     });
     wallRow.appendChild(b);
   }
@@ -79,8 +76,7 @@ function renderHandleInspector(container: HTMLElement): void {
 
   if (!isNotch) {
     appendMoveTogetherSwitch(container, state.doc.handleLinked !== false, (next) => {
-      actions.dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: next }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Toggle handle mirror link", { handleLinked: next }));
     });
   }
   container.appendChild(
@@ -91,8 +87,7 @@ function renderHandleInspector(container: HTMLElement): void {
       max: 120,
       step: 1,
       onChange: (handleWidth, handleHeight) => {
-        actions.dispatchProject(patchBoxConfig("Change handle size", { handleWidth, handleHeight }));
-        actions.recomputeProposals(true);
+        dispatchProject(patchBoxConfig("Change handle size", { handleWidth, handleHeight }));
       },
     }),
   );
@@ -115,8 +110,7 @@ function renderScrewSizePicker(container: HTMLElement): void {
     b.textContent = sz;
     b.addEventListener("click", () => {
       if (state.doc.screwSize === sz) return;
-      actions.dispatchProject(patchBoxConfig("Change screw size", { screwSize: sz }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Change screw size", { screwSize: sz }));
     });
     seg.appendChild(b);
   }
@@ -140,8 +134,7 @@ function makeCoordInput(el: BoxAutoElement, ax: "x" | "y" | "z", key: string, cu
     step: 1,
     widthPx: 64,
     onChange: (nextPos) => {
-      actions.dispatchProject(moveAutoElement({ [key]: nextPos }));
-      actions.recomputeProposals(true);
+      dispatchProject(moveAutoElement({ [key]: nextPos }));
     },
   });
 }
@@ -157,8 +150,7 @@ function renderWallVentControls(container: HTMLElement): void {
       widthPx: 64,
       unit: "",
       onChange: (v) => {
-        actions.dispatchProject(patchBoxConfig("Change wall vent count", { wallVentCount: Math.round(v) }));
-        actions.recomputeProposals(true);
+        dispatchProject(patchBoxConfig("Change wall vent count", { wallVentCount: Math.round(v) }));
       },
     }),
     createScalarMmRow({
@@ -169,8 +161,7 @@ function renderWallVentControls(container: HTMLElement): void {
       step: 0.5,
       widthPx: 64,
       onChange: (v) => {
-        actions.dispatchProject(patchBoxConfig("Change wall vent height", { wallVentHeight: v }));
-        actions.recomputeProposals(true);
+        dispatchProject(patchBoxConfig("Change wall vent height", { wallVentHeight: v }));
       },
     }),
   );
@@ -198,8 +189,7 @@ function renderMovableRibInspector(
           step: 1,
           widthPx: 64,
           onChange: (v) => {
-            actions.dispatchProject(patchBoxConfig("Change lid vent length", { lidVentLength: v }));
-            actions.recomputeProposals(true);
+            dispatchProject(patchBoxConfig("Change lid vent length", { lidVentLength: v }));
           },
         }),
       );
@@ -238,15 +228,13 @@ export function renderAutoElInspector(
   }
   if (isTabElementId(el.id)) {
     appendMoveTogetherSwitch(container, state.doc.mountingTabLinked !== false, (next) => {
-      actions.dispatchProject(patchBoxConfig("Toggle mounting tab link", { mountingTabLinked: next }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Toggle mounting tab link", { mountingTabLinked: next }));
     });
     return;
   }
   if (isFootElementId(el.id)) {
     appendMoveTogetherSwitch(container, state.doc.feetLinked !== false, (next) => {
-      actions.dispatchProject(patchBoxConfig("Toggle feet link", { feetLinked: next }));
-      actions.recomputeProposals(true);
+      dispatchProject(patchBoxConfig("Toggle feet link", { feetLinked: next }));
     });
     return;
   }

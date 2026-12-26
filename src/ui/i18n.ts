@@ -4,9 +4,11 @@
  */
 
 import {
+  FEATURE_CAPABILITIES,
   isFootElementId,
   isHandleElementId,
   isTabElementId,
+  isWallFace,
   type BoxAutoElement,
   type EnclosureFeature,
 } from "../cad/enclosure/enclosure";
@@ -147,22 +149,28 @@ export function localizeError(err: unknown, code?: CadErrorCode): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-const FACE_FIELD_KINDS = new Set(["text", "svg", "screen-clamp", "sma-bracket"]);
-
 /** Dynamically localizes the face badge of an `EnclosureFeature` (`Front`/`Avant`, `Lid`/`Couvercle`, etc.). */
 export function localizeFeatureFace(feature: EnclosureFeature, fallback = ""): string {
-  if (feature.kind === "wall-cutout") return t(`elem.wall.${feature.wall}`);
-  if (feature.kind === "lid-cutout" || feature.kind === "lid-button") return t("elem.wall.lid");
-  if (feature.kind === "standoff") {
-    if (feature.face === "front" || feature.face === "back" || feature.face === "left" || feature.face === "right") {
-      return t(`elem.wall.${feature.face}`);
-    }
-    return feature.onLid || feature.face === "lid" ? t("elem.wall.lid") : t("elem.wall.floor");
+  switch (FEATURE_CAPABILITIES[feature.kind].faceSource) {
+    case "wallField":
+      return "wall" in feature ? t(`elem.wall.${feature.wall}`) : fallback;
+    case "lid":
+      return t("elem.wall.lid");
+    case "standoff":
+      if (feature.kind === "standoff") {
+        if (isWallFace(feature.face)) return t(`elem.wall.${feature.face}`);
+        return feature.onLid || feature.face === "lid" ? t("elem.wall.lid") : t("elem.wall.floor");
+      }
+      return fallback;
+    case "faceField":
+      if ("face" in feature) {
+        if (feature.face === "lid") return t("elem.wall.lid");
+        if (isWallFace(feature.face)) return t(`elem.wall.${feature.face}`);
+      }
+      return fallback;
+    case "floor":
+      return fallback;
   }
-  if (FACE_FIELD_KINDS.has(feature.kind) && "face" in feature) {
-    return feature.face === "lid" ? t("elem.wall.lid") : t(`elem.wall.${feature.face}`);
-  }
-  return fallback;
 }
 
 const WALL_LABEL_KEY: Record<string, I18nKey> = {

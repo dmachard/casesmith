@@ -35,9 +35,11 @@ import {
   rotateToolPlacement,
   state,
   type PlacingItem,
+  type ToolState,
 } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { clampFeatureToBox } from "../../cad/enclosure/measure";
+import { canRotatePlacingItem, formatPlacingLabel } from "./placingRegistry";
 import { prepareEditPlacingItem } from "./editPlacingItem";
 import {
   buildAutoElementDimensionTarget,
@@ -112,41 +114,27 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     rotateToolPlacement();
   }
 
-  function formatPlacingLabel(placing: PlacingItem): string {
-    if (placing.kind === "text") {
-      return `"${placing.text.replace(/\s+/g, " ").toUpperCase()}" (${placing.fontSize} mm • ${placing.rotation}°)`;
-    }
-    if (placing.kind === "svg") return `${placing.name} (${placing.size} mm • ${placing.rotation}°)`;
-    if (placing.kind === "standoff") {
-      return `Ø${placing.outerDiameter} / Ø${placing.holeDiameter} × ${placing.standoffHeight} mm`;
-    }
-    if (placing.kind === "screen-clamp") {
-      return `${placing.windowWidth}×${placing.windowHeight} / PCB ${placing.pcbWidth}×${placing.pcbHeight} mm • ${placing.rotation}°`;
-    }
-    if (placing.kind === "sma-bracket") return `SMA Ø${placing.holeDiameter} (${placing.width}×${placing.depth} mm)`;
-    return placing.shape === "round"
-      ? `${placing.label} Ø${placing.width} mm`
-      : `${placing.label} ${placing.width}×${placing.height} mm`;
-  }
-
   function applyPlacingToolUi(placing: PlacingItem) {
     pane3d.style.cursor = "crosshair";
     renderer.domElement.style.cursor = "";
     placeBarEl.style.display = "flex";
-    const canRotate =
-      placing.kind === "text" ||
-      placing.kind === "svg" ||
-      placing.kind === "screen-clamp" ||
-      (placing.kind === "hole" && (placing.shape === "rect" || placing.shape === "slot"));
-    placeRotateBtn.style.display = canRotate ? "inline-flex" : "none";
+    placeRotateBtn.style.display = canRotatePlacingItem(placing) ? "inline-flex" : "none";
     placeBarLabelEl.textContent = formatPlacingLabel(placing);
     rebuildGhostGroup(ghostGroup, placing);
   }
 
-  function syncRestoredBackup(restoredBackup: { kind: "autoPort" | "custom" } | null | undefined) {
-    if (!restoredBackup) return;
-    if (restoredBackup.kind === "autoPort") renderBoxElements();
-    else renderCustomHoles();
+  function syncBackupChange(
+    restoredBackup: { kind: "autoPort" | "custom" } | null | undefined,
+    prev: ToolState,
+    next: ToolState,
+  ) {
+    const detachedBackup =
+      next.mode === "placing" && next.editing && (prev.mode !== "placing" || prev.editing !== next.editing)
+        ? next.editing
+        : null;
+    if (!restoredBackup && !detachedBackup) return;
+    if (restoredBackup?.kind === "autoPort" || detachedBackup?.kind === "autoPort") renderBoxElements();
+    if (restoredBackup?.kind === "custom" || detachedBackup?.kind === "custom") renderCustomHoles();
     deps.rebuild3D();
   }
 
@@ -166,7 +154,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
   }
 
   onToolChange(({ prev, next, restoredBackup }) => {
-    syncRestoredBackup(restoredBackup);
+    syncBackupChange(restoredBackup, prev, next);
     if (next.mode !== "idle") setHoverHighlight(null);
 
     const placing = next.mode === "placing" ? next.item : null;
@@ -209,8 +197,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       ghostGroup.lookAt(origBox.center.clone().add(origBox.normal));
       guides.updatePlacementDimensions(origBox.center, origBox.normal, origBox.onLid);
     }
-    renderCustomHoles();
-    deps.rebuild3D();
   }
 
   function getCustomFeatureBox3D(f: EnclosureFeature): FeatureBox3D | null {

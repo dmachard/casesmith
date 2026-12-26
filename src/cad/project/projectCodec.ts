@@ -469,34 +469,62 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
   };
 }
 
+export const CURRENT_PROJECT_VERSION = 1;
+
+type ProjectMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
+
+const PROJECT_MIGRATIONS: Record<number, ProjectMigration> = {};
+
+/** Sequentially migrates a parsed `.casesmith.json` record up to `targetVersion`. */
+export function migrateProjectRecord(
+  raw: Record<string, unknown>,
+  migrations: Record<number, ProjectMigration> = PROJECT_MIGRATIONS,
+  targetVersion: number = CURRENT_PROJECT_VERSION,
+): Record<string, unknown> {
+  const start = typeof raw.version === "number" && Number.isInteger(raw.version) ? raw.version : -1;
+  if (start < 1 || start > targetVersion) {
+    throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
+  }
+  let cur = raw;
+  for (let v = start; v < targetVersion; v++) {
+    const migrate = migrations[v];
+    if (!migrate) {
+      throw new CadError("ERR_PROJECT_NOT_CASESMITH", `Unsupported project version ${v}.`);
+    }
+    cur = { ...migrate(cur), version: v + 1 };
+  }
+  return cur;
+}
+
 /**
  * Parses and validates a `.casesmith.json` project file,
- * clamping numeric fields to safe bounds.
+ * running schema migrations and clamping numeric fields to safe bounds.
  */
 export function parseProject(rawText: string): ProjectFileData {
-  let parsed: unknown;
+  let raw: unknown;
   try {
-    parsed = JSON.parse(rawText);
+    raw = JSON.parse(rawText);
   } catch {
     throw new CadError("ERR_PROJECT_JSON", "Invalid project JSON file.");
   }
-  if (!isRecord(parsed)) {
+  if (!isRecord(raw)) {
     throw new CadError("ERR_PROJECT_FORMAT", "Unrecognized project format.");
   }
-  if (parsed.app !== "casesmith" || parsed.version !== 1 || !Array.isArray(parsed.pcbs)) {
+  if (raw.app !== "casesmith" || !Array.isArray(raw.pcbs)) {
     throw new CadError("ERR_PROJECT_NOT_CASESMITH", "This file is not a Casesmith project (.casesmith.json).");
   }
+  const parsed = migrateProjectRecord(raw);
   if (parsed.customHoles !== undefined && !Array.isArray(parsed.customHoles)) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
   }
 
-  const pcbs = parsed.pcbs.map(parsePcbSpec);
-  const customHoles = parsed.customHoles ? parsed.customHoles.map(parseSavedCustomItem) : [];
+  const pcbs = (parsed.pcbs as unknown[]).map(parsePcbSpec);
+  const customHoles = Array.isArray(parsed.customHoles) ? parsed.customHoles.map(parseSavedCustomItem) : [];
   const def = createDefaultProjectConfig();
 
   return {
     app: "casesmith",
-    version: 1,
+    version: CURRENT_PROJECT_VERSION,
     freeBox: Boolean(parsed.freeBox) || pcbs.length === 0,
     pcbs,
     ...parseShellAndVentConfig(parsed, def),

@@ -23,10 +23,10 @@ beforeAll(async () => {
 });
 
 describe("TrueType font support (opentype.js)", () => {
-  it("parses TTF fonts, measures text, and builds valid Manifold text solids", () => {
+  it("parses TTF fonts, measures text, and builds valid Manifold text solids", async () => {
     const orbitronBuf = fs.readFileSync(path.resolve("public/fonts/orbitron.ttf"));
     const ab = orbitronBuf.buffer.slice(orbitronBuf.byteOffset, orbitronBuf.byteOffset + orbitronBuf.byteLength);
-    registerTtfFont("orbitron", ab);
+    await registerTtfFont("orbitron", ab);
 
     expect(isTtfFontLoaded("orbitron")).toBe(true);
     const dims = measureTtfText("Morgane", 10, "orbitron");
@@ -74,7 +74,7 @@ describe("TrueType font support (opentype.js)", () => {
     expect(totalVol).toBeGreaterThan(5);
 
     const pacificoBuf = fs.readFileSync(path.resolve("public/fonts/pacifico.ttf"));
-    registerTtfFont(
+    await registerTtfFont(
       "pacifico",
       pacificoBuf.buffer.slice(pacificoBuf.byteOffset, pacificoBuf.byteOffset + pacificoBuf.byteLength),
     );
@@ -102,9 +102,9 @@ describe("TrueType font support (opentype.js)", () => {
     }
   });
 
-  it("round-trips TTF font names through parseProject", () => {
+  it("round-trips TTF font names through parseProject", async () => {
     const caveatBuf = fs.readFileSync(path.resolve("public/fonts/caveat.ttf"));
-    registerTtfFont(
+    await registerTtfFont(
       "caveat",
       caveatBuf.buffer.slice(caveatBuf.byteOffset, caveatBuf.byteOffset + caveatBuf.byteLength),
     );

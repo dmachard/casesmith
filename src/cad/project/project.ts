@@ -1,3 +1,5 @@
+import { blocksClamshell, FEATURE_CAPABILITIES, type FeatureKind } from "../enclosure/featureRegistry";
+import { LID_CAPABILITIES } from "../enclosure/lidCapabilities";
 import {
   buildEnclosureConfig,
   type BoxForm,
@@ -83,6 +85,17 @@ export function hasActiveLidButtons(doc: {
   return prop.model.features.some((f) => f.kind === "lid-button" && !suppressed.has(f.id));
 }
 
+const ORDERED_LID_STYLES: readonly LidStyle[] = [
+  "snap",
+  "slide",
+  "screws",
+  "clamshell",
+  "hinge",
+  "swivel",
+  "thread",
+  "open",
+];
+
 /** Returns the lid closure styles geometrically compatible with a given enclosure form and mount mode. */
 export function getAllowedLids(
   form: BoxForm,
@@ -90,26 +103,21 @@ export function getAllowedLids(
   slopedFace = false,
   hasLidButtons = false,
 ): LidStyle[] {
-  if (form === "round") {
-    return hasLidButtons
-      ? ["snap", "screws", "clamshell", "open"]
-      : ["snap", "screws", "clamshell", "swivel", "thread", "open"];
-  }
-  if (form === "box" && slopedFace) return ["snap", "open"];
-  if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "open"];
-  return ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
+  return ORDERED_LID_STYLES.filter((lid) => {
+    const cap = LID_CAPABILITIES[lid];
+    if (hasLidButtons && !cap.allowWithLidButtons) return false;
+    if (form === "round") return cap.allowRound;
+    if (slopedFace) return cap.allowBoxSloped;
+    if (verticalMount) return cap.allowBoxVertical;
+    return cap.allowBoxFlat;
+  });
 }
 
-/** Returns `true` when any custom wall-mounted `screen-clamp` or `sma-bracket` exists (not yet supported in clamshell split mode). */
+/** Returns `true` when any custom attachment disables clamshell split mode on its current face. */
 export function hasWallMountedAttachment(doc: {
-  customHoles?: readonly { feature: { kind: string; face?: string } }[];
+  customHoles?: readonly { feature: { kind: FeatureKind; face?: string } }[];
 }): boolean {
-  return Boolean(
-    doc.customHoles?.some(
-      (h) => (h.feature.kind === "screen-clamp" || h.feature.kind === "sma-bracket") && h.feature.face !== "lid",
-    ),
-  );
+  return Boolean(doc.customHoles?.some((h) => blocksClamshell(h.feature)));
 }
 
 /** Falls back `doc.lidStyle` and `slopedFace` whenever incompatible with `boxForm`, `verticalMount`, `slopedFace`, active lid buttons, or wall attachments. */
@@ -121,7 +129,7 @@ export function normalizeProjectLid<
     verticalMount?: boolean;
     slopedFace?: boolean;
     pcbs: readonly (Partial<Immutable<PcbSpec>> & { id: string })[];
-    customHoles?: readonly { feature: { kind: string; face?: string } }[];
+    customHoles?: readonly { feature: { kind: FeatureKind; face?: string } }[];
     autoElementEdits?: Partial<Immutable<AutoElementEdits>>;
   },
 >(doc: T): T {
@@ -129,7 +137,7 @@ export function normalizeProjectLid<
   const nextDoc = hasButtons && doc.slopedFace ? { ...doc, slopedFace: false } : doc;
   const rawAllowed = getAllowedLids(nextDoc.boxForm, isVerticalPcbMount(nextDoc), isSlopedBox(nextDoc), hasButtons);
   const hasWallMount = hasWallMountedAttachment(nextDoc);
-  const allowed = hasWallMount ? rawAllowed.filter((lid) => lid !== "clamshell") : rawAllowed;
+  const allowed = hasWallMount ? rawAllowed.filter((lid) => LID_CAPABILITIES[lid].allowWithWallAttachment) : rawAllowed;
   return allowed.includes(nextDoc.lidStyle) ? nextDoc : { ...nextDoc, lidStyle: allowed[0] };
 }
 
@@ -142,8 +150,10 @@ function hasTopLidEmboss(
     (doc.lidFlutes && doc.lidPatternMode === "emboss") ||
     doc.customHoles.some(
       (c) =>
-        (c.feature.kind === "text" || c.feature.kind === "svg") &&
+        FEATURE_CAPABILITIES[c.feature.kind].canEmbossTopLid &&
+        "face" in c.feature &&
         c.feature.face === "lid" &&
+        "mode" in c.feature &&
         c.feature.mode === "emboss",
     )
   );
@@ -157,7 +167,7 @@ export function isAutoSplitLidConfig(
   >,
 ): boolean {
   return (
-    (doc.lidStyle === "snap" || (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide")) &&
+    (doc.lidStyle === "snap" || (doc.lidRibs && LID_CAPABILITIES[doc.lidStyle].supportsSplitWithRibs)) &&
     hasTopLidEmboss(doc)
   );
 }

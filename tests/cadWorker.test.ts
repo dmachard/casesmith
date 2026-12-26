@@ -82,7 +82,7 @@ describe("CAD worker solid transactions", () => {
     expect(exports.map((message) => message.buffer)).toEqual([null, null]);
   });
 
-  it("caches printable buttons solid, includes its volume in totalVol, and exports buttons STL", async () => {
+  it("skips export-only solids during build, builds them lazily on exportStl, and frees them on clear", async () => {
     vi.resetModules();
     const messages: {
       type: string;
@@ -116,8 +116,13 @@ describe("CAD worker solid transactions", () => {
     mocks.buildLid.mockReset().mockReturnValue({ solid: lidSolid, volume: 25 });
     mocks.hasLid.mockReturnValue(true);
     mocks.buildDinClip.mockReset();
-    mocks.buildButtonsExport.mockReturnValue({ solid: buttonsExportSolid, volume: 12.5 });
-    mocks.buildLidButtonsPreview.mockReturnValue({ solid: buttonsPreviewSolid, volume: 12.5 });
+    mocks.buildButtonsExport.mockReset().mockReturnValue({ solid: buttonsExportSolid, volume: 12.5 });
+    mocks.buildLidButtonsPreview.mockReset().mockReturnValue({ solid: buttonsPreviewSolid, volume: 12.5 });
+    mocks.buildFeetExport.mockReset().mockReturnValue(null);
+    mocks.buildFeetPreview.mockReset().mockReturnValue(null);
+    mocks.buildScreenFramesExport.mockReset().mockReturnValue(null);
+    mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.buildLidScreenFramesPreview.mockReset().mockReturnValue(null);
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
@@ -134,14 +139,21 @@ describe("CAD worker solid transactions", () => {
     const builtMsg = messages.find((m) => m.type === "built");
     expect(builtMsg?.totalVol).toBeCloseTo(137.5, 4);
     expect(builtMsg?.buttons).not.toBeNull();
-    // Preview solid is freed immediately after meshing, export solid stays cached
+    // Preview solid is freed immediately after meshing; export-only solids are not built yet
     expect(buttonsPreviewSolid.delete).toHaveBeenCalledOnce();
-    expect(buttonsExportSolid.delete).not.toHaveBeenCalled();
+    expect(mocks.buildButtonsExport).not.toHaveBeenCalled();
+    expect(mocks.buildFeetExport).not.toHaveBeenCalled();
+    expect(mocks.buildScreenFramesExport).not.toHaveBeenCalled();
 
     await send({ type: "exportStl", reqId: 11, part: "buttons" });
+    expect(mocks.buildButtonsExport).toHaveBeenCalledOnce();
     expect(mocks.manifoldToBinaryStl).toHaveBeenCalledWith(buttonsExportSolid);
     const stlMsg = messages.find((m) => m.type === "stl" && m.part === "buttons");
     expect(stlMsg?.buffer).toBe(stlBuf);
+
+    // Second export reuses the cached lazy solid instead of rebuilding
+    await send({ type: "exportStl", reqId: 12, part: "buttons" });
+    expect(mocks.buildButtonsExport).toHaveBeenCalledOnce();
 
     await send({ type: "clear" });
     expect(buttonsExportSolid.delete).toHaveBeenCalledOnce();

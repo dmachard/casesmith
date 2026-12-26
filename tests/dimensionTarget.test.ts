@@ -5,15 +5,12 @@ import type { BoxAutoElement, EnclosureModel } from "../src/cad/enclosure/enclos
 
 const mocks = vi.hoisted(() => ({
   dispatchProject: vi.fn(),
-  recomputeProposals: vi.fn(),
 }));
 
-vi.mock("../src/ui/actions", () => ({
-  actions: {
-    dispatchProject: mocks.dispatchProject,
-    recomputeProposals: mocks.recomputeProposals,
-  },
-}));
+vi.mock("../src/ui/state", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/ui/state")>();
+  return { ...actual, dispatchProject: mocks.dispatchProject };
+});
 vi.mock("../src/ui/dom", () => {
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
   return {
@@ -77,7 +74,6 @@ describe("unified dimensionTarget adapters", () => {
   beforeEach(() => {
     projectStore.replace(createDefaultProjectConfig());
     mocks.dispatchProject.mockClear();
-    mocks.recomputeProposals.mockClear();
   });
 
   it("marks feet and lid screws as round so diameter (Ø) badge is rendered, and blocks non-handle resize", () => {

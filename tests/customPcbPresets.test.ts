@@ -6,16 +6,13 @@ import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
   importPcbSpec: vi.fn(),
-  recomputeProposals: vi.fn(),
   setPlacingHole: vi.fn(),
   refreshCustomHighlight: vi.fn(),
 }));
 
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     importPcbSpec: mocks.importPcbSpec,
-    recomputeProposals: mocks.recomputeProposals,
     setPlacingHole: mocks.setPlacingHole,
     refreshCustomHighlight: mocks.refreshCustomHighlight,
   },

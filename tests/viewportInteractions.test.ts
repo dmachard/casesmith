@@ -4,7 +4,6 @@ import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { importPcb, upsertCustomFeature } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
-  recomputeProposals: vi.fn(),
   action: vi.fn(),
   setMovingRib: vi.fn(),
   setMovingPcb: vi.fn(),
@@ -12,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     setMeasureMode: mocks.action,
     setPlacingHole: mocks.action,
     setMovingRib: mocks.setMovingRib,
@@ -58,9 +56,13 @@ import { initViewportInteractions } from "../src/ui/viewport/viewportInteraction
 import { handlePlacementCommit, handlePlacementMove } from "../src/ui/viewport/viewportPlacement";
 import {
   cancelActiveTool,
+  clearSelection,
   enterMovingPcbTool,
   enterPlacingTool,
   projectStore,
+  selectBoxElem,
+  selectCustom,
+  selectPcb,
   startPcbDrag,
   state,
 } from "../src/ui/state";
@@ -83,7 +85,6 @@ describe("viewport interactions", () => {
       curDx: 1.26,
       curDy: -0.46,
     });
-    mocks.recomputeProposals.mockClear();
   });
 
   it("commits one rounded PCB position to ProjectStore when drag ends and returns to idle on Escape", () => {
@@ -114,7 +115,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -123,7 +123,6 @@ describe("viewport interactions", () => {
     expect(state.tool).toEqual({ mode: "movingPcb", pcbId: "pcb_1", drag: null });
     expect(placement.hidePlacementGuides).toHaveBeenCalledOnce();
     expect(state.doc.pcbs[0].manualPos).toEqual({ x: 11.3, y: 19.5 });
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
 
     windowListeners.get("keydown")?.({ key: "Escape" });
     expect(state.tool).toEqual({ mode: "idle" });
@@ -194,7 +193,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab,
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -215,8 +213,7 @@ describe("viewport interactions", () => {
   it("selects a custom hole by direct raycast even when the mesh ray misses the empty opening", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.showLid = true;
     state.model = {
       width: 80,
@@ -272,7 +269,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -284,7 +280,7 @@ describe("viewport interactions", () => {
   it("blocks double-click move only when both position axes are locked", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = false;
-    state.selectedCustomId = "hole_locked_mv";
+    selectCustom("hole_locked_mv");
     projectStore.dispatch(
       upsertCustomFeature({
         id: "hole_locked_mv",
@@ -332,7 +328,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -383,7 +378,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -436,7 +430,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -468,7 +461,7 @@ describe("viewport interactions", () => {
         },
       }),
     );
-    state.selectedCustomId = "hole_del";
+    selectCustom("hole_del");
     const windowListeners = new Map<string, (event: unknown) => void>();
     Object.assign(globalThis, {
       window: { addEventListener: (ev: string, fn: (e: unknown) => void) => windowListeners.set(ev, fn) },
@@ -487,7 +480,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -560,7 +552,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -618,7 +609,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -697,8 +687,7 @@ describe("viewport interactions", () => {
   it("selects the front handle instead of the back handle when clicking straight through its opening", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.model = {
       width: 80,
       depth: 60,
@@ -749,7 +738,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -828,8 +816,7 @@ describe("viewport interactions", () => {
   it("enters rib move mode when double-clicking inside a frontNotch handle opening (ray misses front wall)", () => {
     cancelActiveTool({ restoreBackup: false });
     state.editMode3d = true;
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = "__handles__";
+    selectBoxElem("__handles__");
     state.model = {
       width: 80,
       depth: 60,
@@ -876,7 +863,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -886,8 +872,7 @@ describe("viewport interactions", () => {
 
   it("ignores selection click when pointer orbited far and returned near start, or on pointercancel", () => {
     cancelActiveTool({ restoreBackup: false });
-    state.selectedCustomId = null;
-    state.selectedBoxElemId = null;
+    clearSelection();
     state.model = {
       width: 80,
       depth: 60,
@@ -949,7 +934,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -965,10 +949,11 @@ describe("viewport interactions", () => {
     canvasListeners.get("pointerup")?.({ button: 0, clientX: 109, clientY: 100 });
     expect(state.selectedCustomId).toBeNull();
 
-    // pointercancel clears pointerDownXY
+    // pointercancel clears local pointerDownXY so subsequent pointerup is ignored
     canvasListeners.get("pointerdown")?.({ button: 0, clientX: 100, clientY: 100 });
     canvasListeners.get("pointercancel")?.({ button: 0 });
-    expect(state.pointerDownXY).toBeNull();
+    canvasListeners.get("pointerup")?.({ button: 0, clientX: 100, clientY: 100 });
+    expect(state.selectedCustomId).toBeNull();
   });
 
   it("handles PCB hover, single-click selection, and double-click move in 3D edit mode", () => {
@@ -976,7 +961,7 @@ describe("viewport interactions", () => {
     state.editMode3d = true;
     state.showPcb = true;
     state.hoveredPcbId = null;
-    state.selectedPcbId = null;
+    selectPcb(null);
     mocks.setMovingPcb.mockClear();
 
     const canvasListeners = new Map<string, (event: unknown) => void>();
@@ -1025,7 +1010,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -1102,7 +1086,6 @@ describe("viewport interactions", () => {
       () => ({ point: new THREE.Vector3(20, 40, 32), normal: new THREE.Vector3(0, 0, 1), onLid: true }),
       {
         sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
-        recomputeProposals: mocks.recomputeProposals,
       } as never,
     );
 

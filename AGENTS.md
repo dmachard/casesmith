@@ -14,6 +14,7 @@ Never write production logic for a new behavior or bug fix without a failing tes
 
 - **Geometric / CSG bug or feature**: assert volume, collision (`intersect().volume() < 0.01`), and `solid.status() === "NoError"`.
 - **UI change**: add/update a DOM test (`tests/uiBoot.test.ts` / panel tests) or Playwright test (`e2e/`).
+- **UI interaction bug fix** (3D tool, drag/move, crop, import modal, multi-step flow): a Playwright test in `e2e/` reproducing the user path is mandatory. A DOM test alone is not sufficient proof.
 - **Parser / importer**: test both valid input and malformed/invalid input (`CadError`).
 - **Project command (`ProjectStore`)**: test both `undo` and `redo`.
 - **WASM / Manifold path**: wrap temporaries in `try/finally` with `safeDelete()` (and verify with `tests/wasm-soak.test.ts` on heavy CSG paths).
@@ -39,11 +40,12 @@ If the new code would be an `if` or special case bolted onto an existing functio
 
 ## Size & Complexity Budgets
 
-Rules without numbers get ignored, so these are measurable and enforced by `npm run verify`:
+Rules without numbers get ignored, so these are measurable and enforced by `npm run verify`. Limits are a signal that a module may hold too many responsibilities, not a target to split against:
 
 - **Soft limits**: 500 lines per file, 50 lines per function, cyclomatic complexity <= 15.
 - **Hard limit**: 800 lines per file. Above it you MUST NOT add code to the file: extract first (separate step), then add the feature.
-- **Near-limit modules**: no `src/*.ts` file currently exceeds the 800-line hard limit, but modules close to it (`enclosureElements.ts` 796 L, `sceneHelpers.ts` 793 L, `enclosureMetrics.ts` 754 L, `projectCodec.ts` 741 L) must not cross it. New behavior goes into a new focused module; the original file only gets a re-export or a call site.
+- **Near-limit modules**: see the `max-lines` warnings from `npm run verify` (do not hard-code line counts here, they go stale). New behavior for a near-limit module goes into a new focused module; the original file only gets a re-export or a call site.
+- **Split by responsibility, never by line count**: every extracted module must have one nameable responsibility (state it in the commit message). A file that merely holds overflow (`fooPart2.ts`, `fooExtra.ts`, arbitrary halves of one flow) is rejected. If no clean responsibility boundary exists, raise it with the user instead of cutting arbitrarily.
 - Before finishing, run `wc -l` on every touched file and report any that crossed a limit.
 
 ## Anti-Accretion Rules
@@ -121,6 +123,7 @@ Always end every code task with a ready-to-copy conventional commit message.
 ### 2. Unidirectional Data & Mutation Pipeline
 
 - **Single Persistent Truth**: All serializable, undoable document settings live in `projectStore` (`state.doc: ProjectSnapshot`, deeply frozen). `ProjectStore.dispatch` automatically enforces `normalizeProjectLid`.
+- **Reactive Rebuilds (Rule 1)**: UI modules only dispatch; `doc` changes rebuild via `projectStore.subscribe`, and tool state changes (including backup detach/restore) rebuild via `onToolChange`. Never call `actions.rebuild3D` or `actions.recomputeProposals` (enforced by ESLint `no-restricted-syntax`).
 - **Named Commands Only**: Never write inline `{ label, reduce }` objects in UI modules. Define pure `ProjectCommand` builders in `src/cad/project/projectStore.ts` and dispatch them through `actions.dispatchProject(...)`.
 - **Model -> Mesh Pipeline**:
   `ProjectStore (state.doc)` -> `buildProposalFromConfig(doc)` -> `applyProposal` (applies `autoElementEdits` + `customHoles` onto `state.model: EnclosureModel` and `state.activePlacements`) -> `cadWorkerClient.requestBuild` (coalesces rapid edits, recovers from WASM worker crashes) -> `SceneManager` (Three.js meshes & STL export).
@@ -138,5 +141,5 @@ Always end every code task with a ready-to-copy conventional commit message.
 
 ### 5. Incremental Splitting of Large Modules
 
-- When modifying a large module (`enclosureElements.ts`, `sceneHelpers.ts`, `enclosureMetrics.ts`, `projectCodec.ts`, `enclosureLid.ts`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing it or doing a risky global rewrite.
+- When modifying a large module (any file flagged by `max-lines`), extract the touched subsystem into a focused file (keeping re-exports in the original file) instead of growing it or doing a risky global rewrite.
 - This is governed by the Size & Complexity Budgets above: extraction happens **before** adding the new behavior, never after.

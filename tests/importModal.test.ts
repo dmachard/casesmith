@@ -316,4 +316,36 @@ describe("Inline PCB import panel", () => {
     ]);
     expect(btnList.children).toHaveLength(0);
   });
+
+  it("rejects malformed JSON with localized ERR_EASYEDA_JSON and blocks >20 MB files before reading text", async () => {
+    const { getById } = mountIndexHtml();
+    const { initImportModal } = await import("../src/ui/io/importModal");
+    initImportModal({
+      hasExistingPcbs: () => false,
+      nextPcbId: (prefix) => `${prefix}_1`,
+      onImportComplete: vi.fn(),
+    });
+
+    const input = getById<HTMLInputElement>("pcb-input");
+    const statusEl = getById("import-error");
+
+    setInputFiles(input, [new File(["{bad json"], "broken.json", { type: "application/json" })]);
+    await vi.waitFor(() => {
+      expect(statusEl.textContent).toMatch(/EasyEDA|JSON/i);
+    });
+    expect(statusEl.textContent).not.toMatch(/Unexpected token|Expected property name/i);
+
+    const textSpy = vi.fn(async () => "{}");
+    const hugeFile = {
+      name: "huge.json",
+      type: "application/json",
+      size: 21 * 1024 * 1024,
+      text: textSpy,
+    } as unknown as File;
+    setInputFiles(input, [hugeFile]);
+    await vi.waitFor(() => {
+      expect(statusEl.textContent).toMatch(/EasyEDA|JSON/i);
+    });
+    expect(textSpy).not.toHaveBeenCalled();
+  });
 });

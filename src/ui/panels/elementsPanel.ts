@@ -20,7 +20,7 @@ import {
   setAutoPortOverride,
   suppressAutoElement,
 } from "../../cad/project/projectStore";
-import { enterPlacingTool, state, hasActiveEnclosure } from "../state";
+import { dispatchProject, enterPlacingTool, selectBoxElem, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
@@ -106,8 +106,6 @@ export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-
     { kind: "hole", label, width: f.width, height: f.height, shape: f.shape },
     { kind: "autoPort", backup: f },
   );
-  renderBoxElements();
-  actions.rebuild3D();
 }
 
 type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
@@ -120,30 +118,26 @@ type ElementListItem =
   | { id: BoxOptionId; kind: "opt"; title: string; meta: string; tag: string };
 
 function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
-  state.selectedCustomId = null;
-  state.selectedBoxElemId = id;
+  selectBoxElem(id);
   actions.setEditMode3d?.(true);
   renderBoxElements();
   inspectorSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function deleteAutoPort(id: string): void {
-  actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  actions.recomputeProposals(true);
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
+  dispatchProject(suppressAutoElement(id, "Delete automatic port"));
 }
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  actions.dispatchProject(removeAutoElement(id, label));
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  actions.recomputeProposals(true);
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
+  dispatchProject(removeAutoElement(id, label));
 }
 
 function disableBoxOption(id: BoxOptionId): void {
-  if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  actions.dispatchProject(removeAutoElement(id));
-  actions.recomputeProposals(true);
+  if (state.selectedBoxElemId === id) selectBoxElem(null);
+  dispatchProject(removeAutoElement(id));
 }
 
 function createElementRow(
@@ -157,8 +151,7 @@ function createElementRow(
     tags: [it.tag],
     selected: isSel,
     onClick: () => {
-      state.selectedCustomId = null;
-      state.selectedBoxElemId = isSel ? null : it.id;
+      selectBoxElem(isSel ? null : it.id);
       if (state.selectedBoxElemId) actions.setEditMode3d?.(true);
       renderBoxElements();
     },
@@ -316,7 +309,7 @@ export function renderBoxElements() {
     ...lidAutoEls.map((e) => e.id),
   ]);
   if (state.selectedBoxElemId && !allValidIds.has(state.selectedBoxElemId)) {
-    state.selectedBoxElemId = null;
+    selectBoxElem(null);
   }
 
   boxElementsListEl.replaceChildren();
@@ -354,8 +347,7 @@ export function renderBoxElements() {
 
 function renderLidButtonInspector(container: HTMLElement, f: LidButtonFeature) {
   const updateButton = (next: LidButtonFeature) => {
-    actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit lid push button"));
-    actions.recomputeProposals(true);
+    dispatchProject(setAutoPortOverride(f.id, next, "Edit lid push button"));
   };
   container.appendChild(
     f.shape === "round"
@@ -383,8 +375,7 @@ function renderAutoPortInspector(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
-    actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
-    actions.recomputeProposals(true);
+    dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
   };
   container.appendChild(
     f.shape === "round"
@@ -495,14 +486,12 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib" && isLidAutoElementId(state.tool.id)) actions.setMovingRib(null);
-    actions.dispatchProject(resetLidAutoElements());
-    if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
+    if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) selectBoxElem(null);
+    dispatchProject(resetLidAutoElements());
   });
   resetAutoPortsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib") actions.setMovingRib(null);
-    actions.dispatchProject(resetAllAutoElements());
-    state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
+    selectBoxElem(null);
+    dispatchProject(resetAllAutoElements());
   });
 }

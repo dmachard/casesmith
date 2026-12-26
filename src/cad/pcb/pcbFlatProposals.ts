@@ -1,4 +1,4 @@
-import { getScrewSpec, type LidClosure, type ScrewSize } from "../enclosure/enclosure";
+import { getScrewSpec, isFaceUVFeature, type LidClosure, type ScrewSize } from "../enclosure/enclosure";
 import { makeProposal } from "./pcbMountHelpers";
 import type { EnclosureProposal, LidStyle, MultiLayout, PcbSpec } from "./pcbTransform";
 
@@ -51,7 +51,7 @@ export function buildRoundFlatProposal(
       const shift = f.wall === "front" || f.wall === "back" ? dx : dy;
       return { ...f, pos: Math.round((f.pos + shift) * 10) / 10 };
     }
-    if (f.kind === "text" || f.kind === "svg" || f.kind === "screen-clamp" || f.kind === "sma-bracket") return f;
+    if (isFaceUVFeature(f)) return f;
     return { ...f, x: Math.round((f.x + dx) * 10) / 10, y: Math.round((f.y + dy) * 10) / 10 };
   });
 

@@ -597,6 +597,10 @@ export const en = {
   "warn.splitLidAction": "Split into 2 STLs",
   "warn.cutoutIslands": "Through-cut text without stencil font: inner islands (O, A, B…) will fall out.",
   "warn.thinWallPattern": "Pattern on thin wall (< 1.6 mm): may be fragile.",
+  "autosave.restorePrompt": "Restore unsaved project?",
+  "autosave.restore": "Restore",
+  "autosave.dismiss": "Discard",
+  "autosave.quotaWarning": "Autosave is full — export your project as .casesmith.json.",
 } as const;
 
 export type I18nKey = keyof typeof en;

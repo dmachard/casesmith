@@ -8,11 +8,9 @@ import {
 import { commitScreenClampPlacement, commitSmaBracketPlacement } from "./editPlacingItem";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
-import { renderBoxElements } from "../panels/elementsPanel";
-import { cancelActiveTool, state, type PlacingItem } from "../state";
+import { cancelActiveTool, dispatchProject, selectBoxElem, state, type PlacingItem } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
@@ -21,7 +19,7 @@ function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
       ? state.tool.editing.backup.lockedDims
       : undefined;
   const saved = lockedDims && lockedDims.length > 0 ? { ...item, lockedDims } : item;
-  actions.dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
+  dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
 function snapWallNormal(normal: THREE.Vector3, point?: THREE.Vector3): THREE.Vector3 {
@@ -420,18 +418,43 @@ function commitSvgPlacement(
   );
 }
 
-function commitScreenOrBracket(
-  id: string,
-  item: Extract<PlacingItem, { kind: "screen-clamp" | "sma-bracket" }>,
-  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
-  isEditingCustom: boolean,
-  angleDeg?: number,
-): boolean {
-  if (item.kind === "screen-clamp") {
-    return commitScreenClampPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
-  }
-  return commitSmaBracketPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
+type PlacementHitData = { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean };
+
+interface PlacementCommitContext {
+  id: string;
+  hitData: PlacementHitData;
+  isEditingCustom: boolean;
+  isFlatLid: boolean;
+  angleDeg?: number;
 }
+
+type PlacementCommitHandler<K extends PlacingItem["kind"]> = (
+  item: Extract<PlacingItem, { kind: K }>,
+  ctx: PlacementCommitContext,
+) => boolean;
+
+const PLACEMENT_COMMITTERS: { [K in PlacingItem["kind"]]: PlacementCommitHandler<K> } = {
+  text: (item, ctx) => {
+    commitTextPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
+    return true;
+  },
+  "screen-clamp": (item, ctx) =>
+    commitScreenClampPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom, saveCustomItem, ctx.angleDeg),
+  "sma-bracket": (item, ctx) =>
+    commitSmaBracketPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom, saveCustomItem, ctx.angleDeg),
+  standoff: (item, ctx) => {
+    commitStandoffPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
+    return true;
+  },
+  svg: (item, ctx) => {
+    commitSvgPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
+    return true;
+  },
+  hole: (item, ctx) => {
+    commitHolePlacement(ctx.id, item, ctx.hitData, ctx.isFlatLid, ctx.isEditingCustom);
+    return true;
+  },
+};
 
 function nextCustomHoleId(): string {
   const existing = new Set(state.doc.customHoles.map((h) => h.id));
@@ -464,15 +487,7 @@ export function handlePlacementCommit(
   if (isBlockedCrossFaceMove(n, res.onLid, deps)) return;
   const hitData = buildPlacementHitData(pt, n, res.onLid, lidOffset);
 
-  if (placingHole.kind === "text") {
-    commitTextPlacement(id, placingHole, hitData, isEditingCustom);
-  } else if (placingHole.kind === "screen-clamp" || placingHole.kind === "sma-bracket") {
-    if (!commitScreenOrBracket(id, placingHole, hitData, isEditingCustom, angleDeg)) return;
-  } else if (placingHole.kind === "standoff") {
-    commitStandoffPlacement(id, placingHole, hitData, isEditingCustom);
-  } else if (placingHole.kind === "svg") {
-    commitSvgPlacement(id, placingHole, hitData, isEditingCustom);
-  } else if (editing?.kind === "autoPort") {
+  if (placingHole.kind === "hole" && editing?.kind === "autoPort") {
     const autoId = editing.backup.id;
     const created = featureFromSurfaceHit(
       autoId,
@@ -483,13 +498,22 @@ export function handlePlacementCommit(
       placingHole.shape,
     );
     cancelActiveTool({ restoreBackup: false });
-    state.selectedBoxElemId = autoId;
-    renderBoxElements();
-    actions.dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
-    deps.recomputeProposals(true);
+    selectBoxElem(autoId);
+    dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
     return;
-  } else {
-    commitHolePlacement(id, placingHole, hitData, res.onLid && state.lidViewMode === "flat", isEditingCustom);
+  }
+
+  const commit = PLACEMENT_COMMITTERS[placingHole.kind] as PlacementCommitHandler<PlacingItem["kind"]>;
+  if (
+    !commit(placingHole, {
+      id,
+      hitData,
+      isEditingCustom,
+      isFlatLid: res.onLid && state.lidViewMode === "flat",
+      angleDeg,
+    })
+  ) {
+    return;
   }
   customDiamRow.style.display = "none";
   customRectRow.style.display = "none";
@@ -497,5 +521,4 @@ export function handlePlacementCommit(
   customScreenRow.style.display = "none";
   cancelActiveTool({ restoreBackup: false });
   renderCustomHoles();
-  deps.recomputeProposals(true);
 }

@@ -1,5 +1,11 @@
 import { type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import { getHandleMetrics, type SlideStyle, type VentilationMode, type WallSide } from "../../cad/enclosure/enclosure";
+import {
+  getHandleMetrics,
+  LID_CAPABILITIES,
+  type SlideStyle,
+  type VentilationMode,
+  type WallSide,
+} from "../../cad/enclosure/enclosure";
 import { r1 } from "../../cad/math";
 import {
   getAllowedLids,
@@ -206,11 +212,8 @@ function syncFormAndLidPills(allowed: readonly LidStyle[], sloped: boolean): voi
 
 function syncLidSplitButton(doc: typeof state.doc): void {
   const autoSplit = isAutoSplitLidConfig(doc);
-  const canSplit =
-    !autoSplit &&
-    (doc.lidStyle === "snap" ||
-      doc.lidStyle === "hinge" ||
-      (doc.lidRibs && doc.lidStyle !== "open" && doc.lidStyle !== "slide"));
+  const cap = LID_CAPABILITIES[doc.lidStyle];
+  const canSplit = !autoSplit && (cap.supportsSplitAlways || (doc.lidRibs && cap.supportsSplitWithRibs));
   showEl(splitLidBtn, canSplit);
   splitLidBtn.classList.toggle("selected", doc.splitLid || autoSplit);
   const splitTitleEl = splitLidBtn.querySelector<HTMLElement>(".o-title");
@@ -223,7 +226,8 @@ function syncLidSplitButton(doc: typeof state.doc): void {
 
 function syncLidSurfaceControls(): void {
   const { doc } = state;
-  const canDome = (doc.lidStyle === "snap" || doc.lidStyle === "hinge") && doc.boxForm !== "round" && !doc.slopedFace;
+  const cap = LID_CAPABILITIES[doc.lidStyle];
+  const canDome = cap.supportsDomeAndMagnets && doc.boxForm !== "round" && !doc.slopedFace;
   showEl(domedLidBtn, canDome);
   domedLidBtn.classList.toggle("selected", canDome && doc.domedLid);
   showEl(magnetClosureBtn, canDome);
@@ -236,10 +240,10 @@ function syncLidSurfaceControls(): void {
   lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
-  showEl(lidRibsBtn, doc.lidStyle !== "slide");
+  showEl(lidRibsBtn, cap.supportsRibs);
   lidRibsBtn.classList.toggle("selected", doc.lidRibs);
   syncLidSplitButton(doc);
-  showEl(lidSnapLatchesBtn, doc.lidStyle === "snap" && !doc.slopedFace);
+  showEl(lidSnapLatchesBtn, cap.supportsSnapLatches && !doc.slopedFace);
   lidSnapLatchesBtn.classList.toggle("selected", doc.snapLatches);
   showEl(lidBorderModeRow, doc.lidBorder);
   selectByData(lidBorderModeBtns, "bordermode", doc.lidBorderMode);
@@ -255,7 +259,7 @@ function syncCornerControls(): void {
   const cornerActive = !isRound && doc.cornerStyle !== "square";
   setBtnEnabled(cornerToggleBtn, !isRound);
   cornerToggleBtn.classList.toggle("selected", cornerActive);
-  showEl(cylFlatRow, isRound && doc.lidStyle !== "thread");
+  showEl(cylFlatRow, isRound && LID_CAPABILITIES[doc.lidStyle].supportsCylinderFlat);
   for (const btn of cylFlatSideBtns) {
     const side = btn.dataset.flatside;
     btn.classList.toggle("selected", Boolean(side && doc.cylinderFlatSides.includes(side as WallSide)));
@@ -278,7 +282,7 @@ function syncClosureOptionSections(allowed: readonly LidStyle[]): void {
   screwsInvertedBtn.classList.toggle("selected", doc.screwsInverted);
   heatSetInsertsBtn.classList.toggle("selected", doc.heatSetInserts);
 
-  showEl(lidThickSection, doc.lidStyle !== "open");
+  showEl(lidThickSection, LID_CAPABILITIES[doc.lidStyle].hasLid);
   showEl(slideOptsEl, doc.lidStyle === "slide", "block");
   const curSlideStyle: SlideStyle = doc.slideStyle ?? (doc.slideOuter ? "outer" : "inner");
   selectByData(slideStyleBtns, "slideStyle", curSlideStyle);
@@ -384,7 +388,7 @@ function syncPatternAndInteriorControls(sloped: boolean): void {
   showEl(baseChamferSizeRow, doc.baseChamfer);
   baseChamferSizeInput.value = String(doc.baseChamferSize);
 
-  const pryOk = !sloped && (doc.lidStyle === "snap" || doc.lidStyle === "clamshell");
+  const pryOk = !sloped && LID_CAPABILITIES[doc.lidStyle].supportsPryNotch;
   setBtnEnabled(lidPryNotchBtn, pryOk);
   lidPryNotchBtn.classList.toggle("selected", pryOk && doc.lidPryNotch);
   const hasLidBtns = hasActiveLidButtons(doc);

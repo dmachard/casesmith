@@ -8,13 +8,14 @@ import {
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { CRADLE_WALL_EXTRA, usesCornerCradle } from "../../cad/pcb/pcbMountHelpers";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, placeBarLabelEl } from "../dom";
 import { localizeAutoElement, t } from "../i18n";
 import {
   cancelActiveTool,
+  dispatchProject,
   endPcbDrag,
   getLockedAutoDims,
+  selectBoxElem,
   startPcbDrag,
   state,
   updateMovingRibPos,
@@ -224,7 +225,7 @@ export function handleRibDragMove(
   render1DRibGuides(placement, movingRib, movingRibLabel, pos, zPlane, isLid, lidOffset);
 }
 
-export function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
+export function handleRibDragCommit(): void {
   if (state.tool.mode !== "movingRib") return;
   const movingRib = state.tool;
   const id = movingRib.id;
@@ -236,10 +237,9 @@ export function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
         : movingRib.axis === "yz"
           ? { [id]: movingRib.curY, [`${id}_z`]: movingRib.curZ }
           : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
-  actions.dispatchProject(moveAutoElement(positions));
   cancelActiveTool();
-  state.selectedBoxElemId = id;
-  deps.recomputeProposals(true);
+  selectBoxElem(id);
+  dispatchProject(moveAutoElement(positions));
 }
 
 export function handlePcbDragStart(
@@ -325,8 +325,7 @@ export function handlePcbDragEnd(viewport: ThreeViewport, deps: ViewportInteract
   viewport.renderer.domElement.style.cursor = state.tool.mode === "movingPcb" ? "grab" : "";
   deps.placement.hidePlacementGuides();
   if (Math.hypot(curDx, curDy) >= 0.2) {
-    actions.dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
-    deps.recomputeProposals(true);
+    dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
   } else {
     deps.sceneManager.resetPcbVisualOffset(pcbId);
   }

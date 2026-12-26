@@ -423,8 +423,9 @@ describe("UI boot smoke test", () => {
       name: "History PCB",
       objText: "v 0 0 0\nv 50 30 10\n",
     });
-    actions.dispatchProject({ label: "Import PCB", reduce: (doc) => ({ ...doc, pcbs: [pcb] }) });
-    actions.dispatchProject({ label: "Delete PCB", reduce: (doc) => ({ ...doc, pcbs: [] }) });
+    const { dispatchProject } = await import("../src/ui/state");
+    dispatchProject({ label: "Import PCB", reduce: (doc) => ({ ...doc, pcbs: [pcb] }) });
+    dispatchProject({ label: "Delete PCB", reduce: (doc) => ({ ...doc, pcbs: [] }) });
     actions.evictPcb3dCache("history-pcb");
 
     expect(projectStore.undo()).toBe(true);
@@ -433,7 +434,6 @@ describe("UI boot smoke test", () => {
     const saved = serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources));
     expect(parseProject(saved).pcb3dSources["history-pcb"].objText).toContain("v 50 30 10");
 
-    actions.recomputeProposals(true);
     expect(getById("pcb-mount-section").style.display).toBe("flex");
     getById<HTMLButtonElement>("mount-vertical").click();
     expect(state.doc.verticalMount).toBe(true);
@@ -445,7 +445,7 @@ describe("UI boot smoke test", () => {
     expect(exportButtonsOpt.hidden).toBe(true);
     getById<HTMLButtonElement>("mount-flat").click();
     const { addPcbButton } = await import("../src/cad/project/projectStore");
-    actions.dispatchProject(
+    dispatchProject(
       addPcbButton("history-pcb", {
         x: 25,
         y: 15,
@@ -455,7 +455,6 @@ describe("UI boot smoke test", () => {
         actuatorHeight: 3.5,
       }),
     );
-    actions.recomputeProposals(true);
     const slideLidBtn = dom.lidPillBtns.find((btn) => btn.dataset.lid === "slide")!;
     expect(slideLidBtn.disabled).toBe(true);
     expect(getById<HTMLButtonElement>("sloped-face-btn").disabled).toBe(true);
@@ -473,7 +472,7 @@ describe("UI boot smoke test", () => {
     expect(projectStore.getSnapshot().boxForm).toBe("round");
     expect(projectStore.getSnapshot().lidStyle).toBe("thread");
 
-    state.lidExploded = false;
+    state.lidViewMode = "closed";
     animateLidBtn.click();
     expect(state.showLid).toBe(true);
     expect(animateLidBtn.classList.contains("active")).toBe(true);

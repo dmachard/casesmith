@@ -55,17 +55,14 @@ import {
   wallPatternBtns,
   onClickAll,
 } from "../dom";
-import { state } from "../state";
+import { dispatchProject, state } from "../state";
 import { type ScrewSize, type VentilationMode, type VentPattern } from "../../cad/enclosure/enclosure";
-import { renderBoxElements } from "./elementsPanel";
-import { actions } from "../actions";
 import { attachPatternPreviews, VENT_PATTERN_SVG_BODY } from "./boxPatternPreviews";
 import { initBoxExtraBindings } from "./boxExtraBindings";
 import { combineVentilation, renderConfigSelectors, syncBoxInputs } from "./boxConfigSync";
 export { renderConfigSelectors, syncBoxInputs };
-function dispatchConfig(label: string, patch: BoxConfigPatch, recompute = true): void {
-  actions.dispatchProject(patchBoxConfig(label, patch));
-  if (recompute) actions.recomputeProposals(true);
+function dispatchConfig(label: string, patch: BoxConfigPatch): void {
+  dispatchProject(patchBoxConfig(label, patch));
 }
 
 function bindClampedInput(
@@ -257,11 +254,7 @@ export function initBoxConfigPanel(): void {
     dispatchConfig("Set stacked layout", { multiLayout: "stack" });
   });
   const setVent = (next: VentilationMode) => {
-    dispatchConfig("Change ventilation", { ventilation: next }, false);
-    state.model.ventilation = next;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Change ventilation", { ventilation: next });
   };
   ventToggleBtn.addEventListener("click", () => {
     const cur = state.doc.ventilation;
@@ -278,12 +271,10 @@ export function initBoxConfigPanel(): void {
   onClickAll(wallVentPatternBtns, (btn) => {
     const pat = (btn.dataset.ventpat as VentPattern) ?? "slots";
     dispatchConfig("Change wall vent pattern", { wallVentPattern: pat });
-    actions.recomputeProposals(true);
   });
   onClickAll(lidVentPatternBtns, (btn) => {
     const pat = (btn.dataset.ventpat as VentPattern) ?? "slots";
     dispatchConfig("Change lid vent pattern", { lidVentPattern: pat });
-    actions.recomputeProposals(true);
   });
   wallVentCountInput.addEventListener("change", () => {
     const v = Math.max(1, Math.min(30, Math.round(Number(wallVentCountInput.value) || 10)));

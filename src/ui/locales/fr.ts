@@ -599,4 +599,8 @@ export const fr: Record<I18nKey, string> = {
   "warn.splitLidAction": "Séparer en 2 STL",
   "warn.cutoutIslands": "Texte percé sans police pochoir : les îlots (O, A, B…) se détacheront.",
   "warn.thinWallPattern": "Motif sur paroi fine (< 1,6 mm) : risque de fragilité.",
+  "autosave.restorePrompt": "Restaurer le projet non enregistré ?",
+  "autosave.restore": "Restaurer",
+  "autosave.dismiss": "Ignorer",
+  "autosave.quotaWarning": "Autosave plein — exportez le projet en .casesmith.json.",
 };

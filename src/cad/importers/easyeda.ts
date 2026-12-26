@@ -12,6 +12,7 @@ import {
 } from "./pcbImport";
 
 const EASY_TO_MM = 0.254; // 1 EasyEDA Standard unit = 10 mil = 0.254 mm
+const MAX_EASYEDA_SHAPES = 100_000;
 
 export type EasyEdaPcb = PcbImportGeometry;
 
@@ -99,12 +100,17 @@ function resolveEasyEdaBounds(
   doc: Record<string, unknown>,
 ): { minX: number; maxX: number; minY: number; maxY: number } {
   if (outlinePts.length >= 2) {
-    return {
-      minX: Math.min(...outlinePts.map((p) => p[0])),
-      maxX: Math.max(...outlinePts.map((p) => p[0])),
-      minY: Math.min(...outlinePts.map((p) => p[1])),
-      maxY: Math.max(...outlinePts.map((p) => p[1])),
-    };
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of outlinePts) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return { minX, maxX, minY, maxY };
   }
   if (doc.BBox && typeof doc.BBox === "object") {
     const bb = doc.BBox as Record<string, unknown>;
@@ -120,6 +126,14 @@ function resolveEasyEdaBounds(
   );
 }
 
+function extractEasyEdaShapes(doc: Record<string, unknown>): string[] {
+  if (!Array.isArray(doc.shape)) return [];
+  if (doc.shape.length > MAX_EASYEDA_SHAPES) {
+    throw new CadError("ERR_EASYEDA_JSON", `EasyEDA PCB file is too large (exceeds ${MAX_EASYEDA_SHAPES} shapes).`);
+  }
+  return (doc.shape as unknown[]).filter((s): s is string => typeof s === "string");
+}
+
 /** Parses an EasyEDA PCB JSON export (Standard or Pro wrapper) into board dimensions, mounting holes, and USB ports. */
 export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
   if (!raw || typeof raw !== "object") {
@@ -133,9 +147,7 @@ export function parseEasyEdaJson(raw: unknown): EasyEdaPcb {
     );
   }
   const doc = unwrapEasyEdaDoc(initialDoc);
-  const shapes = Array.isArray(doc.shape)
-    ? (doc.shape as unknown[]).filter((s): s is string => typeof s === "string")
-    : [];
+  const shapes = extractEasyEdaShapes(doc);
   const parsed: EasyEdaParsedShapes = { outlinePts: [], rawHoles: [], rawPorts: [], rawButtons: [] };
   for (const entry of shapes) parseEasyEdaShapeEntry(entry, parsed);
 

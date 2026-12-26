@@ -7,8 +7,7 @@ import {
   type EnclosureModel,
 } from "../../cad/enclosure/enclosure";
 import { patchBoxConfig } from "../../cad/project/projectStore";
-import { actions } from "../actions";
-import { state } from "../state";
+import { dispatchProject, state } from "../state";
 import { t, type I18nKey } from "../i18n";
 import {
   collectAssemblyInserts,
@@ -227,7 +226,7 @@ export function bindColorPickersAndSwatches(
   const applyColor = (kind: "box" | "lid", cssHex: string) => {
     const parsed = Number.parseInt(cssHex.replace("#", ""), 16);
     if (!Number.isFinite(parsed)) return;
-    actions.dispatchProject(
+    dispatchProject(
       patchBoxConfig(`Change ${kind} color`, kind === "box" ? { boxColor: parsed } : { lidColor: parsed }),
     );
     syncColorControls(state.doc.boxColor, state.doc.lidColor);
@@ -249,7 +248,7 @@ export function bindColorPickersAndSwatches(
     btn.addEventListener("click", () => {
       const boxColor = Number(btn.dataset.box);
       const lidColor = Number(btn.dataset.lid);
-      actions.dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
+      dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
       syncColorControls(state.doc.boxColor, state.doc.lidColor);
       const boxMesh = getBoxMesh();
       const lidMesh = getLidMesh();
