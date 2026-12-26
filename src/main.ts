@@ -281,7 +281,8 @@ projectIo = initProjectIo({
     projectStore.replace(projectDataToConfig(data));
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
-    state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length);
+    const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
+    state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
     state.hasImportedPcb = state.doc.pcbs.length > 0;
 
     clearLoadedPcb3dCache();

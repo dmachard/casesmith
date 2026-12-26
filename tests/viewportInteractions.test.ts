@@ -55,7 +55,7 @@ vi.mock("../src/ui/panels/pcbPanel", () => ({
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 import { initViewportInteractions } from "../src/ui/viewport/viewportInteractions";
-import { handlePlacementMove } from "../src/ui/viewport/viewportPlacement";
+import { handlePlacementCommit, handlePlacementMove } from "../src/ui/viewport/viewportPlacement";
 import {
   cancelActiveTool,
   enterMovingPcbTool,
@@ -1039,5 +1039,75 @@ describe("viewport interactions", () => {
 
     canvasListeners.get("dblclick")?.({ button: 0, clientX: 100, clientY: 100 });
     expect(mocks.setMovingPcb).toHaveBeenCalledWith("pcb_1");
+  });
+
+  it("never overwrites an existing custom SVG feature when customHoleSeq lags behind saved IDs", () => {
+    state.model = {
+      width: 80,
+      depth: 80,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 4,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      features: [],
+    };
+    projectStore.dispatch(
+      upsertCustomFeature({
+        id: "user_hole_4",
+        label: "SVG",
+        sizeText: "wifi • 16mm",
+        faceLabel: "Lid",
+        feature: {
+          id: "user_hole_4",
+          kind: "svg",
+          face: "lid",
+          name: "wifi",
+          polygons: [
+            [
+              [-0.5, -0.5],
+              [0.5, -0.5],
+              [0.5, 0.5],
+              [-0.5, 0.5],
+            ],
+          ],
+          aspect: 1,
+          fillRule: "EvenOdd",
+          u: 40,
+          v: 60,
+          size: 16,
+          depth: 0.6,
+          mode: "engrave",
+        },
+      }),
+    );
+    // Simulate reloading a project where customHoles.length (1) < max suffix (4)
+    state.customHoleSeq = 3;
+    enterPlacingTool({
+      kind: "text",
+      text: "TEXT",
+      fontSize: 6,
+      mode: "engrave",
+      font: "sans",
+      align: "center",
+      rotation: 0,
+      width: 20,
+      height: 6,
+    });
+
+    handlePlacementCommit(
+      { altKey: false } as PointerEvent,
+      () => ({ point: new THREE.Vector3(20, 40, 32), normal: new THREE.Vector3(0, 0, 1), onLid: true }),
+      {
+        sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
+        recomputeProposals: mocks.recomputeProposals,
+      } as never,
+    );
+
+    expect(state.doc.customHoles).toHaveLength(2);
+    expect(state.doc.customHoles.some((h) => h.id === "user_hole_4" && h.feature.kind === "svg")).toBe(true);
+    expect(state.doc.customHoles.some((h) => h.feature.kind === "text")).toBe(true);
   });
 });

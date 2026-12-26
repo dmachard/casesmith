@@ -433,6 +433,13 @@ function commitScreenOrBracket(
   return commitSmaBracketPlacement(id, item, hitData, isEditingCustom, saveCustomItem, angleDeg);
 }
 
+function nextCustomHoleId(): string {
+  const existing = new Set(state.doc.customHoles.map((h) => h.id));
+  let id = `user_hole_${++state.customHoleSeq}`;
+  while (existing.has(id)) id = `user_hole_${++state.customHoleSeq}`;
+  return id;
+}
+
 export function handlePlacementCommit(
   e: PointerEvent,
   raycastEnclosure: EnclosureRaycaster,
@@ -444,7 +451,7 @@ export function handlePlacementCommit(
   if (!res) return;
 
   const isEditingCustom = editing?.kind === "custom";
-  const id = isEditingCustom ? editing.backup.id : `user_hole_${++state.customHoleSeq}`;
+  const id = isEditingCustom ? editing.backup.id : nextCustomHoleId();
   const lidOffset = deps.sceneManager.getLidVisualOffset();
   const rawN = snapPlacementNormal(res.normal, res.onLid, res.point);
   const rawPt = clampPointToLockedDims(

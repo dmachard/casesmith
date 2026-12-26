@@ -4,6 +4,7 @@ import {
   type EnclosureFeature,
 } from "../../cad/enclosure/enclosure";
 import { doesScreenClampFitFace } from "../../cad/enclosure/screenClamp";
+import { t } from "../i18n";
 import { measureTextBox } from "../../cad/enclosure/ttfFont";
 import type { SavedCustomItem } from "../../cad/project/project";
 import {
@@ -178,7 +179,7 @@ export function commitScreenClampPlacement(
   saveCustomItem(
     {
       id,
-      label: "Écran",
+      label: t("custom.screen"),
       sizeText: `${item.windowWidth}×${item.windowHeight} mm`,
       faceLabel: created.faceLabel,
       feature,
