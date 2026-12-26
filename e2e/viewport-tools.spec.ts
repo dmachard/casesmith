@@ -49,15 +49,17 @@ test.describe("Viewport 3D tools", () => {
 
     await page.locator('button.tab-btn[data-tab="custom"]').click();
 
-    // Round hole: rotate button must stay hidden
+    // Round hole: open inline editor, click Place, rotate button must stay hidden
     await page.locator("#custom-hole-btn").click();
+    await page.locator("#place-custom-diam").click();
     await expect(placeBar).toBeVisible();
     await expect(rotateBtn).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(placeBar).toBeHidden();
 
-    // Rectangular cutout: rotate button visible and swaps W×H on R key
+    // Rectangular cutout: open inline editor, click Place, rotate button visible and swaps W×H on R key
     await page.locator("#custom-rect-btn").click();
+    await page.locator("#place-custom-rect").click();
     await expect(placeBar).toBeVisible();
     await expect(rotateBtn).toBeVisible();
     const before = (await placeLabel.textContent()) ?? "";

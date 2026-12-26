@@ -43,15 +43,31 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   controls.enableDamping = true;
 
   let pendingRenderFrame: number | null = null;
+  let contextLost = false;
   const renderFrame = () => {
     pendingRenderFrame = null;
+    if (contextLost) return;
     controls.update();
     onBeforeRender?.();
     renderer.render(scene, camera);
   };
   const invalidate = () => {
+    if (contextLost) return;
     if (pendingRenderFrame === null) pendingRenderFrame = requestAnimationFrame(renderFrame);
   };
+  renderer.domElement.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    contextLost = true;
+    if (pendingRenderFrame !== null) {
+      cancelAnimationFrame(pendingRenderFrame);
+      pendingRenderFrame = null;
+    }
+  });
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    contextLost = false;
+    renderer.shadowMap.needsUpdate = true;
+    invalidate();
+  });
   controls.addEventListener("change", invalidate);
   for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "dblclick"]) {
     renderer.domElement.addEventListener(event, invalidate);
