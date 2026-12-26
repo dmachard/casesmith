@@ -2,6 +2,8 @@ import { getScrewSpec, type LidClosure, type ScrewSize } from "../enclosure/encl
 import { makeProposal } from "./pcbMountHelpers";
 import type { EnclosureProposal, LidStyle, MultiLayout, PcbSpec } from "./pcbTransform";
 
+const ROUND_ALLOWED_LIDS = new Set<LidClosure>(["snap", "screws", "clamshell", "swivel", "thread", "open"]);
+
 /** Builds a cylindrical flat-mounted PCB enclosure proposal with inscribed circular clearance and lid fit. */
 export function buildRoundFlatProposal(
   pcbs: PcbSpec[],
@@ -53,7 +55,7 @@ export function buildRoundFlatProposal(
     return { ...f, x: Math.round((f.x + dx) * 10) / 10, y: Math.round((f.y + dy) * 10) / 10 };
   });
 
-  const effectiveLid: LidClosure = lid === "open" ? "open" : lid === "screws" ? "screws" : "snap";
+  const effectiveLid: LidClosure = ROUND_ALLOWED_LIDS.has(lid) ? lid : "snap";
 
   return {
     placements: shiftedPlacements,
