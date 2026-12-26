@@ -221,17 +221,45 @@ export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number;
   return resolve(f, lidOffset, lidY);
 }
 
+const GHOST_MATS = {
+  textStroke: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false }),
+  whiteLine: new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }),
+  amberLine: new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }),
+  blueLine: new THREE.LineBasicMaterial({ color: 0x2563eb, depthTest: false }),
+  textFill: new THREE.MeshBasicMaterial({
+    color: 0x0f172a,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthTest: false,
+  }),
+  blueRectFill: new THREE.MeshBasicMaterial({
+    color: 0x2563eb,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthTest: false,
+  }),
+  blueRoundFill: new THREE.MeshBasicMaterial({
+    color: 0x2563eb,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+    depthTest: false,
+  }),
+  blueRing: new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false }),
+} as const;
+
 function addGhostTextPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, { kind: "text" }>): void {
   const rad = (item.rotation * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   const ttfGroups = buildTtfTextPolygons(item.text, item.fontSize, item.align, item.font);
   if (ttfGroups !== null) {
-    const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
     for (const rings of ttfGroups) {
       for (const ring of rings) {
         const pts = ring.map(([ox, oy]) => new THREE.Vector3(ox * cos - oy * sin, ox * sin + oy * cos, 0.05));
-        const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+        const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), GHOST_MATS.whiteLine);
         loop.renderOrder = 12;
         ghostGroup.add(loop);
       }
@@ -239,7 +267,6 @@ function addGhostTextPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem,
     return;
   }
   const { segments, strokeWidth } = layoutStrokeText(item.text, item.fontSize, item.align, item.font);
-  const strokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false });
   for (const [ox1, oy1, ox2, oy2] of segments) {
     const x1 = ox1 * cos - oy1 * sin;
     const y1 = ox1 * sin + oy1 * cos;
@@ -248,7 +275,7 @@ function addGhostTextPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem,
     const len = Math.hypot(x2 - x1, y2 - y1);
     const segMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(Math.max(strokeWidth, len + strokeWidth), strokeWidth),
-      strokeMat,
+      GHOST_MATS.textStroke,
     );
     segMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.05);
     segMesh.rotation.z = Math.atan2(y2 - y1, x2 - x1);
@@ -283,7 +310,7 @@ function addGhostSvgPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, 
   if (linePts.length > 0) {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
-    const lines = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+    const lines = new THREE.LineSegments(geom, GHOST_MATS.whiteLine);
     lines.renderOrder = 12;
     ghostGroup.add(lines);
   }
@@ -298,10 +325,7 @@ function addGhostScreenWindowPreview(
     swapped ? item.windowHeight : item.windowWidth,
     swapped ? item.windowWidth : item.windowHeight,
   );
-  const winBorder = new THREE.LineSegments(
-    new THREE.EdgesGeometry(winGeom),
-    new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }),
-  );
+  const winBorder = new THREE.LineSegments(new THREE.EdgesGeometry(winGeom), GHOST_MATS.amberLine);
   winGeom.dispose();
   const maxL = Math.max(0, item.pcbWidth - item.windowWidth);
   const maxT = Math.max(0, item.pcbHeight - item.windowHeight);
@@ -336,26 +360,17 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
   while (ghostGroup.children.length > 0) {
     const ch = ghostGroup.children[0];
     ghostGroup.remove(ch);
-    if (ch instanceof THREE.Mesh || ch instanceof THREE.LineSegments) ch.geometry.dispose();
+    if (ch instanceof THREE.Mesh || ch instanceof THREE.Line) ch.geometry.dispose();
   }
   const shape = item.kind === "hole" ? item.shape : item.kind === "standoff" ? "round" : "rect";
   if (shape === "rect" || shape === "slot") {
     const isText = item.kind === "text" || item.kind === "svg";
     const { h: ghostH, offsetY } = getGhostRectMetrics(item);
     const planeGeom = new THREE.PlaneGeometry(item.width, ghostH);
-    const fill = new THREE.Mesh(
-      planeGeom,
-      new THREE.MeshBasicMaterial({
-        color: isText ? 0x0f172a : 0x2563eb,
-        transparent: true,
-        opacity: isText ? 0.42 : 0.22,
-        side: THREE.DoubleSide,
-        depthTest: false,
-      }),
-    );
+    const fill = new THREE.Mesh(planeGeom, isText ? GHOST_MATS.textFill : GHOST_MATS.blueRectFill);
     const border = new THREE.LineSegments(
       new THREE.EdgesGeometry(planeGeom),
-      new THREE.LineBasicMaterial({ color: isText ? 0xfbbf24 : 0x2563eb, depthTest: false }),
+      isText ? GHOST_MATS.amberLine : GHOST_MATS.blueLine,
     );
     fill.position.y = offsetY;
     border.position.y = offsetY;
@@ -371,20 +386,8 @@ export function rebuildGhostGroup(ghostGroup: THREE.Group, item: PlacingItem): v
   }
 
   const rad = item.width / 2;
-  const fill = new THREE.Mesh(
-    new THREE.CircleGeometry(rad, 32),
-    new THREE.MeshBasicMaterial({
-      color: 0x2563eb,
-      transparent: true,
-      opacity: 0.35,
-      side: THREE.DoubleSide,
-      depthTest: false,
-    }),
-  );
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(rad, rad + 0.65, 32),
-    new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false }),
-  );
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(rad, 32), GHOST_MATS.blueRoundFill);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(rad, rad + 0.65, 32), GHOST_MATS.blueRing);
   fill.renderOrder = 10;
   ring.renderOrder = 11;
   ghostGroup.add(fill, ring);
