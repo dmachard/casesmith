@@ -117,6 +117,19 @@ function getCrossBound(
   return pickMin ? Math.min(...vals) : Math.max(...vals);
 }
 
+function getCrossHalfThickness(ctx: DividerContext, crossAxis: "x" | "y", idx: number, crossIdx: number): number {
+  const cBase = `div_${crossAxis}_${crossIdx}`;
+  if (ctx.excluded.has(cBase)) return 0;
+  const thicknesses: number[] = [];
+  for (const segIdx of [idx, idx + 1]) {
+    const cSeg = `${cBase}_s${segIdx}`;
+    if (!ctx.excluded.has(cSeg)) {
+      thicknesses.push(getDivThickness(ctx, cSeg));
+    }
+  }
+  return (thicknesses.length > 0 ? Math.max(...thicknesses) : ctx.divT) / 2;
+}
+
 function pushSegmentedDivider(
   ctx: DividerContext,
   baseId: string,
@@ -140,8 +153,8 @@ function pushSegmentedDivider(
     const pos = r1(clamp(ctx.posOverrides[segId] ?? linePos, ctx.wallThickness + 3, span - ctx.wallThickness - 3));
     const startPt = s > 0 ? getCrossBound(ctx, crossAxis, idx, s - 1, crossSpan, pts[s], true) : pts[s];
     const endPt = s < pts.length - 2 ? getCrossBound(ctx, crossAxis, idx, s, crossSpan, pts[s + 1], false) : pts[s + 1];
-    const a = startPt - (s > 0 ? ctx.divT / 2 : 0);
-    const b = endPt + (s < pts.length - 2 ? ctx.divT / 2 : 0);
+    const a = startPt - (s > 0 ? getCrossHalfThickness(ctx, crossAxis, idx, s - 1) : 0);
+    const b = endPt + (s < pts.length - 2 ? getCrossHalfThickness(ctx, crossAxis, idx, s) : 0);
     if (b - a < 1) continue;
     ctx.out.push(
       makeDividerElement(

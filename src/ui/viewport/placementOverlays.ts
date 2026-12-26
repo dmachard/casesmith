@@ -105,6 +105,7 @@ function computeStandoffBox3D(
 function computeTextOrSvgBox3D(
   f: Extract<EnclosureFeature, { kind: "text" | "svg" }>,
   lidOffset: { x: number; y: number },
+  lidY: (y: number) => number,
 ): FeatureBox3D {
   const raw =
     f.kind === "text"
@@ -118,7 +119,7 @@ function computeTextOrSvgBox3D(
   const h = Math.max(4, swapped ? raw.width : raw.height);
   if (f.face === "lid") {
     return {
-      center: new THREE.Vector3(f.u + lidOffset.x, f.v + lidOffset.y, getLidTopWorldZ()),
+      center: new THREE.Vector3(f.u + lidOffset.x, lidY(f.v), getLidTopWorldZ()),
       normal: new THREE.Vector3(0, 0, 1),
       w,
       h,
@@ -194,8 +195,8 @@ const BOX3D_RESOLVERS: { [K in EnclosureFeature["kind"]]: Box3DResolver<K> } = {
     const { center, normal } = wallCenterAndNormal(f.wall, f.pos, f.z);
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
   },
-  text: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
-  svg: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
+  text: (f, lidOffset, lidY) => computeTextOrSvgBox3D(f, lidOffset, lidY),
+  svg: (f, lidOffset, lidY) => computeTextOrSvgBox3D(f, lidOffset, lidY),
   "screen-clamp": (f, lidOffset, lidY) => {
     const swapped = Math.abs(f.rotation ?? 0) % 180 === 90;
     const w = swapped ? f.pcbHeight : f.pcbWidth;

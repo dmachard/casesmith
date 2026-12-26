@@ -58,10 +58,12 @@ function addDividerHeightGroup(
 function addDividerScoops(bctx: DividerBuildCtx, dividerEls: BoxAutoElement[], divZ0: number): void {
   const { CrossSection, Manifold } = getApi();
   const { depth, width, wallThickness } = bctx.model;
-  const yLinesMap = new Map<number, { cy: number; d: number }>();
+  const yLinesMap = new Map<string, { cy: number; d: number }>();
   for (const e of dividerEls) {
-    if (e.id.startsWith("div_y_") && !yLinesMap.has(e.box.cy)) {
-      yLinesMap.set(e.box.cy, { cy: e.box.cy, d: e.box.d });
+    if (!e.id.startsWith("div_y_")) continue;
+    const rowId = e.id.replace(/_s\d+$/, "");
+    if (!yLinesMap.has(rowId)) {
+      yLinesMap.set(rowId, { cy: e.box.cy, d: e.box.d });
     }
   }
   const yDivs = [...yLinesMap.values()].sort((a, b) => a.cy - b.cy);

@@ -342,7 +342,7 @@ function buildPlacementHitData(
   const isFlatLid = onLid && state.lidViewMode === "flat";
   return {
     x: onLid ? pt.x - lidOffset.x : pt.x,
-    y: isFlatLid ? state.model.depth - pt.y : onLid ? pt.y - lidOffset.y : pt.y,
+    y: isFlatLid ? state.model.depth - (pt.y - lidOffset.y) : onLid ? pt.y - lidOffset.y : pt.y,
     z: pt.z,
     nx: normal.x,
     ny: normal.y,

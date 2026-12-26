@@ -169,7 +169,9 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
         localPt.z -= hh;
         p.z -= hh;
       } else {
-        const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
+        const swapped =
+          (item.kind === "text" || item.kind === "svg" || item.kind === "screen-clamp") &&
+          Math.abs(item.rotation ?? 0) % 180 === 90;
         hw = (swapped ? item.height : item.width) / 2;
         hh = (swapped ? item.width : item.height) / 2;
       }

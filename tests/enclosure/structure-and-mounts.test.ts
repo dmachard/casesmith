@@ -437,6 +437,31 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     bothShort.solid.delete();
   });
 
+  it("uses overridden cross-divider thickness at grid segment junctions", () => {
+    const base: EnclosureModel = {
+      width: 90,
+      depth: 60,
+      height: 30,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 2,
+      hollow: true,
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 2,
+      dividerThickness: 1.4,
+      features: [],
+    };
+    const defaultSegs = computeDividerElements(base);
+    const customSegs = computeDividerElements({
+      ...base,
+      elementSizeOverrides: { div_y_0_s0_t: 3.6, div_y_0_s1_t: 3.6 },
+    });
+    const defSeg0 = defaultSegs.find((e) => e.id === "div_x_0_s0")!;
+    const cusSeg0 = customSegs.find((e) => e.id === "div_x_0_s0")!;
+    expect(cusSeg0.box.d - defSeg0.box.d).toBeCloseTo((3.6 - 1.4) / 2, 3);
+  });
+
   it("cuts 4 floor sockets and builds a printable 4-foot snap-in export STL when feet is enabled", () => {
     const base: EnclosureModel = {
       width: 80,
@@ -791,6 +816,32 @@ describe("3D Enclosure CSG Engine — structure-and-mounts", () => {
     lid.solid.delete();
     scooped.solid.delete();
     plain.solid.delete();
+  });
+
+  it("keeps dividerScoop active when one horizontal segment is slightly shifted in Y", () => {
+    const base: EnclosureModel = {
+      width: 110,
+      depth: 80,
+      height: 36,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 6,
+      profileShape: "rounded",
+      lidClosure: "snap",
+      dividers: true,
+      dividerDir: "both",
+      dividerCount: 3,
+      dividerScoop: false,
+      elementPositionOverrides: { div_y_0_s0: 27.6 },
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const scooped = buildEnclosure({ ...base, dividerScoop: true });
+    expect(scooped.solid.status()).toBe("NoError");
+    expect(scooped.volume).toBeGreaterThan(plain.volume + 5000);
+    plain.solid.delete();
+    scooped.solid.delete();
   });
 
   it("cuts a smooth top-edge front U-notch pull when handleStyle is frontNotch", () => {
