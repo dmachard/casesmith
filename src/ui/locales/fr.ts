@@ -553,6 +553,7 @@ export const fr: Record<I18nKey, string> = {
   "elem.corner.bl": "Arrière-Gauche",
   "elem.corner.br": "Arrière-Droite",
   "elem.ribWall": "Renfort paroi",
+  "elem.height": "Hauteur",
   "elem.divVertical": "Séparation verticale",
   "elem.divHorizontal": "Séparation horizontale",
   "elem.ventWall": "Aération paroi",

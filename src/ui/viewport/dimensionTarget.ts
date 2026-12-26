@@ -212,6 +212,8 @@ function dispatchAutoSizeEdit(
     dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, patch.patch.dividerHeight));
   } else if (isDivider && patch.patch.dividerThickness !== undefined) {
     dispatchProject(setAutoElementSizeOverride(`${el.id}_t`, patch.patch.dividerThickness));
+  } else if (el.kind === "rib" && patch.patch.ribHeight !== undefined) {
+    dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, patch.patch.ribHeight));
   } else {
     dispatchProject(patchBoxConfig(`Resize ${el.kind}`, patch.patch));
   }

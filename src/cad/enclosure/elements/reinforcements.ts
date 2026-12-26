@@ -189,10 +189,24 @@ interface ReinforcementContext {
   hitsBoss: (cx: number, cy: number, bw: number, bd: number, clear?: number) => boolean;
 }
 
+function resolveRibHeight(
+  sizeOverrides: Record<string, number>,
+  id: string,
+  defaultH: number,
+  minH: number,
+  maxH: number,
+): number {
+  const ov = sizeOverrides[`${id}_h`];
+  if (typeof ov !== "number" || !Number.isFinite(ov)) return defaultH;
+  return r1(clamp(ov, minH, Math.max(minH, maxH)));
+}
+
 function addFloorRibGrid(ctx: ReinforcementContext): void {
   const { model, innerW, innerD, floorRibH, ribW, exterior, posOverrides, pushIf } = ctx;
   if (exterior || floorRibH < REINFORCEMENT.minFloorRibHeightMm) return;
-  const { width, depth, wallThickness, floorThickness } = model;
+  const { width, depth, height, wallThickness, floorThickness } = model;
+  const sizeOverrides = model.elementSizeOverrides ?? {};
+  const innerH = (model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height) - floorThickness;
   const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
   yFracs.forEach((yf, i) => {
     const id = `rib_floor_x_${i}`;
@@ -204,13 +218,14 @@ function addFloorRibGrid(ctx: ReinforcementContext): void {
         depth - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
       ),
     );
+    const h = resolveRibHeight(sizeOverrides, id, floorRibH, 1, innerH);
     pushIf({
       id,
       kind: "rib",
       label: `Floor rib X${yFracs.length > 1 ? ` #${i + 1}` : ""}`,
       faceLabel: "Floor",
-      sizeText: `${Math.round(innerW)}×${floorRibH.toFixed(1)} mm`,
-      box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 2 * REINFORCEMENT.wallFuseMm, d: ribW, h: floorRibH },
+      sizeText: `${Math.round(innerW)}×${h.toFixed(1)} mm`,
+      box: { cx: width / 2, cy, z0: floorThickness, w: innerW + 2 * REINFORCEMENT.wallFuseMm, d: ribW, h },
     });
   });
   const xFracs = innerW >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
@@ -224,13 +239,14 @@ function addFloorRibGrid(ctx: ReinforcementContext): void {
         width - wallThickness - REINFORCEMENT.floorRibWallMarginMm,
       ),
     );
+    const h = resolveRibHeight(sizeOverrides, id, floorRibH, 1, innerH);
     pushIf({
       id,
       kind: "rib",
       label: `Floor rib Y${xFracs.length > 1 ? ` #${i + 1}` : ""}`,
       faceLabel: "Floor",
-      sizeText: `${Math.round(innerD)}×${floorRibH.toFixed(1)} mm`,
-      box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 2 * REINFORCEMENT.wallFuseMm, h: floorRibH },
+      sizeText: `${Math.round(innerD)}×${h.toFixed(1)} mm`,
+      box: { cx, cy: depth / 2, z0: floorThickness, w: ribW, d: innerD + 2 * REINFORCEMENT.wallFuseMm, h },
     });
   });
 }
@@ -362,13 +378,15 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
     chosen.forEach((rawPos, idx) => {
       const id = `rib_${wallSide}_${idx}`;
       const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
+      const h = resolveRibHeight(model.elementSizeOverrides ?? {}, id, ribH, 2, ribH);
+      const hText = h === ribH ? String(Math.round(h)) : h.toFixed(1);
       pushIf({
         id,
         kind: "rib",
         label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
         faceLabel: wallLabels[wallSide],
-        sizeText: `${r1(effRibW)}×${Math.round(ribH)} mm`,
-        box: wallCoord(wallSide, pos, effRibW, ribD),
+        sizeText: `${r1(effRibW)}×${hText} mm`,
+        box: { ...wallCoord(wallSide, pos, effRibW, ribD), h },
       });
     });
   };
@@ -388,22 +406,25 @@ function addRoundFloorCrossRibs(
   const { width, depth, wallThickness, floorThickness } = model;
   const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
   const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
-  const sizeText = `${Math.round(len)}×${floorRibH.toFixed(1)} mm`;
+  const sizeOverrides = model.elementSizeOverrides ?? {};
+  const innerH = model.height - floorThickness;
+  const hX = resolveRibHeight(sizeOverrides, "rib_floor_x_0", floorRibH, 1, innerH);
+  const hY = resolveRibHeight(sizeOverrides, "rib_floor_y_0", floorRibH, 1, innerH);
   pushIf({
     id: "rib_floor_x_0",
     kind: "rib",
     label: "Floor rib (X)",
     faceLabel: "Floor",
-    sizeText,
-    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: len, d: ribW, h: floorRibH },
+    sizeText: `${Math.round(len)}×${hX.toFixed(1)} mm`,
+    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: len, d: ribW, h: hX },
   });
   pushIf({
     id: "rib_floor_y_0",
     kind: "rib",
     label: "Floor rib (Y)",
     faceLabel: "Floor",
-    sizeText,
-    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: ribW, d: len, h: floorRibH },
+    sizeText: `${Math.round(len)}×${hY.toFixed(1)} mm`,
+    box: { cx: width / 2, cy: depth / 2, z0: floorThickness, w: ribW, d: len, h: hY },
   });
 }
 

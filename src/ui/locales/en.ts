@@ -551,6 +551,7 @@ export const en = {
   "elem.corner.bl": "Back-Left",
   "elem.corner.br": "Back-Right",
   "elem.ribWall": "Wall rib",
+  "elem.height": "Height",
   "elem.divVertical": "Vertical divider",
   "elem.divHorizontal": "Horizontal divider",
   "elem.ventWall": "Wall vent",

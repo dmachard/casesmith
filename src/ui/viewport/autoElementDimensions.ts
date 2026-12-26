@@ -171,7 +171,7 @@ const ALL_VENT_IDS = new Set(["vent_lid", ...WALL_VENT_IDS]);
 /** Returns which size badges (`width`/`height`/`diameter`) cannot be edited directly for this auto element. */
 export function getBlockedAutoSizes(el: BoxAutoElement, axis: AutoMoveAxis): SizeKey[] {
   if (el.id.startsWith("div_")) return [];
-  if (isWallRibId(el.id)) return ["height"];
+  if (isWallRibId(el.id)) return [];
   if (el.id.startsWith("rib_floor_") || el.kind === "rib") {
     return axis === "x" ? ["height"] : axis === "y" ? ["width"] : ["width", "height"];
   }
@@ -190,6 +190,7 @@ type AutoElementSizePatch = {
   lidVentLength?: number;
   screwSize?: ScrewSize;
   ribWidth?: number;
+  ribHeight?: number;
   dividerThickness?: number;
   dividerHeight?: number;
 };
@@ -326,6 +327,9 @@ function resizeRibOrDivider(
     return map[dim] ?? null;
   }
   if (el.kind === "rib") {
+    if (isWallRibId(el.id) && dim === "height") {
+      return { patch: { ribHeight: r1(Math.max(2, Math.min(box.height, value))) } };
+    }
     const isThicknessDim = isWallRibId(el.id)
       ? dim === "width"
       : (axis === "x" && dim === "width") || (axis === "y" && dim === "height");
