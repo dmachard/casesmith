@@ -337,22 +337,30 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
         badge.dataset.dimKey = ax.key;
         if (typeof document !== "undefined") {
           badge.style.display = "inline-flex";
-          badge.textContent = "";
-          const valSpan = document.createElement("span");
-          valSpan.textContent = text;
-          const lockBtn = document.createElement("button");
-          lockBtn.type = "button";
-          lockBtn.className = "dim-lock-btn";
-          lockBtn.title = locked ? "Unlock" : "Lock";
-          lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
-          for (const evt of ["pointerdown", "mousedown", "dblclick"] as const) {
-            lockBtn.addEventListener(evt, stopEvt);
+          let valSpan = badge.querySelector<HTMLSpanElement>(":scope > span");
+          let lockBtn = badge.querySelector<HTMLButtonElement>(":scope > .dim-lock-btn");
+          if (!valSpan || !lockBtn) {
+            badge.textContent = "";
+            valSpan = document.createElement("span");
+            lockBtn = document.createElement("button");
+            lockBtn.type = "button";
+            lockBtn.className = "dim-lock-btn";
+            for (const evt of ["pointerdown", "mousedown", "dblclick"] as const) {
+              lockBtn.addEventListener(evt, stopEvt);
+            }
+            lockBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              const k = badge.dataset.dimKey as DimensionKey | undefined;
+              if (k) toggleLock(k);
+            });
+            badge.append(valSpan, lockBtn);
           }
-          lockBtn.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            toggleLock(ax.key);
-          });
-          badge.append(valSpan, lockBtn);
+          valSpan.textContent = text;
+          const nextTitle = locked ? "Unlock" : "Lock";
+          if (lockBtn.title !== nextTitle) {
+            lockBtn.title = nextTitle;
+            lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
+          }
         }
       } else {
         delete badge.dataset.dimKey;

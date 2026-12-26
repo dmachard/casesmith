@@ -95,7 +95,12 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     }
     el.style.left = `${((projected.x + 1) / 2) * pane3d.clientWidth}px`;
     el.style.top = `${((-projected.y + 1) / 2) * pane3d.clientHeight}px`;
-    el.textContent = text;
+    const valSpan = el.querySelector<HTMLElement>(":scope > span");
+    if (valSpan && el.querySelector(":scope > .dim-lock-btn")) {
+      valSpan.textContent = text;
+    } else {
+      el.textContent = text;
+    }
     el.classList.toggle("centered", centered);
     el.style.display = el.classList.contains("editable") ? "inline-flex" : "block";
   }

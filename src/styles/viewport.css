@@ -259,11 +259,16 @@ button.primary .btn-ico {
   pointer-events: auto;
   cursor: pointer;
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-right: 5px;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   background: rgba(37, 99, 235, 0.94);
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+.dim-badge.editable > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px 2px 6px;
 }
 .dim-badge.editable.locked {
   background: rgba(5, 150, 105, 0.94);
@@ -278,9 +283,9 @@ button.primary .btn-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 0 1px 5px;
+  padding: 2px 6px 2px 5px;
   border: 0;
-  border-radius: 0;
+  border-radius: 0 4px 4px 0;
   border-left: 1px solid rgba(255, 255, 255, 0.3);
   background: transparent;
   color: inherit;
@@ -303,6 +308,7 @@ button.primary .btn-ico {
 }
 .dim-badge-input {
   width: 58px;
+  margin: 2px 4px;
   padding: 1px 4px;
   font-size: 11px;
   font-weight: 600;
