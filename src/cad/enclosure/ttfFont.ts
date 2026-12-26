@@ -1,4 +1,4 @@
-import opentype, { type Font, type Path } from "opentype.js";
+import type { Font, Path } from "opentype.js";
 import { measureStrokeText, type TextAlign, type TextFont, type TtfTextFont } from "./strokeFont";
 
 const TTF_FONT_FILES: Record<TtfTextFont, string> = {
@@ -12,6 +12,12 @@ const TTF_FONT_FILES: Record<TtfTextFont, string> = {
 
 const loadedFonts = new Map<TtfTextFont, Font>();
 const loadingPromises = new Map<TtfTextFont, Promise<boolean>>();
+let opentypePromise: Promise<typeof import("opentype.js")> | null = null;
+
+function loadOpentype(): Promise<typeof import("opentype.js")> {
+  opentypePromise ??= import("opentype.js");
+  return opentypePromise;
+}
 
 function isTtfTextFont(font: string | undefined): font is TtfTextFont {
   return Boolean(font && font in TTF_FONT_FILES);
@@ -21,7 +27,8 @@ export function isTtfFontLoaded(font: string | undefined): boolean {
   return isTtfTextFont(font) && loadedFonts.has(font);
 }
 
-export function registerTtfFont(fontId: TtfTextFont, buffer: ArrayBuffer): void {
+export async function registerTtfFont(fontId: TtfTextFont, buffer: ArrayBuffer): Promise<void> {
+  const opentype = await loadOpentype();
   loadedFonts.set(fontId, opentype.parse(buffer));
 }
 
@@ -42,7 +49,7 @@ export async function ensureTtfFontLoaded(fontId: TextFont, baseUrl?: string): P
       const res = await fetch(url);
       if (!res.ok) return false;
       const buf = await res.arrayBuffer();
-      registerTtfFont(fontId, buf);
+      await registerTtfFont(fontId, buf);
       return true;
     } catch {
       return false;

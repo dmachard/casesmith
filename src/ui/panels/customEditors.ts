@@ -313,6 +313,7 @@ function initTextEditor(): void {
   customTextBtn.addEventListener("click", () => {
     const opening = customTextRow.style.display !== "flex";
     openCustomEditor(customTextBtn, customTextRow, "custom.editorText", opening);
+    if (opening) void ensureTtfFontLoaded(state.currentTextFont);
     if (!opening && state.tool.mode === "placing" && state.tool.item.kind === "text") actions.setPlacingHole(null);
   });
   for (const btn of customTextAlignBtns) {
@@ -336,7 +337,6 @@ function initTextEditor(): void {
     el.selected = state.currentTextFont === opt.id;
     customTextFontSelect.appendChild(el);
   }
-  void ensureTtfFontLoaded(state.currentTextFont);
   customTextFontSelect.addEventListener("change", () => {
     state.currentTextFont = (customTextFontSelect.value as TextFont) || "inter";
     void ensureTtfFontLoaded(state.currentTextFont);
