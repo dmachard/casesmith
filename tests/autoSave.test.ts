@@ -64,7 +64,10 @@ describe("localStorage autoSave", () => {
 
     const banner = document.getElementById("autosave-banner");
     expect(banner).not.toBeNull();
+    expect(banner!.style.top).toBe("64px");
+    expect(banner!.style.background).toContain("var(--panel");
     const restoreBtn = banner!.querySelectorAll("button")[0]!;
+    expect(restoreBtn.className).toBe("small primary");
     restoreBtn.click();
     await Promise.resolve();
 
