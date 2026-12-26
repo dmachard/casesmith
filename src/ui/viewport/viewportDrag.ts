@@ -224,7 +224,7 @@ export function handleRibDragMove(
   render1DRibGuides(placement, movingRib, movingRibLabel, pos, zPlane, isLid, lidOffset);
 }
 
-export function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
+export function handleRibDragCommit(): void {
   if (state.tool.mode !== "movingRib") return;
   const movingRib = state.tool;
   const id = movingRib.id;
@@ -236,10 +236,9 @@ export function handleRibDragCommit(deps: ViewportInteractionsDeps): void {
         : movingRib.axis === "yz"
           ? { [id]: movingRib.curY, [`${id}_z`]: movingRib.curZ }
           : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
-  actions.dispatchProject(moveAutoElement(positions));
   cancelActiveTool();
   state.selectedBoxElemId = id;
-  deps.recomputeProposals(true);
+  actions.dispatchProject(moveAutoElement(positions));
 }
 
 export function handlePcbDragStart(
@@ -326,7 +325,6 @@ export function handlePcbDragEnd(viewport: ThreeViewport, deps: ViewportInteract
   deps.placement.hidePlacementGuides();
   if (Math.hypot(curDx, curDy) >= 0.2) {
     actions.dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
-    deps.recomputeProposals(true);
   } else {
     deps.sceneManager.resetPcbVisualOffset(pcbId);
   }

@@ -11,7 +11,6 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
-import { syncBoxInputs } from "../panels/boxConfigSync";
 import { renderCustomHoles } from "../panels/customPanel";
 import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
@@ -41,7 +40,6 @@ export interface ViewportInteractionsDeps {
   getMeasureTool: () => MeasureTool | null;
   setMeasureMode: (active: boolean) => void;
   switchSidebarTab: (tab: "box" | "lid" | "custom") => void;
-  recomputeProposals: (autoApply: boolean) => void;
   rebuild3D: () => void;
   getCamera?: () => THREE.Camera;
   getDomElement?: () => HTMLElement;
@@ -98,7 +96,6 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
             : "enclosureDepth"
           : key;
       actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
-      deps.recomputeProposals(true);
     },
     getLockedKeys: () => state.doc.lockedFaceDims ?? [],
     onToggleLock: (key) => {
@@ -109,7 +106,6 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       actions.dispatchProject(
         patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: next.length > 0 ? next : undefined }),
       );
-      syncBoxInputs();
     },
   });
   deps.getCamera = () => camera;
@@ -315,8 +311,6 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       const id = state.selectedCustomId;
       state.selectedCustomId = null;
       actions.dispatchProject(deleteCustomFeature(id));
-      deps.recomputeProposals(true);
-      renderCustomHoles();
       return true;
     }
     if (state.selectedBoxElemId) {
@@ -325,8 +319,6 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       state.selectedBoxElemId = null;
       updateSelectionBadge(null, null);
       actions.dispatchProject(removeAutoElement(id, "Delete element"));
-      deps.recomputeProposals(true);
-      renderBoxElements();
       return true;
     }
     return false;
@@ -487,7 +479,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     }
 
     if (state.tool.mode === "idle") return handleIdleOrScrewClick(e);
-    if (state.tool.mode === "movingRib") return handleRibDragCommit(deps);
+    if (state.tool.mode === "movingRib") return handleRibDragCommit();
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handleClick(e);
     if (state.tool.mode === "placing") handlePlacementCommit(e, raycastEnclosure, deps);
   });

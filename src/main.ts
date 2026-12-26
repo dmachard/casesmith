@@ -8,6 +8,7 @@ import {
   projectDataToConfig,
   serializeProjectConfig,
   type ProjectFileData,
+  type ProjectSnapshot,
 } from "./cad/project/project";
 import { clampFeatureToBox } from "./cad/enclosure/measure";
 import { importPcb } from "./cad/project/projectStore";
@@ -136,26 +137,80 @@ function applyProposal(prop: EnclosureProposal) {
   sceneManager?.rebuild3D();
 }
 
-function recomputeProposals(autoApply: boolean) {
+function recomputeProposals() {
   renderPcbList();
   renderConfigSelectors();
   state.hasImportedPcb = state.doc.pcbs.length > 0;
   if (state.doc.pcbs.length === 0) state.activePlacements = [];
-  if (hasActiveEnclosure() && autoApply) {
+  if (hasActiveEnclosure()) {
     applyProposal(buildProposalFromConfig(state.doc));
-  } else if (!hasActiveEnclosure()) {
+  } else {
     sceneManager?.rebuild3D();
   }
+}
+
+const NON_GEOMETRY_KEYS = new Set<keyof ProjectSnapshot>([
+  "boxColor",
+  "lidColor",
+  "lockedFaceDims",
+  "customHoles",
+  "autoElementEdits",
+]);
+
+function sameCustomGeometry(prev: ProjectSnapshot["customHoles"], next: ProjectSnapshot["customHoles"]): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  return prev.every((item, i) => item.id === next[i].id && item.feature === next[i].feature);
+}
+
+function sameAutoEditsGeometry(
+  prev: ProjectSnapshot["autoElementEdits"],
+  next: ProjectSnapshot["autoElementEdits"],
+): boolean {
+  if (prev === next) return true;
+  return (
+    prev.suppressedIds === next.suppressedIds &&
+    prev.featureOverrides === next.featureOverrides &&
+    prev.ribPositionOverrides === next.ribPositionOverrides &&
+    prev.sizeOverrides === next.sizeOverrides
+  );
+}
+
+function hasGeometryChange(prev: ProjectSnapshot, next: ProjectSnapshot): boolean {
+  if (!sameCustomGeometry(prev.customHoles, next.customHoles)) return true;
+  if (!sameAutoEditsGeometry(prev.autoElementEdits, next.autoElementEdits)) return true;
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof ProjectSnapshot>;
+  for (const key of keys) {
+    if (NON_GEOMETRY_KEYS.has(key)) continue;
+    if (prev[key] !== next[key]) return true;
+  }
+  return false;
 }
 
 function refreshAfterHistoryTravel() {
   cancelActiveTool({ restoreBackup: true });
   state.selectedBoxElemId = null;
   state.selectedCustomId = null;
-  recomputeProposals(true);
-  renderCustomHoles();
-  syncColorControls(state.doc.boxColor, state.doc.lidColor);
 }
+
+let lastDoc = projectStore.getSnapshot();
+projectStore.subscribe((doc) => {
+  const prev = lastDoc;
+  lastDoc = doc;
+  if (prev === doc) return;
+
+  if (prev.boxColor !== doc.boxColor || prev.lidColor !== doc.lidColor) {
+    syncColorControls(doc.boxColor, doc.lidColor);
+  }
+  if (hasGeometryChange(prev, doc)) {
+    recomputeProposals();
+  } else if (prev.lockedFaceDims !== doc.lockedFaceDims) {
+    syncBoxInputs();
+  }
+  if (prev.customHoles !== doc.customHoles) {
+    renderCustomHoles();
+  }
+});
 
 // --- Register Cross-Module UI Actions ---
 registerActions({
@@ -165,25 +220,21 @@ registerActions({
     return changed;
   },
   importPcbSpec: (pcb, appendMode, statusText) => {
-    actions.dispatchProject(importPcb(pcb, appendMode));
-    state.hasImportedPcb = true;
     state.showPcb = true;
-    recomputeProposals(true);
+    actions.dispatchProject(importPcb(pcb, appendMode));
     status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
   },
   undoProject: () => {
-    const changed = projectStore.undo();
-    if (changed) refreshAfterHistoryTravel();
-    return changed;
+    if (!projectStore.canUndo) return false;
+    refreshAfterHistoryTravel();
+    return projectStore.undo();
   },
   redoProject: () => {
-    const changed = projectStore.redo();
-    if (changed) refreshAfterHistoryTravel();
-    return changed;
+    if (!projectStore.canRedo) return false;
+    refreshAfterHistoryTravel();
+    return projectStore.redo();
   },
   subscribeProjectHistory: (listener) => projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo)),
-  rebuild3D: () => sceneManager?.rebuild3D(),
-  recomputeProposals,
   setPlacingHole: placement.setPlacingHole,
   startEditingItem: placement.startEditingItem,
   setMovingRib: placement.setMovingRib,
@@ -234,7 +285,6 @@ initViewportInteractions(viewport, {
   getMeasureTool: () => measureTool,
   setMeasureMode: (active) => measureTool?.setMeasureMode(active),
   switchSidebarTab,
-  recomputeProposals,
   rebuild3D: () => sceneManager?.rebuild3D(),
 });
 
@@ -278,21 +328,17 @@ projectIo = initProjectIo({
     ),
   applyLoadedProject: async (data: ProjectFileData) => {
     state.needsCameraFit = true;
+    clearLoadedPcb3dCache();
+    cancelActiveTool({ restoreBackup: false });
+
+    // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
+    projectIo?.setLoadingProgress(t("status.generatingBox"));
     projectStore.replace(projectDataToConfig(data));
     const maxPcbNum = state.doc.pcbs.reduce((m, p) => Math.max(m, Number(p.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.pcbSeq = Math.max(state.pcbSeq, state.doc.pcbs.length, maxPcbNum);
     const maxHoleNum = state.doc.customHoles.reduce((m, h) => Math.max(m, Number(h.id.match(/_(\d+)$/)?.[1] ?? 0)), 0);
     state.customHoleSeq = Math.max(state.customHoleSeq, state.doc.customHoles.length, maxHoleNum);
     state.hasImportedPcb = state.doc.pcbs.length > 0;
-
-    clearLoadedPcb3dCache();
-    syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    cancelActiveTool({ restoreBackup: false });
-    renderCustomHoles();
-
-    // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
-    projectIo?.setLoadingProgress(t("status.generatingBox"));
-    recomputeProposals(true);
 
     const entries = Object.entries(data.pcb3dSources);
     for (let i = 0; i < entries.length; i++) {
@@ -381,5 +427,5 @@ applyI18n();
 renderCustomHoles();
 switchSidebarTab("box");
 sceneManager.warmUp();
-recomputeProposals(true);
+recomputeProposals();
 resize3D();

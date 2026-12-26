@@ -11,7 +11,6 @@ import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/proj
 import { actions } from "../actions";
 import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
-import { renderBoxElements } from "../panels/elementsPanel";
 import { cancelActiveTool, state, type PlacingItem } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
@@ -484,9 +483,7 @@ export function handlePlacementCommit(
     );
     cancelActiveTool({ restoreBackup: false });
     state.selectedBoxElemId = autoId;
-    renderBoxElements();
     actions.dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
-    deps.recomputeProposals(true);
     return;
   } else {
     commitHolePlacement(id, placingHole, hitData, res.onLid && state.lidViewMode === "flat", isEditingCustom);
@@ -497,5 +494,4 @@ export function handlePlacementCommit(
   customScreenRow.style.display = "none";
   cancelActiveTool({ restoreBackup: false });
   renderCustomHoles();
-  deps.recomputeProposals(true);
 }

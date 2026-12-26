@@ -4,7 +4,6 @@ import { createDefaultProjectConfig } from "../src/cad/project/project";
 import { importPcb, upsertCustomFeature } from "../src/cad/project/projectStore";
 
 const mocks = vi.hoisted(() => ({
-  recomputeProposals: vi.fn(),
   action: vi.fn(),
   setMovingRib: vi.fn(),
   setMovingPcb: vi.fn(),
@@ -83,7 +82,6 @@ describe("viewport interactions", () => {
       curDx: 1.26,
       curDy: -0.46,
     });
-    mocks.recomputeProposals.mockClear();
   });
 
   it("commits one rounded PCB position to ProjectStore when drag ends and returns to idle on Escape", () => {
@@ -114,7 +112,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -123,7 +120,6 @@ describe("viewport interactions", () => {
     expect(state.tool).toEqual({ mode: "movingPcb", pcbId: "pcb_1", drag: null });
     expect(placement.hidePlacementGuides).toHaveBeenCalledOnce();
     expect(state.doc.pcbs[0].manualPos).toEqual({ x: 11.3, y: 19.5 });
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
 
     windowListeners.get("keydown")?.({ key: "Escape" });
     expect(state.tool).toEqual({ mode: "idle" });
@@ -194,7 +190,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab,
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -272,7 +267,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -332,7 +326,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -383,7 +376,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -436,7 +428,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -487,7 +478,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -560,7 +550,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -618,7 +607,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -749,7 +737,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -876,7 +863,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -949,7 +935,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -1025,7 +1010,6 @@ describe("viewport interactions", () => {
       getMeasureTool: () => null,
       setMeasureMode: vi.fn(),
       switchSidebarTab: vi.fn(),
-      recomputeProposals: mocks.recomputeProposals,
       rebuild3D: vi.fn(),
     });
 
@@ -1102,7 +1086,6 @@ describe("viewport interactions", () => {
       () => ({ point: new THREE.Vector3(20, 40, 32), normal: new THREE.Vector3(0, 0, 1), onLid: true }),
       {
         sceneManager: { getLidVisualOffset: () => ({ x: 0, y: 0 }) },
-        recomputeProposals: mocks.recomputeProposals,
       } as never,
     );
 

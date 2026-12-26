@@ -54,8 +54,6 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
       onClick: () => {
         if (state.selectedCustomId === item.id) state.selectedCustomId = null;
         actions.dispatchProject(deleteCustomFeature(item.id));
-        actions.recomputeProposals(true);
-        renderCustomHoles();
       },
     },
   ]);
@@ -255,8 +253,6 @@ function renderSelectedCustomInspector(selected: SavedCustomItem): void {
       feature: structuredClone(nextFeature),
     };
     actions.dispatchProject(upsertCustomFeature(updated, "Edit custom feature"));
-    actions.recomputeProposals(true);
-    renderCustomHoles();
   };
 
   if (f.kind === "text") {

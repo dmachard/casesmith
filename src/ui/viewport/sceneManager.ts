@@ -364,7 +364,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
     renderPrintWarningsBanner(printWarningEl, getPrintWarnings(state.model), state.model, t, () => {
       actions.dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
-      actions.recomputeProposals(true);
     });
     export3mfBtn.disabled = false;
     exportStlSelect.disabled = false;

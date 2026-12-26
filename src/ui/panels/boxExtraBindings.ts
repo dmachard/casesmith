@@ -64,10 +64,9 @@ import {
 import { state } from "../state";
 import { onClickAll } from "../dom";
 import { lastCornerStyle, setLastCornerStyle, syncBoxInputs } from "./boxConfigSync";
-import { renderBoxElements } from "./elementsPanel";
 
 export interface BoxBindingHelpers {
-  dispatchConfig: (label: string, patch: BoxConfigPatch, recompute?: boolean) => void;
+  dispatchConfig: (label: string, patch: BoxConfigPatch) => void;
   bindClampedInput: (
     input: HTMLInputElement,
     field: keyof BoxConfigPatch,
@@ -186,44 +185,22 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   bindClampedInput(handleWInput, "handleWidth", "Change handle width", 10, 80, 10);
   bindClampedInput(handleHInput, "handleHeight", "Change handle height", 5, 25, 10);
   mountingTabsBtn.addEventListener("click", () => {
-    const next = !state.doc.mountingTabs;
-    dispatchConfig("Toggle mounting tabs", { mountingTabs: next }, false);
-    state.model.mountingTabs = next;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Toggle mounting tabs", { mountingTabs: !state.doc.mountingTabs });
   });
   onClickAll(mountingTabsSizeBtns, (btn) => {
     const sz = (btn.dataset.size as ScrewSize) ?? "M4";
-    dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz }, false);
-    state.model.mountingTabScrewSize = sz;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Change mounting tab screw size", { mountingTabScrewSize: sz });
   });
   onClickAll(mountingTabsPlaceBtns, (btn) => {
     const pl: MountingTabPlacement = btn.dataset.tabplace === "frontBack" ? "frontBack" : "sides";
-    dispatchConfig("Change mounting tab placement", { mountingTabPlacement: pl }, false);
-    state.model.mountingTabPlacement = pl;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Change mounting tab placement", { mountingTabPlacement: pl });
   });
   onClickAll(mountingTabsCountBtns, (btn) => {
     const cnt: 2 | 4 = Number(btn.dataset.tabcount) === 4 ? 4 : 2;
-    dispatchConfig("Change mounting tab count", { mountingTabCount: cnt }, false);
-    state.model.mountingTabCount = cnt;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Change mounting tab count", { mountingTabCount: cnt });
   });
   keyholeMountsBtn.addEventListener("click", () => {
-    const next = !state.doc.keyholeMounts;
-    dispatchConfig("Toggle keyhole mounts", { keyholeMounts: next }, false);
-    state.model.keyholeMounts = next || undefined;
-    syncBoxInputs();
-    renderBoxElements();
-    actions.rebuild3D();
+    dispatchConfig("Toggle keyhole mounts", { keyholeMounts: !state.doc.keyholeMounts });
   });
   dinClipBtn.addEventListener("click", () => {
     if (dinClipBtn.disabled) return;
@@ -237,7 +214,6 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;
     actions.dispatchProject(setGasketGroove(!state.doc.gasketGroove));
-    actions.recomputeProposals(true);
   });
   bindDimInput(boxWidthInput, 20, 300, "Change enclosure width", "customWidth");
   bindDimInput(boxDepthInput, 20, 300, "Change enclosure depth", "customDepth");
@@ -249,14 +225,12 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     if (cornerToggleBtn.disabled) return;
     const next: CornerStyle = state.doc.cornerStyle === "square" ? lastCornerStyle : "square";
     actions.dispatchProject(setCornerStyle(next));
-    actions.recomputeProposals(true);
   });
   onClickAll(cornerStyleBtns, (btn) => {
     const next = btn.dataset.corner as CornerStyle;
     if (!next || next === state.doc.cornerStyle) return;
     if (next !== "square") setLastCornerStyle(next);
     actions.dispatchProject(setCornerStyle(next));
-    actions.recomputeProposals(true);
   });
   bindClampedInput(cornerSizeInput, "cornerSize", "Change corner size", 1, 20, 10, null);
   for (const btn of cylFlatSideBtns) {

@@ -13,7 +13,6 @@ vi.mock("../src/ui/actions", () => ({
   actions: {
     dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     setEditMode3d: mocks.setEditMode3d,
-    recomputeProposals: vi.fn(),
   },
 }));
 

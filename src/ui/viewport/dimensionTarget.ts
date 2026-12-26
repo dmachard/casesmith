@@ -122,7 +122,6 @@ export function buildCustomDimensionTarget(
           ? applyUvEdgeDistance(clamped, edge, dist, box, model)
           : applyEdgeDistance(clamped, edge, dist, model);
       actions.dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat }, "Edit dimension"));
-      actions.recomputeProposals(true);
     },
     onEditSize: (dim, value) => {
       const nextFeat =
@@ -131,7 +130,6 @@ export function buildCustomDimensionTarget(
           : applyFeatureSizeWithLocks(clamped, dim, value, model, lockedDims);
       const sizeText = formatCustomSizeText(nextFeat, item.sizeText);
       actions.dispatchProject(upsertCustomFeature({ ...item, feature: nextFeat, sizeText }, "Resize feature"));
-      actions.recomputeProposals(true);
     },
     onToggleLock: (key) => {
       const cur = new Set(item.lockedDims ?? []);
@@ -168,14 +166,12 @@ export function buildAutoPortDimensionTarget(
       const nextFeat = applyEdgeDistance(portFeat, edge, dist, model);
       if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
         actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Edit port dimension"));
-        actions.recomputeProposals(true);
       }
     },
     onEditSize: (dim, value) => {
       const nextFeat = applyFeatureSizeWithLocks(portFeat, dim, value, model, lockedDims);
       if (nextFeat.kind === "wall-cutout" || nextFeat.kind === "lid-cutout") {
         actions.dispatchProject(setAutoPortOverride(portFeat.id, nextFeat, "Resize auto port"));
-        actions.recomputeProposals(true);
       }
     },
     onToggleLock: (key) => {
@@ -209,7 +205,6 @@ function dispatchAutoSizeEdit(
   } else {
     actions.dispatchProject(patchBoxConfig(`Resize ${el.kind}`, patch.patch));
   }
-  actions.recomputeProposals(true);
 }
 
 /** Builds a `DimensionTarget` for any auto-generated element (handles, vents, feet, screws, tabs, ribs, dividers). */
@@ -250,7 +245,6 @@ export function buildAutoElementDimensionTarget(
       const positions = computeAutoElementMove(el, axis, edge, dist, model);
       if (!positions) return;
       actions.dispatchProject(moveAutoElement(positions));
-      actions.recomputeProposals(true);
     },
     onEditSize: (dim, value) => {
       if (!sizeEditable) return;

@@ -47,6 +47,19 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/ui/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[object.name='actions'][property.name=/^(rebuild3D|recomputeProposals)$/]",
+          message:
+            "UI modules must only dispatch state changes; doc rebuilds via projectStore.subscribe and tool state via onToolChange.",
+        },
+      ],
+    },
+  },
+  {
     files: ["src/ui/locales/*.ts", "src/cad/enclosure/strokeFont.ts"],
     rules: {
       "max-lines": "off",

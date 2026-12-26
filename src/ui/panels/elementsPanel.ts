@@ -106,8 +106,6 @@ export function startEditingAutoPort(f: Extract<EnclosureFeature, { kind: "wall-
     { kind: "hole", label, width: f.width, height: f.height, shape: f.shape },
     { kind: "autoPort", backup: f },
   );
-  renderBoxElements();
-  actions.rebuild3D();
 }
 
 type AutoPortFeature = Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>;
@@ -128,22 +126,19 @@ function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
 }
 
 function deleteAutoPort(id: string): void {
-  actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  actions.recomputeProposals(true);
+  actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
 }
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
-  actions.dispatchProject(removeAutoElement(id, label));
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
-  actions.recomputeProposals(true);
+  actions.dispatchProject(removeAutoElement(id, label));
 }
 
 function disableBoxOption(id: BoxOptionId): void {
   if (state.selectedBoxElemId === id) state.selectedBoxElemId = null;
   actions.dispatchProject(removeAutoElement(id));
-  actions.recomputeProposals(true);
 }
 
 function createElementRow(
@@ -355,7 +350,6 @@ export function renderBoxElements() {
 function renderLidButtonInspector(container: HTMLElement, f: LidButtonFeature) {
   const updateButton = (next: LidButtonFeature) => {
     actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit lid push button"));
-    actions.recomputeProposals(true);
   };
   container.appendChild(
     f.shape === "round"
@@ -384,7 +378,6 @@ function renderAutoPortInspector(
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
     actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
-    actions.recomputeProposals(true);
   };
   container.appendChild(
     f.shape === "round"
@@ -495,14 +488,12 @@ function renderLidElements(lidPorts: AutoPortFeature[], lidButtons: LidButtonFea
 export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib" && isLidAutoElementId(state.tool.id)) actions.setMovingRib(null);
-    actions.dispatchProject(resetLidAutoElements());
     if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
+    actions.dispatchProject(resetLidAutoElements());
   });
   resetAutoPortsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib") actions.setMovingRib(null);
-    actions.dispatchProject(resetAllAutoElements());
     state.selectedBoxElemId = null;
-    actions.recomputeProposals(true);
+    actions.dispatchProject(resetAllAutoElements());
   });
 }

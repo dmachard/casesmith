@@ -433,7 +433,6 @@ describe("UI boot smoke test", () => {
     const saved = serializeProjectConfig(state.doc, Object.fromEntries(state.loadedPcb3dSources));
     expect(parseProject(saved).pcb3dSources["history-pcb"].objText).toContain("v 50 30 10");
 
-    actions.recomputeProposals(true);
     expect(getById("pcb-mount-section").style.display).toBe("flex");
     getById<HTMLButtonElement>("mount-vertical").click();
     expect(state.doc.verticalMount).toBe(true);
@@ -455,7 +454,6 @@ describe("UI boot smoke test", () => {
         actuatorHeight: 3.5,
       }),
     );
-    actions.recomputeProposals(true);
     const slideLidBtn = dom.lidPillBtns.find((btn) => btn.dataset.lid === "slide")!;
     expect(slideLidBtn.disabled).toBe(true);
     expect(getById<HTMLButtonElement>("sloped-face-btn").disabled).toBe(true);

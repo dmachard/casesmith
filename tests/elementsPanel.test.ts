@@ -6,8 +6,6 @@ import { cancelActiveTool, projectStore, state } from "../src/ui/state";
 import { mountIndexHtml } from "./helpers/domTestEnv";
 
 const mocks = vi.hoisted(() => ({
-  rebuild3D: vi.fn(),
-  recomputeProposals: vi.fn(),
   setPlacingHole: vi.fn(),
   setMovingRib: vi.fn(),
   refreshCustomHighlight: vi.fn(),
@@ -19,8 +17,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/ui/actions", () => ({
   actions: {
     dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
-    rebuild3D: mocks.rebuild3D,
-    recomputeProposals: mocks.recomputeProposals,
     setPlacingHole: mocks.setPlacingHole,
     setMovingRib: mocks.setMovingRib,
     refreshCustomHighlight: mocks.refreshCustomHighlight,
@@ -70,7 +66,6 @@ describe("elements panel model helpers", () => {
     state.selectedBoxElemId = null;
     state.selectedCustomId = null;
     mocks.hoverActions = [];
-    mocks.recomputeProposals.mockClear();
   });
 
   it("limits auto-port results to wall/lid cutouts and excludes custom items", () => {
@@ -143,7 +138,6 @@ describe("elements panel model helpers", () => {
     mocks.hoverActions.find((action) => action.del)?.onClick();
 
     expect(state.doc.autoElementEdits.suppressedIds).toEqual(["usb_front"]);
-    expect(mocks.recomputeProposals).toHaveBeenCalledWith(true);
   });
 
   it("lists lid-button features under Lid Elements and supports size override and suppression", () => {
