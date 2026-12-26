@@ -54,12 +54,14 @@ function clearAutoSave(storageOverride?: Storage): void {
   }
 }
 
+const BANNER_STYLE =
+  "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:8px;background:var(--panel-bg,#1e2430);border:1px solid var(--border,#334155);color:var(--text,#e2e8f0);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
+
 function showRestoreBanner(saved: ProjectFileData, onRestore: () => Promise<void>, onDismiss: () => void): HTMLElement {
   const banner = document.createElement("div");
   banner.id = "autosave-banner";
   banner.setAttribute("role", "status");
-  banner.style.cssText =
-    "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:8px;background:var(--panel-bg,#1e2430);border:1px solid var(--border,#334155);color:var(--text,#e2e8f0);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
+  banner.style.cssText = BANNER_STYLE;
 
   const label = document.createElement("span");
   label.textContent = t("autosave.restorePrompt");
@@ -87,6 +89,29 @@ function showRestoreBanner(saved: ProjectFileData, onRestore: () => Promise<void
   return banner;
 }
 
+function showQuotaWarningBanner(onDismiss: () => void): HTMLElement {
+  const banner = document.createElement("div");
+  banner.id = "autosave-quota-banner";
+  banner.setAttribute("role", "alert");
+  banner.style.cssText = `${BANNER_STYLE}border-color:#d97706;`;
+
+  const label = document.createElement("span");
+  label.textContent = t("autosave.quotaWarning");
+
+  const dismissBtn = document.createElement("button");
+  dismissBtn.type = "button";
+  dismissBtn.className = "btn";
+  dismissBtn.textContent = t("autosave.dismiss");
+  dismissBtn.addEventListener("click", () => {
+    banner.remove();
+    onDismiss();
+  });
+
+  banner.append(label, dismissBtn);
+  document.body.appendChild(banner);
+  return banner;
+}
+
 /**
  * Debounced `localStorage` autosave (without heavy 3D OBJ sources) driven by `projectStore`,
  * with a non-blocking restore banner on boot and `beforeunload` warning when dirty.
@@ -98,7 +123,13 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
   let suppressNextChange = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let banner: HTMLElement | null = null;
+  let quotaBanner: HTMLElement | null = null;
   let lastDoc = projectStore.getSnapshot();
+
+  const clearQuotaBanner = () => {
+    quotaBanner?.remove();
+    quotaBanner = null;
+  };
 
   const cancelTimer = () => {
     if (timer !== null) {
@@ -117,9 +148,15 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
     try {
       const json = serializeProjectConfig(state.doc, {}, snapshotAutoElementEdits());
       storage.setItem(AUTO_SAVE_KEY, json);
+      clearQuotaBanner();
       return true;
     } catch {
-      // QuotaExceededError or blocked storage: keep editing without crashing
+      // QuotaExceededError or blocked storage: warn user without crashing
+      if (!quotaBanner && typeof document !== "undefined") {
+        quotaBanner = showQuotaWarningBanner(() => {
+          quotaBanner = null;
+        });
+      }
       return false;
     }
   };
@@ -127,6 +164,7 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
   const markSaved = () => {
     dirty = false;
     cancelTimer();
+    clearQuotaBanner();
   };
 
   const unsubscribe = projectStore.subscribe((doc) => {
@@ -183,6 +221,7 @@ export function initAutoSave(deps: AutoSaveDeps): AutoSaveController {
       cancelTimer();
       unsubscribe();
       banner?.remove();
+      clearQuotaBanner();
       if (typeof window !== "undefined") {
         window.removeEventListener("beforeunload", handleBeforeUnload);
       }

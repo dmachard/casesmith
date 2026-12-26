@@ -600,6 +600,7 @@ export const en = {
   "autosave.restorePrompt": "Restore unsaved project?",
   "autosave.restore": "Restore",
   "autosave.dismiss": "Discard",
+  "autosave.quotaWarning": "Autosave is full — export your project as .casesmith.json.",
 } as const;
 
 export type I18nKey = keyof typeof en;

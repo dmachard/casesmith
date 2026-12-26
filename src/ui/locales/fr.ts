@@ -602,4 +602,5 @@ export const fr: Record<I18nKey, string> = {
   "autosave.restorePrompt": "Restaurer le projet non enregistré ?",
   "autosave.restore": "Restaurer",
   "autosave.dismiss": "Ignorer",
+  "autosave.quotaWarning": "Autosave plein — exportez le projet en .casesmith.json.",
 };

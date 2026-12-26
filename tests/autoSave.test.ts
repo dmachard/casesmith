@@ -84,16 +84,27 @@ describe("localStorage autoSave", () => {
     expect(storage.getItem(AUTO_SAVE_KEY)).toBeNull();
   });
 
-  it("handles QuotaExceededError gracefully without throwing", () => {
+  it("shows a dismissible warning banner on QuotaExceededError and clears it when saving succeeds", () => {
     const storage = makeMemoryStorage();
-    storage.setItem = () => {
-      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    let fail = true;
+    const origSetItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (fail) throw new DOMException("Quota exceeded", "QuotaExceededError");
+      origSetItem(key, value);
     };
     const ctrl = initAutoSave({ applyLoadedProject: vi.fn(), storage, debounceMs: 100 });
 
     dispatchProject(patchBoxConfig("Enable free box", { freeBox: true }));
     expect(() => ctrl.saveNow()).not.toThrow();
     expect(ctrl.saveNow()).toBe(false);
+
+    const warnBanner = document.getElementById("autosave-quota-banner");
+    expect(warnBanner).not.toBeNull();
+    expect(document.querySelectorAll("#autosave-quota-banner")).toHaveLength(1);
+
+    fail = false;
+    expect(ctrl.saveNow()).toBe(true);
+    expect(document.getElementById("autosave-quota-banner")).toBeNull();
 
     ctrl.dispose();
   });
