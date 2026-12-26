@@ -7,11 +7,10 @@ const mocks = vi.hoisted(() => ({
   dispatchProject: vi.fn(),
 }));
 
-vi.mock("../src/ui/actions", () => ({
-  actions: {
-    dispatchProject: mocks.dispatchProject,
-  },
-}));
+vi.mock("../src/ui/state", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/ui/state")>();
+  return { ...actual, dispatchProject: mocks.dispatchProject };
+});
 vi.mock("../src/ui/dom", () => {
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
   return {

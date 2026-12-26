@@ -1,5 +1,5 @@
 import { tabCountCustom, customHolesListEl, customInspectorSection, customInspectorEl } from "../dom";
-import { selectCustom, state } from "../state";
+import { dispatchProject, selectCustom, state } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
 import { type SavedCustomItem } from "../../cad/project/project";
@@ -51,7 +51,7 @@ function createCustomHoleRow(item: SavedCustomItem, isSelected: boolean): HTMLEl
       del: true,
       onClick: () => {
         if (state.selectedCustomId === item.id) selectCustom(null);
-        actions.dispatchProject(deleteCustomFeature(item.id));
+        dispatchProject(deleteCustomFeature(item.id));
       },
     },
   ]);
@@ -250,7 +250,7 @@ function renderSelectedCustomInspector(selected: SavedCustomItem): void {
       sizeText: nextSizeText,
       feature: structuredClone(nextFeature),
     };
-    actions.dispatchProject(upsertCustomFeature(updated, "Edit custom feature"));
+    dispatchProject(upsertCustomFeature(updated, "Edit custom feature"));
   };
 
   if (f.kind === "text") {

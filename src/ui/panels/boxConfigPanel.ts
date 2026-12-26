@@ -55,15 +55,14 @@ import {
   wallPatternBtns,
   onClickAll,
 } from "../dom";
-import { state } from "../state";
+import { dispatchProject, state } from "../state";
 import { type ScrewSize, type VentilationMode, type VentPattern } from "../../cad/enclosure/enclosure";
-import { actions } from "../actions";
 import { attachPatternPreviews, VENT_PATTERN_SVG_BODY } from "./boxPatternPreviews";
 import { initBoxExtraBindings } from "./boxExtraBindings";
 import { combineVentilation, renderConfigSelectors, syncBoxInputs } from "./boxConfigSync";
 export { renderConfigSelectors, syncBoxInputs };
 function dispatchConfig(label: string, patch: BoxConfigPatch): void {
-  actions.dispatchProject(patchBoxConfig(label, patch));
+  dispatchProject(patchBoxConfig(label, patch));
 }
 
 function bindClampedInput(

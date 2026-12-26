@@ -20,7 +20,7 @@ import {
   setAutoPortOverride,
   suppressAutoElement,
 } from "../../cad/project/projectStore";
-import { enterPlacingTool, selectBoxElem, state, hasActiveEnclosure } from "../state";
+import { dispatchProject, enterPlacingTool, selectBoxElem, state, hasActiveEnclosure } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
@@ -126,18 +126,18 @@ function selectElementForEdit(id: string, inspectorSection: HTMLElement): void {
 
 function deleteAutoPort(id: string): void {
   if (state.selectedBoxElemId === id) selectBoxElem(null);
-  actions.dispatchProject(suppressAutoElement(id, "Delete automatic port"));
+  dispatchProject(suppressAutoElement(id, "Delete automatic port"));
 }
 
 function deleteAutoElement(id: string, label: string): void {
   if (state.tool.mode === "movingRib" && state.tool.id === id) actions.setMovingRib(null);
   if (state.selectedBoxElemId === id) selectBoxElem(null);
-  actions.dispatchProject(removeAutoElement(id, label));
+  dispatchProject(removeAutoElement(id, label));
 }
 
 function disableBoxOption(id: BoxOptionId): void {
   if (state.selectedBoxElemId === id) selectBoxElem(null);
-  actions.dispatchProject(removeAutoElement(id));
+  dispatchProject(removeAutoElement(id));
 }
 
 function createElementRow(
@@ -347,7 +347,7 @@ export function renderBoxElements() {
 
 function renderLidButtonInspector(container: HTMLElement, f: LidButtonFeature) {
   const updateButton = (next: LidButtonFeature) => {
-    actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit lid push button"));
+    dispatchProject(setAutoPortOverride(f.id, next, "Edit lid push button"));
   };
   container.appendChild(
     f.shape === "round"
@@ -375,7 +375,7 @@ function renderAutoPortInspector(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ) {
   const updatePort = (next: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>) => {
-    actions.dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
+    dispatchProject(setAutoPortOverride(f.id, next, "Edit automatic port"));
   };
   container.appendChild(
     f.shape === "round"
@@ -487,11 +487,11 @@ export function initElementsPanel(): void {
   resetLidElementsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib" && isLidAutoElementId(state.tool.id)) actions.setMovingRib(null);
     if (state.selectedBoxElemId && isLidAutoElementId(state.selectedBoxElemId)) selectBoxElem(null);
-    actions.dispatchProject(resetLidAutoElements());
+    dispatchProject(resetLidAutoElements());
   });
   resetAutoPortsBtn.addEventListener("click", () => {
     if (state.tool.mode === "movingRib") actions.setMovingRib(null);
     selectBoxElem(null);
-    actions.dispatchProject(resetAllAutoElements());
+    dispatchProject(resetAllAutoElements());
   });
 }

@@ -38,27 +38,26 @@ describe("reactive projectStore -> render pipeline", () => {
 
   it("recomputes state.model automatically on dispatch, undo, and redo without manual recompute calls", async () => {
     await import("../src/main");
-    const { actions } = await import("../src/ui/actions");
-    const { projectStore, state } = await import("../src/ui/state");
+    const { dispatchProject, projectStore, redoProject, state, undoProject } = await import("../src/ui/state");
     const { patchBoxConfig, upsertCustomFeature, deleteCustomFeature } =
       await import("../src/cad/project/projectStore");
 
     const initialWall = state.model.wallThickness;
     const nextWall = initialWall === 3.5 ? 4 : 3.5;
 
-    expect(actions.dispatchProject(patchBoxConfig("Change wall thickness", { wallThickness: nextWall }))).toBe(true);
+    expect(dispatchProject(patchBoxConfig("Change wall thickness", { wallThickness: nextWall }))).toBe(true);
     expect(state.model.wallThickness).toBe(nextWall);
 
-    expect(actions.undoProject()).toBe(true);
+    expect(undoProject()).toBe(true);
     expect(state.model.wallThickness).toBe(initialWall);
 
-    expect(actions.redoProject()).toBe(true);
+    expect(redoProject()).toBe(true);
     expect(state.model.wallThickness).toBe(nextWall);
 
     // Custom feature add/delete automatically updates DOM list and state.model
     const customList = document.getElementById("custom-holes-list")!;
     expect(customList.querySelectorAll(".pcb-row").length).toBe(0);
-    actions.dispatchProject(
+    dispatchProject(
       upsertCustomFeature({
         id: "hole_reactive_1",
         label: "Test Hole",
@@ -70,14 +69,14 @@ describe("reactive projectStore -> render pipeline", () => {
     expect(state.model.features.some((f) => f.id === "hole_reactive_1")).toBe(true);
     expect(customList.querySelectorAll(".pcb-row").length).toBe(1);
 
-    actions.dispatchProject(deleteCustomFeature("hole_reactive_1"));
+    dispatchProject(deleteCustomFeature("hole_reactive_1"));
     expect(state.model.features.some((f) => f.id === "hole_reactive_1")).toBe(false);
     expect(customList.querySelectorAll(".pcb-row").length).toBe(0);
 
     // Color-only change updates color input without rebuilding the enclosure model object
     const modelRefBeforeColor = state.model;
     const nextColor = projectStore.getSnapshot().boxColor === 0x112233 ? 0x445566 : 0x112233;
-    actions.dispatchProject(patchBoxConfig("Change box color", { boxColor: nextColor }));
+    dispatchProject(patchBoxConfig("Change box color", { boxColor: nextColor }));
     expect(state.model).toBe(modelRefBeforeColor);
     expect((document.getElementById("box-color-input") as HTMLInputElement).value).toBe(
       `#${nextColor.toString(16).padStart(6, "0")}`,
@@ -87,14 +86,14 @@ describe("reactive projectStore -> render pipeline", () => {
     const widthInput = document.getElementById("box-width-input") as HTMLInputElement;
     expect(widthInput.disabled).toBe(false);
     const modelRefBeforeLock = state.model;
-    actions.dispatchProject(patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: ["customWidth"] }));
+    dispatchProject(patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: ["customWidth"] }));
     expect(state.model).toBe(modelRefBeforeLock);
     expect(widthInput.disabled).toBe(true);
 
-    expect(actions.undoProject()).toBe(true);
+    expect(undoProject()).toBe(true);
     expect(widthInput.disabled).toBe(false);
 
-    expect(actions.redoProject()).toBe(true);
+    expect(redoProject()).toBe(true);
     expect(widthInput.disabled).toBe(true);
   });
 });

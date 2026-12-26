@@ -8,11 +8,11 @@ import {
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { CRADLE_WALL_EXTRA, usesCornerCradle } from "../../cad/pcb/pcbMountHelpers";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, placeBarLabelEl } from "../dom";
 import { localizeAutoElement, t } from "../i18n";
 import {
   cancelActiveTool,
+  dispatchProject,
   endPcbDrag,
   getLockedAutoDims,
   selectBoxElem,
@@ -239,7 +239,7 @@ export function handleRibDragCommit(): void {
           : { [id]: movingRib.axis === "x" ? movingRib.curX : movingRib.curY };
   cancelActiveTool();
   selectBoxElem(id);
-  actions.dispatchProject(moveAutoElement(positions));
+  dispatchProject(moveAutoElement(positions));
 }
 
 export function handlePcbDragStart(
@@ -325,7 +325,7 @@ export function handlePcbDragEnd(viewport: ThreeViewport, deps: ViewportInteract
   viewport.renderer.domElement.style.cursor = state.tool.mode === "movingPcb" ? "grab" : "";
   deps.placement.hidePlacementGuides();
   if (Math.hypot(curDx, curDy) >= 0.2) {
-    actions.dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
+    dispatchProject(movePcb(pcbId, { x: startPlX + curDx, y: startPlY + curDy }));
   } else {
     deps.sceneManager.resetPcbVisualOffset(pcbId);
   }

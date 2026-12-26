@@ -8,10 +8,9 @@ import {
 import { commitScreenClampPlacement, commitSmaBracketPlacement } from "./editPlacingItem";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
-import { actions } from "../actions";
 import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
 import { renderCustomHoles } from "../panels/customPanel";
-import { cancelActiveTool, selectBoxElem, state, type PlacingItem } from "../state";
+import { cancelActiveTool, dispatchProject, selectBoxElem, state, type PlacingItem } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
 function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
@@ -20,7 +19,7 @@ function saveCustomItem(item: SavedCustomItem, isEditing: boolean): void {
       ? state.tool.editing.backup.lockedDims
       : undefined;
   const saved = lockedDims && lockedDims.length > 0 ? { ...item, lockedDims } : item;
-  actions.dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
+  dispatchProject(upsertCustomFeature(saved, isEditing ? "Move custom feature" : "Add custom feature"));
 }
 
 function snapWallNormal(normal: THREE.Vector3, point?: THREE.Vector3): THREE.Vector3 {
@@ -483,7 +482,7 @@ export function handlePlacementCommit(
     );
     cancelActiveTool({ restoreBackup: false });
     selectBoxElem(autoId);
-    actions.dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
+    dispatchProject(setAutoPortOverride(autoId, created.feature, "Move automatic port"));
     return;
   } else {
     commitHolePlacement(id, placingHole, hitData, res.onLid && state.lidViewMode === "flat", isEditingCustom);

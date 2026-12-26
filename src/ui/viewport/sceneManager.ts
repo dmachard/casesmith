@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { getFeetMetrics, getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosure";
 import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
 import { patchBoxConfig } from "../../cad/project/projectStore";
-import { hasActiveEnclosure, state } from "../state";
+import { dispatchProject, hasActiveEnclosure, state } from "../state";
 import { syncViewMenuVisibility } from "../mobileMenus";
 import {
   animateLidBtn,
@@ -363,7 +363,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     delete status3d.dataset.i18n;
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
     renderPrintWarningsBanner(printWarningEl, getPrintWarnings(state.model), state.model, t, () => {
-      actions.dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
+      dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
     });
     export3mfBtn.disabled = false;
     exportStlSelect.disabled = false;

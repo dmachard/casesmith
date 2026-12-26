@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     evictPcb3dCache: mocks.evictPcb3dCache,
     refreshPcbPreviewGroup: mocks.refreshPcbPreviewGroup,
     setOrbitEnabled: mocks.setOrbitEnabled,

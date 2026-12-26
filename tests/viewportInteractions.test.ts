@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/ui/actions", () => ({
   actions: {
-    dispatchProject: (cmd: Parameters<typeof projectStore.dispatch>[0]) => projectStore.dispatch(cmd),
     setMeasureMode: mocks.action,
     setPlacingHole: mocks.action,
     setMovingRib: mocks.setMovingRib,

@@ -1,4 +1,4 @@
-import { endPcbDrag, enterMovingPcbTool, onToolChange, selectPcb, state } from "../state";
+import { dispatchProject, endPcbDrag, enterMovingPcbTool, onToolChange, selectPcb, state } from "../state";
 import {
   placeBarEl,
   placeRotateBtn,
@@ -139,7 +139,7 @@ export function renderPcbList() {
         onClick: () => {
           if (state.selectedPcbId === pcb.id) selectPcb(null);
           if (state.hoveredPcbId === pcb.id) state.hoveredPcbId = null;
-          actions.dispatchProject(deletePcb(pcb.id));
+          dispatchProject(deletePcb(pcb.id));
           actions.evictPcb3dCache(pcb.id);
         },
       },
@@ -164,7 +164,7 @@ export function renderPcbList() {
   const commitName = () => {
     const next = nameInput.value.trim();
     if (next && next !== selected.name) {
-      actions.dispatchProject(renamePcb(selected.id, next));
+      dispatchProject(renamePcb(selected.id, next));
       renderPcbList();
     } else {
       nameInput.value = selected.name;
@@ -188,14 +188,14 @@ export function renderPcbList() {
   rotBtn.textContent = t("circuits.rotate90");
   if (selected.rotationDeg) rotBtn.classList.add("active");
   rotBtn.addEventListener("click", () => {
-    actions.dispatchProject(rotatePcb(selected.id));
+    dispatchProject(rotatePcb(selected.id));
   });
   const flipBtn = document.createElement("button");
   flipBtn.type = "button";
   flipBtn.textContent = t("circuits.flip");
   if (selected.flippedFace) flipBtn.classList.add("active");
   flipBtn.addEventListener("click", () => {
-    actions.dispatchProject(flipPcb(selected.id));
+    dispatchProject(flipPcb(selected.id));
   });
   actionsEl.appendChild(rotBtn);
   actionsEl.appendChild(flipBtn);
@@ -215,7 +215,7 @@ export function renderPcbList() {
   thickInput.addEventListener("change", () => {
     const val = Number(thickInput.value);
     if (!Number.isFinite(val)) return;
-    actions.dispatchProject(setPcbThickness(selected.id, val));
+    dispatchProject(setPcbThickness(selected.id, val));
   });
   const thickUnit = document.createElement("span");
   thickUnit.className = "hint";
@@ -230,7 +230,7 @@ export function renderPcbList() {
     resetPosBtn.style.fontSize = "11px";
     resetPosBtn.textContent = t("circuits.resetPos");
     resetPosBtn.addEventListener("click", () => {
-      actions.dispatchProject(resetPcbPosition(selected.id));
+      dispatchProject(resetPcbPosition(selected.id));
     });
     pcbInspectorEl.appendChild(resetPosBtn);
   }
@@ -251,7 +251,7 @@ export function renderPcbList() {
   addBtnBtn.textContent = t("circuits.addButton");
   addBtnBtn.addEventListener("click", () => {
     const idx = (selected.buttons?.length ?? 0) + 1;
-    actions.dispatchProject(
+    dispatchProject(
       addPcbButton(selected.id, {
         x: Math.round((selected.width / 2) * 10) / 10,
         y: Math.round((selected.depth / 2) * 10) / 10,
@@ -304,7 +304,7 @@ export function renderPcbList() {
     shapeBtn.textContent = b.shape === "round" ? t("circuits.btnShapeRound") : t("circuits.btnShapeRect");
     shapeBtn.addEventListener("click", () => {
       const nextShape = b.shape === "round" ? "rect" : "round";
-      actions.dispatchProject(
+      dispatchProject(
         updatePcbButton(selected.id, i, {
           shape: nextShape,
           capHeight: nextShape === "rect" ? (b.capHeight ?? b.capDiameter) : undefined,
@@ -312,18 +312,18 @@ export function renderPcbList() {
       );
     });
     const xInp = makeNumInput(b.x, 0, selected.width, 0.5, "X (mm)", (v) => {
-      actions.dispatchProject(updatePcbButton(selected.id, i, { x: v }));
+      dispatchProject(updatePcbButton(selected.id, i, { x: v }));
     });
     const yInp = makeNumInput(b.y, 0, selected.depth, 0.5, "Y (mm)", (v) => {
-      actions.dispatchProject(updatePcbButton(selected.id, i, { y: v }));
+      dispatchProject(updatePcbButton(selected.id, i, { y: v }));
     });
     const dInp = makeNumInput(b.capDiameter, 2, 25, 0.5, "Ø / W (mm)", (v) => {
-      actions.dispatchProject(
+      dispatchProject(
         updatePcbButton(selected.id, i, { capDiameter: v, ...(b.shape === "rect" ? { capHeight: v } : {}) }),
       );
     });
     const hInp = makeNumInput(b.actuatorHeight, 0.5, 30, 0.5, t("circuits.btnHeightTitle"), (v) => {
-      actions.dispatchProject(updatePcbButton(selected.id, i, { actuatorHeight: v }));
+      dispatchProject(updatePcbButton(selected.id, i, { actuatorHeight: v }));
     });
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -331,7 +331,7 @@ export function renderPcbList() {
     delBtn.dataset.btnDel = String(i);
     delBtn.textContent = "✕";
     delBtn.addEventListener("click", () => {
-      actions.dispatchProject(deletePcbButton(selected.id, i));
+      dispatchProject(deletePcbButton(selected.id, i));
     });
     row.append(shapeBtn, xInp, yInp, dInp, hInp, delBtn);
     btnSection.appendChild(row);
@@ -354,5 +354,5 @@ export function rotateMovingPcb() {
     actions.setCanvasCursor("grab");
     actions.hidePlacementGuides();
   }
-  actions.dispatchProject(rotatePcb(id, draggedPos));
+  dispatchProject(rotatePcb(id, draggedPos));
 }

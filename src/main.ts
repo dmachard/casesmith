@@ -30,12 +30,15 @@ import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelper
 import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,
-  clearSelection,
+  dispatchProject,
   hasActiveEnclosure,
   onToolChange,
   projectStore,
+  redoProject,
   snapshotAutoElementEdits,
   state,
+  subscribeProjectHistory,
+  undoProject,
 } from "./ui/state";
 import { createThreeViewport } from "./ui/viewport/threeViewport";
 import { initViewportInteractions } from "./ui/viewport/viewportInteractions";
@@ -187,17 +190,15 @@ function hasGeometryChange(prev: ProjectSnapshot, next: ProjectSnapshot): boolea
   return false;
 }
 
-function refreshAfterHistoryTravel() {
-  cancelActiveTool({ restoreBackup: true });
-  clearSelection();
-}
-
 let lastDoc = projectStore.getSnapshot();
 projectStore.subscribe((doc) => {
   const prev = lastDoc;
   lastDoc = doc;
   if (prev === doc) return;
 
+  if (prev.pcbs !== doc.pcbs) {
+    pruneUnreferencedPcb3dCache();
+  }
   if (prev.boxColor !== doc.boxColor || prev.lidColor !== doc.lidColor) {
     syncColorControls(doc.boxColor, doc.lidColor);
   }
@@ -213,27 +214,11 @@ projectStore.subscribe((doc) => {
 
 // --- Register Cross-Module UI Actions ---
 registerActions({
-  dispatchProject: (command) => {
-    const changed = projectStore.dispatch(command);
-    if (changed) pruneUnreferencedPcb3dCache();
-    return changed;
-  },
   importPcbSpec: (pcb, appendMode, statusText) => {
     state.showPcb = true;
-    actions.dispatchProject(importPcb(pcb, appendMode));
+    dispatchProject(importPcb(pcb, appendMode));
     status3d.textContent = `${state.doc.pcbs.length} PCB • ${statusText}`;
   },
-  undoProject: () => {
-    if (!projectStore.canUndo) return false;
-    refreshAfterHistoryTravel();
-    return projectStore.undo();
-  },
-  redoProject: () => {
-    if (!projectStore.canRedo) return false;
-    refreshAfterHistoryTravel();
-    return projectStore.redo();
-  },
-  subscribeProjectHistory: (listener) => projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo)),
   setPlacingHole: placement.setPlacingHole,
   startEditingItem: placement.startEditingItem,
   setMovingRib: placement.setMovingRib,
@@ -251,12 +236,12 @@ registerActions({
   },
 });
 
-actions.subscribeProjectHistory((canUndo, canRedo) => {
+subscribeProjectHistory((canUndo, canRedo) => {
   undoProjectBtn.disabled = !canUndo;
   redoProjectBtn.disabled = !canRedo;
 });
-undoProjectBtn.addEventListener("click", () => actions.undoProject());
-redoProjectBtn.addEventListener("click", () => actions.redoProject());
+undoProjectBtn.addEventListener("click", () => undoProject());
+redoProjectBtn.addEventListener("click", () => redoProject());
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
   const target = event.target as HTMLElement | null;
@@ -266,11 +251,11 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "z") {
     event.preventDefault();
-    if (event.shiftKey) actions.redoProject();
-    else actions.undoProject();
+    if (event.shiftKey) redoProject();
+    else undoProject();
   } else if (key === "y") {
     event.preventDefault();
-    actions.redoProject();
+    redoProject();
   }
 });
 

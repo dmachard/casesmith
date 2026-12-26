@@ -11,7 +11,7 @@ import {
   type SavedCustomItem,
   type SavedPcb3dSource,
 } from "../cad/project/project";
-import { ProjectStore } from "../cad/project/projectStore";
+import { ProjectStore, type ProjectCommand } from "../cad/project/projectStore";
 
 export type LidViewMode = "closed" | "exploded" | "flat";
 
@@ -407,6 +407,32 @@ export function recordMeasurePoint(pt: THREE.Vector3): { ptA: THREE.Vector3; ptB
     state.tool = { mode: "measuring", ptA: state.tool.ptA, ptB: pt };
   }
   return { ptA: state.tool.ptA!, ptB: state.tool.ptB };
+}
+
+/** Dispatches a named project command through `projectStore`. */
+export function dispatchProject(command: ProjectCommand): boolean {
+  return projectStore.dispatch(command);
+}
+
+/** Undoes the last project command after cancelling any active 3D tool and clearing selection. */
+export function undoProject(): boolean {
+  if (!projectStore.canUndo) return false;
+  cancelActiveTool({ restoreBackup: true });
+  clearSelection();
+  return projectStore.undo();
+}
+
+/** Redoes the next project command after cancelling any active 3D tool and clearing selection. */
+export function redoProject(): boolean {
+  if (!projectStore.canRedo) return false;
+  cancelActiveTool({ restoreBackup: true });
+  clearSelection();
+  return projectStore.redo();
+}
+
+/** Subscribes to undo/redo availability changes on `projectStore`. */
+export function subscribeProjectHistory(listener: (canUndo: boolean, canRedo: boolean) => void): () => void {
+  return projectStore.subscribe((_doc, canUndo, canRedo) => listener(canUndo, canRedo));
 }
 
 /** Returns persisted locked dimension keys for an auto element or auto port. */

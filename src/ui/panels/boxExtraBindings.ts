@@ -61,7 +61,7 @@ import {
   wallPatternBtns,
   wallPatternModeBtns,
 } from "../dom";
-import { state } from "../state";
+import { dispatchProject, state } from "../state";
 import { onClickAll } from "../dom";
 import { lastCornerStyle, setLastCornerStyle, syncBoxInputs } from "./boxConfigSync";
 
@@ -213,7 +213,7 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   bindClampedInput(dinWidthInput, "dinClipWidth", "Change DIN clip width", 10, 40, 1);
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;
-    actions.dispatchProject(setGasketGroove(!state.doc.gasketGroove));
+    dispatchProject(setGasketGroove(!state.doc.gasketGroove));
   });
   bindDimInput(boxWidthInput, 20, 300, "Change enclosure width", "customWidth");
   bindDimInput(boxDepthInput, 20, 300, "Change enclosure depth", "customDepth");
@@ -224,13 +224,13 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   cornerToggleBtn.addEventListener("click", () => {
     if (cornerToggleBtn.disabled) return;
     const next: CornerStyle = state.doc.cornerStyle === "square" ? lastCornerStyle : "square";
-    actions.dispatchProject(setCornerStyle(next));
+    dispatchProject(setCornerStyle(next));
   });
   onClickAll(cornerStyleBtns, (btn) => {
     const next = btn.dataset.corner as CornerStyle;
     if (!next || next === state.doc.cornerStyle) return;
     if (next !== "square") setLastCornerStyle(next);
-    actions.dispatchProject(setCornerStyle(next));
+    dispatchProject(setCornerStyle(next));
   });
   bindClampedInput(cornerSizeInput, "cornerSize", "Change corner size", 1, 20, 10, null);
   for (const btn of cylFlatSideBtns) {

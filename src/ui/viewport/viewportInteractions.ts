@@ -18,7 +18,7 @@ import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
 import { getLidTopWorldZ } from "./placementOverlays";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
-import { cancelActiveTool, clearSelection, onToolChange, selectPcb, state } from "../state";
+import { cancelActiveTool, clearSelection, dispatchProject, onToolChange, selectPcb, state } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 import { actions } from "../actions";
 import { createFaceDimensionController } from "./faceDimensions";
@@ -95,7 +95,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
             ? "enclosureWidth"
             : "enclosureDepth"
           : key;
-      actions.dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
+      dispatchProject(patchBoxConfig("Resize enclosure", { [patchKey]: value }));
     },
     getLockedKeys: () => state.doc.lockedFaceDims ?? [],
     onToggleLock: (key) => {
@@ -103,7 +103,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (cur.has(key)) cur.delete(key);
       else cur.add(key);
       const next = Array.from(cur);
-      actions.dispatchProject(
+      dispatchProject(
         patchBoxConfig("Toggle face dimension lock", { lockedFaceDims: next.length > 0 ? next : undefined }),
       );
     },
@@ -308,7 +308,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       e.preventDefault();
       const id = state.selectedCustomId;
       clearSelection();
-      actions.dispatchProject(deleteCustomFeature(id));
+      dispatchProject(deleteCustomFeature(id));
       return true;
     }
     if (state.selectedBoxElemId) {
@@ -316,7 +316,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       const id = state.selectedBoxElemId;
       clearSelection();
       updateSelectionBadge(null, null);
-      actions.dispatchProject(removeAutoElement(id, "Delete element"));
+      dispatchProject(removeAutoElement(id, "Delete element"));
       return true;
     }
     return false;

@@ -423,8 +423,9 @@ describe("UI boot smoke test", () => {
       name: "History PCB",
       objText: "v 0 0 0\nv 50 30 10\n",
     });
-    actions.dispatchProject({ label: "Import PCB", reduce: (doc) => ({ ...doc, pcbs: [pcb] }) });
-    actions.dispatchProject({ label: "Delete PCB", reduce: (doc) => ({ ...doc, pcbs: [] }) });
+    const { dispatchProject } = await import("../src/ui/state");
+    dispatchProject({ label: "Import PCB", reduce: (doc) => ({ ...doc, pcbs: [pcb] }) });
+    dispatchProject({ label: "Delete PCB", reduce: (doc) => ({ ...doc, pcbs: [] }) });
     actions.evictPcb3dCache("history-pcb");
 
     expect(projectStore.undo()).toBe(true);
@@ -444,7 +445,7 @@ describe("UI boot smoke test", () => {
     expect(exportButtonsOpt.hidden).toBe(true);
     getById<HTMLButtonElement>("mount-flat").click();
     const { addPcbButton } = await import("../src/cad/project/projectStore");
-    actions.dispatchProject(
+    dispatchProject(
       addPcbButton("history-pcb", {
         x: 25,
         y: 15,
