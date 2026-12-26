@@ -1,7 +1,7 @@
 import type { Manifold } from "manifold-3d";
 import { isSplitSnapLid, LID_VENT_DEFAULTS } from "../enclosureElements";
 import { getScrewSpec, type EnclosureModel, type LidOptions, type WallSide } from "../enclosureTypes";
-import { getClamshellSplitZ, getLidScrewPositions } from "../enclosureMetrics";
+import { getClamshellSplitZ, getCylinderFlatSpec, getLidScrewPositions } from "../enclosureMetrics";
 import {
   cylAt,
   diffAll,
@@ -61,6 +61,7 @@ function addClamshellLipOrPins(
   const r = model.cornerRadius ?? 0;
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
+  const flat = getCylinderFlatSpec(model, true);
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
   const lipOuterW = width - 2 * (wallThickness + opts.clearance);
@@ -83,6 +84,7 @@ function addClamshellLipOrPins(
           bridgeH,
           shape,
           angleDeg,
+          flat,
         ),
       );
     }
@@ -99,6 +101,7 @@ function addClamshellLipOrPins(
       minSpan: LID.clamshellLipMinSpanMm,
       shape,
       angleDeg,
+      flat,
     });
     return;
   }
@@ -173,8 +176,9 @@ export function buildClamshellLid(
       innerD > LID.clamshellMinCavitySpanMm &&
       topH > opts.thickness + LID.clamshellMinCavitySpanMm;
     if (hasCavity) {
+      const flat = getCylinderFlatSpec(model, true);
       const cavity = extrude2D(
-        makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness), shape, angleDeg),
+        makeProfile2D(innerW, innerD, Math.max(0, r - wallThickness), shape, angleDeg, flat),
         topH - opts.thickness + 1,
         opts.thickness,
         [width / 2, depth / 2],
