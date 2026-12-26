@@ -58,13 +58,13 @@ describe("UI boot smoke test", () => {
     const presetDimSpan = smaPresetBtn.querySelector<HTMLElement>(".pr-dim")!;
     expect(presetNameSpan).not.toBeNull();
     expect(presetNameSpan.dataset.i18n).toBe("preset.sma");
-    expect(presetNameSpan.textContent).toBe("SMA Antenna");
+    expect(presetNameSpan.textContent).toBe("Antenna mount");
     expect(presetDimSpan.textContent).toBe("Ø6.5 mm");
     const { setLang } = await import("../src/ui/i18n");
     setLang("fr");
-    expect(presetNameSpan.textContent).toBe("Antenne SMA");
+    expect(presetNameSpan.textContent).toBe("Support antenne");
     setLang("en");
-    expect(presetNameSpan.textContent).toBe("SMA Antenna");
+    expect(presetNameSpan.textContent).toBe("Antenna mount");
 
     expect(dom.sidebarTabBtns.map((btn) => btn.dataset.tab)).toEqual(["box", "lid", "custom"]);
     expect(getById("tab-pane-box").classList.contains("active")).toBe(true);

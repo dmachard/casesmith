@@ -214,7 +214,7 @@ export function commitSmaBracketPlacement(
   saveCustomItem(
     {
       id,
-      label: "Antenne SMA",
+      label: t("custom.sma"),
       sizeText: `Ø${item.holeDiameter} mm`,
       faceLabel: created.faceLabel,
       feature: angleDeg !== undefined ? { ...created.feature, angleDeg } : created.feature,

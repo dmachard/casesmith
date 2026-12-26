@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getSmaBracketVerticalSpan } from "../../cad/enclosure/smaBracket";
 import { computeEdgeDistances } from "../../cad/enclosure/measure";
 import { dimBadge1, dimBadge2, dimBadge3, dimBadge4, pane3d } from "../dom";
 import { state } from "../state";
@@ -150,9 +151,28 @@ export function createDimensionGuides(viewport: ThreeViewport, getLidVisualOffse
     let hh = 0;
     if (state.tool.mode === "placing") {
       const item = state.tool.item;
-      const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
-      hw = (swapped ? item.height : item.width) / 2;
-      hh = (swapped ? item.width : item.height) / 2;
+      if (item.kind === "sma-bracket") {
+        const span = getSmaBracketVerticalSpan({
+          id: "",
+          kind: "sma-bracket",
+          face: "front",
+          u: 0,
+          v: 999,
+          width: item.width,
+          depth: item.depth,
+          thickness: item.thickness,
+          holeDiameter: item.holeDiameter,
+          cableHoleDiameter: item.cableHoleDiameter,
+        });
+        hw = span.width / 2;
+        hh = span.totalH / 2;
+        localPt.z -= hh;
+        p.z -= hh;
+      } else {
+        const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
+        hw = (swapped ? item.height : item.width) / 2;
+        hh = (swapped ? item.width : item.height) / 2;
+      }
     }
     if (dims.plane === "lid") {
       const dL = Math.max(0, localPt.x - hw);

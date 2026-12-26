@@ -90,7 +90,7 @@ function snapPlacementPoint(
     const swapped = item.kind === "text" && (item.rotation === 90 || item.rotation === 270);
     const earMargin = item.kind === "screen-clamp" ? getScreenClampEarMargin(item.screwSize) : 0;
     hw = (swapped ? item.height : item.width) / 2 + earMargin;
-    hh = (swapped ? item.width : item.height) / 2;
+    hh = item.kind === "sma-bracket" ? 0 : (swapped ? item.width : item.height) / 2;
   }
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;

@@ -6,7 +6,9 @@ import {
   type EnclosureModel,
   type SmaBracketFeature,
 } from "../src/cad/enclosure/enclosure";
+import { applyEdgeDistance } from "../src/cad/enclosure/featureBounds";
 import { getSmaBracketVerticalSpan } from "../src/cad/enclosure/smaBracket";
+import { smaBracketFeatureFromSurfaceHit } from "../src/cad/enclosure/surfaceHit";
 import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 import { CadError } from "../src/cad/errors";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
@@ -174,5 +176,26 @@ describe("sma-bracket feature (external SMA antenna shelf)", () => {
     expect(span.totalH).toBeCloseTo(11.8, 2);
     expect(span.centerV + span.totalH / 2).toBeCloseTo(40, 2);
     expect(span.centerV - span.totalH / 2).toBeCloseTo(28.2, 2);
+  });
+
+  it("allows placing an sma-bracket flush with the top edge (v = model.height)", () => {
+    const model = baseModel([], { width: 80, depth: 70, height: 45 });
+    const placed = smaBracketFeatureFromSurfaceHit(
+      "sma_top",
+      { width: 13, depth: 13, thickness: 2.8, holeDiameter: 6.5, cableHoleDiameter: 4 },
+      { x: 40, y: 0, z: 45, nx: 0, ny: -1, nz: 0, onLid: false },
+      model,
+    );
+    expect(placed).not.toBeNull();
+    expect(placed!.feature.v).toBeCloseTo(45, 2);
+  });
+
+  it("moves an sma-bracket flush to the top rim when maxZ edge distance is set to 0", () => {
+    const bracket = makeBracket({ face: "front", u: 40, v: 42.6, width: 13, depth: 13, thickness: 2.8 });
+    const box = { width: 80, depth: 70, height: 45 };
+    const movedTop = applyEdgeDistance(bracket, "maxZ", 0, box);
+    expect(movedTop.kind === "sma-bracket" && movedTop.v).toBeCloseTo(45, 2);
+    const movedLeft = applyEdgeDistance(bracket, "minX", 10, box);
+    expect(movedLeft.kind === "sma-bracket" && movedLeft.u).toBeCloseTo(16.5, 2);
   });
 });
