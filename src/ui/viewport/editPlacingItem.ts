@@ -82,7 +82,7 @@ function prepareCutoutEdit(
   label: string,
   f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
 ): PlacingItem {
-  const mode = f.kind === "lid-cutout" ? f.mode : undefined;
+  const mode = f.mode;
   const side = f.kind === "lid-cutout" ? f.side : undefined;
   const extras = {
     ...(f.depth ? { depth: f.depth } : {}),

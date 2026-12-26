@@ -170,6 +170,7 @@ function parseWallCutout(raw: Record<string, unknown>, id: string): EnclosureFea
     height: raw.height,
     shape: raw.shape,
     ...optionalDepth(raw.depth),
+    ...optionalCutoutMode(raw.mode),
   };
 }
 

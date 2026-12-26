@@ -195,13 +195,26 @@ function applyTextOrSvgFeature(
   (f.mode === "emboss" ? ctx.adds : ctx.cuts).push(...solids);
 }
 
+function applyWallCutoutFeature(
+  ctx: EnclosureBuildCtx,
+  f: Extract<EnclosureBuildCtx["model"]["features"][number], { kind: "wall-cutout" }>,
+): void {
+  const solid = makeWallCutoutSolid(
+    f,
+    ctx.model.width,
+    ctx.model.depth,
+    resolveEffectiveWallThickness(ctx.model, ctx.shape, f.wall),
+  );
+  (f.mode === "emboss" ? ctx.adds : ctx.cuts).push(solid);
+}
+
 function applySingleFeature(
   ctx: EnclosureBuildCtx,
   f: EnclosureBuildCtx["model"]["features"][number],
   floorTop: number,
   skipText: boolean,
 ): void {
-  const { model, shape, adds, cuts } = ctx;
+  const { model, adds, cuts } = ctx;
   const mode = (f as { mode?: string; depth?: number }).mode ?? ((f as { depth?: number }).depth ? "pocket" : "cutout");
   if (f.kind === "hole" && f.diameter > 0) {
     applyFloorFeature(adds, cuts, mode, f.depth, floorTop, model.height, (z0, h) =>
@@ -212,7 +225,7 @@ function applySingleFeature(
       boxAt(f.x, f.y, z0, f.width, f.height, h),
     );
   } else if (f.kind === "wall-cutout" && f.width > 0 && f.height > 0) {
-    cuts.push(makeWallCutoutSolid(f, model.width, model.depth, resolveEffectiveWallThickness(model, shape, f.wall)));
+    applyWallCutoutFeature(ctx, f);
   } else if (!skipText && (f.kind === "text" || f.kind === "svg") && f.face !== "lid") {
     applyTextOrSvgFeature(ctx, f);
   }

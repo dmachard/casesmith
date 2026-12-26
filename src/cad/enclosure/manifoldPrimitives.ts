@@ -323,7 +323,28 @@ export function diffAll(base: Manifold, cutters: Manifold[]): Manifold {
   }
 }
 
-/** Builds a positioned cutter `Manifold` punching a round, slot, or rectangular cutout through a side wall. */
+function placeWallProfileExtrusion(
+  prof: CrossSection,
+  f: Extract<EnclosureFeature, { kind: "wall-cutout" }>,
+  width: number,
+  depth: number,
+  totalH: number,
+  z0FrontRight: number,
+  z0BackLeft: number,
+): Manifold {
+  if (f.wall === "front") {
+    return rotateAndTranslate(extrude2D(prof, totalH, z0FrontRight), [90, 0, 0], [f.pos, 0, f.z]);
+  }
+  if (f.wall === "back") {
+    return rotateAndTranslate(extrude2D(prof, totalH, z0BackLeft), [90, 0, 0], [f.pos, depth, f.z]);
+  }
+  if (f.wall === "left") {
+    return rotateAndTranslate(extrude2D(prof, totalH, z0BackLeft), [90, 0, 90], [0, f.pos, f.z]);
+  }
+  return rotateAndTranslate(extrude2D(prof, totalH, z0FrontRight), [90, 0, 90], [width, f.pos, f.z]);
+}
+
+/** Builds a positioned cutter or emboss `Manifold` for a round, slot, or rectangular feature on a side wall. */
 export function makeWallCutoutSolid(
   f: Extract<EnclosureFeature, { kind: "wall-cutout" }>,
   width: number,
@@ -338,32 +359,21 @@ export function makeWallCutoutSolid(
         ? makeProfile2D(f.width, f.height, Math.min(f.width, f.height) / 2 - 0.1)
         : CrossSection.square([f.width, f.height], true);
 
+  if (f.mode === "emboss") {
+    const reliefH = Math.max(0.3, Math.min(20, f.depth ?? 1));
+    return placeWallProfileExtrusion(prof, f, width, depth, reliefH + 0.3, -0.3, -reliefH);
+  }
   if (f.depth && f.depth > 0) {
     const pocketD = Math.max(0.3, Math.min(wallT - 0.4, f.depth));
-    const cutDepth = pocketD + 0.5;
-    if (f.wall === "front") {
-      return rotateAndTranslate(extrude2D(prof, cutDepth, -pocketD), [90, 0, 0], [f.pos, 0, f.z]);
-    } else if (f.wall === "back") {
-      return rotateAndTranslate(extrude2D(prof, cutDepth, -0.5), [90, 0, 0], [f.pos, depth, f.z]);
-    } else if (f.wall === "left") {
-      return rotateAndTranslate(extrude2D(prof, cutDepth, -0.5), [90, 0, 90], [0, f.pos, f.z]);
-    } else {
-      return rotateAndTranslate(extrude2D(prof, cutDepth, -pocketD), [90, 0, 90], [width, f.pos, f.z]);
-    }
+    return placeWallProfileExtrusion(prof, f, width, depth, pocketD + 0.5, -pocketD, -0.5);
   }
 
   const cutDepth = wallT + 2;
   const raw = extrude2D(prof, cutDepth, -cutDepth / 2);
-
-  if (f.wall === "front") {
-    return rotateAndTranslate(raw, [90, 0, 0], [f.pos, wallT / 2, f.z]);
-  } else if (f.wall === "back") {
-    return rotateAndTranslate(raw, [90, 0, 0], [f.pos, depth - wallT / 2, f.z]);
-  } else if (f.wall === "left") {
-    return rotateAndTranslate(raw, [90, 0, 90], [wallT / 2, f.pos, f.z]);
-  } else {
-    return rotateAndTranslate(raw, [90, 0, 90], [width - wallT / 2, f.pos, f.z]);
-  }
+  if (f.wall === "front") return rotateAndTranslate(raw, [90, 0, 0], [f.pos, wallT / 2, f.z]);
+  if (f.wall === "back") return rotateAndTranslate(raw, [90, 0, 0], [f.pos, depth - wallT / 2, f.z]);
+  if (f.wall === "left") return rotateAndTranslate(raw, [90, 0, 90], [wallT / 2, f.pos, f.z]);
+  return rotateAndTranslate(raw, [90, 0, 90], [width - wallT / 2, f.pos, f.z]);
 }
 
 /**

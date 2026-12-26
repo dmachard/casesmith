@@ -68,6 +68,7 @@ export type EnclosureFeature =
       height: number;
       shape: "rect" | "round" | "slot";
       depth?: number;
+      mode?: CutoutMode;
     }
   | {
       id: string;

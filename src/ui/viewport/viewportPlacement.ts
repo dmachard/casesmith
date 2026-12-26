@@ -328,7 +328,7 @@ function commitHolePlacement(
   const feature =
     baseFeature.kind === "lid-cutout"
       ? { ...baseFeature, ...(mode ? { mode } : {}), ...(preservedSide ? { side: preservedSide } : {}) }
-      : baseFeature.kind === "hole" || baseFeature.kind === "cutout"
+      : baseFeature.kind === "hole" || baseFeature.kind === "cutout" || baseFeature.kind === "wall-cutout"
         ? { ...baseFeature, ...(mode ? { mode } : {}) }
         : baseFeature;
   const depthSuffix = placingHole.depth ? ` × ${placingHole.depth}` : "";
