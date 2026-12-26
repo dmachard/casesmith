@@ -85,6 +85,25 @@ function clampWindowStyle(winW: number, winH: number, f: ScreenClampFeature) {
   };
 }
 
+/** Returns whether a `screen-clamp` (including mounting ears) fits within the target lid or wall face. */
+export function doesScreenClampFitFace(
+  f: Pick<
+    ScreenClampFeature,
+    "face" | "pcbWidth" | "pcbHeight" | "rotation" | "screwSize" | "heatSetInserts" | "clearance"
+  >,
+  model: EnclosureModel,
+): boolean {
+  const rot = (((f.rotation ?? 0) % 360) + 360) % 360;
+  const swap = rot === 90 || rot === 270;
+  const earMargin = getScreenClampEarMargin(f.screwSize, Boolean(f.heatSetInserts), f.clearance);
+  const reqW = (swap ? f.pcbHeight : f.pcbWidth) + 2 * earMargin;
+  const reqH = (swap ? f.pcbWidth : f.pcbHeight) + 2 * (f.clearance ?? 0.3);
+  if (f.face === "lid") return reqW <= model.width && reqH <= model.depth;
+  const faceW = f.face === "front" || f.face === "back" ? model.width : model.depth;
+  const availH = model.height - (model.hollow ? model.floorThickness : 0);
+  return reqW <= faceW && reqH <= availH;
+}
+
 /** Computes coupled window, inner pocket, mounting boss, and clamp plate dimensions for a `screen-clamp` feature. */
 export function getScreenClampMetrics(f: ScreenClampFeature, faceThickness: number): ScreenClampMetrics {
   const rot = (((f.rotation ?? 0) % 360) + 360) % 360;

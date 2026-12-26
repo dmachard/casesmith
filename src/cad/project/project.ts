@@ -90,10 +90,14 @@ export function getAllowedLids(
   slopedFace = false,
   hasLidButtons = false,
 ): LidStyle[] {
-  if (form === "round") return ["snap", "screws", "clamshell", "swivel", "thread", "open"];
+  if (form === "round") {
+    return hasLidButtons
+      ? ["snap", "screws", "clamshell", "open"]
+      : ["snap", "screws", "clamshell", "swivel", "thread", "open"];
+  }
   if (form === "box" && slopedFace) return ["snap", "open"];
   if (form === "box" && verticalMount) return ["snap", "slide", "screws", "open"];
-  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "swivel", "open"];
+  if (hasLidButtons) return ["snap", "screws", "clamshell", "hinge", "open"];
   return ["snap", "slide", "screws", "clamshell", "hinge", "swivel", "open"];
 }
 

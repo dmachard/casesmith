@@ -583,15 +583,12 @@ describe("Casesmith Project Save / Load", () => {
     const base = { ...createDefaultProjectConfig(), freeBox: false, pcbs: [btnPcb] };
 
     expect(hasActiveLidButtons(base)).toBe(true);
-    expect(getAllowedLids("box", false, false, true)).toEqual([
-      "snap",
-      "screws",
-      "clamshell",
-      "hinge",
-      "swivel",
-      "open",
-    ]);
+    expect(getAllowedLids("box", false, false, true)).toEqual(["snap", "screws", "clamshell", "hinge", "open"]);
     expect(getAllowedLids("box", false, false, true)).not.toContain("slide");
+    expect(getAllowedLids("box", false, false, true)).not.toContain("swivel");
+    expect(getAllowedLids("round", false, false, true)).toEqual(["snap", "screws", "clamshell", "open"]);
+    expect(getAllowedLids("round", false, false, true)).not.toContain("swivel");
+    expect(getAllowedLids("round", false, false, true)).not.toContain("thread");
     expect(getAllowedLids("box", false, false, true)).toContain("open");
     expect(getAllowedLids("round", false, false, false)).toContain("thread");
     expect(getAllowedLids("round", false, false, false)).toContain("clamshell");
