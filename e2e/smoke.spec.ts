@@ -110,4 +110,63 @@ test.describe("Casesmith E2E", () => {
     await expect(redoBtn).toBeEnabled();
     expect(errors).toEqual([]);
   });
+
+  test("switches PCB enclosure between box and round forms and updates volume for clamshell/screws", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    await page.locator('button.tab-btn[data-tab="custom"]').click();
+    await page.locator("#custom-pcb-btn").click();
+    await page.locator("#pcb-input").setInputFiles(path.resolve("tests/fixtures/pcb/kicad/microwave.kicad_pcb"));
+    await expect(page.locator("#run-import")).toBeEnabled();
+    await page.locator("#run-import").click();
+    await expect(page.locator("#pcb-list")).toContainText("microwave");
+
+    const metrics = page.locator("#metrics");
+    const boxFormBtn = page.locator('button[data-form="box"]');
+    const roundFormBtn = page.locator('button[data-form="round"]');
+    const snapBtn = page.locator('button[data-lid="snap"]');
+    const clamshellBtn = page.locator('button[data-lid="clamshell"]');
+    const screwsBtn = page.locator('button[data-lid="screws"]');
+
+    await page.locator('button.tab-btn[data-tab="lid"]').click();
+    await snapBtn.click();
+    await expect(snapBtn).toHaveClass(/selected/);
+    const boxSnapMetrics = (await metrics.textContent()) ?? "";
+
+    await clamshellBtn.click();
+    await expect(clamshellBtn).toHaveClass(/selected/);
+    await expect(metrics).not.toHaveText(boxSnapMetrics, { timeout: 15_000 });
+
+    await page.locator('button.tab-btn[data-tab="box"]').click();
+    await roundFormBtn.click();
+    await expect(roundFormBtn).toHaveClass(/selected/);
+
+    await page.locator('button.tab-btn[data-tab="lid"]').click();
+    await snapBtn.click();
+    await expect(snapBtn).toHaveClass(/selected/);
+    const roundSnapMetrics = (await metrics.textContent()) ?? "";
+
+    await clamshellBtn.click();
+    await expect(clamshellBtn).toHaveClass(/selected/);
+    await expect(metrics).not.toHaveText(roundSnapMetrics, { timeout: 15_000 });
+    const roundClamshellMetrics = (await metrics.textContent()) ?? "";
+
+    await screwsBtn.click();
+    await expect(screwsBtn).toHaveClass(/selected/);
+    await expect(metrics).not.toHaveText(roundClamshellMetrics, { timeout: 15_000 });
+
+    await page.locator('button.tab-btn[data-tab="box"]').click();
+    await boxFormBtn.click();
+    await expect(boxFormBtn).toHaveClass(/selected/);
+    expect(errors).toEqual([]);
+  });
 });
