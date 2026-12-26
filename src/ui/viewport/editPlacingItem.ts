@@ -3,6 +3,7 @@ import {
   smaBracketFeatureFromSurfaceHit,
   type EnclosureFeature,
 } from "../../cad/enclosure/enclosure";
+import type { FeatureKind } from "../../cad/enclosure/featureRegistry";
 import { doesScreenClampFitFace } from "../../cad/enclosure/screenClamp";
 import { t } from "../i18n";
 import { measureTextBox } from "../../cad/enclosure/ttfFont";
@@ -224,56 +225,63 @@ export function commitSmaBracketPlacement(
   return true;
 }
 
-/** Syncs sidebar inputs for an existing custom feature and returns the corresponding `PlacingItem` to move it. */
-export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | null {
-  const f = item.feature;
-  customDiamRow.style.display = "none";
-  customRectRow.style.display = "none";
-  customTextRow.style.display = "none";
-  customSvgRow.style.display = "none";
+type EditPreparer<K extends FeatureKind> = (
+  f: Extract<EnclosureFeature, { kind: K }>,
+  label: string,
+) => PlacingItem | null;
 
-  if (f.kind === "text") return prepareTextEdit(f);
-  if (f.kind === "svg") return prepareSvgEdit(f);
-  if (f.kind === "screen-clamp") return prepareScreenClampEdit(f);
-  if (f.kind === "sma-bracket") return prepareSmaBracketEdit(f);
-  if (f.kind === "standoff") {
-    return {
-      kind: "standoff",
-      outerDiameter: f.outerDiameter,
-      holeDiameter: f.holeDiameter,
-      standoffHeight: f.height,
-      side: f.side ?? "inner",
-      width: f.outerDiameter,
-      height: f.outerDiameter,
-    };
-  }
-  if (f.kind === "wall-cutout" || f.kind === "lid-cutout") return prepareCutoutEdit(item.label, f);
-  if (f.kind === "hole") {
+const EDIT_PREPARERS: { [K in FeatureKind]: EditPreparer<K> } = {
+  text: (f) => prepareTextEdit(f),
+  svg: (f) => prepareSvgEdit(f),
+  "screen-clamp": (f) => prepareScreenClampEdit(f),
+  "sma-bracket": (f) => prepareSmaBracketEdit(f),
+  standoff: (f) => ({
+    kind: "standoff",
+    outerDiameter: f.outerDiameter,
+    holeDiameter: f.holeDiameter,
+    standoffHeight: f.height,
+    side: f.side ?? "inner",
+    width: f.outerDiameter,
+    height: f.outerDiameter,
+  }),
+  "wall-cutout": (f, label) => prepareCutoutEdit(label, f),
+  "lid-cutout": (f, label) => prepareCutoutEdit(label, f),
+  hole: (f, label) => {
     customDiamInput.value = String(f.diameter);
     customDiamDepth.value = String(f.depth ?? 0);
     customDiamRow.style.display = "flex";
     return {
       kind: "hole",
-      label: item.label,
+      label,
       width: f.diameter,
       height: f.diameter,
       shape: "round",
       ...(f.depth ? { depth: f.depth } : {}),
     };
-  }
-  if (f.kind === "cutout") {
+  },
+  cutout: (f, label) => {
     customRectW.value = String(f.width);
     customRectH.value = String(f.height);
     customRectDepth.value = String(f.depth ?? 0);
     customRectRow.style.display = "flex";
     return {
       kind: "hole",
-      label: item.label,
+      label,
       width: f.width,
       height: f.height,
       shape: "rect",
       ...(f.depth ? { depth: f.depth } : {}),
     };
-  }
-  return null;
+  },
+  "lid-button": () => null,
+};
+
+/** Syncs sidebar inputs for an existing custom feature and returns the corresponding `PlacingItem` to move it. */
+export function prepareEditPlacingItem(item: SavedCustomItem): PlacingItem | null {
+  customDiamRow.style.display = "none";
+  customRectRow.style.display = "none";
+  customTextRow.style.display = "none";
+  customSvgRow.style.display = "none";
+  const prepare = EDIT_PREPARERS[item.feature.kind] as EditPreparer<FeatureKind>;
+  return prepare(item.feature, item.label);
 }

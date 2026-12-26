@@ -175,32 +175,50 @@ function computeScreenClampBox3D(
   return { center, normal, w, h, isRound: false, onLid: false };
 }
 
-export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {
-  const flatMirror = state.lidViewMode === "flat";
-  const lidY = (y: number) => (flatMirror ? state.model.depth - y : y + lidOffset.y);
-  if (f.kind === "standoff") return computeStandoffBox3D(f, lidOffset, lidY);
-  if (f.kind === "lid-cutout" || f.kind === "lid-button") {
-    return {
-      center: new THREE.Vector3(f.x + lidOffset.x, lidY(f.y), getLidTopWorldZ()),
-      normal: new THREE.Vector3(0, 0, 1),
-      w: f.width,
-      h: f.height,
-      isRound: f.shape === "round",
-      onLid: true,
-    };
-  }
-  if (f.kind === "wall-cutout") {
+type Box3DResolver<K extends EnclosureFeature["kind"]> = (
+  f: Extract<EnclosureFeature, { kind: K }>,
+  lidOffset: { x: number; y: number },
+  lidY: (y: number) => number,
+) => FeatureBox3D | null;
+
+const lidRectBox3D = (
+  f: Extract<EnclosureFeature, { kind: "lid-cutout" | "lid-button" }>,
+  lidOffset: { x: number; y: number },
+  lidY: (y: number) => number,
+): FeatureBox3D => ({
+  center: new THREE.Vector3(f.x + lidOffset.x, lidY(f.y), getLidTopWorldZ()),
+  normal: new THREE.Vector3(0, 0, 1),
+  w: f.width,
+  h: f.height,
+  isRound: f.shape === "round",
+  onLid: true,
+});
+
+const BOX3D_RESOLVERS: { [K in EnclosureFeature["kind"]]: Box3DResolver<K> } = {
+  hole: () => null,
+  cutout: () => null,
+  standoff: (f, lidOffset, lidY) => computeStandoffBox3D(f, lidOffset, lidY),
+  "lid-cutout": lidRectBox3D,
+  "lid-button": lidRectBox3D,
+  "wall-cutout": (f) => {
     const { center, normal } = wallCenterAndNormal(f.wall, f.pos, f.z);
     return { center, normal, w: f.width, h: f.height, isRound: f.shape === "round", onLid: false };
-  }
-  if (f.kind === "text" || f.kind === "svg") return computeTextOrSvgBox3D(f, lidOffset);
-  if (f.kind === "screen-clamp") return computeScreenClampBox3D(f, lidOffset, lidY);
-  if (f.kind === "sma-bracket") {
+  },
+  text: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
+  svg: (f, lidOffset) => computeTextOrSvgBox3D(f, lidOffset),
+  "screen-clamp": (f, lidOffset, lidY) => computeScreenClampBox3D(f, lidOffset, lidY),
+  "sma-bracket": (f) => {
     const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
     const { center, normal } = wallCenterAndNormal(f.face, f.u, centerV);
     return { center, normal, w: width, h: totalH, isRound: false, onLid: false };
-  }
-  return null;
+  },
+};
+
+export function computeFeatureBox3D(f: EnclosureFeature, lidOffset: { x: number; y: number }): FeatureBox3D | null {
+  const flatMirror = state.lidViewMode === "flat";
+  const lidY = (y: number) => (flatMirror ? state.model.depth - y : y + lidOffset.y);
+  const resolve = BOX3D_RESOLVERS[f.kind] as Box3DResolver<EnclosureFeature["kind"]>;
+  return resolve(f, lidOffset, lidY);
 }
 
 function addGhostTextPreview(ghostGroup: THREE.Group, item: Extract<PlacingItem, { kind: "text" }>): void {

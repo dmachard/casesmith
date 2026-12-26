@@ -1,6 +1,6 @@
 import { r1 } from "../math";
 import { type EnclosureFeature } from "./enclosureTypes";
-import { isWallFace, isWallMountedFeature } from "./featureRegistry";
+import { type FeatureKind, isWallFace, isWallMountedFeature } from "./featureRegistry";
 import { getScreenClampEarMargin } from "./screenClamp";
 import { getSmaBracketVerticalSpan } from "./smaBracket";
 
@@ -124,25 +124,99 @@ function applySmaBracketEdge(
   return f;
 }
 
+interface FeatureBoundsHandler<K extends FeatureKind> {
+  applyEdge(f: Extract<EnclosureFeature, { kind: K }>, edge: EdgeKey, d: number, box: BoxDims): EnclosureFeature;
+  resize(f: Extract<EnclosureFeature, { kind: K }>, dim: SizeKey, raw: number, box?: BoxDims): EnclosureFeature;
+  clamp(f: Extract<EnclosureFeature, { kind: K }>, box: BoxDims): EnclosureFeature;
+  edgeDist(f: Extract<EnclosureFeature, { kind: K }>, edge: EdgeKey, box: BoxDims): number | null;
+}
+
+const noopHandler = <K extends FeatureKind>(): FeatureBoundsHandler<K> => ({
+  applyEdge: (f) => f,
+  resize: (f) => f,
+  clamp: (f) => f,
+  edgeDist: () => null,
+});
+
+const BOUNDS_HANDLERS: { [K in FeatureKind]: FeatureBoundsHandler<K> } = {
+  hole: {
+    applyEdge: (f, edge, d, box) => applyXyEdge(f, f.diameter / 2, f.diameter / 2, edge, d, box),
+    resize: resizeHole,
+    clamp: clampHoleToBox,
+    edgeDist: (f, edge, box) => xyEdgeDist(f.x, f.y, f.diameter / 2, f.diameter / 2, edge, box),
+  },
+  cutout: {
+    applyEdge: (f, edge, d, box) => applyXyEdge(f, f.width / 2, f.height / 2, edge, d, box),
+    resize: resizeRectXy,
+    clamp: (f, box) => clampXyRectToBox(f, false, box),
+    edgeDist: (f, edge, box) => xyEdgeDist(f.x, f.y, f.width / 2, f.height / 2, edge, box),
+  },
+  "lid-cutout": {
+    applyEdge: (f, edge, d, box) => applyXyEdge(f, f.width / 2, f.height / 2, edge, d, box),
+    resize: (f, dim, raw, box) =>
+      f.shape === "round" || dim === "diameter" ? resizeRoundXy(f, raw, box) : resizeRectXy(f, dim, raw, box),
+    clamp: (f, box) => clampXyRectToBox(f, f.shape === "round", box),
+    edgeDist: (f, edge, box) => xyEdgeDist(f.x, f.y, f.width / 2, f.height / 2, edge, box),
+  },
+  "lid-button": {
+    applyEdge: (f, edge, d, box) => applyXyEdge(f, f.width / 2, f.height / 2, edge, d, box),
+    resize: (f) => f,
+    clamp: (f, box) => clampXyRectToBox(f, false, box),
+    edgeDist: (f, edge, box) => xyEdgeDist(f.x, f.y, f.width / 2, f.height / 2, edge, box),
+  },
+  standoff: {
+    applyEdge: (f, edge, d, box) => {
+      const hr = f.outerDiameter / 2;
+      return isWallFace(f.face)
+        ? applyWallEdge(f, wallSpan(f.face, box), hr, hr, edge, d, box)
+        : applyXyEdge(f, hr, hr, edge, d, box);
+    },
+    resize: resizeStandoff,
+    clamp: clampStandoffToBox,
+    edgeDist: (f, edge, box) => {
+      const hr = f.outerDiameter / 2;
+      if (!isWallFace(f.face)) return xyEdgeDist(f.x, f.y, hr, hr, edge, box);
+      const span = wallSpan(f.face, box);
+      return wallEdgeDist(f.pos ?? span / 2, f.z ?? box.height / 2, span, hr, hr, edge, box);
+    },
+  },
+  "wall-cutout": {
+    applyEdge: (f, edge, d, box) => applyWallEdge(f, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, d, box),
+    resize: resizeWallCutout,
+    clamp: clampWallCutoutToBox,
+    edgeDist: (f, edge, box) => wallEdgeDist(f.pos, f.z, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, box),
+  },
+  "screen-clamp": {
+    applyEdge: applyScreenClampEdge,
+    resize: resizeScreenClamp,
+    clamp: (f) => f,
+    edgeDist: (f, edge, box) => {
+      const { hw, hh } = screenClampHalfDims(f);
+      return f.face === "lid"
+        ? xyEdgeDist(f.u, f.v, hw, hh, edge, box)
+        : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
+    },
+  },
+  "sma-bracket": {
+    applyEdge: applySmaBracketEdge,
+    resize: (f) => f,
+    clamp: (f) => f,
+    edgeDist: (f, edge, box) => {
+      const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
+      return wallEdgeDist(f.u, centerV, wallSpan(f.face, box), width / 2, totalH / 2, edge, box);
+    },
+  },
+  text: noopHandler<"text">(),
+  svg: noopHandler<"svg">(),
+};
+
+function getBoundsHandler(f: EnclosureFeature): FeatureBoundsHandler<FeatureKind> {
+  return BOUNDS_HANDLERS[f.kind] as FeatureBoundsHandler<FeatureKind>;
+}
+
 /** Returns a cloned `EnclosureFeature` repositioned so its edge sits `dist` mm from the given box face edge (clamped inside the box). */
 export function applyEdgeDistance(f: EnclosureFeature, edge: EdgeKey, dist: number, box: BoxDims): EnclosureFeature {
-  const d = Math.max(0, dist);
-  if (f.kind === "lid-cutout" || f.kind === "lid-button" || f.kind === "cutout") {
-    return applyXyEdge(f, f.width / 2, f.height / 2, edge, d, box);
-  }
-  if (f.kind === "hole") return applyXyEdge(f, f.diameter / 2, f.diameter / 2, edge, d, box);
-  if (f.kind === "standoff") {
-    const hr = f.outerDiameter / 2;
-    return isWallFace(f.face)
-      ? applyWallEdge(f, wallSpan(f.face, box), hr, hr, edge, d, box)
-      : applyXyEdge(f, hr, hr, edge, d, box);
-  }
-  if (f.kind === "wall-cutout") {
-    return applyWallEdge(f, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, d, box);
-  }
-  if (f.kind === "screen-clamp") return applyScreenClampEdge(f, edge, d, box);
-  if (f.kind === "sma-bracket") return applySmaBracketEdge(f, edge, d, box);
-  return f;
+  return getBoundsHandler(f).applyEdge(f, edge, Math.max(0, dist), box);
 }
 
 function resizeRectXy<T extends { x: number; y: number; width: number; height: number }>(
@@ -232,16 +306,7 @@ function resizeHole(
 
 /** Returns a cloned `EnclosureFeature` resized to `valueMm` (clamped to [1, face span] and kept inside bounds). */
 export function applyFeatureSize(f: EnclosureFeature, dim: SizeKey, valueMm: number, box?: BoxDims): EnclosureFeature {
-  const raw = Math.max(1, r1(valueMm));
-  if (f.kind === "hole") return resizeHole(f, dim, raw, box);
-  if (f.kind === "standoff") return resizeStandoff(f, dim, raw, box);
-  if (f.kind === "cutout") return resizeRectXy(f, dim, raw, box);
-  if (f.kind === "lid-cutout") {
-    return f.shape === "round" || dim === "diameter" ? resizeRoundXy(f, raw, box) : resizeRectXy(f, dim, raw, box);
-  }
-  if (f.kind === "wall-cutout") return resizeWallCutout(f, dim, raw, box);
-  if (f.kind === "screen-clamp") return resizeScreenClamp(f, dim, raw, box);
-  return f;
+  return getBoundsHandler(f).resize(f, dim, Math.max(1, r1(valueMm)), box);
 }
 
 function clampRound(val: number, maxSpan: number): number {
@@ -295,13 +360,7 @@ function clampHoleToBox(f: Extract<EnclosureFeature, { kind: "hole" }>, box: Box
 
 /** Clamps an existing feature's size and center inside the box face bounds; returns `f` unchanged if already valid. */
 export function clampFeatureToBox(f: EnclosureFeature, box: BoxDims): EnclosureFeature {
-  if (f.kind === "hole") return clampHoleToBox(f, box);
-  if (f.kind === "standoff") return clampStandoffToBox(f, box);
-  if (f.kind === "cutout" || f.kind === "lid-cutout" || f.kind === "lid-button") {
-    return clampXyRectToBox(f, f.kind === "lid-cutout" && f.shape === "round", box);
-  }
-  if (f.kind === "wall-cutout") return clampWallCutoutToBox(f, box);
-  return f;
+  return getBoundsHandler(f).clamp(f, box);
 }
 
 function xyEdgeDist(x: number, y: number, hw: number, hh: number, edge: EdgeKey, box: BoxDims): number | null {
@@ -335,30 +394,7 @@ function wallEdgeDist(
 }
 
 function getFeatureEdgeDistance(f: EnclosureFeature, edge: EdgeKey, box: BoxDims): number | null {
-  if (f.kind === "lid-cutout" || f.kind === "lid-button" || f.kind === "cutout") {
-    return xyEdgeDist(f.x, f.y, f.width / 2, f.height / 2, edge, box);
-  }
-  if (f.kind === "hole") return xyEdgeDist(f.x, f.y, f.diameter / 2, f.diameter / 2, edge, box);
-  if (f.kind === "standoff") {
-    const hr = f.outerDiameter / 2;
-    if (!isWallFace(f.face)) return xyEdgeDist(f.x, f.y, hr, hr, edge, box);
-    const span = wallSpan(f.face, box);
-    return wallEdgeDist(f.pos ?? span / 2, f.z ?? box.height / 2, span, hr, hr, edge, box);
-  }
-  if (f.kind === "wall-cutout") {
-    return wallEdgeDist(f.pos, f.z, wallSpan(f.wall, box), f.width / 2, f.height / 2, edge, box);
-  }
-  if (f.kind === "screen-clamp") {
-    const { hw, hh } = screenClampHalfDims(f);
-    return f.face === "lid"
-      ? xyEdgeDist(f.u, f.v, hw, hh, edge, box)
-      : wallEdgeDist(f.u, f.v, wallSpan(f.face, box), hw, hh, edge, box);
-  }
-  if (f.kind === "sma-bracket") {
-    const { width, totalH, centerV } = getSmaBracketVerticalSpan(f);
-    return wallEdgeDist(f.u, centerV, wallSpan(f.face, box), width / 2, totalH / 2, edge, box);
-  }
-  return null;
+  return getBoundsHandler(f).edgeDist(f, edge, box);
 }
 
 /** Returns true if editing `edge` would violate a lock on `edge` itself or its opposite edge on the same axis. */

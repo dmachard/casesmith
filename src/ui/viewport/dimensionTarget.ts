@@ -43,16 +43,27 @@ export interface DimensionTarget {
   onToggleLock: (key: string) => void;
 }
 
+type SizeTextFormatter<K extends EnclosureFeature["kind"]> = (
+  f: Extract<EnclosureFeature, { kind: K }>,
+  fallback: string,
+) => string;
+
+const CUSTOM_SIZE_TEXT_FORMATTERS: { [K in EnclosureFeature["kind"]]: SizeTextFormatter<K> } = {
+  hole: (f) => `Ø${f.diameter} mm`,
+  standoff: (f) => `Ø${f.outerDiameter} / Ø${f.holeDiameter} × ${f.height} mm`,
+  cutout: (f) => `${f.width}×${f.height} mm`,
+  "lid-cutout": (f) => (f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`),
+  "wall-cutout": (f) => (f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`),
+  text: (f) => `${f.fontSize} mm`,
+  svg: (f) => `${f.size} mm`,
+  "lid-button": (_f, fallback) => fallback,
+  "screen-clamp": (_f, fallback) => fallback,
+  "sma-bracket": (_f, fallback) => fallback,
+};
+
 function formatCustomSizeText(f: EnclosureFeature, fallback: string): string {
-  if (f.kind === "hole") return `Ø${f.diameter} mm`;
-  if (f.kind === "standoff") return `Ø${f.outerDiameter} / Ø${f.holeDiameter} × ${f.height} mm`;
-  if (f.kind === "cutout") return `${f.width}×${f.height} mm`;
-  if (f.kind === "lid-cutout" || f.kind === "wall-cutout") {
-    return f.shape === "round" ? `Ø${f.width} mm` : `${f.width}×${f.height} mm`;
-  }
-  if (f.kind === "text") return `${f.fontSize} mm`;
-  if (f.kind === "svg") return `${f.size} mm`;
-  return fallback;
+  const format = CUSTOM_SIZE_TEXT_FORMATTERS[f.kind] as SizeTextFormatter<EnclosureFeature["kind"]>;
+  return format(f, fallback);
 }
 
 function applyUvSize(

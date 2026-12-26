@@ -241,8 +241,73 @@ function appendSmaBracketInspectorControls(
   }
 }
 
+type CustomInspectorRenderer<K extends EnclosureFeature["kind"]> = (
+  selected: SavedCustomItem,
+  f: Extract<EnclosureFeature, { kind: K }>,
+  apply: FeatureUpdater,
+) => void;
+
+function appendCutoutInspector(
+  selected: SavedCustomItem,
+  f: Extract<EnclosureFeature, { kind: "wall-cutout" | "lid-cutout" }>,
+  apply: FeatureUpdater,
+): void {
+  if (f.shape === "rect" || f.shape === "slot") {
+    customInspectorEl.appendChild(
+      createRectDimRow({
+        width: f.width,
+        height: f.height,
+        min: 4,
+        max: 120,
+        step: 1,
+        onChange: (w, h) => apply({ ...f, width: w, height: h }, selected.label, `${w}×${h} mm`),
+      }),
+    );
+    return;
+  }
+  customInspectorEl.appendChild(
+    createScalarMmRow({
+      label: t("custom.diameterLabel"),
+      value: f.width,
+      min: 2,
+      max: 40,
+      step: 0.5,
+      widthPx: 60,
+      onChange: (d) => apply({ ...f, width: d, height: d }, selected.label, `Ø${d} mm`),
+    }),
+  );
+}
+
+const CUSTOM_INSPECTOR_RENDERERS: { [K in EnclosureFeature["kind"]]: CustomInspectorRenderer<K> } = {
+  text: (selected, f, apply) => appendTextInspectorControls(selected, f, apply),
+  standoff: (selected, f, apply) => appendStandoffInspectorControls(selected, f, apply),
+  "screen-clamp": (selected, f, apply) => appendScreenClampInspectorControls(customInspectorEl, selected, f, apply),
+  "sma-bracket": (selected, f, apply) => appendSmaBracketInspectorControls(selected, f, apply),
+  svg: (selected, f, apply) => {
+    customInspectorEl.appendChild(
+      createScalarMmRow({
+        label: t("custom.size"),
+        value: f.size,
+        min: 4,
+        max: 80,
+        step: 1,
+        onChange: (sz) => apply({ ...f, size: sz }, selected.label, `${sz} mm`),
+        onRotate: () => {
+          const nextRot = ((f.rotation ?? 0) + 90) % 360;
+          apply({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
+        },
+      }),
+    );
+    appendModeBar(f.mode ?? "engrave", (m) => apply({ ...f, mode: m }, selected.label, selected.sizeText));
+  },
+  "wall-cutout": appendCutoutInspector,
+  "lid-cutout": appendCutoutInspector,
+  hole: () => {},
+  cutout: () => {},
+  "lid-button": () => {},
+};
+
 function renderSelectedCustomInspector(selected: SavedCustomItem): void {
-  const f = selected.feature;
   const applyFeatureUpdate: FeatureUpdater = (nextFeature, nextLabel, nextSizeText) => {
     const updated: SavedCustomItem = {
       ...selected,
@@ -252,53 +317,6 @@ function renderSelectedCustomInspector(selected: SavedCustomItem): void {
     };
     dispatchProject(upsertCustomFeature(updated, "Edit custom feature"));
   };
-
-  if (f.kind === "text") {
-    appendTextInspectorControls(selected, f, applyFeatureUpdate);
-  } else if (f.kind === "standoff") {
-    appendStandoffInspectorControls(selected, f, applyFeatureUpdate);
-  } else if (f.kind === "screen-clamp") {
-    appendScreenClampInspectorControls(customInspectorEl, selected, f, applyFeatureUpdate);
-  } else if (f.kind === "sma-bracket") {
-    appendSmaBracketInspectorControls(selected, f, applyFeatureUpdate);
-  } else if (f.kind === "svg") {
-    customInspectorEl.appendChild(
-      createScalarMmRow({
-        label: t("custom.size"),
-        value: f.size,
-        min: 4,
-        max: 80,
-        step: 1,
-        onChange: (sz) => applyFeatureUpdate({ ...f, size: sz }, selected.label, `${sz} mm`),
-        onRotate: () => {
-          const nextRot = ((f.rotation ?? 0) + 90) % 360;
-          applyFeatureUpdate({ ...f, rotation: nextRot }, selected.label, selected.sizeText);
-        },
-      }),
-    );
-    appendModeBar(f.mode ?? "engrave", (m) => applyFeatureUpdate({ ...f, mode: m }, selected.label, selected.sizeText));
-  } else if ((f.kind === "wall-cutout" || f.kind === "lid-cutout") && (f.shape === "rect" || f.shape === "slot")) {
-    customInspectorEl.appendChild(
-      createRectDimRow({
-        width: f.width,
-        height: f.height,
-        min: 4,
-        max: 120,
-        step: 1,
-        onChange: (w, h) => applyFeatureUpdate({ ...f, width: w, height: h }, selected.label, `${w}×${h} mm`),
-      }),
-    );
-  } else if (f.kind === "wall-cutout" || f.kind === "lid-cutout") {
-    customInspectorEl.appendChild(
-      createScalarMmRow({
-        label: t("custom.diameterLabel"),
-        value: f.width,
-        min: 2,
-        max: 40,
-        step: 0.5,
-        widthPx: 60,
-        onChange: (d) => applyFeatureUpdate({ ...f, width: d, height: d }, selected.label, `Ø${d} mm`),
-      }),
-    );
-  }
+  const render = CUSTOM_INSPECTOR_RENDERERS[selected.feature.kind] as CustomInspectorRenderer<EnclosureFeature["kind"]>;
+  render(selected, selected.feature, applyFeatureUpdate);
 }
