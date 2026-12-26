@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeReinforcementElements } from "../src/cad/enclosure/elements/reinforcements";
+import { computeReinforcementElements, getRibHeightBounds } from "../src/cad/enclosure/elements/reinforcements";
+import { getClamshellSplitZ } from "../src/cad/enclosure/enclosureMetrics";
 import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 const baseBox = (overrides: Partial<EnclosureModel> = {}): EnclosureModel => ({
@@ -61,5 +62,58 @@ describe("per-rib height override via elementSizeOverrides", () => {
       }),
     );
     expect(round.find((e) => e.id === "rib_floor_x_0")?.box.h).toBeCloseTo(8, 4);
+  });
+
+  it("overrides and clamps corner gusset height", () => {
+    const def = computeReinforcementElements(baseBox());
+    const gussetDef = def.find((e) => e.id === "gusset_fl");
+    expect(gussetDef).toBeDefined();
+    const maxGussetH = gussetDef!.box.h;
+
+    const custom = computeReinforcementElements(baseBox({ elementSizeOverrides: { gusset_fl_h: 10.5 } }));
+    const gusset = custom.find((e) => e.id === "gusset_fl");
+    expect(gusset?.box.h).toBeCloseTo(10.5, 4);
+    expect(gusset?.sizeText).toContain("10.5");
+
+    const tooTall = computeReinforcementElements(baseBox({ elementSizeOverrides: { gusset_fl_h: 200 } }));
+    expect(tooTall.find((e) => e.id === "gusset_fl")?.box.h).toBeCloseTo(maxGussetH, 4);
+
+    const tooShort = computeReinforcementElements(baseBox({ elementSizeOverrides: { gusset_fl_h: 0.5 } }));
+    expect(tooShort.find((e) => e.id === "gusset_fl")?.box.h).toBeCloseTo(2, 4);
+  });
+
+  it("clamps round floor cross-rib height to clamshell split height", () => {
+    const model = baseBox({
+      profileShape: "cylinder",
+      cornerRadius: 0,
+      width: 80,
+      depth: 80,
+      lidClosure: "clamshell",
+      elementSizeOverrides: { rib_floor_x_0_h: 200 },
+    });
+    const maxH = getClamshellSplitZ(model) - model.floorThickness;
+    const round = computeReinforcementElements(model);
+    expect(round.find((e) => e.id === "rib_floor_x_0")?.box.h).toBeCloseTo(maxH, 4);
+    expect(getRibHeightBounds(model, "rib_floor_x_0")).toEqual({ min: 1, max: maxH });
+  });
+
+  it("returns matching min/max bounds per rib type", () => {
+    const box = baseBox();
+    const floorBounds = getRibHeightBounds(box, "rib_floor_x_0");
+    expect(floorBounds).toEqual({ min: 1, max: box.height - box.floorThickness });
+
+    const wallDef = computeReinforcementElements(box).find((e) => e.id === "rib_front_0")!;
+    expect(getRibHeightBounds(box, "rib_front_0")).toEqual({ min: 2, max: wallDef.box.h });
+
+    const gussetDef = computeReinforcementElements(box).find((e) => e.id === "gusset_fl")!;
+    expect(getRibHeightBounds(box, "gusset_fl")).toEqual({ min: 2, max: gussetDef.box.h });
+
+    const clamshell = baseBox({ lidClosure: "clamshell" });
+    const clamSplitH = getClamshellSplitZ(clamshell) - clamshell.floorThickness;
+    expect(getRibHeightBounds(clamshell, "rib_floor_x_0")).toEqual({ min: 1, max: clamSplitH });
+
+    const slide = baseBox({ lidClosure: "slide" });
+    const slideWallDef = computeReinforcementElements(slide).find((e) => e.id === "rib_front_0")!;
+    expect(getRibHeightBounds(slide, "rib_front_0")).toEqual({ min: 2, max: slideWallDef.box.h });
   });
 });

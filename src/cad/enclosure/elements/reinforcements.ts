@@ -20,37 +20,6 @@ import {
   r1,
 } from "../enclosureMetrics";
 
-export const KEYHOLE = {
-  /** Minimum outer enclosure size (mm) to place floor keyholes. */
-  minEnclosureSpanMm: 24,
-  /** Inset from inner walls (extra Y margin at bottom for the Ø7.6 mm keyhole head). */
-  wallInsetXMm: 6,
-  wallInsetBottomMm: 9.5,
-  wallInsetTopMm: 6,
-  /** Clearance (mm) around floor obstacles (standoffs, holes, cutouts, ribs, cradles). */
-  obstacleMarginMm: 1.6,
-  /** DIN clip M3 hole radius + half cradle pad (mm). */
-  dinHoleRadiusMm: 3.2,
-  cradleFootHalfPadMm: 2.5,
-  /** Cylinder inner radius safety margin (mm). */
-  cylinderWallMarginMm: 1.5,
-  /** Keyhole geometry: Ø7.6 head (r=3.8) at y-4, 4.2×8.2 slot (halfW=2.1, halfH=4.1). */
-  headRadiusMm: 3.8,
-  headOffsetYMm: 4,
-  slotHalfWidthMm: 2.1,
-  slotHalfHeightMm: 4.1,
-  footprintTopOffsetMm: 7.8,
-  /** Minimum center-to-center spacing (mm) between two keyholes, and width threshold for 2 keyholes. */
-  minSpacingMm: 12,
-  twoKeyholesMinSpanMm: 18,
-  centerHalfGapMm: 4,
-  defaultYFraction: 0.6,
-  targetXLeftFraction: 0.25,
-  targetXRightFraction: 0.75,
-  searchStepMm: 2,
-  epsilonMm: 1e-4,
-} as const;
-
 const REINFORCEMENT = {
   /** Minimum inner cavity span (mm) and height (mm) required to add anti-torsion ribs. */
   minInnerSpanMm: 14,
@@ -94,7 +63,7 @@ const REINFORCEMENT = {
   clampEdgeMarginMm: 4,
 } as const;
 
-function collectScrewBosses(
+export function collectScrewBosses(
   model: EnclosureModel,
   excluded: ReadonlySet<string>,
 ): { x: number; y: number; r: number }[] {
@@ -110,68 +79,6 @@ function collectScrewBosses(
     bosses.push({ x: sx, y: sy, r: spec.bossRadius });
   }
   return bosses;
-}
-
-function pushFeatureFloorObstacle(
-  f: EnclosureFeature,
-  margin: number,
-  circles: { x: number; y: number; r: number }[],
-  rects: { x0: number; x1: number; y0: number; y1: number }[],
-): void {
-  if (
-    f.kind === "standoff" &&
-    !f.onLid &&
-    (!f.face || f.face === "floor") &&
-    f.side !== "outer" &&
-    f.outerDiameter > 0
-  ) {
-    circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
-  } else if (f.kind === "hole" && f.diameter > 0) {
-    circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
-  } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
-    rects.push({
-      x0: f.x - f.width / 2 - margin,
-      x1: f.x + f.width / 2 + margin,
-      y0: f.y - f.height / 2 - margin,
-      y1: f.y + f.height / 2 + margin,
-    });
-  }
-}
-
-/** Collects 2D floor obstacle circles and rectangles padded by `margin` (mm). */
-export function collectFloorObstacles(
-  model: EnclosureModel,
-  excluded: ReadonlySet<string>,
-  margin: number,
-): { circles: { x: number; y: number; r: number }[]; rects: { x0: number; x1: number; y0: number; y1: number }[] } {
-  const circles: { x: number; y: number; r: number }[] = [];
-  const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
-  for (const f of model.features) pushFeatureFloorObstacle(f, margin, circles, rects);
-  for (const b of collectScrewBosses(model, excluded)) circles.push({ x: b.x, y: b.y, r: b.r + margin });
-  if (model.dinRailClip) {
-    const holeOff = model.dinRailSize === 15 ? 5 : 10;
-    const r = KEYHOLE.dinHoleRadiusMm + margin;
-    circles.push(
-      { x: model.width / 2, y: model.depth / 2 - holeOff, r },
-      { x: model.width / 2, y: model.depth / 2 + holeOff, r },
-    );
-  }
-  const pad = KEYHOLE.cradleFootHalfPadMm + margin;
-  for (const c of model.pcbCradles ?? []) {
-    for (const [cx, cy] of [
-      [c.x, c.y],
-      [c.x + c.width, c.y],
-      [c.x, c.y + c.depth],
-      [c.x + c.width, c.y + c.depth],
-    ]) {
-      rects.push({ x0: cx - pad, x1: cx + pad, y0: cy - pad, y1: cy + pad });
-    }
-  }
-  for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
-    const { cx, cy, w, d } = el.box;
-    rects.push({ x0: cx - w / 2 - margin, x1: cx + w / 2 + margin, y0: cy - d / 2 - margin, y1: cy + d / 2 + margin });
-  }
-  return { circles, rects };
 }
 
 interface ReinforcementContext {
@@ -201,12 +108,56 @@ function resolveRibHeight(
   return r1(clamp(ov, minH, Math.max(minH, maxH)));
 }
 
+function formatRibHeightText(h: number, defaultH: number): string {
+  return h === defaultH ? String(Math.round(h)) : h.toFixed(1);
+}
+
+function getReinforcementHeightMetrics(model: EnclosureModel): {
+  effectiveHeight: number;
+  innerH: number;
+  vertH: number;
+  exterior: boolean;
+  wallRibZ0: number;
+  wallRibH: number;
+} {
+  const shape = model.profileShape ?? "rounded";
+  const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : model.height;
+  const innerH = effectiveHeight - model.floorThickness;
+  const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
+  const topClear =
+    model.lidClosure === "slide" && !model.slideOuter
+      ? getSlideGrooveMetrics(model).grooveH +
+        getSlideGrooveMetrics(model).topRail +
+        REINFORCEMENT.slideTopExtraClearanceMm
+      : REINFORCEMENT.standardTopClearanceMm;
+  const vertH = Math.max(0, effectiveHeight - topClear - model.floorThickness);
+  const wallRibZ0 = exterior
+    ? isStackableActive(model)
+      ? STACKABLE.stepHeightMm + model.wallThickness + STACKABLE.clearanceMm
+      : model.baseChamfer
+        ? Math.min(2, model.baseChamferSize ?? 0.6)
+        : 0
+    : model.floorThickness;
+  const wallRibH = exterior ? Math.max(0, effectiveHeight - wallRibZ0) : vertH;
+  return { effectiveHeight, innerH, vertH, exterior, wallRibZ0, wallRibH };
+}
+
+/** Returns the valid `[min, max]` height bounds (mm) for a reinforcement rib or corner gusset. */
+export function getRibHeightBounds(model: EnclosureModel, id: string): { min: number; max: number } {
+  const { innerH, vertH, wallRibH } = getReinforcementHeightMetrics(model);
+  if (id.startsWith("rib_floor_")) {
+    return { min: 1, max: Math.max(1, r1(innerH)) };
+  }
+  const maxH = id.startsWith("gusset_") ? vertH : wallRibH;
+  return { min: 2, max: Math.max(2, r1(maxH)) };
+}
+
 function addFloorRibGrid(ctx: ReinforcementContext): void {
   const { model, innerW, innerD, floorRibH, ribW, exterior, posOverrides, pushIf } = ctx;
   if (exterior || floorRibH < REINFORCEMENT.minFloorRibHeightMm) return;
-  const { width, depth, height, wallThickness, floorThickness } = model;
+  const { width, depth, wallThickness, floorThickness } = model;
   const sizeOverrides = model.elementSizeOverrides ?? {};
-  const innerH = (model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height) - floorThickness;
+  const { innerH } = getReinforcementHeightMetrics(model);
   const yFracs = innerD >= REINFORCEMENT.twoFloorRibsThresholdMm ? [1 / 3, 2 / 3] : [0.5];
   yFracs.forEach((yf, i) => {
     const id = `rib_floor_x_${i}`;
@@ -275,30 +226,24 @@ function addCornerGussets(ctx: ReinforcementContext): void {
           Math.abs(cy - p.pos) < p.width / 2 + gSize / 2 + 1.5,
       );
     if (!hitsPort && !hitsPcb(cx, cy, gSize, gSize) && !hitsBoss(cx, cy, gSize, gSize)) {
+      const h = resolveRibHeight(model.elementSizeOverrides ?? {}, id, vertH, 2, vertH);
       pushIf({
         id,
         kind: "rib",
         label: "Corner gusset",
         faceLabel: cornerName,
-        sizeText: `${gSize}×${Math.round(vertH)} mm`,
-        box: { cx, cy, z0: floorThickness, w: gSize, d: gSize, h: vertH },
+        sizeText: `${gSize}×${formatRibHeightText(h, vertH)} mm`,
+        box: { cx, cy, z0: floorThickness, w: gSize, d: gSize, h },
       });
     }
   }
 }
 
-function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number): void {
-  const { model, ribW, vertH, exterior, posOverrides, wallCutouts, pushIf, hitsPcb, hitsBoss } = ctx;
-  const { width, depth, wallThickness, floorThickness } = model;
-  const ribZ0 = exterior
-    ? isStackableActive(model)
-      ? STACKABLE.stepHeightMm + wallThickness + STACKABLE.clearanceMm
-      : model.baseChamfer
-        ? Math.min(2, model.baseChamferSize ?? 0.6)
-        : 0
-    : floorThickness;
+function addWallVerticalRibs(ctx: ReinforcementContext): void {
+  const { model, ribW, exterior, posOverrides, wallCutouts, pushIf, hitsPcb, hitsBoss } = ctx;
+  const { width, depth, wallThickness } = model;
+  const { wallRibZ0: ribZ0, wallRibH: ribH } = getReinforcementHeightMetrics(model);
   const domed = isDomedLidActive(model);
-  const ribH = exterior ? Math.max(0, effectiveHeight - ribZ0) : vertH;
   if (ribH < 4) return;
 
   const ribD = 2.0;
@@ -379,13 +324,12 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
       const id = `rib_${wallSide}_${idx}`;
       const pos = r1(clamp(posOverrides[id] ?? rawPos, wallThickness + 4, spanLen - wallThickness - 4));
       const h = resolveRibHeight(model.elementSizeOverrides ?? {}, id, ribH, 2, ribH);
-      const hText = h === ribH ? String(Math.round(h)) : h.toFixed(1);
       pushIf({
         id,
         kind: "rib",
         label: `Wall rib${chosen.length > 1 ? ` #${idx + 1}` : ""}`,
         faceLabel: wallLabels[wallSide],
-        sizeText: `${r1(effRibW)}×${hText} mm`,
+        sizeText: `${r1(effRibW)}×${formatRibHeightText(h, ribH)} mm`,
         box: { ...wallCoord(wallSide, pos, effRibW, ribD), h },
       });
     });
@@ -398,6 +342,7 @@ function addWallVerticalRibs(ctx: ReinforcementContext, effectiveHeight: number)
 
 function addRoundFloorCrossRibs(
   model: EnclosureModel,
+  effectiveHeight: number,
   floorRibH: number,
   ribW: number,
   pushIf: (el: BoxAutoElement) => void,
@@ -407,7 +352,7 @@ function addRoundFloorCrossRibs(
   const R = Math.min(width, depth) / 2 - wallThickness - REINFORCEMENT.roundFloorInsetMm;
   const len = Math.max(REINFORCEMENT.minRoundFloorLenMm, 2 * R * REINFORCEMENT.roundFloorLengthFactor);
   const sizeOverrides = model.elementSizeOverrides ?? {};
-  const innerH = model.height - floorThickness;
+  const innerH = effectiveHeight - floorThickness;
   const hX = resolveRibHeight(sizeOverrides, "rib_floor_x_0", floorRibH, 1, innerH);
   const hY = resolveRibHeight(sizeOverrides, "rib_floor_y_0", floorRibH, 1, innerH);
   pushIf({
@@ -438,12 +383,11 @@ function hasMinReinforcementSpace(innerW: number, innerD: number, innerH: number
 
 export function computeReinforcementElements(model: EnclosureModel): BoxAutoElement[] {
   if (!model.hollow || !model.reinforced) return [];
-  const { width, depth, height, wallThickness, floorThickness, features } = model;
+  const { width, depth, wallThickness, features } = model;
   const shape = model.profileShape ?? "rounded";
-  const effectiveHeight = model.lidClosure === "clamshell" ? getClamshellSplitZ(model) : height;
+  const { effectiveHeight, innerH, vertH, exterior } = getReinforcementHeightMetrics(model);
   const innerW = width - 2 * wallThickness;
   const innerD = depth - 2 * wallThickness;
-  const innerH = effectiveHeight - floorThickness;
   if (!hasMinReinforcementSpace(innerW, innerD, innerH)) return [];
 
   const excluded = new Set(model.excludedElementIds ?? []);
@@ -458,18 +402,11 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     Math.max(0, innerH - REINFORCEMENT.floorRibTopClearanceMm),
   );
   const ribW = Math.max(1, Math.min(8, model.ribWidth ?? REINFORCEMENT.ribWidthMm));
-  const exterior = Boolean(model.reinforcedExterior) && shape === "rounded";
   if (!exterior && shape !== "rounded") {
-    addRoundFloorCrossRibs(model, floorRibH, ribW, pushIf);
+    addRoundFloorCrossRibs(model, effectiveHeight, floorRibH, ribW, pushIf);
     return out;
   }
 
-  const topClear =
-    model.lidClosure === "slide" && !model.slideOuter
-      ? getSlideGrooveMetrics(model).grooveH +
-        getSlideGrooveMetrics(model).topRail +
-        REINFORCEMENT.slideTopExtraClearanceMm
-      : REINFORCEMENT.standardTopClearanceMm;
   const wallCutouts = features.filter(
     (f): f is Extract<EnclosureFeature, { kind: "wall-cutout" }> => f.kind === "wall-cutout",
   );
@@ -481,7 +418,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     innerD,
     floorRibH,
     ribW,
-    Math.max(0, effectiveHeight - topClear - floorThickness),
+    vertH,
     exterior,
     posOverrides,
     wallCutouts,
@@ -492,7 +429,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
 
   addFloorRibGrid(ctx);
   addCornerGussets(ctx);
-  addWallVerticalRibs(ctx, effectiveHeight);
+  addWallVerticalRibs(ctx);
   return out;
 }
 

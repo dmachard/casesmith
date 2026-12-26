@@ -1,7 +1,100 @@
 import { getClamshellSplitZ, getConsoleSlopeMetrics, getSlideStyle, hasLid } from "../enclosureMetrics";
-import type { EnclosureModel, WallSide } from "../enclosureTypes";
+import type { EnclosureFeature, EnclosureModel, WallSide } from "../enclosureTypes";
 import { clamp, r1 } from "../../math";
-import { collectFloorObstacles, KEYHOLE } from "./reinforcements";
+import { collectScrewBosses, computeDividerElements, computeReinforcementElements } from "./reinforcements";
+
+const KEYHOLE = {
+  /** Minimum outer enclosure size (mm) to place floor keyholes. */
+  minEnclosureSpanMm: 24,
+  /** Inset from inner walls (extra Y margin at bottom for the Ø7.6 mm keyhole head). */
+  wallInsetXMm: 6,
+  wallInsetBottomMm: 9.5,
+  wallInsetTopMm: 6,
+  /** Clearance (mm) around floor obstacles (standoffs, holes, cutouts, ribs, cradles). */
+  obstacleMarginMm: 1.6,
+  /** DIN clip M3 hole radius + half cradle pad (mm). */
+  dinHoleRadiusMm: 3.2,
+  cradleFootHalfPadMm: 2.5,
+  /** Cylinder inner radius safety margin (mm). */
+  cylinderWallMarginMm: 1.5,
+  /** Keyhole geometry: Ø7.6 head (r=3.8) at y-4, 4.2×8.2 slot (halfW=2.1, halfH=4.1). */
+  headRadiusMm: 3.8,
+  headOffsetYMm: 4,
+  slotHalfWidthMm: 2.1,
+  slotHalfHeightMm: 4.1,
+  footprintTopOffsetMm: 7.8,
+  /** Minimum center-to-center spacing (mm) between two keyholes, and width threshold for 2 keyholes. */
+  minSpacingMm: 12,
+  twoKeyholesMinSpanMm: 18,
+  centerHalfGapMm: 4,
+  defaultYFraction: 0.6,
+  targetXLeftFraction: 0.25,
+  targetXRightFraction: 0.75,
+  searchStepMm: 2,
+  epsilonMm: 1e-4,
+} as const;
+
+function pushFeatureFloorObstacle(
+  f: EnclosureFeature,
+  margin: number,
+  circles: { x: number; y: number; r: number }[],
+  rects: { x0: number; x1: number; y0: number; y1: number }[],
+): void {
+  if (
+    f.kind === "standoff" &&
+    !f.onLid &&
+    (!f.face || f.face === "floor") &&
+    f.side !== "outer" &&
+    f.outerDiameter > 0
+  ) {
+    circles.push({ x: f.x, y: f.y, r: f.outerDiameter / 2 + margin });
+  } else if (f.kind === "hole" && f.diameter > 0) {
+    circles.push({ x: f.x, y: f.y, r: f.diameter / 2 + margin });
+  } else if (f.kind === "cutout" && f.width > 0 && f.height > 0) {
+    rects.push({
+      x0: f.x - f.width / 2 - margin,
+      x1: f.x + f.width / 2 + margin,
+      y0: f.y - f.height / 2 - margin,
+      y1: f.y + f.height / 2 + margin,
+    });
+  }
+}
+
+/** Collects 2D floor obstacle circles and rectangles padded by `margin` (mm). */
+function collectFloorObstacles(
+  model: EnclosureModel,
+  excluded: ReadonlySet<string>,
+  margin: number,
+): { circles: { x: number; y: number; r: number }[]; rects: { x0: number; x1: number; y0: number; y1: number }[] } {
+  const circles: { x: number; y: number; r: number }[] = [];
+  const rects: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  for (const f of model.features) pushFeatureFloorObstacle(f, margin, circles, rects);
+  for (const b of collectScrewBosses(model, excluded)) circles.push({ x: b.x, y: b.y, r: b.r + margin });
+  if (model.dinRailClip) {
+    const holeOff = model.dinRailSize === 15 ? 5 : 10;
+    const r = KEYHOLE.dinHoleRadiusMm + margin;
+    circles.push(
+      { x: model.width / 2, y: model.depth / 2 - holeOff, r },
+      { x: model.width / 2, y: model.depth / 2 + holeOff, r },
+    );
+  }
+  const pad = KEYHOLE.cradleFootHalfPadMm + margin;
+  for (const c of model.pcbCradles ?? []) {
+    for (const [cx, cy] of [
+      [c.x, c.y],
+      [c.x + c.width, c.y],
+      [c.x, c.y + c.depth],
+      [c.x + c.width, c.y + c.depth],
+    ]) {
+      rects.push({ x0: cx - pad, x1: cx + pad, y0: cy - pad, y1: cy + pad });
+    }
+  }
+  for (const el of [...computeReinforcementElements(model), ...computeDividerElements(model)]) {
+    const { cx, cy, w, d } = el.box;
+    rects.push({ x0: cx - w / 2 - margin, x1: cx + w / 2 + margin, y0: cy - d / 2 - margin, y1: cy + d / 2 + margin });
+  }
+  return { circles, rects };
+}
 
 /** Shared keyhole cutout geometry (mm) used by both placement and 3D CSG cutting. */
 export const KEYHOLE_CUTOUT = {

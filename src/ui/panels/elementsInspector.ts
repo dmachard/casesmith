@@ -1,6 +1,7 @@
 import {
   type BoxAutoElement,
   getHandleMetrics,
+  getRibHeightBounds,
   isFootElementId,
   isTabElementId,
   type ScrewSize,
@@ -217,13 +218,13 @@ function renderMovableRibInspector(
 }
 
 function appendRibHeightControl(container: HTMLElement, el: BoxAutoElement): void {
-  const maxH = Math.max(2, state.model.height - state.model.floorThickness);
+  const { min, max } = getRibHeightBounds(state.model, el.id);
   container.appendChild(
     createScalarMmRow({
       label: t("elem.height"),
       value: Math.round(el.box.h * 10) / 10,
-      min: 1,
-      max: maxH,
+      min,
+      max,
       step: 0.5,
       widthPx: 64,
       onChange: (nextH) => {

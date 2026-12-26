@@ -19,8 +19,8 @@ import {
 } from "./elements/keyholesAndWarnings";
 export { computeKeyholePositions, getPrintWarnings, getWallEffectiveHeight, isSplitSnapLid, KEYHOLE_CUTOUT };
 import { buildVentPatternCrossSection, getTextBounds2D } from "./elements/ventPatterns";
-import { computeDividerElements, computeReinforcementElements } from "./elements/reinforcements";
-export { computeDividerElements, computeReinforcementElements };
+import { computeDividerElements, computeReinforcementElements, getRibHeightBounds } from "./elements/reinforcements";
+export { computeDividerElements, computeReinforcementElements, getRibHeightBounds };
 
 const VENT = {
   /** Margin (mm) around ports and engraved text when filtering vent slots. */

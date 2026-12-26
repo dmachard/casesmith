@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   hoverActions: [] as { title: string; onClick: () => void; del?: boolean }[],
   computeVentElements: vi.fn(() => [] as unknown[]),
   computeMountAutoElements: vi.fn(() => [] as unknown[]),
+  getRibHeightBounds: vi.fn(() => ({ min: 1, max: 34 })),
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -33,6 +34,7 @@ vi.mock("../src/cad/enclosure/enclosure", () => ({
   computeReinforcementElements: () => [],
   computeVentElements: mocks.computeVentElements,
   getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
+  getRibHeightBounds: mocks.getRibHeightBounds,
   getSlideEntryWall: () => "front",
   hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
   isHandleElementId: (id: string) => id === "__handles__" || id.startsWith("__handle_"),
@@ -259,5 +261,32 @@ describe("elements panel model helpers", () => {
     expect(getRibMoveAxis("__tab_1__")).toBe("x");
     expect(getRibMoveAxis("__feet__")).toBe("xy");
     expect(getRibMoveAxis("__foot_0__")).toBe("xy");
+  });
+
+  it("renders rib height input using bounds from getRibHeightBounds and dispatches size override", async () => {
+    mocks.getRibHeightBounds.mockReturnValueOnce({ min: 2, max: 24.5 });
+    const { renderAutoElInspector } = await import("../src/ui/panels/elementsInspector");
+    const container = document.createElement("div");
+    renderAutoElInspector(
+      container,
+      {
+        id: "rib_front_0",
+        kind: "rib",
+        label: "Wall rib",
+        faceLabel: "Front",
+        sizeText: "2×24.5 mm",
+        box: { cx: 45, cy: 3, z0: 2, w: 2, d: 2, h: 24.5 },
+      },
+      true,
+      "x",
+    );
+    expect(mocks.getRibHeightBounds).toHaveBeenCalledWith(state.model, "rib_front_0");
+    const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const heightInput = inputs[inputs.length - 1]!;
+    expect(heightInput.min).toBe("2");
+    expect(heightInput.max).toBe("24.5");
+    heightInput.value = "12.5";
+    heightInput.dispatchEvent(new Event("change"));
+    expect(state.doc.autoElementEdits.sizeOverrides?.rib_front_0_h).toBe(12.5);
   });
 });

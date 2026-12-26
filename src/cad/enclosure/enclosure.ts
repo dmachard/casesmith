@@ -95,6 +95,7 @@ export {
   computeVentElements,
   getMountingTabMetrics,
   getPrintWarnings,
+  getRibHeightBounds,
   getWallElementMoveBounds,
   isFootElementId,
   isHandleElementId,
