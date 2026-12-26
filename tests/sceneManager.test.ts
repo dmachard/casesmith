@@ -16,18 +16,38 @@ vi.mock("../src/ui/actions", () => ({
 }));
 
 vi.mock("../src/ui/dom", () => {
-  const element = () => ({
-    style: { display: "" },
-    dataset: {},
-    textContent: "",
-    disabled: false,
-    value: "",
-    addEventListener() {},
-    replaceChildren() {},
-    appendChild() {},
-    classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
-    querySelectorAll: () => [],
-  });
+  const element = (dataset: Record<string, string> = {}) => {
+    const classes = new Set<string>();
+    const listeners = new Map<string, (() => void)[]>();
+    return {
+      style: { display: "" },
+      dataset,
+      textContent: "",
+      disabled: false,
+      value: "",
+      addEventListener(type: string, cb: () => void) {
+        const list = listeners.get(type) ?? [];
+        list.push(cb);
+        listeners.set(type, list);
+      },
+      click() {
+        for (const cb of listeners.get("click") ?? []) cb();
+      },
+      replaceChildren() {},
+      appendChild() {},
+      classList: {
+        toggle: (cls: string, force?: boolean) => {
+          const add = force ?? !classes.has(cls);
+          if (add) classes.add(cls);
+          else classes.delete(cls);
+        },
+        add: (cls: string) => classes.add(cls),
+        remove: (cls: string) => classes.delete(cls),
+        contains: (cls: string) => classes.has(cls),
+      },
+      querySelectorAll: () => [],
+    };
+  };
   return {
     animateLidBtn: element(),
     boxSection: element(),
@@ -44,7 +64,7 @@ vi.mock("../src/ui/dom", () => {
     visibilityMenu: element(),
     visibilityMenuBtn: element(),
     visibilityMenuWrap: element(),
-    lidViewBtns: [],
+    lidViewBtns: [element({ lidView: "closed" }), element({ lidView: "exploded" }), element({ lidView: "flat" })],
     viewBarEl: element(),
   };
 });
@@ -129,5 +149,46 @@ describe("sceneManager.rebuild3D when enclosure is removed", () => {
     expect(state.hoveredPcbId).toBeNull();
     expect(mocks.setEditMode3d).toHaveBeenCalledWith(false);
     expect(viewport.invalidate).toHaveBeenCalled();
+  });
+
+  it("keeps lidViewBtns and animateLidBtn mutually exclusive during animation", async () => {
+    const dom = await import("../src/ui/dom");
+    const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false } };
+    const viewport = {
+      scene: new THREE.Scene(),
+      renderer,
+      controls: { enabled: true, autoRotate: false, autoRotateSpeed: 0 },
+      resize: vi.fn(),
+      setGroundZ: vi.fn(),
+      invalidate: vi.fn(),
+      fitToBox: vi.fn(),
+    };
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = vi.fn(() => 99);
+    globalThis.cancelAnimationFrame = vi.fn();
+
+    try {
+      createSceneManager(viewport as never, {
+        setSaveEnabled: vi.fn(),
+        refreshCustomHighlight: vi.fn(),
+      });
+      state.showLid = true;
+      state.lidViewMode = "exploded";
+      dom.lidViewBtns[1].classList.add("active");
+
+      // Start animation: animateLidBtn active, exploded inactive
+      (dom.animateLidBtn as unknown as { click(): void }).click();
+      expect(dom.animateLidBtn.classList.contains("active")).toBe(true);
+      expect(dom.lidViewBtns.some((b) => b.classList.contains("active"))).toBe(false);
+
+      // Stop animation: animateLidBtn inactive, exploded restored active
+      (dom.animateLidBtn as unknown as { click(): void }).click();
+      expect(dom.animateLidBtn.classList.contains("active")).toBe(false);
+      expect(dom.lidViewBtns[1].classList.contains("active")).toBe(true);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+    }
   });
 });

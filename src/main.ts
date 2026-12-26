@@ -301,6 +301,8 @@ const applyLoadedProject = async (data: ProjectFileData) => {
   state.needsCameraFit = true;
   clearLoadedPcb3dCache();
   cancelActiveTool({ restoreBackup: false });
+  const prevScene = sceneManager?.getSceneGroup();
+  if (prevScene) prevScene.visible = false;
 
   // Dispatch CSG generation to the CAD Web Worker immediately so it runs in parallel with 3D PCB parsing
   projectIo?.setLoadingProgress(t("status.generatingBox"));
@@ -322,7 +324,7 @@ const applyLoadedProject = async (data: ProjectFileData) => {
     state.loadedPcb3dSources.set(id, built.source);
   }
   if (entries.length > 0) {
-    sceneManager?.refreshPcbPreviewGroup();
+    if (sceneManager?.getSceneGroup()?.visible) sceneManager.refreshPcbPreviewGroup();
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;
   }
 };
@@ -346,7 +348,15 @@ projectIo = initProjectIo({
   onProjectSaved: () => autoSave?.markSaved(),
   onProjectLoaded: () => autoSave?.markSaved(),
 });
-autoSave = initAutoSave({ applyLoadedProject });
+autoSave = initAutoSave({
+  applyLoadedProject: async (data) => {
+    try {
+      await applyLoadedProject(data);
+    } finally {
+      projectIo?.setLoadingProgress(null);
+    }
+  },
+});
 
 // --- Built-in Sample Projects ---
 const samplesBtn = document.getElementById("samples-btn") as HTMLButtonElement | null;

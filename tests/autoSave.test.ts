@@ -64,7 +64,10 @@ describe("localStorage autoSave", () => {
 
     const banner = document.getElementById("autosave-banner");
     expect(banner).not.toBeNull();
+    expect(banner!.style.top).toBe("64px");
+    expect(banner!.style.background).toContain("var(--panel");
     const restoreBtn = banner!.querySelectorAll("button")[0]!;
+    expect(restoreBtn.className).toBe("small primary");
     restoreBtn.click();
     await Promise.resolve();
 
@@ -109,18 +112,40 @@ describe("localStorage autoSave", () => {
     ctrl.dispose();
   });
 
-  it("warns on beforeunload only when dirty with an active enclosure and resets after markSaved", () => {
+  it("warns on beforeunload only when autosave is pending or failed, not after localStorage succeeds", () => {
     const storage = makeMemoryStorage();
-    const ctrl = initAutoSave({ applyLoadedProject: vi.fn(), storage });
+    let failSave = false;
+    const origSetItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (failSave) throw new DOMException("Quota exceeded", "QuotaExceededError");
+      origSetItem(key, value);
+    };
+    const ctrl = initAutoSave({ applyLoadedProject: vi.fn(), storage, debounceMs: 500 });
 
     const cleanEvent = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(cleanEvent);
     expect(cleanEvent.defaultPrevented).toBe(false);
 
+    // Pending debounce: warn before reload
     dispatchProject(patchBoxConfig("Enable free box", { freeBox: true }));
-    const dirtyEvent = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(dirtyEvent);
-    expect(dirtyEvent.defaultPrevented).toBe(true);
+    const pendingEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(pendingEvent);
+    expect(pendingEvent.defaultPrevented).toBe(true);
+
+    // Autosave succeeded: allow reload silently (banner will restore it)
+    vi.advanceTimersByTime(500);
+    expect(ctrl.isDirty()).toBe(true);
+    const autoSavedEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(autoSavedEvent);
+    expect(autoSavedEvent.defaultPrevented).toBe(false);
+
+    // Autosave failed: keep warning on reload until markSaved()
+    failSave = true;
+    dispatchProject(patchBoxConfig("Resize width", { customWidth: 110 }));
+    vi.advanceTimersByTime(500);
+    const failedEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(failedEvent);
+    expect(failedEvent.defaultPrevented).toBe(true);
 
     ctrl.markSaved();
     expect(ctrl.isDirty()).toBe(false);

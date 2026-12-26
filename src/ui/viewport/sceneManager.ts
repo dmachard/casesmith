@@ -136,6 +136,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     }
     viewport.controls.autoRotate = false;
     animateLidBtn.classList.remove("active");
+    if (restorePose) {
+      for (const b of lidViewBtns) {
+        b.classList.toggle("active", state.showLid && b.dataset.lidView === state.lidViewMode);
+      }
+    }
     if (pcbGroupObj) pcbGroupObj.position.z = 0;
     if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
     if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.position.z = 0;
@@ -209,6 +214,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     quickLidBtn.classList.add("active");
     viewport.controls.autoRotate = true;
     viewport.controls.autoRotateSpeed = 1.2;
+    for (const b of lidViewBtns) b.classList.remove("active");
     animateLidBtn.classList.add("active");
 
     const startMs = performance.now();

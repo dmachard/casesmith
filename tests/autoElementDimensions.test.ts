@@ -314,9 +314,9 @@ describe("autoElementDimensions", () => {
       kind: "rib",
       box: { cx: 3.4, cy: 30, z0: 2, w: 2, d: 2, h: 30.6 },
     };
-    expect(getBlockedAutoSizes(ribLeft, "y")).toEqual(["height"]);
+    expect(getBlockedAutoSizes(ribLeft, "y")).toEqual([]);
     expect(computeAutoElementSizeWithLocks(ribLeft, "y", "width", 3.5, BOX)).toEqual({ patch: { ribWidth: 3.5 } });
-    expect(computeAutoElementSizeWithLocks(ribLeft, "y", "height", 20, BOX)).toBeNull();
+    expect(computeAutoElementSizeWithLocks(ribLeft, "y", "height", 20, BOX)).toEqual({ patch: { ribHeight: 20 } });
   });
 
   it("orients ALL wall-mounted 1-axis auto elements (wall ribs and slide lock) on their vertical wall plane", () => {

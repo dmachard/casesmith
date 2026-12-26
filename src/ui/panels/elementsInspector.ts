@@ -1,11 +1,12 @@
 import {
   type BoxAutoElement,
   getHandleMetrics,
+  getRibHeightBounds,
   isFootElementId,
   isTabElementId,
   type ScrewSize,
 } from "../../cad/enclosure/enclosure";
-import { moveAutoElement, patchBoxConfig } from "../../cad/project/projectStore";
+import { moveAutoElement, patchBoxConfig, setAutoElementSizeOverride } from "../../cad/project/projectStore";
 import { t } from "../i18n";
 import { dispatchProject, state } from "../state";
 import { createListHint, createRectDimRow, createScalarMmRow } from "./inspectorControls";
@@ -216,6 +217,23 @@ function renderMovableRibInspector(
   container.appendChild(makeCoordInput(el, axis, el.id, axis === "x" ? el.box.cx : el.box.cy));
 }
 
+function appendRibHeightControl(container: HTMLElement, el: BoxAutoElement): void {
+  const { min, max } = getRibHeightBounds(state.model, el.id);
+  container.appendChild(
+    createScalarMmRow({
+      label: t("elem.height"),
+      value: Math.round(el.box.h * 10) / 10,
+      min,
+      max,
+      step: 0.5,
+      widthPx: 64,
+      onChange: (nextH) => {
+        dispatchProject(setAutoElementSizeOverride(`${el.id}_h`, nextH));
+      },
+    }),
+  );
+}
+
 export function renderAutoElInspector(
   container: HTMLElement,
   el: BoxAutoElement,
@@ -240,4 +258,5 @@ export function renderAutoElInspector(
   }
   if (el.kind === "screw") renderScrewSizePicker(container);
   if (isMovable) renderMovableRibInspector(container, el, axis);
+  if (el.kind === "rib") appendRibHeightControl(container, el);
 }

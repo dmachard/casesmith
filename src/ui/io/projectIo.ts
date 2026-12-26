@@ -140,9 +140,9 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     await nextPaint();
     try {
       const data = parseProject(rawText);
+      await cb.applyLoadedProject(data);
       currentFileHandle = handle;
       currentProjectName = fileName.replace(/\.casesmith\.json$/i, "").replace(/\.json$/i, "");
-      await cb.applyLoadedProject(data);
       cb.onProjectLoaded?.();
     } finally {
       setLoadingProgress(null);
@@ -203,7 +203,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     try {
       await loadProjectFromText(await file.text(), file.name, null);
     } catch (err) {
-      cb.setStatus(t("status.openError", { msg: err instanceof Error ? err.message : String(err) }));
+      cb.setStatus(t("status.openError", { msg: localizeError(err) }));
     }
   });
 

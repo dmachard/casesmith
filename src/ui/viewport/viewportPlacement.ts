@@ -1,10 +1,6 @@
 import * as THREE from "three";
-import {
-  featureFromSurfaceHit,
-  getScreenClampEarMargin,
-  svgFeatureFromSurfaceHit,
-  textFeatureFromSurfaceHit,
-} from "../../cad/enclosure/enclosure";
+import { featureFromSurfaceHit, getScreenClampEarMargin } from "../../cad/enclosure/enclosure";
+import { commitSvgPlacement, commitTextPlacement } from "./commitAnnotations";
 import { commitScreenClampPlacement, commitSmaBracketPlacement } from "./editPlacingItem";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
@@ -337,37 +333,6 @@ function commitHolePlacement(
   saveCustomItem({ id, label: placingHole.label, sizeText, faceLabel: created.faceLabel, feature }, isEditingCustom);
 }
 
-function commitTextPlacement(
-  id: string,
-  placingHole: Extract<PlacingItem, { kind: "text" }>,
-  hitData: Parameters<typeof textFeatureFromSurfaceHit>[3],
-  isEditingCustom: boolean,
-): void {
-  const created = textFeatureFromSurfaceHit(
-    id,
-    placingHole.text,
-    placingHole.fontSize,
-    hitData,
-    state.model,
-    placingHole.rotation,
-    placingHole.align,
-    placingHole.mode,
-    placingHole.font,
-  );
-  const rotSuffix = placingHole.rotation ? ` • ${placingHole.rotation}°` : "";
-  const shortLabel = placingHole.text.replace(/\s+/g, " ").toUpperCase();
-  saveCustomItem(
-    {
-      id,
-      label: `"${shortLabel.length > 18 ? `${shortLabel.slice(0, 17)}…` : shortLabel}"`,
-      sizeText: `${placingHole.fontSize} mm${rotSuffix}`,
-      faceLabel: created.faceLabel,
-      feature: created.feature,
-    },
-    isEditingCustom,
-  );
-}
-
 function buildPlacementHitData(
   pt: THREE.Vector3,
   normal: THREE.Vector3,
@@ -377,45 +342,13 @@ function buildPlacementHitData(
   const isFlatLid = onLid && state.lidViewMode === "flat";
   return {
     x: onLid ? pt.x - lidOffset.x : pt.x,
-    y: isFlatLid ? state.model.depth - pt.y : onLid ? pt.y - lidOffset.y : pt.y,
+    y: isFlatLid ? state.model.depth - (pt.y - lidOffset.y) : onLid ? pt.y - lidOffset.y : pt.y,
     z: pt.z,
     nx: normal.x,
     ny: normal.y,
     nz: normal.z,
     onLid,
   };
-}
-
-function commitSvgPlacement(
-  id: string,
-  item: Extract<PlacingItem, { kind: "svg" }>,
-  hitData: { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean },
-  isEditingCustom: boolean,
-): void {
-  const created = svgFeatureFromSurfaceHit(
-    id,
-    item.name,
-    item.polygons,
-    item.aspect,
-    item.fillRule,
-    item.size,
-    item.depth,
-    hitData,
-    state.model,
-    item.rotation,
-    item.mode,
-  );
-  const rotSuffix = item.rotation ? ` • ${item.rotation}°` : "";
-  saveCustomItem(
-    {
-      id,
-      label: item.name,
-      sizeText: `${item.size} mm${rotSuffix}`,
-      faceLabel: created.faceLabel,
-      feature: created.feature,
-    },
-    isEditingCustom,
-  );
 }
 
 type PlacementHitData = { x: number; y: number; z: number; nx: number; ny: number; nz: number; onLid: boolean };
@@ -434,10 +367,7 @@ type PlacementCommitHandler<K extends PlacingItem["kind"]> = (
 ) => boolean;
 
 const PLACEMENT_COMMITTERS: { [K in PlacingItem["kind"]]: PlacementCommitHandler<K> } = {
-  text: (item, ctx) => {
-    commitTextPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
-    return true;
-  },
+  text: (item, ctx) => commitTextPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom, saveCustomItem),
   "screen-clamp": (item, ctx) =>
     commitScreenClampPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom, saveCustomItem, ctx.angleDeg),
   "sma-bracket": (item, ctx) =>
@@ -446,10 +376,7 @@ const PLACEMENT_COMMITTERS: { [K in PlacingItem["kind"]]: PlacementCommitHandler
     commitStandoffPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
     return true;
   },
-  svg: (item, ctx) => {
-    commitSvgPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom);
-    return true;
-  },
+  svg: (item, ctx) => commitSvgPlacement(ctx.id, item, ctx.hitData, ctx.isEditingCustom, saveCustomItem),
   hole: (item, ctx) => {
     commitHolePlacement(ctx.id, item, ctx.hitData, ctx.isFlatLid, ctx.isEditingCustom);
     return true;
