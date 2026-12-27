@@ -159,15 +159,17 @@ function buildTriangles({ CrossSection, bars, availW, availH, wrapX }: PatternBu
   const rib = 1.4;
   const dx = (Math.sqrt(3) * r + rib) * 0.54;
   const dy = 1.5 * r + rib * 0.9;
+  const halfW = (Math.sqrt(3) / 2) * r;
+  const halfH = 0.75 * r;
   const cols = Math.floor(availW / dx) + 2;
-  const rows = Math.floor(availH / dy) + 2;
+  const rows = Math.floor((availH - 2 * halfH) / dy) + 1;
   for (let row = 0; row < rows; row++) {
     const yBase = -((rows - 1) * dy) / 2 + row * dy;
     for (let col = 0; col < cols; col++) {
       const x = -((cols - 1) * dx) / 2 + col * dx;
       const flip = (row + col) % 2 === 1;
       const y = yBase + (flip ? r * 0.25 : -r * 0.25);
-      if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      if ((!wrapX && Math.abs(x) + halfW > availW / 2) || Math.abs(yBase) + halfH > availH / 2) continue;
       let tri: CrossSection | null = null;
       let rot: CrossSection | null = null;
       try {

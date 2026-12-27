@@ -8,7 +8,7 @@ import {
   type EnclosureModel,
 } from "../../src/cad/enclosure/enclosure";
 import { collectLidPatternExclusions } from "../../src/cad/enclosure/lid/lidSnapAndFinish";
-import { getWallPatternPeriodX } from "../../src/cad/enclosure/wallPatterns";
+import { buildWallPattern2D, getWallPatternPeriodX } from "../../src/cad/enclosure/wallPatterns";
 
 let manifoldApi: ManifoldToplevel;
 
@@ -951,6 +951,37 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       frontProbe.delete();
       plain.solid.delete();
       hex.solid.delete();
+    }
+  });
+
+  it("renders triangles wall pattern on shallow enclosures where slotH fits one triangle row", () => {
+    const pat = buildWallPattern2D(40, 4.5, "triangles", []);
+    try {
+      expect(pat).not.toBeNull();
+      expect(pat!.area()).toBeGreaterThan(20);
+    } finally {
+      pat?.delete();
+    }
+
+    const base: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 12,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 15,
+      hollow: true,
+      lidClosure: "open",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const tri = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "triangles", wallPatternMode: "engrave" });
+    try {
+      expect(tri.solid.status()).toBe("NoError");
+      expect(tri.volume).toBeLessThan(plain.volume - 10);
+    } finally {
+      plain.solid.delete();
+      tri.solid.delete();
     }
   });
 });
