@@ -1,7 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { buildEnclosure, buildLid, setManifold, type EnclosureModel } from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { build3mfArchive } from "../src/cad/enclosure/export3mf";
 
 let manifold: ManifoldToplevel;

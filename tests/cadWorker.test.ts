@@ -24,7 +24,37 @@ vi.mock("manifold-3d", () => ({
   default: vi.fn(async () => ({ setup: vi.fn() })),
 }));
 vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
-vi.mock("../src/cad/enclosure/enclosure", () => mocks);
+vi.mock("../src/cad/enclosure/enclosureButtons", () => ({
+  buildButtonsExport: mocks.buildButtonsExport,
+  buildLidButtonsPreview: mocks.buildLidButtonsPreview,
+}));
+vi.mock("../src/cad/enclosure/dinClip", () => ({ buildDinClip: mocks.buildDinClip }));
+vi.mock("../src/cad/enclosure/buildEnclosure", () => ({ buildEnclosure: mocks.buildEnclosure }));
+vi.mock("../src/cad/enclosure/box/boxMounts", () => ({
+  buildFeetExport: mocks.buildFeetExport,
+  buildFeetPreview: mocks.buildFeetPreview,
+}));
+vi.mock("../src/cad/enclosure/enclosureLid", () => ({
+  buildHingePinExport: mocks.buildHingePinExport,
+  buildLid: mocks.buildLid,
+  buildLidLipExport: mocks.buildLidLipExport,
+}));
+vi.mock("../src/cad/enclosure/screenClamp", () => ({
+  buildLidScreenFramesPreview: mocks.buildLidScreenFramesPreview,
+  buildScreenFramesExport: mocks.buildScreenFramesExport,
+  buildWallScreenFramesPreview: mocks.buildWallScreenFramesPreview,
+}));
+vi.mock("../src/cad/enclosure/enclosureMetrics", () => ({ hasLid: mocks.hasLid }));
+vi.mock("../src/cad/enclosure/enclosureElements", () => ({ isSplitSnapLid: mocks.isSplitSnapLid }));
+vi.mock("../src/cad/enclosure/manifoldPrimitives", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/cad/enclosure/manifoldPrimitives")>();
+  return {
+    ...actual,
+    manifoldToBinaryStl: mocks.manifoldToBinaryStl,
+    manifoldToMeshData: mocks.manifoldToMeshData,
+    setManifold: mocks.setManifold,
+  };
+});
 
 describe("CAD worker solid transactions", () => {
   it("clears old solids before building and frees all staged solids when a later part fails", async () => {

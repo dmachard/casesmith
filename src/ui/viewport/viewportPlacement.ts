@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { featureFromSurfaceHit, getScreenClampEarMargin } from "../../cad/enclosure/enclosure";
+import { featureFromSurfaceHit } from "../../cad/enclosure/enclosureMetrics";
+import { getScreenClampEarMargin } from "../../cad/enclosure/screenClamp";
 import { commitSvgPlacement, commitTextPlacement } from "./commitAnnotations";
 import { commitScreenClampPlacement, commitSmaBracketPlacement } from "./editPlacingItem";
 import type { SavedCustomItem } from "../../cad/project/project";

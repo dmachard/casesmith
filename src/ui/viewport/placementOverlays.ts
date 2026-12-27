@@ -2,10 +2,9 @@ import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
   getSlideGrooveMetrics,
-  type EnclosureFeature,
-  type WallSide,
-} from "../../cad/enclosure/enclosure";
-import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
+  getCylinderFlatSpec,
+} from "../../cad/enclosure/enclosureMetrics";
+import type { EnclosureFeature, WallSide } from "../../cad/enclosure/enclosureTypes";
 import { getSmaBracketVerticalSpan } from "../../cad/enclosure/smaBracket";
 import { state, type PlacingItem } from "../state";
 

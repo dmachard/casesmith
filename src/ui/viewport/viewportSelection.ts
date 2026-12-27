@@ -8,9 +8,8 @@ import {
   isFootElementId,
   isHandleElementId,
   isTabElementId,
-  type BoxAutoElement,
-  type EnclosureFeature,
-} from "../../cad/enclosure/enclosure";
+} from "../../cad/enclosure/enclosureElements";
+import type { BoxAutoElement, EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { isLidAutoElementId } from "../../cad/project/projectStore";
 import { actions } from "../actions";

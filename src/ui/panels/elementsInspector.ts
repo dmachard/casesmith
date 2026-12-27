@@ -1,11 +1,6 @@
-import {
-  type BoxAutoElement,
-  getHandleMetrics,
-  getRibHeightBounds,
-  isFootElementId,
-  isTabElementId,
-  type ScrewSize,
-} from "../../cad/enclosure/enclosure";
+import type { BoxAutoElement, ScrewSize } from "../../cad/enclosure/enclosureTypes";
+import { getHandleMetrics } from "../../cad/enclosure/enclosureMetrics";
+import { getRibHeightBounds, isFootElementId, isTabElementId } from "../../cad/enclosure/enclosureElements";
 import { moveAutoElement, patchBoxConfig, setAutoElementSizeOverride } from "../../cad/project/projectStore";
 import { t } from "../i18n";
 import { dispatchProject, state } from "../state";

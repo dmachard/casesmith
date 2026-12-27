@@ -27,20 +27,27 @@ vi.mock("../src/ui/viewport/sceneHelpers", () => ({
     mocks.hoverActions = actions;
   },
 }));
-vi.mock("../src/cad/enclosure/enclosure", () => ({
+vi.mock("../src/cad/enclosure/enclosureElements", () => ({
   computeDividerElements: () => [],
   computeLidElements: () => [],
   computeMountAutoElements: mocks.computeMountAutoElements,
   computeReinforcementElements: () => [],
   computeVentElements: mocks.computeVentElements,
-  getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
   getRibHeightBounds: mocks.getRibHeightBounds,
-  getSlideEntryWall: () => "front",
-  hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
   isHandleElementId: (id: string) => id === "__handles__" || id.startsWith("__handle_"),
   isTabElementId: (id: string) => id === "__tabs__" || id.startsWith("__tab_"),
   isFootElementId: (id: string) => id === "__feet__" || id.startsWith("__foot_"),
 }));
+vi.mock("../src/cad/enclosure/enclosureMetrics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/cad/enclosure/enclosureMetrics")>();
+  return {
+    ...actual,
+    getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
+    getSlideEntryWall: () => "front",
+    hasLid: (model?: { hollow?: boolean; lidClosure?: string }) =>
+      Boolean(model?.hollow && model?.lidClosure !== "open"),
+  };
+});
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
   localizeAutoElement: (element: { id: string }) => ({ label: element.id, sizeText: "", faceLabel: "" }),

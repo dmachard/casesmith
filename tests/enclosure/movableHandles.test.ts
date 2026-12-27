@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { buildEnclosure, setManifold } from "../../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
 import { computeMountAutoElements, getWallElementMoveBounds } from "../../src/cad/enclosure/enclosureElements";
 import { type EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
 import { getHandleMetrics } from "../../src/cad/enclosure/enclosureMetrics";

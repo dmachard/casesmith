@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { EnclosureFeature } from "../../cad/enclosure/enclosure";
+import type { EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import { isEdgeEditBlocked, type EdgeKey, type SizeKey } from "../../cad/enclosure/measure";
 import { pane3d } from "../dom";
 import { state } from "../state";

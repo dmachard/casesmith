@@ -3,15 +3,9 @@
  * Persists user preference in localStorage and updates static `[data-i18n*]` DOM nodes live.
  */
 
-import {
-  FEATURE_CAPABILITIES,
-  isFootElementId,
-  isHandleElementId,
-  isTabElementId,
-  isWallFace,
-  type BoxAutoElement,
-  type EnclosureFeature,
-} from "../cad/enclosure/enclosure";
+import { FEATURE_CAPABILITIES, isWallFace } from "../cad/enclosure/featureRegistry";
+import { isFootElementId, isHandleElementId, isTabElementId } from "../cad/enclosure/enclosureElements";
+import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../cad/errors";
 import { en, type I18nKey } from "./locales/en";
 import { fr } from "./locales/fr";

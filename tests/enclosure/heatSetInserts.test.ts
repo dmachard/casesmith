@@ -1,14 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  computeLidElements,
-  getLidScrewPositions,
-  getScrewSpec,
-  setManifold,
-  type EnclosureModel,
-} from "../../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../../src/cad/enclosure/enclosureLid";
+import { computeLidElements } from "../../src/cad/enclosure/enclosureElements";
+import { getLidScrewPositions } from "../../src/cad/enclosure/enclosureMetrics";
+import { getScrewSpec, type EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
 import { parseProject } from "../../src/cad/project/projectCodec";
 
 let api: ManifoldToplevel;

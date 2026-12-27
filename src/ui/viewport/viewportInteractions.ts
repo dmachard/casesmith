@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { getSwivelMetrics } from "../../cad/enclosure/enclosure";
+import { getSwivelMetrics } from "../../cad/enclosure/enclosureMetrics";
 import { isVerticalPcbMount } from "../../cad/project/project";
 import { deleteCustomFeature, patchBoxConfig, removeAutoElement } from "../../cad/project/projectStore";
 import {

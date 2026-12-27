@@ -6,11 +6,10 @@ import {
   computeReinforcementElements,
   computeVentElements,
   getWallElementMoveBounds,
-  hasLid,
   isFootElementId,
-  type BoxAutoElement,
-  type EnclosureFeature,
-} from "../../cad/enclosure/enclosure";
+} from "../../cad/enclosure/enclosureElements";
+import { hasLid } from "../../cad/enclosure/enclosureMetrics";
+import type { BoxAutoElement, EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { ensureTtfFontLoaded, isTtfFontLoaded } from "../../cad/enclosure/ttfFont";
 import {

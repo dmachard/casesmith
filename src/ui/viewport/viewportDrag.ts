@@ -4,7 +4,7 @@ import {
   getWallElementMoveBounds,
   isFootElementId,
   isTabElementId,
-} from "../../cad/enclosure/enclosure";
+} from "../../cad/enclosure/enclosureElements";
 import { clampPcbPosition } from "../../cad/pcb/pcbLayout";
 import { CRADLE_WALL_EXTRA, usesCornerCradle } from "../../cad/pcb/pcbMountHelpers";
 import { moveAutoElement, movePcb } from "../../cad/project/projectStore";

@@ -1,15 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  setManifold,
-  type EnclosureModel,
-  type SmaBracketFeature,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { setManifold, getApi } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
+import { type SmaBracketFeature, getSmaBracketVerticalSpan } from "../src/cad/enclosure/smaBracket";
 import { applyEdgeDistance } from "../src/cad/enclosure/featureBounds";
-import { getSmaBracketVerticalSpan } from "../src/cad/enclosure/smaBracket";
 import { smaBracketFeatureFromSurfaceHit } from "../src/cad/enclosure/surfaceHit";
-import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 import { CadError } from "../src/cad/errors";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
 

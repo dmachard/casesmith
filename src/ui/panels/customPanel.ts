@@ -5,7 +5,7 @@ const customInspectorSection = byId("custom-inspector-section");
 const customInspectorEl = byId("custom-inspector");
 import { dispatchProject, selectCustom, state } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
-import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";
+import type { EnclosureFeature, TextMode } from "../../cad/enclosure/enclosureTypes";
 import { type SavedCustomItem } from "../../cad/project/project";
 import { deleteCustomFeature, upsertCustomFeature } from "../../cad/project/projectStore";
 import { TEXT_FONT_OPTIONS, type TextFont } from "../../cad/enclosure/strokeFont";

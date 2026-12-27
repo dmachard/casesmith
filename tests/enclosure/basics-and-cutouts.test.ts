@@ -3,16 +3,15 @@ import Module, { type ManifoldToplevel } from "manifold-3d";
 import { layoutStrokeText, measureStrokeText } from "../../src/cad/enclosure/strokeFont";
 import {
   buildButtonsExport,
-  buildEnclosure,
-  buildLid,
   buildLidButtonsPreview,
-  computeVentElements,
-  featureFromSurfaceHit,
   getLidButtonMetrics,
-  textFeatureFromSurfaceHit,
-  setManifold,
-  type EnclosureModel,
-} from "../../src/cad/enclosure/enclosure";
+} from "../../src/cad/enclosure/enclosureButtons";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../../src/cad/enclosure/enclosureLid";
+import { computeVentElements } from "../../src/cad/enclosure/enclosureElements";
+import { featureFromSurfaceHit, textFeatureFromSurfaceHit } from "../../src/cad/enclosure/enclosureMetrics";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
 import { findSmartScrewPositions } from "../../src/cad/pcb/pcbLayout";
 
 let manifoldApi: ManifoldToplevel;

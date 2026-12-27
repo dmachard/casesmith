@@ -1,5 +1,4 @@
-import type { EnclosureFeature, WallSide } from "../enclosure/enclosure";
-import { WALL_SIDES } from "../enclosure/enclosureTypes";
+import { type EnclosureFeature, type WallSide, WALL_SIDES } from "../enclosure/enclosureTypes";
 import { isValidTextFont, type TextAlign } from "../enclosure/strokeFont";
 import { CadError, type CadErrorCode } from "../errors";
 

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { setManifold, type EnclosureModel } from "../src/cad/enclosure/enclosure";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { makeTextCutters } from "../src/cad/enclosure/faceCutters";
 import {
   buildTtfTextPolygons,

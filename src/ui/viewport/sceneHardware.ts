@@ -1,11 +1,7 @@
 import * as THREE from "three";
-import {
-  getConsoleSlopeMetrics,
-  getLidScrewPositions,
-  hasLid,
-  isSplitSnapLid,
-  type EnclosureModel,
-} from "../../cad/enclosure/enclosure";
+import { getConsoleSlopeMetrics, getLidScrewPositions, hasLid } from "../../cad/enclosure/enclosureMetrics";
+import { isSplitSnapLid } from "../../cad/enclosure/enclosureElements";
+import type { EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { dispatchProject, state } from "../state";
 import { t, type I18nKey } from "../i18n";

@@ -1,17 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
+import { buildLid, buildLidLipExport } from "../src/cad/enclosure/enclosureLid";
 import {
-  buildLid,
-  buildLidLipExport,
   computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
   getPrintWarnings,
-  setManifold,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+} from "../src/cad/enclosure/enclosureElements";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 function baseModel(overrides: Partial<EnclosureModel> = {}): EnclosureModel {
   return {

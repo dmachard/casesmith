@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import type { EnclosureModel } from "../src/cad/enclosure/enclosure";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { collectAssemblyScrews } from "../src/ui/viewport/assemblyHardware";
 
 function makeModel(overrides: Partial<EnclosureModel> = {}): EnclosureModel {

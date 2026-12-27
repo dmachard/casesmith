@@ -1,4 +1,5 @@
-import { isFaceUVFeature, type EnclosureModel, type LidClosure, type WallSide } from "../enclosure/enclosure";
+import { isFaceUVFeature } from "../enclosure/featureRegistry";
+import type { EnclosureModel, LidClosure, WallSide } from "../enclosure/enclosureTypes";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 
 export const DEFAULT_PCB_THICKNESS_MM = 1.6;

@@ -1,4 +1,5 @@
-import { getScrewSpec, isFaceUVFeature, type LidClosure, type ScrewSize } from "../enclosure/enclosure";
+import { getScrewSpec, type LidClosure, type ScrewSize } from "../enclosure/enclosureTypes";
+import { isFaceUVFeature } from "../enclosure/featureRegistry";
 import { makeProposal } from "./pcbMountHelpers";
 import type { EnclosureProposal, LidStyle, MultiLayout, PcbSpec } from "./pcbTransform";
 

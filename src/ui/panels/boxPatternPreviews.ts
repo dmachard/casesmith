@@ -1,4 +1,4 @@
-import type { VentPattern, WallPattern } from "../../cad/enclosure/enclosure";
+import type { VentPattern, WallPattern } from "../../cad/enclosure/enclosureTypes";
 
 const PATTERN_SVG_BODY: Record<WallPattern, string> = {
   flutes: '<path d="M4 3v14M8 3v14M12 3v14M16 3v14"/>',

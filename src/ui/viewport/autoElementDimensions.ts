@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { isFootElementId, isHandleElementId, type BoxAutoElement } from "../../cad/enclosure/enclosure";
+import { isFootElementId, isHandleElementId } from "../../cad/enclosure/enclosureElements";
+import type { BoxAutoElement, ScrewSize } from "../../cad/enclosure/enclosureTypes";
 import type { EdgeKey, SizeKey } from "../../cad/enclosure/measure";
 import { r1 } from "../../cad/math";
 import type { FeatureBox3D } from "./placementOverlays";
@@ -179,8 +180,6 @@ export function getBlockedAutoSizes(el: BoxAutoElement, axis: AutoMoveAxis): Siz
   if (!isResizableAutoElement(el)) return ["width", "height", "diameter"];
   return [];
 }
-
-import type { ScrewSize } from "../../cad/enclosure/enclosure";
 
 type AutoElementSizePatch = {
   handleWidth?: number;

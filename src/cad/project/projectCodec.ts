@@ -1,13 +1,13 @@
-import type {
-  EnclosureFeature,
-  MountingTabPlacement,
-  ScrewSize,
-  VentilationMode,
-  VentPattern,
-  WallSide,
-} from "../enclosure/enclosure";
+import {
+  type EnclosureFeature,
+  type MountingTabPlacement,
+  type ScrewSize,
+  type VentilationMode,
+  type VentPattern,
+  type WallSide,
+  WALL_PATTERNS,
+} from "../enclosure/enclosureTypes";
 import { OPTION_BOUNDS, parseSharedBoolOptions, parseSharedBoundedOptions } from "../enclosure/enclosureOptionDefaults";
-import { WALL_PATTERNS } from "../enclosure/enclosureTypes";
 import { CadError } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 import { r1 } from "../math";

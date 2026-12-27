@@ -1,6 +1,6 @@
 import { clamp, r1 } from "../math";
 import { OPTION_BOUNDS, SHARED_OPTION_DEFAULTS } from "../enclosure/enclosureOptionDefaults";
-import type { EnclosureModel } from "../enclosure/enclosure";
+import type { EnclosureModel } from "../enclosure/enclosureTypes";
 import type { ResolvedConfigOpts } from "./pcbLayout";
 import type { BoxForm, EnclosureProposal } from "./pcbTransform";
 

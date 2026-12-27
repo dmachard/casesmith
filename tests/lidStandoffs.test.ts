@@ -1,12 +1,9 @@
 import { beforeAll, describe, it, expect } from "vitest";
 import Module from "manifold-3d";
-import {
-  setManifold,
-  buildLid,
-  buildEnclosure,
-  type EnclosureModel,
-  type EnclosureFeature,
-} from "../src/cad/enclosure/enclosure";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import type { EnclosureModel, EnclosureFeature } from "../src/cad/enclosure/enclosureTypes";
 import { collectLidStandoffs } from "../src/cad/enclosure/lid/lidHelpers";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";
 

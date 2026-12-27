@@ -7,8 +7,8 @@ import {
   computeLidElements,
   computeReinforcementElements,
   computeVentElements,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+} from "../src/cad/enclosure/enclosureElements";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { buildPcbFromPhoto } from "../src/cad/importers/photoPcb";
 import { parseProject } from "../src/cad/project/projectCodec";
 import {

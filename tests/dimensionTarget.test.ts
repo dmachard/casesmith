@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
-import type { BoxAutoElement, EnclosureModel } from "../src/cad/enclosure/enclosure";
+import type { BoxAutoElement, EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 const mocks = vi.hoisted(() => ({
   dispatchProject: vi.fn(),

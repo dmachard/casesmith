@@ -6,28 +6,21 @@
 import ManifoldModule, { type Manifold } from "manifold-3d";
 import manifoldWasmUrl from "manifold-3d/manifold.wasm?url";
 import { CadError, type CadErrorCode } from "./errors";
+import { buildButtonsExport, buildLidButtonsPreview } from "./enclosure/enclosureButtons";
+import { buildDinClip } from "./enclosure/dinClip";
+import { buildEnclosure } from "./enclosure/buildEnclosure";
+import { buildFeetExport, buildFeetPreview } from "./enclosure/box/boxMounts";
+import { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosure/enclosureLid";
 import {
-  buildButtonsExport,
-  buildDinClip,
-  buildEnclosure,
-  buildFeetExport,
-  buildFeetPreview,
-  buildHingePinExport,
-  buildLid,
-  buildLidButtonsPreview,
-  buildLidLipExport,
   buildLidScreenFramesPreview,
   buildScreenFramesExport,
   buildWallScreenFramesPreview,
-  hasLid,
-  isSplitSnapLid,
-  manifoldToBinaryStl,
-  manifoldToMeshData,
-  setManifold,
-  type EnclosureModel,
-} from "./enclosure/enclosure";
+} from "./enclosure/screenClamp";
+import { hasLid } from "./enclosure/enclosureMetrics";
+import { isSplitSnapLid } from "./enclosure/enclosureElements";
+import { manifoldToBinaryStl, manifoldToMeshData, setManifold, safeDelete } from "./enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "./enclosure/enclosureTypes";
 import { build3mfArchive, type Export3mfPart } from "./enclosure/export3mf";
-import { safeDelete } from "./enclosure/manifoldPrimitives";
 import { ensureTtfFontLoaded, isTtfFontLoaded } from "./enclosure/ttfFont";
 
 export interface MeshTransfer {

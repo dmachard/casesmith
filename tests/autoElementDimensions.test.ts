@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BoxAutoElement } from "../src/cad/enclosure/enclosure";
+import type { BoxAutoElement } from "../src/cad/enclosure/enclosureTypes";
 import {
   buildAutoElementBox3D,
   computeAutoElementMove,

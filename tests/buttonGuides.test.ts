@@ -1,14 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  setManifold,
-  type EnclosureFeature,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { setManifold, getApi } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureFeature, EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { buildLidButtonsPreview, getLidButtonMetrics } from "../src/cad/enclosure/enclosureButtons";
-import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 
 function makeModel(features: EnclosureFeature[], overrides: Partial<EnclosureModel> = {}): EnclosureModel {
   return {

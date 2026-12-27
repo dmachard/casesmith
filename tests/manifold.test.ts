@@ -1,14 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  manifoldToBinaryStl,
-  manifoldToMeshData,
-  setManifold,
-  textFeatureFromSurfaceHit,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { manifoldToBinaryStl, manifoldToMeshData, setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import { textFeatureFromSurfaceHit } from "../src/cad/enclosure/enclosureMetrics";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { buildEnclosureConfig, type PcbSpec } from "../src/cad/pcb/pcbLayout";
 
 describe("Manifold 3D Engine (parity & performance)", () => {

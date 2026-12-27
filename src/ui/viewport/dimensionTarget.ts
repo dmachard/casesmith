@@ -1,4 +1,4 @@
-import { type BoxAutoElement, type EnclosureFeature, type EnclosureModel } from "../../cad/enclosure/enclosure";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 import { r1 } from "../../cad/math";
 import {
   applyEdgeDistance,

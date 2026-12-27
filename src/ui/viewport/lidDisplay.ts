@@ -2,13 +2,14 @@ import * as THREE from "three";
 import {
   getConsoleSlopeMetrics,
   getFeetMetrics,
-  getHingeMetrics,
   getSlideEntryWall,
   getSlideGrooveMetrics,
   getSlideStyle,
   getSwivelMetrics,
-} from "../../cad/enclosure/enclosure";
-import { isStackableActive, STACKABLE } from "../../cad/enclosure/enclosureMetrics";
+  isStackableActive,
+  STACKABLE,
+} from "../../cad/enclosure/enclosureMetrics";
+import { getHingeMetrics } from "../../cad/enclosure/hingeMetrics";
 import { state } from "../state";
 import {
   getAssemblyAnimationFactors,

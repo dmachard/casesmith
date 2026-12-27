@@ -1,4 +1,4 @@
-import type { EnclosureModel } from "../../cad/enclosure/enclosure";
+import type { EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer, StlExportPart } from "../../cad/cadWorker";
 import { localizeError, t } from "../i18n";
 

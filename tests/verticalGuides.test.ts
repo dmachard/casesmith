@@ -1,11 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  setManifold,
-  type EnclosureFeature,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureFeature, EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 type Guide = NonNullable<EnclosureModel["verticalGuides"]>[number];
 

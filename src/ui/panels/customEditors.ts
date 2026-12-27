@@ -58,7 +58,7 @@ const placeCustomStandoffBtn = byId<HTMLButtonElement>("place-custom-standoff");
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
 import { CUTOUT_PRESETS } from "../viewport/sceneHelpers";
-import { type TextMode } from "../../cad/enclosure/enclosure";
+import type { TextMode } from "../../cad/enclosure/enclosureTypes";
 import { measureStrokeText, TEXT_FONT_OPTIONS, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
 import { ensureTtfFontLoaded, measureTtfText } from "../../cad/enclosure/ttfFont";
 import { PCB_PRESETS, createPcbFromPreset } from "../../cad/pcb/pcbPresets";

@@ -1,7 +1,6 @@
+import type { BoxAutoElement, EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
+import { getSlideEntryWall, hasLid } from "../../cad/enclosure/enclosureMetrics";
 import {
-  type BoxAutoElement,
-  getSlideEntryWall,
-  type EnclosureFeature,
   computeDividerElements,
   computeMountAutoElements,
   computeVentElements,
@@ -10,8 +9,7 @@ import {
   isFootElementId,
   isHandleElementId,
   isTabElementId,
-  hasLid,
-} from "../../cad/enclosure/enclosure";
+} from "../../cad/enclosure/enclosureElements";
 import {
   isLidAutoElementId,
   removeAutoElement,

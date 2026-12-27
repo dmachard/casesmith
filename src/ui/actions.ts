@@ -1,4 +1,4 @@
-import type { BoxAutoElement } from "../cad/enclosure/enclosure";
+import type { BoxAutoElement } from "../cad/enclosure/enclosureTypes";
 import type { PcbSpec } from "../cad/pcb/pcbTransform";
 import type { SavedCustomItem } from "../cad/project/project";
 import type { PlacingItem } from "./state";

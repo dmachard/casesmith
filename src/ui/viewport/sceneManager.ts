@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { getFeetMetrics, getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosure";
-import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
+import { getFeetMetrics, isStackableActive } from "../../cad/enclosure/enclosureMetrics";
+import { getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosureElements";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { dispatchProject, hasActiveEnclosure, state } from "../state";
 import { syncViewMenuVisibility } from "../mobileMenus";

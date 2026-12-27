@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import Module from "manifold-3d";
-import { buildEnclosure, setManifold } from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
 import { parseEasyEdaJson } from "../src/cad/importers/easyeda";
 import { buildEnclosureConfig } from "../src/cad/pcb/pcbLayout";
 

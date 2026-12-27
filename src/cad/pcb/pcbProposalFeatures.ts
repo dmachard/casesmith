@@ -1,4 +1,4 @@
-import type { EnclosureFeature } from "../enclosure/enclosure";
+import type { EnclosureFeature } from "../enclosure/enclosureTypes";
 import { getPcbThickness, type PcbPlacement, type PcbSpec } from "./pcbTransform";
 
 function portTouchesWall(
