@@ -426,7 +426,17 @@ describe("CAD worker solid transactions", () => {
             depth: 60,
             height: 25,
             features: [
-              { id: "t1", kind: "text", face: "front", text: "Hi", font: "orbitron", u: 40, v: 12, fontSize: 6, depth: 0.6 },
+              {
+                id: "t1",
+                kind: "text",
+                face: "front",
+                text: "Hi",
+                font: "orbitron",
+                u: 40,
+                v: 12,
+                fontSize: 6,
+                depth: 0.6,
+              },
             ],
           },
           lidThickness: 2.4,
