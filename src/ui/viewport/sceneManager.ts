@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { getFeetMetrics, isStackableActive } from "../../cad/enclosure/enclosureMetrics";
 import { getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosureElements";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { dispatchProject, hasActiveEnclosure, state } from "../state";
@@ -35,8 +34,6 @@ import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
   bindColorPickersAndSwatches,
   bindToolbarMenus,
-  buildAssemblyInsertsGroup,
-  buildAssemblyScrewsGroup,
   buildDinPivotGroup,
   buildLidAssemblyGroup,
   buildScrewGuidesGroup,
@@ -49,6 +46,13 @@ import {
   updateExportSelectOptions,
   type StlExportPart,
 } from "./sceneHardware";
+import {
+  attachFeetGroup,
+  attachHardwareGroups,
+  detachPcbPreviewGroup,
+  updateStackPreviewGroup,
+  type SceneGroupKey,
+} from "./sceneMeshGroups";
 export { syncColorControls };
 import { applyLidDisplay } from "./lidDisplay";
 import { createSectionController } from "./sceneSection";
@@ -85,19 +89,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let sceneGroup: THREE.Group | null = null;
   let boxMeshObj: THREE.Mesh | null = null;
   let lidMeshObj: THREE.Mesh | null = null;
-  type SceneGroupKey =
-    | "lid"
-    | "lidLip"
-    | "din"
-    | "feet"
-    | "buttons"
-    | "lidScreenFrames"
-    | "wallScreenFrames"
-    | "lidGuides"
-    | "pcb"
-    | "screws"
-    | "inserts"
-    | "stackGhost";
   const groups = new Map<SceneGroupKey, THREE.Group>();
   const getGroup = (k: SceneGroupKey): THREE.Group | null => groups.get(k) ?? null;
   const setGroup = (k: SceneGroupKey, group: THREE.Group | null): void => {
@@ -106,32 +97,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   };
 
   function refreshStackPreview() {
-    const prevGhost = getGroup("stackGhost");
-    if (prevGhost) {
-      prevGhost.parent?.remove(prevGhost);
-      prevGhost.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose();
-      });
-      groups.delete("stackGhost");
-    }
-    if (sceneGroup && boxMeshObj && isStackableActive(state.model) && state.stackPreviewCount > 0) {
-      const grp = new THREE.Group();
-      const ghostMat = new THREE.MeshStandardMaterial({
-        color: state.doc.boxColor,
-        transparent: true,
-        opacity: 0.3,
-        roughness: 0.55,
-        metalness: 0.05,
-        depthWrite: false,
-      });
-      for (let k = 1; k <= state.stackPreviewCount; k++) {
-        const boxClone = new THREE.Mesh(boxMeshObj.geometry, ghostMat);
-        boxClone.userData.stackIndex = k;
-        grp.add(boxClone);
-      }
-      sceneGroup.add(grp);
-      groups.set("stackGhost", grp);
-    }
+    updateStackPreviewGroup(groups, sceneGroup, boxMeshObj);
     syncLidDisplay();
   }
   let assemblyScrews: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] = [];
@@ -171,12 +137,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   function refreshPcbPreviewGroup() {
     if (!sceneGroup) return;
-    const prevPcb = getGroup("pcb");
-    if (prevPcb) {
-      sceneGroup.remove(prevPcb);
-      disposeSceneObject(prevPcb);
-      groups.delete("pcb");
-    }
+    detachPcbPreviewGroup(groups, sceneGroup);
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
     if (!pcbRoot) {
       syncVisibilityMenu();
@@ -238,46 +199,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidAnimRaf = requestAnimationFrame(step);
   }
 
-  function attachFeetToRoot(
-    root: THREE.Group,
-    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-  ) {
-    if (feetMeshData) {
-      const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
-      feetGroup.visible = state.showFeet;
-      if (state.lidExploded) feetGroup.position.z = -6;
-      groups.set("feet", feetGroup);
-      root.add(feetGroup);
-      viewport.setGroundZ(
-        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
-        state.model.width / 2,
-        state.model.depth / 2,
-      );
-    } else {
-      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
-    }
+  function attachFeetToRoot(root: THREE.Group, feetMeshData: CadBuildResult["feet"]) {
+    attachFeetGroup(groups, root, viewport, feetMeshData);
   }
 
   function attachHardwareToRoot(root: THREE.Group, screenFrames: CadBuildResult["screenFrames"]) {
-    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
-    if (screwsRes) {
-      groups.set("screws", screwsRes.group);
-      assemblyScrews = screwsRes.items;
-      root.add(screwsRes.group);
-    }
-    const insertsGroup = buildAssemblyInsertsGroup(state.model);
-    if (insertsGroup) {
-      insertsGroup.visible = state.showInserts;
-      groups.set("inserts", insertsGroup);
-      root.add(insertsGroup);
-    }
-    if (screenFrames) {
-      const wallFrames = meshDataToThreeGroup(screenFrames, 0x334155, 1);
-      wallFrames.visible = state.showWallScreenFrames;
-      groups.set("wallScreenFrames", wallFrames);
-      root.add(wallFrames);
-    }
+    assemblyScrews = attachHardwareGroups(groups, root, screenFrames);
   }
 
   function resetSceneRefs() {
