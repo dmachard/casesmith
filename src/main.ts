@@ -76,7 +76,7 @@ applyI18n();
 window.addEventListener("unhandledrejection", (e) => {
   const detail = e.reason instanceof Error ? e.reason.message : String(e.reason ?? "Unknown error");
   console.error("Unhandled promise rejection:", e.reason);
-  status3d.textContent = `Error: ${detail}`;
+  status3d.textContent = t("status.error", { msg: detail });
 });
 
 let measureTool: MeasureTool | null = null;

@@ -430,6 +430,7 @@ export const fr: Record<I18nKey, string> = {
   // Status & Loading
   "status.loadingEngine": "Chargement du moteur 3D…",
   "status.loading": "Chargement…",
+  "status.error": "Erreur : {msg}",
   "status.error3d": "Erreur 3D : {msg}",
   "status.noCircuit": "Aucun circuit chargé",
   "status.importStart": "Importe un PCB EasyEDA pour démarrer",
@@ -441,6 +442,10 @@ export const fr: Record<I18nKey, string> = {
   "status.openError": "Erreur ouverture : {msg}",
   "status.placeElement": "Clique pour placer « {name} » • Échap pour annuler",
   "status.positionXY": "Position : X {x} • Y {y} mm",
+  "viewport.webglUnavailable":
+    "Impossible d'initialiser WebGL. Active l'accélération matérielle ou essaie un navigateur compatible WebGL.",
+  "dim.lock": "Verrouiller",
+  "dim.unlock": "Déverrouiller",
 
   // Measure Tool
   "measure.idle": "Règle : survole une arête ou clique 2 points",

@@ -180,13 +180,14 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     let totalVol = boxRes.volume;
 
     if (hasLid(msg.model)) {
-      const lidRes = buildLid(msg.model, { thickness: msg.model.lidThickness ?? msg.lidThickness, lipHeight: 2 });
+      const lidThickness = msg.model.lidThickness ?? msg.lidThickness;
+      const lidRes = buildLid(msg.model, { thickness: lidThickness, lipHeight: 2 });
       lidSolid = lidRes.solid;
       totalVol += lidRes.volume;
       lid = manifoldToMeshData(lidSolid);
 
       if (isSplitSnapLid(msg.model)) {
-        const lipRes = buildLidLipExport(msg.model, { thickness: msg.lidThickness, lipHeight: 2 });
+        const lipRes = buildLidLipExport(msg.model, { thickness: lidThickness, lipHeight: 2 });
         lidLipSolid = lipRes.solid;
         totalVol += lipRes.volume;
         lidLip = manifoldToMeshData(lidLipSolid);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { t } from "../i18n";
 import { computeFitCameraPose } from "./sceneHelpers";
 
 export interface ThreeViewport {
@@ -36,8 +37,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     fallback.style.cssText =
       "display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:var(--text,#e5e7eb);";
     const msg = document.createElement("p");
-    msg.textContent =
-      "WebGL could not be initialized. Enable hardware acceleration or try a browser with WebGL support.";
+    msg.textContent = t("viewport.webglUnavailable");
     fallback.appendChild(msg);
     pane3d.appendChild(fallback);
     throw err instanceof Error ? err : new Error("WebGL initialization failed");

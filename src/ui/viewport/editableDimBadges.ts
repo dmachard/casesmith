@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import { isEdgeEditBlocked, type EdgeKey, type SizeKey } from "../../cad/enclosure/measure";
 import { pane3d } from "../dom";
+import { t } from "../i18n";
 import { state } from "../state";
 import { deoverlapBadges } from "./badgeLayout";
 import type { FeatureBox3D } from "./placementOverlays";
@@ -45,7 +46,7 @@ export function createEditableDimBadgeRenderer(deps: EditableDimBadgesDeps) {
       const lockBtn = document.createElement("button");
       lockBtn.type = "button";
       lockBtn.className = "dim-lock-btn";
-      lockBtn.title = locked ? "Unlock" : "Lock";
+      lockBtn.title = t(locked ? "dim.unlock" : "dim.lock");
       lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;
       for (const evt of ["pointerdown", "mousedown", "dblclick"] as const) {
         lockBtn.addEventListener(evt, (e) => e.stopPropagation());

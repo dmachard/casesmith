@@ -428,6 +428,7 @@ export const en = {
   // Status & Loading
   "status.loadingEngine": "Loading 3D engine…",
   "status.loading": "Loading…",
+  "status.error": "Error: {msg}",
   "status.error3d": "3D Error: {msg}",
   "status.noCircuit": "No circuit loaded",
   "status.importStart": "Import an EasyEDA PCB to get started",
@@ -439,6 +440,10 @@ export const en = {
   "status.openError": "Open error: {msg}",
   "status.placeElement": 'Click to place "{name}" • Esc to cancel',
   "status.positionXY": "Position: X {x} • Y {y} mm",
+  "viewport.webglUnavailable":
+    "WebGL could not be initialized. Enable hardware acceleration or try a browser with WebGL support.",
+  "dim.lock": "Lock",
+  "dim.unlock": "Unlock",
 
   // Measure Tool
   "measure.idle": "Ruler: hover an edge or click 2 points",

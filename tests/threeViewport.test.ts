@@ -35,6 +35,7 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
   },
 }));
 
+import { setLang } from "../src/ui/i18n";
 import { createThreeViewport } from "../src/ui/viewport/threeViewport";
 
 describe("createThreeViewport WebGL context recovery", () => {
@@ -47,7 +48,13 @@ describe("createThreeViewport WebGL context recovery", () => {
       const alert = pane.querySelector('[role="alert"]');
       expect(alert).not.toBeNull();
       expect(alert?.textContent).toMatch(/WebGL/i);
+
+      pane.innerHTML = "";
+      setLang("fr");
+      expect(() => createThreeViewport(pane)).toThrow(/WebGL/);
+      expect(pane.querySelector('[role="alert"]')?.textContent).toContain("Impossible d'initialiser WebGL");
     } finally {
+      setLang("en");
       rendererState.throwOnCreate = false;
     }
   });

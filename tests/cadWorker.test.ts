@@ -188,4 +188,44 @@ describe("CAD worker solid transactions", () => {
     await send({ type: "clear" });
     expect(buttonsExportSolid.delete).toHaveBeenCalledOnce();
   });
+
+  it("passes the resolved model.lidThickness to both buildLid and buildLidLipExport", async () => {
+    vi.resetModules();
+    const workerScope: {
+      onmessage: ((event: MessageEvent) => void) | null;
+      postMessage: () => void;
+    } = {
+      onmessage: null,
+      postMessage: () => {},
+    };
+    Object.assign(globalThis, { self: workerScope });
+
+    const boxSolid = { delete: vi.fn() };
+    const lidSolid = { delete: vi.fn() };
+    const lidLipSolid = { delete: vi.fn() };
+
+    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    mocks.buildLid.mockReset().mockReturnValue({ solid: lidSolid, volume: 20 });
+    mocks.buildLidLipExport.mockReset().mockReturnValue({ solid: lidLipSolid, volume: 5 });
+    mocks.hasLid.mockReturnValue(true);
+    mocks.isSplitSnapLid.mockReturnValue(true);
+    mocks.buildHingePinExport.mockReset().mockReturnValue(null);
+    mocks.buildLidButtonsPreview.mockReset().mockReturnValue(null);
+    mocks.buildFeetPreview.mockReset().mockReturnValue(null);
+    mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.buildLidScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.manifoldToMeshData.mockImplementation(() => ({
+      vertices: new Float32Array([0]),
+      normals: new Float32Array([0]),
+      triangles: new Uint32Array([0]),
+    }));
+
+    await import("../src/cad/cadWorker");
+    await workerScope.onmessage?.({
+      data: { type: "build", reqId: 20, model: { lidThickness: 3.5 }, lidThickness: 2.0 },
+    } as MessageEvent);
+
+    expect(mocks.buildLid).toHaveBeenCalledWith({ lidThickness: 3.5 }, { thickness: 3.5, lipHeight: 2 });
+    expect(mocks.buildLidLipExport).toHaveBeenCalledWith({ lidThickness: 3.5 }, { thickness: 3.5, lipHeight: 2 });
+  });
 });
