@@ -47,11 +47,20 @@ function optionalCutoutMode(v: unknown): { mode?: "cutout" | "pocket" | "emboss"
   return v === "cutout" || v === "pocket" || v === "emboss" ? { mode: v } : {};
 }
 
+const MAX_PROJECT_SVG_POLYGONS = 2_000;
+const MAX_PROJECT_SVG_POINTS = 25_000;
+const MAX_PROJECT_TEXT_CHARS = 500;
+const MAX_PROJECT_TEXT_FONT_SIZE = 200;
+const MAX_PROJECT_TEXT_DEPTH = 50;
+
 function parsePolygons(raw: unknown): [number, number][][] | null {
-  if (!Array.isArray(raw) || raw.length === 0) return null;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PROJECT_SVG_POLYGONS) return null;
   const polygons: [number, number][][] = [];
+  let totalPoints = 0;
   for (const poly of raw) {
     if (!Array.isArray(poly) || poly.length < 3) return null;
+    totalPoints += poly.length;
+    if (totalPoints > MAX_PROJECT_SVG_POINTS) return null;
     const pts: [number, number][] = [];
     for (const pt of poly) {
       if (!Array.isArray(pt) || pt.length < 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) return null;
@@ -235,10 +244,13 @@ function isValidTextBase(raw: Record<string, unknown>): raw is {
     isFeatureFace(raw.face) &&
     typeof raw.text === "string" &&
     raw.text.trim().length > 0 &&
+    raw.text.length <= MAX_PROJECT_TEXT_CHARS &&
     isFiniteNum(raw.u) &&
     isFiniteNum(raw.v) &&
     isPositiveNum(raw.fontSize) &&
-    isPositiveNum(raw.depth)
+    raw.fontSize <= MAX_PROJECT_TEXT_FONT_SIZE &&
+    isPositiveNum(raw.depth) &&
+    raw.depth <= MAX_PROJECT_TEXT_DEPTH
   );
 }
 

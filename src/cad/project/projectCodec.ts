@@ -91,11 +91,15 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
   return item;
 }
 
+const MAX_AUTO_ELEMENT_EDITS = 500;
+
 function parseSizeOverrides(raw: unknown, invalid: () => CadError): Record<string, number> | undefined {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const parsed: Record<string, number> = {};
-  for (const [id, size] of Object.entries(raw)) {
+  for (const [id, size] of entries) {
     if (!isSafeRecordKey(id) || !isFiniteNum(size) || size <= 0) throw invalid();
     parsed[id] = size;
   }
@@ -105,8 +109,10 @@ function parseSizeOverrides(raw: unknown, invalid: () => CadError): Record<strin
 function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<string, string[]> | undefined {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const parsed: Record<string, string[]> = {};
-  for (const [id, keys] of Object.entries(raw)) {
+  for (const [id, keys] of entries) {
     if (!isSafeRecordKey(id) || !Array.isArray(keys)) throw invalid();
     const valid = keys.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
     if (valid.length > 0) parsed[id] = valid;
@@ -116,8 +122,10 @@ function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<stri
 
 function parseFeatureOverrides(raw: unknown, invalid: () => CadError): Record<string, EnclosureFeature> {
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const featureOverrides: Record<string, EnclosureFeature> = {};
-  for (const [id, featureRaw] of Object.entries(raw)) {
+  for (const [id, featureRaw] of entries) {
     if (!isSafeRecordKey(id)) throw invalid();
     const feature = parseEnclosureFeature(
       featureRaw,
@@ -130,6 +138,18 @@ function parseFeatureOverrides(raw: unknown, invalid: () => CadError): Record<st
   return featureOverrides;
 }
 
+function parseRibPositionOverrides(raw: unknown, invalid: () => CadError): Record<string, number> {
+  if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
+  const ribPositionOverrides: Record<string, number> = {};
+  for (const [id, position] of entries) {
+    if (!isSafeRecordKey(id) || !isFiniteNum(position)) throw invalid();
+    ribPositionOverrides[id] = position;
+  }
+  return ribPositionOverrides;
+}
+
 function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   const invalid = () =>
     new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "Invalid automatic element edits in project file.");
@@ -137,24 +157,16 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   if (!isRecord(raw)) throw invalid();
 
   const suppressedIds = raw.suppressedIds === undefined ? [] : raw.suppressedIds;
-  const featureOverridesRaw = raw.featureOverrides === undefined ? {} : raw.featureOverrides;
-  const ribPositionOverridesRaw = raw.ribPositionOverrides === undefined ? {} : raw.ribPositionOverrides;
   if (
     !Array.isArray(suppressedIds) ||
-    suppressedIds.some((id) => typeof id !== "string" || id.length === 0) ||
-    !isRecord(ribPositionOverridesRaw)
+    suppressedIds.length > MAX_AUTO_ELEMENT_EDITS ||
+    suppressedIds.some((id) => typeof id !== "string" || id.length === 0)
   ) {
     throw invalid();
   }
 
-  const featureOverrides = parseFeatureOverrides(featureOverridesRaw, invalid);
-
-  const ribPositionOverrides: Record<string, number> = {};
-  for (const [id, position] of Object.entries(ribPositionOverridesRaw)) {
-    if (!isSafeRecordKey(id) || !isFiniteNum(position)) throw invalid();
-    ribPositionOverrides[id] = position;
-  }
-
+  const featureOverrides = parseFeatureOverrides(raw.featureOverrides ?? {}, invalid);
+  const ribPositionOverrides = parseRibPositionOverrides(raw.ribPositionOverrides ?? {}, invalid);
   const sizeOverrides = parseSizeOverrides(raw.sizeOverrides, invalid);
   const lockedAutoDims = parseLockedAutoDims(raw.lockedAutoDims, invalid);
 

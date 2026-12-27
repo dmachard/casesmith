@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CadError } from "../../cad/errors";
 import {
   analyzeEasyEdaObj,
   boundsInfoFromBox,
@@ -138,6 +139,8 @@ export async function buildPcb3dFromText(
   };
 }
 
+const MAX_OBJ_FILE_BYTES = 64 * 1024 * 1024;
+
 /** Reads an uploaded `.obj` or `.zip` file and builds a scaled, origin-aligned Three.js PCB preview group. */
 export async function parseAndBuildPcb3d(
   file: File,
@@ -159,6 +162,9 @@ export async function parseAndBuildPcb3d(
     mtlText = extracted.mtlText;
     boardName = extracted.name;
   } else {
+    if (file.size > MAX_OBJ_FILE_BYTES) {
+      throw new CadError("ERR_ZIP_TOO_LARGE", "The 3D .obj file exceeds the supported size limit.");
+    }
     objText = await file.text();
   }
   return buildPcb3dFromText(objText, mtlText, boardName, jsonOrigin);

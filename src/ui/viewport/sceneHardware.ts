@@ -215,8 +215,8 @@ export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, pa
 
 /** Wires box/lid color pickers and preset swatch buttons to project state and active meshes. */
 export function bindColorPickersAndSwatches(
-  getBoxMesh: () => THREE.Mesh | null,
-  getLidMesh: () => THREE.Mesh | null,
+  hasBoxMesh: () => boolean,
+  applyColors: (boxColor: number, lidColor: number) => void,
   rebuild3D: () => void,
 ): void {
   const applyColor = (kind: "box" | "lid", cssHex: string) => {
@@ -226,9 +226,8 @@ export function bindColorPickersAndSwatches(
       patchBoxConfig(`Change ${kind} color`, kind === "box" ? { boxColor: parsed } : { lidColor: parsed }),
     );
     syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    const mesh = kind === "box" ? getBoxMesh() : getLidMesh();
-    if (mesh?.material instanceof THREE.MeshStandardMaterial) mesh.material.color.setHex(parsed);
-    if (!getBoxMesh()) rebuild3D();
+    applyColors(state.doc.boxColor, state.doc.lidColor);
+    if (!hasBoxMesh()) rebuild3D();
   };
   for (const id of ["box-color-input", "settings-box-color"]) {
     document
@@ -246,11 +245,8 @@ export function bindColorPickersAndSwatches(
       const lidColor = Number(btn.dataset.lid);
       dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
       syncColorControls(state.doc.boxColor, state.doc.lidColor);
-      const boxMesh = getBoxMesh();
-      const lidMesh = getLidMesh();
-      if (boxMesh?.material instanceof THREE.MeshStandardMaterial) boxMesh.material.color.setHex(state.doc.boxColor);
-      if (lidMesh?.material instanceof THREE.MeshStandardMaterial) lidMesh.material.color.setHex(state.doc.lidColor);
-      if (!boxMesh) rebuild3D();
+      applyColors(state.doc.boxColor, state.doc.lidColor);
+      if (!hasBoxMesh()) rebuild3D();
     });
   });
 }

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   setEditMode3d: vi.fn(),
   workerClear: vi.fn(),
   workerRequestBuild: vi.fn(),
+  onBuilt: null as ((res: unknown) => void) | null,
 }));
 
 vi.mock("../src/ui/actions", () => ({
@@ -74,13 +75,16 @@ vi.mock("../src/ui/mobileMenus", () => ({
 }));
 
 vi.mock("../src/ui/viewport/cadWorkerClient", () => ({
-  createCadWorkerClient: () => ({
-    clear: mocks.workerClear,
-    requestBuild: mocks.workerRequestBuild,
-    warmUp: vi.fn(),
-    exportStl: vi.fn(),
-    export3mf: vi.fn(),
-  }),
+  createCadWorkerClient: (cb: { onBuilt: (res: unknown) => void }) => {
+    mocks.onBuilt = cb.onBuilt;
+    return {
+      clear: mocks.workerClear,
+      requestBuild: mocks.workerRequestBuild,
+      warmUp: vi.fn(),
+      exportStl: vi.fn(),
+      export3mf: vi.fn(),
+    };
+  },
 }));
 
 vi.mock("../src/ui/viewport/sceneHardware", () => ({
@@ -92,6 +96,7 @@ vi.mock("../src/ui/viewport/sceneHardware", () => ({
   buildLidAssemblyGroup: vi.fn(() => null),
   buildScrewGuidesGroup: vi.fn(() => null),
   canExportStlPart: vi.fn(() => false),
+  formatBuildStatus: vi.fn(() => "60×40×20 mm (1 ms)"),
   renderPrintWarningsBanner: vi.fn(),
   renderVisibilityMenu: vi.fn(),
   resolveStlExportFilename: vi.fn(() => "box.stl"),
@@ -190,5 +195,139 @@ describe("sceneManager.rebuild3D when enclosure is removed", () => {
       globalThis.requestAnimationFrame = origRaf;
       globalThis.cancelAnimationFrame = origCancel;
     }
+  });
+
+  it("preserves reused box geometry when stackable preview ghosts are active across incremental rebuilds", () => {
+    const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false } };
+    const viewport = {
+      scene: new THREE.Scene(),
+      renderer,
+      controls: { enabled: true },
+      resize: vi.fn(),
+      setGroundZ: vi.fn(),
+      invalidate: vi.fn(),
+      fitToBox: vi.fn(),
+    };
+
+    const manager = createSceneManager(viewport as never, {
+      setSaveEnabled: vi.fn(),
+      refreshCustomHighlight: vi.fn(),
+    });
+
+    state.model = {
+      width: 60,
+      depth: 40,
+      height: 20,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      stackable: true,
+      features: [],
+    };
+    state.stackPreviewCount = 1;
+
+    const boxMesh = {
+      vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      triangles: new Uint32Array([0, 1, 2]),
+    };
+
+    mocks.onBuilt?.({
+      box: boxMesh,
+      lid: null,
+      lidLip: null,
+      din: null,
+      buttons: null,
+      feet: null,
+      hasHingePin: false,
+      screenFrames: null,
+      lidScreenFrames: null,
+      totalVol: 1000,
+      elapsedMs: 1,
+    });
+
+    const initialBoxMesh = manager.getBoxMesh();
+    expect(initialBoxMesh).not.toBeNull();
+    const disposeSpy = vi.spyOn(initialBoxMesh!.geometry, "dispose");
+
+    // Incremental rebuild where box is unchanged while stackGhost shares boxMeshObj.geometry
+    mocks.onBuilt?.({
+      box: null,
+      boxUnchanged: true,
+      lid: null,
+      lidLip: null,
+      din: null,
+      buttons: null,
+      feet: null,
+      hasHingePin: false,
+      screenFrames: null,
+      lidScreenFrames: null,
+      totalVol: 1000,
+      elapsedMs: 1,
+    });
+
+    expect(disposeSpy).not.toHaveBeenCalled();
+    expect(manager.getBoxMesh()).toBe(initialBoxMesh);
+    state.stackPreviewCount = 0;
+  });
+
+  it("updates box and stack ghost materials and invalidates viewport on applyColors", () => {
+    const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false } };
+    const viewport = {
+      scene: new THREE.Scene(),
+      renderer,
+      controls: { enabled: true },
+      resize: vi.fn(),
+      setGroundZ: vi.fn(),
+      invalidate: vi.fn(),
+      fitToBox: vi.fn(),
+    };
+
+    const manager = createSceneManager(viewport as never, {
+      setSaveEnabled: vi.fn(),
+      refreshCustomHighlight: vi.fn(),
+    });
+
+    state.model = {
+      width: 60,
+      depth: 40,
+      height: 20,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 3,
+      lidClosure: "snap",
+      stackable: true,
+      features: [],
+    };
+    state.stackPreviewCount = 1;
+
+    mocks.onBuilt?.({
+      box: {
+        vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        triangles: new Uint32Array([0, 1, 2]),
+      },
+      lid: null,
+      lidLip: null,
+      din: null,
+      buttons: null,
+      feet: null,
+      hasHingePin: false,
+      screenFrames: null,
+      lidScreenFrames: null,
+      totalVol: 1000,
+      elapsedMs: 1,
+    });
+
+    viewport.invalidate.mockClear();
+    manager.applyColors(0x112233, 0x445566);
+
+    const boxMat = manager.getBoxMesh()?.material as THREE.MeshStandardMaterial;
+    expect(boxMat.color.getHex()).toBe(0x112233);
+    expect(viewport.invalidate).toHaveBeenCalledOnce();
+    state.stackPreviewCount = 0;
   });
 });

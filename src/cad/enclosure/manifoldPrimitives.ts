@@ -426,8 +426,7 @@ interface MeshTriangle {
   nz: number;
 }
 
-function forEachMeshTriangle(solid: Manifold, visit: (tri: MeshTriangle) => void): void {
-  const mesh = solid.getMesh();
+function forEachMeshTriangle(mesh: ReturnType<Manifold["getMesh"]>, visit: (tri: MeshTriangle) => void): void {
   const numProp = mesh.numProp;
   const vp = mesh.vertProperties;
   const tv = mesh.triVerts;
@@ -486,12 +485,13 @@ export function manifoldToMeshData(solid: Manifold): {
   normals: Float32Array;
   triangles: Uint32Array;
 } {
-  const triCount = solid.getMesh().triVerts.length / 3;
+  const mesh = solid.getMesh();
+  const triCount = mesh.triVerts.length / 3;
   const vertices = new Float32Array(triCount * 9);
   const normals = new Float32Array(triCount * 9);
   const triangles = new Uint32Array(triCount * 3);
 
-  forEachMeshTriangle(solid, (tri) => {
+  forEachMeshTriangle(mesh, (tri) => {
     const base = tri.t * 9;
     vertices[base] = tri.ax;
     vertices[base + 1] = tri.ay;
@@ -518,12 +518,13 @@ export function manifoldToMeshData(solid: Manifold): {
  * Exports a Manifold directly to binary STL (standard 3D printer format, in mm).
  */
 export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
-  const triCount = solid.getMesh().triVerts.length / 3;
+  const mesh = solid.getMesh();
+  const triCount = mesh.triVerts.length / 3;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
   view.setUint32(80, triCount, true);
 
-  forEachMeshTriangle(solid, (tri) => {
+  forEachMeshTriangle(mesh, (tri) => {
     const off = 84 + tri.t * 50;
     view.setFloat32(off, tri.nx, true);
     view.setFloat32(off + 4, tri.ny, true);

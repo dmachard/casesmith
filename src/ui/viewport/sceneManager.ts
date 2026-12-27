@@ -47,9 +47,11 @@ import {
   type StlExportPart,
 } from "./sceneHardware";
 import {
+  applySceneColors,
   attachFeetGroup,
   attachHardwareGroups,
   detachPcbPreviewGroup,
+  disposeStackPreviewGroup,
   updateStackPreviewGroup,
   type SceneGroupKey,
 } from "./sceneMeshGroups";
@@ -68,6 +70,7 @@ export interface SceneManagerDeps {
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
   refreshStackPreview: () => void;
+  applyColors: (boxColor: number, lidColor: number) => void;
   rebuild3D: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
@@ -304,6 +307,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       elapsedMs,
       failedFonts,
     } = res;
+    disposeStackPreviewGroup(groups);
     const reused = detachReusableParts(res);
     if (sceneGroup) {
       scene.remove(sceneGroup);
@@ -438,32 +442,56 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     deps.refreshCustomHighlight();
   });
 
-  // Binary STL exports
-  exportStlSelect.addEventListener("change", async () => {
+  // Binary STL / 3MF exports (serialized against double-clicks)
+  let exportInFlight = false;
+  const runExport = async (task: () => Promise<void>) => {
+    if (exportInFlight || !hasActiveEnclosure()) return;
+    exportInFlight = true;
+    export3mfBtn.disabled = true;
+    exportStlSelect.disabled = true;
+    try {
+      await task();
+    } finally {
+      exportInFlight = false;
+      const enabled = hasActiveEnclosure();
+      export3mfBtn.disabled = !enabled;
+      exportStlSelect.disabled = !enabled;
+    }
+  };
+  exportStlSelect.addEventListener("change", () => {
     const part = exportStlSelect.value as StlExportPart | "";
     exportStlSelect.value = "";
-    if (!part || !hasActiveEnclosure() || !canExportStlPart(state.model, Boolean(state.doc.feet), part)) return;
-    const buf = await cadWorker.exportStl(part);
-    if (!buf) return;
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), resolveStlExportFilename(state.model, part));
+    if (!part || !canExportStlPart(state.model, Boolean(state.doc.feet), part)) return;
+    void runExport(async () => {
+      const buf = await cadWorker.exportStl(part);
+      if (buf) {
+        downloadBlob(
+          new Blob([buf], { type: "application/octet-stream" }),
+          resolveStlExportFilename(state.model, part),
+        );
+      }
+    });
   });
-  export3mfBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure()) return;
-    const buf = await cadWorker.export3mf(state.doc.boxColor, state.doc.lidColor);
-    if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "model/3mf" }),
-      t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
-    );
+  export3mfBtn.addEventListener("click", () => {
+    void runExport(async () => {
+      const buf = await cadWorker.export3mf(state.doc.boxColor, state.doc.lidColor);
+      if (buf) {
+        downloadBlob(
+          new Blob([buf], { type: "model/3mf" }),
+          t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
+        );
+      }
+    });
   });
 
   const section = createSectionController(viewport, () => sceneGroup);
 
-  bindColorPickersAndSwatches(
-    () => boxMeshObj,
-    () => lidMeshObj,
-    rebuild3D,
-  );
+  const applyColors = (boxColor: number, lidColor: number) => {
+    applySceneColors(groups, boxMeshObj, lidMeshObj, boxColor, lidColor);
+    viewport.invalidate();
+  };
+
+  bindColorPickersAndSwatches(() => Boolean(boxMeshObj), applyColors, rebuild3D);
 
   const syncVisibilityMenu = () => {
     renderVisibilityMenu(
@@ -493,6 +521,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   return {
     refreshPcbPreviewGroup,
     refreshStackPreview,
+    applyColors,
     rebuild3D,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,

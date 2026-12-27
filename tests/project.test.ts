@@ -1013,4 +1013,71 @@ describe("Casesmith Project Save / Load", () => {
       /photo/i,
     );
   });
+
+  it("rejects excessive SVG points, oversized text features, and unbounded autoElementEdits in parseProject", () => {
+    const hugePoly = Array.from({ length: 25_001 }, (_, i) => [i * 0.0001, 0]);
+    const hugeSvgProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: [
+        {
+          id: "svg_1",
+          label: "Huge",
+          sizeText: "10 mm",
+          faceLabel: "Lid",
+          feature: {
+            id: "svg_1",
+            kind: "svg",
+            face: "lid",
+            name: "huge",
+            polygons: [hugePoly],
+            aspect: 1,
+            u: 10,
+            v: 10,
+            size: 10,
+            depth: 1,
+          },
+        },
+      ],
+    });
+    expect(() => parseProject(hugeSvgProject)).toThrowError(/custom cutout|feature/i);
+
+    const hugeTextProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: [
+        {
+          id: "txt_1",
+          label: "Text",
+          sizeText: "6 mm",
+          faceLabel: "Lid",
+          feature: {
+            id: "txt_1",
+            kind: "text",
+            face: "lid",
+            text: "A".repeat(501),
+            u: 10,
+            v: 10,
+            fontSize: 6,
+            depth: 0.6,
+          },
+        },
+      ],
+    });
+    expect(() => parseProject(hugeTextProject)).toThrowError(/custom cutout|feature/i);
+
+    const hugeEditsProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      autoElementEdits: {
+        suppressedIds: Array.from({ length: 501 }, (_, i) => `rib_${i}`),
+        featureOverrides: {},
+        ribPositionOverrides: {},
+      },
+    });
+    expect(() => parseProject(hugeEditsProject)).toThrowError(/automatic element edits/i);
+  });
 });

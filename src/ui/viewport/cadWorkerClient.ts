@@ -49,6 +49,10 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
   let buildTimer: ReturnType<typeof setTimeout> | null = null;
   const stlResolvers = new Map<number, (buf: ArrayBuffer | null) => void>();
   const stlTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  const pendingExports: {
+    buildMsg: (reqId: number) => CadWorkerRequest;
+    resolve: (buf: ArrayBuffer | null) => void;
+  }[] = [];
 
   function clearBuildTimer() {
     if (buildTimer !== null) {
@@ -74,6 +78,9 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
       resolve(null);
     }
     stlResolvers.clear();
+    for (const item of pendingExports.splice(0)) {
+      item.resolve(null);
+    }
   }
 
   function handleWorkerCrash(message: string) {
@@ -149,8 +156,41 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
     return worker;
   }
 
+  function dispatchBinaryExport(
+    buildMsg: (reqId: number) => CadWorkerRequest,
+    resolve: (buf: ArrayBuffer | null) => void,
+  ) {
+    const w = getWorker();
+    if (!w) {
+      resolve(null);
+      return;
+    }
+    const reqId = ++seq;
+    stlResolvers.set(reqId, resolve);
+    stlTimers.set(
+      reqId,
+      setTimeout(() => {
+        if (stlResolvers.has(reqId)) {
+          handleWorkerCrash(t("err.workerTimeout"));
+        }
+      }, stlTimeoutMs),
+    );
+    w.postMessage(buildMsg(reqId));
+  }
+
+  function flushPendingExports() {
+    if (inFlightBuildId !== null || pendingBuild !== null || pendingExports.length === 0) return;
+    for (const item of pendingExports.splice(0)) {
+      dispatchBinaryExport(item.buildMsg, item.resolve);
+    }
+  }
+
   function flushPendingBuild() {
-    if (inFlightBuildId !== null || !pendingBuild) return;
+    if (inFlightBuildId !== null) return;
+    if (!pendingBuild) {
+      flushPendingExports();
+      return;
+    }
     const w = getWorker();
     if (!w) return;
     const next = pendingBuild;
@@ -194,20 +234,13 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
   }
 
   function requestBinaryExport(buildMsg: (reqId: number) => CadWorkerRequest): Promise<ArrayBuffer | null> {
-    const w = getWorker();
-    if (!w) return Promise.resolve(null);
-    const reqId = ++seq;
+    if (typeof Worker === "undefined") return Promise.resolve(null);
     return new Promise((resolve) => {
-      stlResolvers.set(reqId, resolve);
-      stlTimers.set(
-        reqId,
-        setTimeout(() => {
-          if (stlResolvers.has(reqId)) {
-            handleWorkerCrash(t("err.workerTimeout"));
-          }
-        }, stlTimeoutMs),
-      );
-      w.postMessage(buildMsg(reqId));
+      if (inFlightBuildId !== null || pendingBuild !== null) {
+        pendingExports.push({ buildMsg, resolve });
+        return;
+      }
+      dispatchBinaryExport(buildMsg, resolve);
     });
   }
 

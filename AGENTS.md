@@ -71,9 +71,16 @@ Enforced by `eslint.config.js` (`error`, not warnings):
 - Origin `(0, 0, 0)` is the outer front-left-bottom corner (`+X` right, `+Y` back, `+Z` up).
 - In exploded/slide preview, the lid is shifted by `sceneManager.getLidVisualOffset()` (X/Y) and `placement.getLidTopWorldZ()` (Z). Subtract it on raycast hits, add it back on highlights/guides.
 
+## Scope & Maintenance
+
+- Stay strictly within the requested scope: no unrelated audits, refactors, or follow-up work. If already handled, explain instead of editing.
+- Prefer the smallest change; no new dependencies, tooling, or major upgrades without a concrete benefit.
+- During development, run only the targeted test file; run `npm run verify` once before finishing.
+- Test real bugs and behavior changes; never weaken or delete existing tests to pass.
+
 ## Conventions & End-of-Task
 
 - Code, comments, JSDoc, and test descriptions in **English**; keep TypeScript `strict: true` (no `any`).
 - Reuse existing helpers (`git grep` / codegraph) before creating new ones; avoid new grab-bag `utils`/`helpers` files.
-- End every code task with a short **Structure check** (any smells, workarounds, or suggested follow-up) and a ready-to-copy conventional commit message.
+- End every code task with a short **Structure check** (any smells or workarounds) and a ready-to-copy conventional commit message.
 - If `src/ui/viewport/` changed, cite the `e2e/` spec added (or explain why none applies).

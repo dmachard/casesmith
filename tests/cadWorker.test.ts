@@ -508,3 +508,102 @@ describe("CAD worker solid transactions", () => {
     }
   });
 });
+
+describe("createCadWorkerClient export serialization", () => {
+  it("defers exportStl/export3mf until a queued pendingBuild has been sent and completed", async () => {
+    const posted: { type: string; reqId?: number; part?: string }[] = [];
+    let workerInstance: {
+      onmessage: ((ev: MessageEvent) => void) | null;
+      onerror: ((ev: ErrorEvent) => void) | null;
+      onmessageerror: (() => void) | null;
+      postMessage: (msg: { type: string; reqId?: number; part?: string }) => void;
+      terminate: ReturnType<typeof vi.fn>;
+    } | null = null;
+
+    class MockWorker {
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      onerror: ((ev: ErrorEvent) => void) | null = null;
+      onmessageerror: (() => void) | null = null;
+      terminate = vi.fn();
+      constructor() {
+        workerInstance = this;
+      }
+      postMessage(msg: { type: string; reqId?: number; part?: string }) {
+        posted.push(msg);
+      }
+    }
+
+    const origWorker = globalThis.Worker;
+    Object.assign(globalThis, { Worker: MockWorker });
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
+      const onBuilt = vi.fn();
+      const client = createCadWorkerClient({ onBuilt, onError: vi.fn() });
+      const baseModel = {
+        width: 60,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        features: [],
+      };
+
+      // Build #1 in flight, Build #2 queued in pendingBuild
+      client.requestBuild(baseModel, 2);
+      client.requestBuild({ ...baseModel, width: 90 }, 2);
+      const exportPromise = client.exportStl("box");
+
+      // Only build #1 should have been posted so far; exportStl must wait for build #2
+      expect(posted.map((m) => m.type)).toEqual(["build"]);
+
+      // Finish build #1 -> client should flush build #2, still NOT post exportStl
+      workerInstance!.onmessage?.({
+        data: {
+          type: "built",
+          reqId: posted[0].reqId,
+          box: null,
+          lid: null,
+          lidLip: null,
+          din: null,
+          buttons: null,
+          feet: null,
+          hasHingePin: false,
+          screenFrames: null,
+          lidScreenFrames: null,
+          totalVol: 100,
+          elapsedMs: 1,
+        },
+      } as MessageEvent);
+      expect(posted.map((m) => m.type)).toEqual(["build", "build"]);
+
+      // Finish build #2 -> client now posts exportStl
+      workerInstance!.onmessage?.({
+        data: {
+          type: "built",
+          reqId: posted[1].reqId,
+          box: null,
+          lid: null,
+          lidLip: null,
+          din: null,
+          buttons: null,
+          feet: null,
+          hasHingePin: false,
+          screenFrames: null,
+          lidScreenFrames: null,
+          totalVol: 200,
+          elapsedMs: 1,
+        },
+      } as MessageEvent);
+      expect(posted.map((m) => m.type)).toEqual(["build", "build", "exportStl"]);
+
+      const stlBuf = new ArrayBuffer(12);
+      workerInstance!.onmessage?.({
+        data: { type: "stl", reqId: posted[2].reqId, part: "box", buffer: stlBuf },
+      } as MessageEvent);
+      expect(await exportPromise).toBe(stlBuf);
+    } finally {
+      Object.assign(globalThis, { Worker: origWorker });
+    }
+  });
+});
