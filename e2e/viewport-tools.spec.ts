@@ -118,19 +118,20 @@ test.describe("Viewport 3D tools", () => {
     await expect(page.locator('[data-form="round"]')).toHaveClass(/selected/);
     await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
-    // Loading a sample resets undo history; make one edit to exercise undo/redo.
+    // desk-organizer-jar starts with baseChamfer: true; toggle it off to exercise undo/redo.
     const baseChamferBtn = page.locator("#base-chamfer-btn");
-    await baseChamferBtn.click();
     await expect(baseChamferBtn).toHaveClass(/selected/);
+    await baseChamferBtn.click();
+    await expect(baseChamferBtn).not.toHaveClass(/selected/);
 
     const undoBtn = page.locator("#undo-project");
     const redoBtn = page.locator("#redo-project");
     await expect(undoBtn).toBeEnabled();
     await undoBtn.click();
-    await expect(baseChamferBtn).not.toHaveClass(/selected/);
+    await expect(baseChamferBtn).toHaveClass(/selected/);
     await expect(redoBtn).toBeEnabled();
     await redoBtn.click();
-    await expect(baseChamferBtn).toHaveClass(/selected/);
+    await expect(baseChamferBtn).not.toHaveClass(/selected/);
 
     expect(errors).toEqual([]);
   });
