@@ -23,10 +23,10 @@ Before finishing any code change, run the full check suite (matches CI):
 ```bash
 docker exec casesmith-app-1 npm run verify
 # Standalone fallback (no local Node required):
-# docker compose run --rm test && docker compose run --rm test-integration
+# docker compose run --rm test npm run verify
 ```
 
-`npm run verify` runs `check:cycles`, `lint` (`--max-warnings=0`), `format:check`, `tsc --noEmit && vite build`, `vitest run tests`, and `knip`.
+`npm run verify` runs `check:cycles`, `lint` (`--max-warnings=0`), `format:check`, `tsc --noEmit && vite build`, `vitest run tests` (which includes `tests/integration/`), and `knip`. Run `npm run format` first if `format:check` fails.
 
 ## Automated Guards (do not loosen)
 
@@ -40,13 +40,15 @@ Enforced by `eslint.config.js` (`error`, not warnings):
 - No manual `actions.rebuild3D` / `actions.recomputeProposals` calls in UI (`no-restricted-syntax`).
 - No runtime circular imports (`scripts/check-cycles.mjs`).
 
-Split by nameable responsibility, never to dodge a line count. Fix guard failures in code; do not widen rules or allowlists without asking.
+- **Proactive split threshold (~400 effective lines)**: before adding a new responsibility to a file already over ~400 lines, extract a cohesive, domain-named module first — never wait until the 500-line error forces a last-minute split.
+- **No grab-bag growth**: never create `*Helpers.ts`, `*Utils.ts`, or `*Extra*.ts` files, and do not add new responsibilities to existing ones (`lidHelpers.ts`, `sceneHelpers.ts`, `boxExtraBindings.ts`).
+- Fix guard failures in code; do not widen rules or allowlists without asking.
 
 ## Architecture & Invariants
 
 ### 1. Layer Boundaries
 
-- `src/cad/` — pure, DOM-free domain logic (`project/`, `pcb/`, `enclosure/`, `importers/`, `cadWorker.ts`).
+- `src/cad/` — pure, DOM-free, I/O-free domain logic (`project/`, `pcb/`, `enclosure/`, `importers/`, `cadWorker.ts`). Inject external loaders (e.g. fonts) instead of calling `fetch()` or reading `import.meta.env` / `process.env.VITEST` inside `src/cad/`.
 - `src/ui/` — runtime state (`state.ts`), sidebar panels (`panels/`), Three.js viewport/tools (`viewport/`), file modals (`io/`). Route cross-module UI callbacks through `src/ui/actions.ts`.
 - `src/main.ts` — composition root wiring `ProjectStore`, `SceneManager`, viewport tools, panels, undo/redo, and `.casesmith.json` I/O.
 
