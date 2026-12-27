@@ -116,12 +116,19 @@ test.describe("Viewport 3D tools", () => {
     await expect(page.locator("#samples-popover")).toBeHidden();
     await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
+    // Loading a sample resets undo history; make one edit to exercise undo/redo.
+    const baseChamferBtn = page.locator("#base-chamfer-btn");
+    await baseChamferBtn.click();
+    await expect(baseChamferBtn).toHaveClass(/selected/);
+
     const undoBtn = page.locator("#undo-project");
     const redoBtn = page.locator("#redo-project");
     await expect(undoBtn).toBeEnabled();
     await undoBtn.click();
+    await expect(baseChamferBtn).not.toHaveClass(/selected/);
     await expect(redoBtn).toBeEnabled();
     await redoBtn.click();
+    await expect(baseChamferBtn).toHaveClass(/selected/);
 
     expect(errors).toEqual([]);
   });
