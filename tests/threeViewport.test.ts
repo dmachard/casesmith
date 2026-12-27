@@ -35,12 +35,6 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
   },
 }));
 
-vi.mock("../src/ui/i18n", () => ({
-  getLang: () => "en",
-  onLangChange: () => {},
-  setLang: () => {},
-}));
-
 import { createThreeViewport } from "../src/ui/viewport/threeViewport";
 
 describe("createThreeViewport WebGL context recovery", () => {
@@ -59,14 +53,7 @@ describe("createThreeViewport WebGL context recovery", () => {
   });
 
   it("prevents default on webglcontextlost, skips rendering while lost, and re-bakes shadows on restore", () => {
-    document.body.innerHTML = `
-      <div id="pane"></div>
-      <button id="settings-btn"></button>
-      <div id="settings-popover"></div>
-      <div id="theme-pills"></div>
-      <div id="grid-pills"></div>
-      <div id="lang-pills"></div>
-    `;
+    document.body.innerHTML = `<div id="pane"></div>`;
     let rafCb: FrameRequestCallback | null = null;
     const origRaf = globalThis.requestAnimationFrame;
     const origCancel = globalThis.cancelAnimationFrame;
@@ -109,14 +96,7 @@ describe("createThreeViewport WebGL context recovery", () => {
   });
 
   it("guards releasePointerCapture against uncaptured pointer IDs (mobile multi-touch OrbitControls bug)", () => {
-    document.body.innerHTML = `
-      <div id="pane"></div>
-      <button id="settings-btn"></button>
-      <div id="settings-popover"></div>
-      <div id="theme-pills"></div>
-      <div id="grid-pills"></div>
-      <div id="lang-pills"></div>
-    `;
+    document.body.innerHTML = `<div id="pane"></div>`;
     const captured = new Set<number>([1]);
     const origRelease = vi.fn((id: number) => {
       if (!captured.has(id)) throw new DOMException("Invalid pointer id", "NotFoundError");

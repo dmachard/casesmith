@@ -17,6 +17,7 @@ import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
 import { initMobileMenus } from "./ui/mobileMenus";
+import { initSettingsPopover } from "./ui/settingsPopover";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
 import { pane3d, sidebarTabBtns, status3d, lidViewBtns, byId } from "./ui/dom";
@@ -84,6 +85,10 @@ let projectIo: ReturnType<typeof initProjectIo> | null = null;
 
 const viewport = createThreeViewport(pane3d, () => {
   measureTool?.onBeforeRender();
+});
+initSettingsPopover({
+  setDarkTheme: viewport.setDarkTheme,
+  setGridVisible: viewport.setGridVisible,
 });
 const { renderer, controls, resize: resize3D } = viewport;
 
