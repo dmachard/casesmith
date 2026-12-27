@@ -799,6 +799,66 @@ describe("UI boot smoke test", () => {
     }
   });
 
+  it("cadWorkerClient keeps build timeout active across clear() when a build is in flight", async () => {
+    const instances: {
+      onmessage: ((ev: { data: unknown }) => void) | null;
+      onerror: ((ev: { message?: string }) => void) | null;
+      onmessageerror: (() => void) | null;
+      terminated: boolean;
+      posted: { type: string; reqId?: number; model?: { width: number } }[];
+    }[] = [];
+
+    class HungWorker {
+      onmessage: ((ev: { data: unknown }) => void) | null = null;
+      onerror: ((ev: { message?: string }) => void) | null = null;
+      onmessageerror: (() => void) | null = null;
+      terminated = false;
+      posted: { type: string; reqId?: number; model?: { width: number } }[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(msg: { type: string; reqId?: number; model?: { width: number } }) {
+        this.posted.push(msg);
+      }
+      terminate() {
+        this.terminated = true;
+      }
+    }
+
+    const prevWorker = (globalThis as { Worker?: unknown }).Worker;
+    (globalThis as { Worker?: unknown }).Worker = HungWorker;
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
+      const client = createCadWorkerClient(
+        { onBuilt: () => {}, onError: () => {} },
+        { buildTimeoutMs: 25, stlTimeoutMs: 25 },
+      );
+      const mkModel = (width: number) => ({
+        width,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 3,
+        lidClosure: "snap" as const,
+        features: [],
+      });
+
+      client.requestBuild(mkModel(50), 2.4);
+      client.clear();
+      client.requestBuild(mkModel(80), 2.4);
+
+      await vi.waitFor(() => {
+        expect(instances[0].terminated).toBe(true);
+        expect(instances.length).toBeGreaterThanOrEqual(2);
+      });
+      expect(instances[1].posted[0].model?.width).toBe(80);
+    } finally {
+      (globalThis as { Worker?: unknown }).Worker = prevWorker;
+    }
+  });
+
   it("distinguishes grouped option headers and nested sub-options visually", () => {
     mountIndexHtml();
     expect(document.getElementById("reinforced-exterior-btn")?.classList.contains("opt-sub")).toBe(true);
