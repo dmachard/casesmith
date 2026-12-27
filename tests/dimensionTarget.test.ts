@@ -46,7 +46,7 @@ vi.mock("../src/ui/dom", () => {
     placeRotateBtn: el(),
   };
 });
-vi.mock("../src/ui/panels/elementsPanel", () => ({
+vi.mock("../src/ui/autoElementTools", () => ({
   getRibMoveAxis: (id: string) =>
     id === "__handles__" ? "xz" : id === "lid_screw_0" || id === "__feet__" ? "xy" : "x",
 }));

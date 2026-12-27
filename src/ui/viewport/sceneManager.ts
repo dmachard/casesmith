@@ -214,11 +214,86 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidVisualOffset = { x: 0, y: 0 };
   }
 
+  function detachReusableParts(res: CadBuildResult) {
+    let box: { group: THREE.Group; mesh: THREE.Mesh } | null = null;
+    const prevBox = res.boxUnchanged && !res.box && boxMeshObj ? getGroup("box") : null;
+    if (prevBox && boxMeshObj) {
+      sceneGroup?.remove(prevBox);
+      box = { group: prevBox, mesh: boxMeshObj };
+    }
+    let lid: {
+      group: THREE.Group;
+      mesh: THREE.Mesh;
+      buttons: THREE.Group | null;
+      lidLip: THREE.Group | null;
+      lidScreenFrames: THREE.Group | null;
+    } | null = null;
+    const prevLid = res.lidUnchanged && !res.lid && lidMeshObj ? getGroup("lid") : null;
+    if (prevLid && lidMeshObj) {
+      sceneGroup?.remove(prevLid);
+      lid = {
+        group: prevLid,
+        mesh: lidMeshObj,
+        buttons: getGroup("buttons"),
+        lidLip: getGroup("lidLip"),
+        lidScreenFrames: getGroup("lidScreenFrames"),
+      };
+    }
+    return { box, lid };
+  }
+
+  function attachLidToRoot(
+    root: THREE.Group,
+    res: CadBuildResult,
+    reusedLid: ReturnType<typeof detachReusableParts>["lid"],
+  ): boolean {
+    if (!res.lid && !reusedLid) {
+      animateLidBtn.style.display = "none";
+      cancelLidAnimation(false);
+      return false;
+    }
+    animateLidBtn.style.display = "";
+    if (reusedLid) {
+      groups.set("lid", reusedLid.group);
+      lidMeshObj = reusedLid.mesh;
+      setGroup("buttons", reusedLid.buttons);
+      setGroup("lidLip", reusedLid.lidLip);
+      setGroup("lidScreenFrames", reusedLid.lidScreenFrames);
+      root.add(reusedLid.group);
+    } else {
+      const built = buildLidAssemblyGroup(
+        res.lid!,
+        res.buttons,
+        res.lidLip,
+        state.model,
+        state.doc.lidColor,
+        state.model.lidThickness ?? state.doc.lidThickness,
+        state.lidExploded,
+      );
+      groups.set("lid", built.lidGroup);
+      lidMeshObj = built.lidMesh;
+      setGroup("buttons", built.buttonsGroup);
+      setGroup("lidLip", built.lidLipGroup);
+      if (res.lidScreenFrames) {
+        const lidFrames = meshDataToThreeGroup(res.lidScreenFrames, 0x334155, 1);
+        lidFrames.visible = state.showLidScreenFrames;
+        groups.set("lidScreenFrames", lidFrames);
+        built.lidGroup.add(lidFrames);
+      }
+      root.add(built.lidGroup);
+    }
+    const guidesGroup = buildScrewGuidesGroup(state.model);
+    if (guidesGroup) {
+      groups.set("lidGuides", guidesGroup);
+      root.add(guidesGroup);
+    }
+    syncLidDisplay();
+    return true;
+  }
+
   function applyBuiltScene(res: CadBuildResult) {
     const {
       box: boxMeshData,
-      lid: lidMeshData,
-      lidLip: lidLipMeshData,
       din: dinMeshData,
       buttons: buttonsMeshData,
       feet: feetMeshData,
@@ -229,49 +304,20 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       elapsedMs,
       failedFonts,
     } = res;
+    const reused = detachReusableParts(res);
     if (sceneGroup) {
       scene.remove(sceneGroup);
       disposeSceneObject(sceneGroup);
     }
 
     const root = new THREE.Group();
-    const boxGroup = meshDataToThreeGroup(boxMeshData, state.doc.boxColor, 1);
-    boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+    const boxGroup = reused.box?.group ?? meshDataToThreeGroup(boxMeshData!, state.doc.boxColor, 1);
+    boxMeshObj = reused.box?.mesh ?? (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
     resetSceneRefs();
+    groups.set("box", boxGroup);
     root.add(boxGroup);
 
-    const lidAvailable = Boolean(lidMeshData);
-    animateLidBtn.style.display = lidAvailable ? "" : "none";
-    if (!lidAvailable) cancelLidAnimation(false);
-    if (lidMeshData) {
-      const built = buildLidAssemblyGroup(
-        lidMeshData,
-        buttonsMeshData,
-        lidLipMeshData,
-        state.model,
-        state.doc.lidColor,
-        state.model.lidThickness ?? state.doc.lidThickness,
-        state.lidExploded,
-      );
-      groups.set("lid", built.lidGroup);
-      lidMeshObj = built.lidMesh;
-      setGroup("buttons", built.buttonsGroup);
-      setGroup("lidLip", built.lidLipGroup);
-      if (lidScreenFramesMeshData) {
-        const lidFrames = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
-        lidFrames.visible = state.showLidScreenFrames;
-        groups.set("lidScreenFrames", lidFrames);
-        built.lidGroup.add(lidFrames);
-      }
-      root.add(built.lidGroup);
-
-      const guidesGroup = buildScrewGuidesGroup(state.model);
-      if (guidesGroup) {
-        groups.set("lidGuides", guidesGroup);
-        root.add(guidesGroup);
-      }
-      syncLidDisplay();
-    }
+    const lidAvailable = attachLidToRoot(root, res, reused.lid);
 
     if (dinMeshData) {
       const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
@@ -309,10 +355,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lid: lidAvailable,
       lidLip: lidAvailable && isSplitSnapLid(state.model),
       din: Boolean(dinMeshData),
-      buttons: Boolean(buttonsMeshData),
+      buttons: Boolean(buttonsMeshData || getGroup("buttons")),
       feet: Boolean(feetMeshData),
       hingePin: hasHingePin,
-      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData),
+      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData || getGroup("lidScreenFrames")),
     });
     viewport.invalidate();
   }

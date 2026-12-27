@@ -17,7 +17,7 @@ import {
   toggleAutoElementLock,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
-import { getRibMoveAxis } from "../panels/elementsPanel";
+import { getRibMoveAxis } from "../autoElementTools";
 import { dispatchProject, getLockedAutoDims } from "../state";
 import {
   buildAutoElementBox3D,

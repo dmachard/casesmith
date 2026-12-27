@@ -15,9 +15,7 @@ import { isLidAutoElementId } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import { selectionBadgeEl } from "../dom";
 import { localizeAutoElement, t } from "../i18n";
-import { renderCustomHoles } from "../panels/customPanel";
-import { getAutoPortFeatures, isMovableRib, renderBoxElements, startEditingAutoPort } from "../panels/elementsPanel";
-import { renderPcbList, setMovingPcb } from "../panels/pcbPanel";
+import { getAutoPortFeatures, isMovableRib, startEditingAutoPort } from "../autoElementTools";
 import { clearSelection, selectBoxElem, selectCustom, state } from "../state";
 import type { FaceDimensionController } from "./faceDimensions";
 import type { PlacementTool } from "./placementTool";
@@ -267,7 +265,7 @@ export function handleIdleHover(
 function clearPcbSelection(deps: ViewportInteractionsDeps): void {
   if (!state.selectedPcbId) return;
   clearSelection();
-  renderPcbList();
+  actions.renderPcbList();
   deps.sceneManager.refreshPcbPreviewGroup?.();
 }
 
@@ -287,15 +285,15 @@ function selectIdleHitTarget(
     deps.switchSidebarTab(isLidAutoElementId(id) ? "lid" : "box");
   }
   updateSelectionBadge(formatTargetBadge(target), "selected");
-  renderCustomHoles();
-  renderBoxElements();
+  actions.renderCustomHoles();
+  actions.renderBoxElements();
 }
 
 function clearCustomAndAutoSelection(): void {
   if (!state.selectedCustomId && !state.selectedBoxElemId) return;
   clearSelection();
-  renderCustomHoles();
-  renderBoxElements();
+  actions.renderCustomHoles();
+  actions.renderBoxElements();
 }
 
 export function handleIdleClick(
@@ -384,7 +382,7 @@ function tryDoubleClickMove(e: MouseEvent, hit: ViewportSurfaceHit | null, deps:
   if (bestItem) {
     deps.switchSidebarTab("custom");
     selectCustom(bestItem.id);
-    if (isFullyPositionLocked(bestItem)) renderCustomHoles();
+    if (isFullyPositionLocked(bestItem)) actions.renderCustomHoles();
     else deps.placement.startEditingItem(bestItem);
     return true;
   }
@@ -418,7 +416,7 @@ export function handleDoubleClick(
   const pcbId = findPcbAtPointer(e);
   if (pcbId) {
     deps.switchSidebarTab("custom");
-    setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
+    actions.setMovingPcb(state.tool.mode === "movingPcb" && state.tool.pcbId === pcbId ? null : pcbId);
     return;
   }
   if (tryDoubleClickMove(e, hit, deps)) return;

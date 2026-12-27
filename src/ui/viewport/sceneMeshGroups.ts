@@ -7,6 +7,7 @@ import type { ThreeViewport } from "./threeViewport";
 import { state } from "../state";
 
 export type SceneGroupKey =
+  | "box"
   | "lid"
   | "lidLip"
   | "din"

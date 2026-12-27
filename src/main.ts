@@ -29,7 +29,7 @@ import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel"
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
-import { renderPcbList } from "./ui/panels/pcbPanel";
+import { renderPcbList, rotateMovingPcb, setMovingPcb } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initAutoSave } from "./ui/io/autoSave";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
@@ -260,6 +260,11 @@ registerActions({
   setCanvasCursor: (cursor) => {
     renderer.domElement.style.cursor = cursor;
   },
+  renderCustomHoles,
+  renderBoxElements,
+  renderPcbList,
+  rotateMovingPcb,
+  setMovingPcb,
 });
 
 subscribeProjectHistory((canUndo, canRedo) => {

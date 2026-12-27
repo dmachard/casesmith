@@ -13,7 +13,7 @@ export { snapToCenter } from "./faceProjection";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { setAutoPortOverride, upsertCustomFeature } from "../../cad/project/projectStore";
 import { customDiamRow, customRectRow, customScreenRow, customTextRow } from "../dom";
-import { renderCustomHoles } from "../panels/customPanel";
+import { actions } from "../actions";
 import { cancelActiveTool, dispatchProject, selectBoxElem, state, type PlacingItem } from "../state";
 import type { EnclosureRaycaster, ViewportInteractionsDeps } from "./viewportInteractions";
 
@@ -285,5 +285,5 @@ export function handlePlacementCommit(
   customTextRow.style.display = "none";
   customScreenRow.style.display = "none";
   cancelActiveTool({ restoreBackup: false });
-  renderCustomHoles();
+  actions.renderCustomHoles();
 }

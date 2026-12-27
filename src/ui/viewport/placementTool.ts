@@ -14,8 +14,8 @@ import {
   placeHintEl,
   placeRotateBtn,
 } from "../dom";
-import { renderCustomHoles } from "../panels/customPanel";
-import { getRibMoveAxis, renderBoxElements } from "../panels/elementsPanel";
+import { actions } from "../actions";
+import { getRibMoveAxis } from "../autoElementTools";
 import { disposeSceneObject } from "./sceneHelpers";
 import {
   cancelActiveTool,
@@ -127,8 +127,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         ? next.editing
         : null;
     if (!restoredBackup && !detachedBackup) return;
-    if (restoredBackup?.kind === "autoPort" || detachedBackup?.kind === "autoPort") renderBoxElements();
-    if (restoredBackup?.kind === "custom" || detachedBackup?.kind === "custom") renderCustomHoles();
+    if (restoredBackup?.kind === "autoPort" || detachedBackup?.kind === "autoPort") actions.renderBoxElements();
+    if (restoredBackup?.kind === "custom" || detachedBackup?.kind === "custom") actions.renderCustomHoles();
     deps.rebuild3D();
   }
 
@@ -139,7 +139,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       placeBarEl.style.display = "flex";
       placeRotateBtn.style.display = "none";
       placeBarLabelEl.textContent = t("status.placeElement", { name: movingElLabel });
-      renderBoxElements();
+      actions.renderBoxElements();
     } else if (mode === "idle") {
       pane3d.style.cursor = "";
       renderer.domElement.style.cursor = "";
@@ -163,7 +163,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
     if (prev.mode === "movingRib" && next.mode !== "movingRib") {
       hidePlacementGuides();
-      renderBoxElements();
+      actions.renderBoxElements();
     }
     syncToolUiMode(next.mode, next.mode === "movingRib" ? localizeAutoElement(next.el).label : undefined);
     refreshCustomHighlight();

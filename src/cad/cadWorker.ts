@@ -37,7 +37,7 @@ export type StlExportPart = CacheablePart;
 
 export type CadWorkerRequest =
   | { type: "init" }
-  | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number }
+  | { type: "build"; reqId: number; model: EnclosureModel; lidThickness: number; forceFullMesh?: boolean }
   | { type: "clear" }
   | { type: "exportStl"; reqId: number; part: StlExportPart }
   | { type: "export3mf"; reqId: number; boxColor: number; lidColor: number };
@@ -47,8 +47,10 @@ export type CadWorkerResponse =
   | {
       type: "built";
       reqId: number;
-      box: MeshTransfer;
+      box: MeshTransfer | null;
+      boxUnchanged?: boolean;
       lid: MeshTransfer | null;
+      lidUnchanged?: boolean;
       lidLip: MeshTransfer | null;
       din: MeshTransfer | null;
       buttons: MeshTransfer | null;
@@ -78,6 +80,8 @@ let initPromise: Promise<void> | null = null;
 // Live WASM solids retained for incremental rebuilds and subsequent STL/3MF export requests
 let currentModel: EnclosureModel | null = null;
 let currentKeys: Record<StlExportPart, string> | null = null;
+let lastSentKeys: Record<StlExportPart, string> | null = null;
+let lastLidPreviewVol = { buttons: 0, lidScreenFrames: 0 };
 const cachedParts = new Map<StlExportPart, CachedPart>();
 
 /** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
@@ -101,6 +105,8 @@ function clearSolids() {
   const solids = Array.from(cachedParts.values(), (entry) => entry.solid);
   currentModel = null;
   currentKeys = null;
+  lastSentKeys = null;
+  lastLidPreviewVol = { buttons: 0, lidScreenFrames: 0 };
   cachedParts.clear();
   safeDelete(...solids);
 }
@@ -169,18 +175,24 @@ function resolveExportSolid(part: StlExportPart): Manifold | null {
   return lazy ? getOrBuildLazySolid(part, lazy) : (cachedParts.get(part)?.solid ?? null);
 }
 
-function buildOptionalScreenFramesPreview(model: EnclosureModel): {
+function buildOptionalScreenFramesPreview(
+  model: EnclosureModel,
+  skipLidFrames: boolean,
+): {
   mesh: MeshTransfer | null;
   lidMesh: MeshTransfer | null;
   volume: number;
+  lidVolume: number;
 } {
   const wallPrev = buildWallScreenFramesPreview(model);
-  const lidPrev = buildLidScreenFramesPreview(model);
+  const lidPrev = skipLidFrames ? null : buildLidScreenFramesPreview(model);
   try {
+    const lidVolume = skipLidFrames ? lastLidPreviewVol.lidScreenFrames : (lidPrev?.volume ?? 0);
     return {
       mesh: wallPrev ? manifoldToMeshData(wallPrev.solid) : null,
       lidMesh: lidPrev ? manifoldToMeshData(lidPrev.solid) : null,
-      volume: (wallPrev?.volume ?? 0) + (lidPrev?.volume ?? 0),
+      volume: (wallPrev?.volume ?? 0) + lidVolume,
+      lidVolume,
     };
   } finally {
     safeDelete(wallPrev?.solid, lidPrev?.solid);
@@ -221,6 +233,65 @@ function buildTransientMesh(build: () => { solid: Manifold; volume: number } | n
   }
 }
 
+function canReuseSentPart(part: StlExportPart, nextKeys: Record<StlExportPart, string>, forceFull: boolean): boolean {
+  return !forceFull && lastSentKeys !== null && lastSentKeys[part] === nextKeys[part] && cachedParts.has(part);
+}
+
+function canReuseSentLid(model: EnclosureModel, nextKeys: Record<StlExportPart, string>, forceFull: boolean): boolean {
+  if (forceFull || !lastSentKeys || !cachedParts.has("lid")) return false;
+  if (isSplitSnapLid(model) && !cachedParts.has("lidLip")) return false;
+  return (
+    lastSentKeys.lid === nextKeys.lid &&
+    lastSentKeys.lidLip === nextKeys.lidLip &&
+    lastSentKeys.buttons === nextKeys.buttons &&
+    lastSentKeys.screenFrames === nextKeys.screenFrames
+  );
+}
+
+function buildLidOutputs(
+  model: EnclosureModel,
+  lidThickness: number,
+  nextKeys: Record<StlExportPart, string>,
+  lidUnchanged: boolean,
+  staged: StagedPart[],
+) {
+  let volume = 0;
+  let lid: MeshTransfer | null = null;
+  let lidLip: MeshTransfer | null = null;
+  let buttons: MeshTransfer | null = null;
+  let buttonsVol = 0;
+  let hasHingePin = false;
+
+  const lidRes = getOrBuildCachedPart("lid", nextKeys.lid, staged, () =>
+    buildLid(model, { thickness: lidThickness, lipHeight: 2 }),
+  )!;
+  volume += lidRes.volume;
+  if (!lidUnchanged) lid = manifoldToMeshData(lidRes.solid);
+
+  if (isSplitSnapLid(model)) {
+    const lipRes = getOrBuildCachedPart("lidLip", nextKeys.lidLip, staged, () =>
+      buildLidLipExport(model, { thickness: lidThickness, lipHeight: 2 }),
+    )!;
+    volume += lipRes.volume;
+    if (!lidUnchanged) lidLip = manifoldToMeshData(lipRes.solid);
+  }
+  const hingePinRes = getOrBuildCachedPart("hingePin", nextKeys.hingePin, staged, () => buildHingePinExport(model));
+  if (hingePinRes) {
+    volume += hingePinRes.volume;
+    hasHingePin = true;
+  }
+  if (lidUnchanged) {
+    buttonsVol = lastLidPreviewVol.buttons;
+    volume += buttonsVol;
+  } else {
+    const btnPrev = buildTransientMesh(() => buildLidButtonsPreview(model));
+    buttons = btnPrev.mesh;
+    buttonsVol = btnPrev.volume;
+    volume += btnPrev.volume;
+  }
+  return { lid, lidLip, buttons, buttonsVol, hasHingePin, volume };
+}
+
 async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
   const failedFonts = await loadMissingFonts(msg.model);
   const lidThickness = msg.model.lidThickness ?? msg.lidThickness;
@@ -230,40 +301,17 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
   const t0 = performance.now();
   const staged: StagedPart[] = [];
   try {
+    const forceFull = Boolean(msg.forceFullMesh);
+    const boxUnchanged = canReuseSentPart("box", nextKeys, forceFull);
     const boxRes = getOrBuildCachedPart("box", nextKeys.box, staged, () => buildEnclosure(msg.model))!;
-    const box = manifoldToMeshData(boxRes.solid);
-    let lid: MeshTransfer | null = null;
-    let lidLip: MeshTransfer | null = null;
+    const box = boxUnchanged ? null : manifoldToMeshData(boxRes.solid);
+    const lidEnabled = hasLid(msg.model);
+    const lidUnchanged = lidEnabled && canReuseSentLid(msg.model, nextKeys, forceFull);
+    const lidOut = lidEnabled
+      ? buildLidOutputs(msg.model, lidThickness, nextKeys, lidUnchanged, staged)
+      : { lid: null, lidLip: null, buttons: null, buttonsVol: 0, hasHingePin: false, volume: 0 };
     let din: MeshTransfer | null = null;
-    let buttons: MeshTransfer | null = null;
-    let hasHingePin = false;
-    let totalVol = boxRes.volume;
-
-    if (hasLid(msg.model)) {
-      const lidRes = getOrBuildCachedPart("lid", nextKeys.lid, staged, () =>
-        buildLid(msg.model, { thickness: lidThickness, lipHeight: 2 }),
-      )!;
-      totalVol += lidRes.volume;
-      lid = manifoldToMeshData(lidRes.solid);
-
-      if (isSplitSnapLid(msg.model)) {
-        const lipRes = getOrBuildCachedPart("lidLip", nextKeys.lidLip, staged, () =>
-          buildLidLipExport(msg.model, { thickness: lidThickness, lipHeight: 2 }),
-        )!;
-        totalVol += lipRes.volume;
-        lidLip = manifoldToMeshData(lipRes.solid);
-      }
-      const hingePinRes = getOrBuildCachedPart("hingePin", nextKeys.hingePin, staged, () =>
-        buildHingePinExport(msg.model),
-      );
-      if (hingePinRes) {
-        totalVol += hingePinRes.volume;
-        hasHingePin = true;
-      }
-      const btnPrev = buildTransientMesh(() => buildLidButtonsPreview(msg.model));
-      buttons = btnPrev.mesh;
-      totalVol += btnPrev.volume;
-    }
+    let totalVol = boxRes.volume + lidOut.volume;
 
     if (msg.model.dinRailClip) {
       const dinRes = getOrBuildCachedPart("din", nextKeys.din, staged, () =>
@@ -277,14 +325,14 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     const feet = feetPrev.mesh;
     totalVol += feetPrev.volume;
 
-    const screenFramesRes = buildOptionalScreenFramesPreview(msg.model);
+    const screenFramesRes = buildOptionalScreenFramesPreview(msg.model, lidUnchanged);
     const screenFrames = screenFramesRes.mesh;
     const lidScreenFrames = screenFramesRes.lidMesh;
     totalVol += screenFramesRes.volume;
 
     const elapsedMs = performance.now() - t0;
     const transfer: Transferable[] = [];
-    for (const m of [box, lid, lidLip, din, buttons, feet, screenFrames, lidScreenFrames]) {
+    for (const m of [box, lidOut.lid, lidOut.lidLip, din, lidOut.buttons, feet, screenFrames, lidScreenFrames]) {
       pushMeshBuffers(m, transfer);
     }
     workerSelf.postMessage(
@@ -292,12 +340,14 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
         type: "built",
         reqId: msg.reqId,
         box,
-        lid,
-        lidLip,
+        ...(boxUnchanged ? { boxUnchanged: true } : {}),
+        lid: lidOut.lid,
+        ...(lidUnchanged ? { lidUnchanged: true } : {}),
+        lidLip: lidOut.lidLip,
         din,
-        buttons,
+        buttons: lidOut.buttons,
         feet,
-        hasHingePin,
+        hasHingePin: lidOut.hasHingePin,
         screenFrames,
         lidScreenFrames,
         totalVol,
@@ -308,6 +358,8 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     );
     currentModel = msg.model;
     currentKeys = nextKeys;
+    lastSentKeys = nextKeys;
+    lastLidPreviewVol = { buttons: lidOut.buttonsVol, lidScreenFrames: screenFramesRes.lidVolume };
     for (const { part, entry } of staged) {
       setCachedPart(part, entry);
     }

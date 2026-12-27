@@ -54,13 +54,14 @@ vi.mock("../src/ui/i18n", () => ({
 }));
 
 describe("elements panel model helpers", () => {
-  let getAutoPortFeatures: typeof import("../src/ui/panels/elementsPanel").getAutoPortFeatures;
-  let getRibMoveAxis: typeof import("../src/ui/panels/elementsPanel").getRibMoveAxis;
+  let getAutoPortFeatures: typeof import("../src/ui/autoElementTools").getAutoPortFeatures;
+  let getRibMoveAxis: typeof import("../src/ui/autoElementTools").getRibMoveAxis;
   let renderBoxElements: typeof import("../src/ui/panels/elementsPanel").renderBoxElements;
 
   beforeAll(async () => {
     mountIndexHtml();
-    ({ getAutoPortFeatures, getRibMoveAxis, renderBoxElements } = await import("../src/ui/panels/elementsPanel"));
+    ({ getAutoPortFeatures, getRibMoveAxis } = await import("../src/ui/autoElementTools"));
+    ({ renderBoxElements } = await import("../src/ui/panels/elementsPanel"));
   });
 
   beforeEach(() => {
@@ -183,7 +184,7 @@ describe("elements panel model helpers", () => {
   });
 
   it("assigns yz move axis to vent_left and vent_right for both horizontal and vertical dragging", async () => {
-    const { getRibMoveAxis } = await import("../src/ui/panels/elementsPanel");
+    const { getRibMoveAxis } = await import("../src/ui/autoElementTools");
     expect(getRibMoveAxis("vent_front")).toBe("xz");
     expect(getRibMoveAxis("vent_back")).toBe("xz");
     expect(getRibMoveAxis("vent_left")).toBe("yz");

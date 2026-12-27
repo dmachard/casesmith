@@ -11,10 +11,7 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
-import { renderCustomHoles } from "../panels/customPanel";
-import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
-import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
 import { getLidTopWorldZ } from "./placementOverlays";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
@@ -254,7 +251,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   };
 
   placeRotateBtn.addEventListener("click", () => {
-    if (state.tool.mode === "movingPcb") rotateMovingPcb();
+    if (state.tool.mode === "movingPcb") actions.rotateMovingPcb();
     else if (state.tool.mode === "placing") placement.rotateCurrentPlacement();
   });
   placeCancelBtn.addEventListener("click", () => {
@@ -264,9 +261,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   const clearAllSelections = () => {
     clearSelection();
     updateSelectionBadge(null, null);
-    renderCustomHoles();
-    renderBoxElements();
-    renderPcbList();
+    actions.renderCustomHoles();
+    actions.renderBoxElements();
+    actions.renderPcbList();
     sceneManager.refreshPcbPreviewGroup?.();
   };
 
@@ -333,7 +330,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (e.key !== "r" && e.key !== "R") return;
     if (state.tool.mode === "movingPcb") {
       e.preventDefault();
-      rotateMovingPcb();
+      actions.rotateMovingPcb();
     } else if (state.tool.mode === "placing") {
       e.preventDefault();
       placement.rotateCurrentPlacement();
@@ -427,9 +424,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     selectPcb(pcbId);
     deps.switchSidebarTab("custom");
     updateSelectionBadge(formatPcbBadge(pcbId), "selected");
-    renderCustomHoles();
-    renderBoxElements();
-    renderPcbList();
+    actions.renderCustomHoles();
+    actions.renderBoxElements();
+    actions.renderPcbList();
     deps.sceneManager.refreshPcbPreviewGroup?.();
   };
 

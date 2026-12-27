@@ -231,10 +231,17 @@ describe("CAD worker solid transactions", () => {
 
   it("reuses cached box solid when only lid text or DIN clip width changes", async () => {
     vi.resetModules();
-    const messages: { type: string; totalVol?: number }[] = [];
+    const messages: {
+      type: string;
+      totalVol?: number;
+      box?: unknown;
+      boxUnchanged?: boolean;
+      lid?: unknown;
+      lidUnchanged?: boolean;
+    }[] = [];
     const workerScope: {
       onmessage: ((event: MessageEvent) => void) | null;
-      postMessage: (message: { type: string; totalVol?: number }) => void;
+      postMessage: (message: (typeof messages)[number]) => void;
     } = {
       onmessage: null,
       postMessage: (message) => messages.push(message),
@@ -309,6 +316,10 @@ describe("CAD worker solid transactions", () => {
     expect(boxSolid.delete).not.toHaveBeenCalled();
     expect(lid1.delete).toHaveBeenCalledOnce();
     expect(din1.delete).not.toHaveBeenCalled();
+    expect(messages.at(-1)?.box).toBeNull();
+    expect(messages.at(-1)?.boxUnchanged).toBe(true);
+    expect(messages.at(-1)?.lid).not.toBeNull();
+    expect(messages.at(-1)?.lidUnchanged).toBeUndefined();
 
     // Build 3: change dinClipWidth only -> box & lid reused, only din rebuilt
     await send({
@@ -327,7 +338,30 @@ describe("CAD worker solid transactions", () => {
     expect(boxSolid.delete).not.toHaveBeenCalled();
     expect(lid2.delete).not.toHaveBeenCalled();
     expect(din1.delete).toHaveBeenCalledOnce();
+    expect(messages.at(-1)?.box).toBeNull();
+    expect(messages.at(-1)?.boxUnchanged).toBe(true);
+    expect(messages.at(-1)?.lid).toBeNull();
+    expect(messages.at(-1)?.lidUnchanged).toBe(true);
     expect(messages.at(-1)?.totalVol).toBe(132);
+
+    // Build 4: forceFullMesh re-sends meshes without rebuilding cached solids
+    await send({
+      type: "build",
+      reqId: 33,
+      forceFullMesh: true,
+      model: {
+        ...baseModel,
+        dinClipWidth: 30,
+        features: [{ id: "t1", kind: "text", face: "lid", text: "World", u: 50, v: 35, fontSize: 8, depth: 0.6 }],
+      },
+      lidThickness: 2.4,
+    });
+    expect(mocks.buildEnclosure).toHaveBeenCalledTimes(1);
+    expect(mocks.buildLid).toHaveBeenCalledTimes(2);
+    expect(messages.at(-1)?.box).not.toBeNull();
+    expect(messages.at(-1)?.boxUnchanged).toBeUndefined();
+    expect(messages.at(-1)?.lid).not.toBeNull();
+    expect(messages.at(-1)?.lidUnchanged).toBeUndefined();
   });
 
   it("reports failedFonts in built response when a requested TTF font cannot be loaded", async () => {

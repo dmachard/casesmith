@@ -18,6 +18,11 @@ export interface MainActions {
   evictPcb3dCache(id: string): void;
   setOrbitEnabled(enabled: boolean): void;
   setCanvasCursor(cursor: string): void;
+  renderCustomHoles(): void;
+  renderBoxElements(): void;
+  renderPcbList(): void;
+  rotateMovingPcb(): void;
+  setMovingPcb(id: string | null): void;
 }
 
 const actionTarget = {} as MainActions;

@@ -3,8 +3,10 @@ import type { CadWorkerRequest, CadWorkerResponse, MeshTransfer, StlExportPart }
 import { localizeError, t } from "../i18n";
 
 export interface CadBuildResult {
-  box: MeshTransfer;
+  box: MeshTransfer | null;
+  boxUnchanged?: boolean;
   lid: MeshTransfer | null;
+  lidUnchanged?: boolean;
   lidLip: MeshTransfer | null;
   din: MeshTransfer | null;
   buttons: MeshTransfer | null;
@@ -42,6 +44,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
   let seq = 0;
   let inFlightBuildId: number | null = null;
   let latestBuildId = 0;
+  let droppedSinceLastApply = false;
   let pendingBuild: { model: EnclosureModel; lidThickness: number } | null = null;
   let buildTimer: ReturnType<typeof setTimeout> | null = null;
   const stlResolvers = new Map<number, (buf: ArrayBuffer | null) => void>();
@@ -94,9 +97,12 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
           clearBuildTimer();
           inFlightBuildId = null;
           if (msg.reqId === latestBuildId && !pendingBuild) {
+            droppedSinceLastApply = false;
             cb.onBuilt({
               box: msg.box,
+              boxUnchanged: msg.boxUnchanged,
               lid: msg.lid,
+              lidUnchanged: msg.lidUnchanged,
               lidLip: msg.lidLip ?? null,
               din: msg.din,
               buttons: msg.buttons ?? null,
@@ -108,6 +114,8 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
               elapsedMs: msg.elapsedMs,
               failedFonts: msg.failedFonts,
             });
+          } else {
+            droppedSinceLastApply = true;
           }
           flushPendingBuild();
         } else if (msg.type === "stl") {
@@ -161,6 +169,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
       reqId,
       model: next.model,
       lidThickness: next.lidThickness,
+      ...(droppedSinceLastApply ? { forceFullMesh: true } : {}),
     } satisfies CadWorkerRequest);
   }
 
