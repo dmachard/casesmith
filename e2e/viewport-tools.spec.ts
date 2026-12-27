@@ -207,18 +207,24 @@ test.describe("Viewport 3D tools", () => {
     await page.goto("/");
     await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
+    const metrics = page.locator("#metrics");
+    const initialMetrics = (await metrics.textContent()) ?? "";
+
+    await page.locator('summary[data-i18n="box.groupMounting"]').click();
     await page.locator("#stackable-btn").click();
     await expect(page.locator("#stackable-btn")).toHaveClass(/selected/);
+    await expect(metrics).not.toHaveText(initialMetrics, { timeout: 15_000 });
+
     await page.locator('[data-stackpreview="1"]').click();
     await expect(page.locator('[data-stackpreview="1"]')).toHaveClass(/selected/);
 
-    const metrics = page.locator("#metrics");
-    const beforeMetrics = (await metrics.textContent()) ?? "";
+    const beforeLidEditMetrics = (await metrics.textContent()) ?? "";
 
     await page.locator('button.tab-btn[data-tab="lid"]').click();
+    await page.locator('summary[data-i18n="lid.groupFinish"]').click();
     await page.locator("#lid-flutes-btn").click();
     await expect(page.locator("#lid-flutes-btn")).toHaveClass(/selected/);
-    await expect(metrics).not.toHaveText(beforeMetrics, { timeout: 15_000 });
+    await expect(metrics).not.toHaveText(beforeLidEditMetrics, { timeout: 15_000 });
     expect(errors).toEqual([]);
   });
 
