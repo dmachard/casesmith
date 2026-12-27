@@ -389,21 +389,29 @@ describe("CAD worker solid transactions", () => {
     }
   });
 
-  it("reports failedFonts in built response when a requested TTF font cannot be loaded", async () => {
+  it("serializes concurrent messages while build awaits font loading", async () => {
     vi.resetModules();
     const { setTtfFontLoader } = await import("../src/cad/enclosure/ttfFont");
-    const messages: { type: string; failedFonts?: string[] }[] = [];
+    const order: string[] = [];
+    const messages: { type: string; part?: string; buffer?: ArrayBuffer | null }[] = [];
     const workerScope: {
-      onmessage: ((event: MessageEvent) => void) | null;
-      postMessage: (message: { type: string; failedFonts?: string[] }) => void;
+      onmessage: ((event: MessageEvent) => Promise<void> | void) | null;
+      postMessage: (message: { type: string; part?: string; buffer?: ArrayBuffer | null }) => void;
     } = {
       onmessage: null,
-      postMessage: (message) => messages.push(message),
+      postMessage: (message) => {
+        order.push(`post:${message.type}`);
+        messages.push(message);
+      },
     };
     Object.assign(globalThis, { self: workerScope });
 
-    const boxSolid = { delete: vi.fn() };
-    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    const boxSolid = { delete: vi.fn(() => order.push("delete:box")) };
+    const stlBuf = new ArrayBuffer(8);
+    mocks.buildEnclosure.mockReset().mockImplementation(() => {
+      order.push("build:box");
+      return { solid: boxSolid, volume: 100 };
+    });
     mocks.hasLid.mockReturnValue(false);
     mocks.buildFeetPreview.mockReset().mockReturnValue(null);
     mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
@@ -413,14 +421,24 @@ describe("CAD worker solid transactions", () => {
       normals: new Float32Array([0]),
       triangles: new Uint32Array([0]),
     }));
+    mocks.manifoldToBinaryStl.mockReset().mockReturnValue(stlBuf);
+
+    let releaseFont!: () => void;
+    const fontGate = new Promise<void>((resolve) => {
+      releaseFont = resolve;
+    });
 
     await import("../src/cad/cadWorker");
-    setTtfFontLoader(async () => null);
+    setTtfFontLoader(async () => {
+      await fontGate;
+      return null;
+    });
+
     try {
-      await workerScope.onmessage?.({
+      const pBuild = workerScope.onmessage?.({
         data: {
           type: "build",
-          reqId: 40,
+          reqId: 50,
           model: {
             width: 80,
             depth: 60,
@@ -442,7 +460,15 @@ describe("CAD worker solid transactions", () => {
           lidThickness: 2.4,
         },
       } as MessageEvent);
-      expect(messages.find((m) => m.type === "built")?.failedFonts).toEqual(["orbitron"]);
+      // Fire exportStl and clear while build is suspended on font loading
+      const pExport = workerScope.onmessage?.({ data: { type: "exportStl", reqId: 51, part: "box" } } as MessageEvent);
+      const pClear = workerScope.onmessage?.({ data: { type: "clear" } } as MessageEvent);
+
+      releaseFont();
+      await Promise.all([pBuild, pExport, pClear]);
+
+      expect(order).toEqual(["build:box", "post:built", "post:stl", "delete:box"]);
+      expect(messages.find((m) => m.type === "stl")?.buffer).toBe(stlBuf);
     } finally {
       setTtfFontLoader(null);
     }

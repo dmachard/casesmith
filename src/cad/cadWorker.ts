@@ -142,12 +142,19 @@ async function loadMissingFonts(model: EnclosureModel): Promise<string[]> {
   return results.filter((r) => !r.ok).map((r) => r.font);
 }
 
+/** Writes a cached part, freeing any previous distinct WASM solid to prevent memory leaks. */
+function setCachedPart(part: StlExportPart, entry: CachedPart): void {
+  const prev = cachedParts.get(part);
+  if (prev && prev.solid !== entry.solid) safeDelete(prev.solid);
+  cachedParts.set(part, entry);
+}
+
 function getOrBuildLazySolid(part: StlExportPart, build: (model: EnclosureModel) => Manifold | null): Manifold | null {
   const cached = cachedParts.get(part);
   if (cached) return cached.solid;
   if (!currentModel) return null;
   const solid = build(currentModel);
-  if (solid && currentKeys) cachedParts.set(part, { key: currentKeys[part], solid, volume: 0 });
+  if (solid && currentKeys) setCachedPart(part, { key: currentKeys[part], solid, volume: 0 });
   return solid;
 }
 
@@ -302,7 +309,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     currentModel = msg.model;
     currentKeys = nextKeys;
     for (const { part, entry } of staged) {
-      cachedParts.set(part, entry);
+      setCachedPart(part, entry);
     }
     staged.length = 0;
   } catch (err) {
@@ -337,8 +344,9 @@ function handleExport3mfMessage(msg: Extract<CadWorkerRequest, { type: "export3m
   workerSelf.postMessage({ type: "stl", reqId: msg.reqId, part: "box", buffer }, [buffer]);
 }
 
-workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
-  const msg = ev.data;
+let messageQueue: Promise<void> = Promise.resolve();
+
+async function dispatchMessage(msg: CadWorkerRequest): Promise<void> {
   try {
     if (msg.type === "init") {
       await ensureManifold();
@@ -371,4 +379,10 @@ workerSelf.onmessage = async (ev: MessageEvent<CadWorkerRequest>) => {
       message: err instanceof Error ? err.message : String(err),
     });
   }
+}
+
+workerSelf.onmessage = (ev: MessageEvent<CadWorkerRequest>) => {
+  const next = messageQueue.then(() => dispatchMessage(ev.data));
+  messageQueue = next.catch(() => undefined);
+  return next;
 };
