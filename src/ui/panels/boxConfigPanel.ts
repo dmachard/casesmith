@@ -1,6 +1,13 @@
 import { computeAutoRoundFlat, type BoxForm, type LidStyle } from "../../cad/pcb/pcbLayout";
 import { OPTION_BOUNDS, type BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
-import { type SlideStyle, type TextMode, type WallPattern } from "../../cad/enclosure/enclosure";
+import type {
+  SlideStyle,
+  TextMode,
+  WallPattern,
+  ScrewSize,
+  VentilationMode,
+  VentPattern,
+} from "../../cad/enclosure/enclosureTypes";
 import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig, type BoxConfigPatch } from "../../cad/project/projectStore";
 import {
@@ -44,7 +51,6 @@ const lidChamferSizeInput = byId<HTMLInputElement>("lid-chamfer-size-input");
 const hingePinDiameterInput = byId<HTMLInputElement>("hinge-pin-diameter-input");
 const hingeStopAngleInput = byId<HTMLInputElement>("hinge-stop-angle-input");
 import { dispatchProject, state } from "../state";
-import { type ScrewSize, type VentilationMode, type VentPattern } from "../../cad/enclosure/enclosure";
 import { attachPatternPreviews, VENT_PATTERN_SVG_BODY } from "./boxPatternPreviews";
 import { initBoxExtraBindings } from "./boxExtraBindings";
 import { combineVentilation, renderConfigSelectors, syncBoxInputs } from "./boxConfigSync";

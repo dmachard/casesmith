@@ -3,15 +3,9 @@
  * Persists user preference in localStorage and updates static `[data-i18n*]` DOM nodes live.
  */
 
-import {
-  FEATURE_CAPABILITIES,
-  isFootElementId,
-  isHandleElementId,
-  isTabElementId,
-  isWallFace,
-  type BoxAutoElement,
-  type EnclosureFeature,
-} from "../cad/enclosure/enclosure";
+import { FEATURE_CAPABILITIES, isWallFace } from "../cad/enclosure/featureRegistry";
+import { isFootElementId, isHandleElementId, isTabElementId } from "../cad/enclosure/enclosureElements";
+import type { BoxAutoElement, EnclosureFeature } from "../cad/enclosure/enclosureTypes";
 import { CadError, type CadErrorCode } from "../cad/errors";
 import { en, type I18nKey } from "./locales/en";
 import { fr } from "./locales/fr";
@@ -128,6 +122,7 @@ const CAD_ERROR_KEY_MAP: Record<CadErrorCode, I18nKey> = {
   ERR_PROJECT_JSON: "err.projectJson",
   ERR_PROJECT_FORMAT: "err.projectFormat",
   ERR_PROJECT_NOT_CASESMITH: "err.projectNotCasesmith",
+  ERR_PROJECT_TOO_LARGE: "err.projectTooLarge",
   ERR_PROJECT_PCB: "err.projectPcb",
   ERR_PROJECT_CUSTOM_HOLE: "err.projectCustomHole",
   ERR_PROJECT_3D_SOURCE: "err.project3dSource",

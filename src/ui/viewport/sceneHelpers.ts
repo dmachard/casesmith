@@ -1,15 +1,7 @@
 import * as THREE from "three";
-import {
-  analyzeEasyEdaObj,
-  boundsInfoFromBox,
-  computeObjOffset,
-  extractObjFromZip,
-  type ObjBoundsInfo,
-} from "../../cad/importers/easyedaObj";
 import type { PcbHole, PcbPort } from "../../cad/importers/pcbImport";
 import { DEFAULT_PCB_THICKNESS_MM, type PcbSpec } from "../../cad/pcb/pcbLayout";
 import { unrotateHolePoint } from "../../cad/importers/photoPcb";
-import type { SavedPcb3dSource } from "../../cad/project/project";
 import { layoutStrokeText, measureStrokeText } from "../../cad/enclosure/strokeFont";
 export {
   collectAssemblyInserts,
@@ -18,50 +10,6 @@ export {
   makeScrewMesh,
   type AssemblyScrewSpec,
 } from "./assemblyHardware";
-import type { I18nKey } from "../i18n";
-
-/** Common connector and hardware cutout presets (dimensions in mm, including clearance). */
-export const CUTOUT_PRESETS: {
-  labelKey: I18nKey;
-  label: string;
-  width: number;
-  height: number;
-  shape: "round" | "rect" | "slot";
-}[] = [
-  { labelKey: "preset.usbc", label: "USB-C", width: 11.5, height: 5.2, shape: "slot" },
-  { labelKey: "preset.microusb", label: "Micro-USB", width: 9.5, height: 4.5, shape: "slot" },
-  { labelKey: "preset.usba", label: "USB-A", width: 14.5, height: 7.0, shape: "rect" },
-  { labelKey: "preset.sma", label: "SMA Antenna", width: 6.5, height: 6.5, shape: "round" },
-  { labelKey: "preset.dc55", label: "DC Jack 5.5", width: 8.2, height: 8.2, shape: "round" },
-  { labelKey: "preset.led5", label: "5 mm LED", width: 5.2, height: 5.2, shape: "round" },
-  { labelKey: "preset.btn12", label: "12 mm Button", width: 12.2, height: 12.2, shape: "round" },
-  { labelKey: "preset.switch", label: "Toggle Switch", width: 13.2, height: 8.8, shape: "rect" },
-  { labelKey: "preset.oled096", label: '0.96" OLED', width: 26.0, height: 14.5, shape: "rect" },
-  { labelKey: "preset.rj45", label: "RJ45 Ethernet", width: 16.5, height: 14.0, shape: "rect" },
-];
-
-/** Appends a hover-revealed action button bar (move, edit, delete) to a sidebar list row. */
-export function attachRowHoverActions(
-  row: HTMLElement,
-  actions: { icon: string; title: string; del?: boolean; onClick: () => void }[],
-): void {
-  if (actions.length === 0) return;
-  const bar = document.createElement("div");
-  bar.className = "row-hover-actions";
-  for (const act of actions) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = act.del ? "row-hover-btn del" : "row-hover-btn";
-    btn.title = act.title;
-    btn.textContent = act.icon;
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      act.onClick();
-    });
-    bar.appendChild(btn);
-  }
-  row.appendChild(bar);
-}
 
 /** Triggers a browser file download for `blob` under `filename` and revokes the temporary object URL. */
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -73,18 +21,15 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Wraps flat CAD mesh buffers in a Three.js Group with shaded faces and sharp crease edges. */
+/** Wraps flat non-indexed CAD mesh buffers in a Three.js Group with shaded faces and sharp crease edges. */
 export function meshDataToThreeGroup(
-  meshData: { vertices: ArrayLike<number>; normals: ArrayLike<number>; triangles: number[] | Uint32Array },
+  meshData: { vertices: ArrayLike<number>; normals: ArrayLike<number> },
   color: number,
   opacity = 1,
 ): THREE.Group {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute("position", new THREE.Float32BufferAttribute(meshData.vertices, 3));
   geom.setAttribute("normal", new THREE.Float32BufferAttribute(meshData.normals, 3));
-  geom.setIndex(
-    Array.isArray(meshData.triangles) ? meshData.triangles : new THREE.Uint32BufferAttribute(meshData.triangles, 1),
-  );
 
   const g = new THREE.Group();
   const mesh = new THREE.Mesh(
@@ -351,162 +296,6 @@ export function disposeSceneObject(root: THREE.Object3D): void {
       }
     }
   });
-}
-
-/** Disposes the geometry and materials owned by a cached EasyEDA PCB model. */
-export function disposePcb3dModel(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  root.traverse((o) => {
-    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.Line) {
-      geometries.add(o.geometry);
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const material of mats) materials.add(material);
-    }
-  });
-  for (const geometry of geometries) geometry.dispose();
-  for (const material of materials) material.dispose();
-}
-
-/**
- * Parses an EasyEDA OBJ/MTL 3D model, upgrades raw materials to PBR for readable contrast,
- * scales from 10 mil to mm, and aligns it to the local PCB origin.
- */
-export async function buildPcb3dFromText(
-  objText: string,
-  mtlText: string | undefined,
-  boardName: string,
-  jsonOrigin?: { minX: number; maxY: number },
-): Promise<{
-  group: THREE.Group;
-  info: ObjBoundsInfo;
-  name: string;
-  alignedToJson: boolean;
-  source: SavedPcb3dSource;
-}> {
-  const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
-  const objLoader = new OBJLoader();
-  if (mtlText) {
-    // EasyEDA appends non-standard `endmtl` lines that break Three.js MTLLoader
-    const { MTLLoader } = await import("three/examples/jsm/loaders/MTLLoader.js");
-    const cleanMtl = mtlText.replace(/^\s*endmtl\s*$/gm, "");
-    const mtlLoader = new MTLLoader();
-    const materials = mtlLoader.parse(cleanMtl, "");
-    materials.preload();
-    objLoader.setMaterials(materials);
-  }
-
-  const rawObj = objLoader.parse(objText);
-  const upgradedMaterials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  let meshVertexCount = 0;
-
-  const resolveUpgradedStyle = (m: THREE.Material, baseColor: THREE.Color) => {
-    const srgb = { r: 0, g: 0, b: 0 };
-    baseColor.getRGB(srgb, THREE.SRGBColorSpace);
-    const isBoardSubstrate =
-      m.name === "mtl1" ||
-      (Math.abs(srgb.r - 0.62) < 0.1 && Math.abs(srgb.g - 0.62) < 0.1 && Math.abs(srgb.b - 0.36) < 0.1);
-    const lum = 0.299 * srgb.r + 0.587 * srgb.g + 0.114 * srgb.b;
-    if (isBoardSubstrate) baseColor.setHex(0x24724b);
-    else if (lum < 0.28) baseColor.setHex(0x2a303a);
-    const isNeutral = !isBoardSubstrate && Math.abs(srgb.r - srgb.b) < 0.08;
-    const isSilverMetal = isNeutral && lum > 0.62 && lum <= 0.88;
-    return {
-      roughness: isBoardSubstrate ? 0.35 : isSilverMetal ? 0.32 : 0.45,
-      metalness: isSilverMetal ? 0.28 : 0.05,
-    };
-  };
-
-  const upgradeMaterial = (m: THREE.Material): THREE.MeshStandardMaterial => {
-    const cached = upgradedMaterials.get(m);
-    if (cached) return cached;
-    const baseColor = "color" in m && m.color instanceof THREE.Color ? m.color.clone() : new THREE.Color(0xcccccc);
-    const { roughness, metalness } = resolveUpgradedStyle(m, baseColor);
-    const next = new THREE.MeshStandardMaterial({
-      color: baseColor,
-      roughness,
-      metalness,
-      flatShading: true,
-      side: THREE.DoubleSide,
-    });
-    upgradedMaterials.set(m, next);
-    m.dispose();
-    return next;
-  };
-
-  rawObj.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      const posAttr = child.geometry.getAttribute("position");
-      if (posAttr && posAttr.itemSize >= 3) {
-        const arr = posAttr.array;
-        const stride = posAttr.itemSize;
-        for (let i = 0; i < arr.length; i += stride) {
-          const x = arr[i];
-          const y = arr[i + 1];
-          const z = arr[i + 2];
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-        meshVertexCount += posAttr.count;
-      }
-
-      child.material = Array.isArray(child.material)
-        ? child.material.map(upgradeMaterial)
-        : upgradeMaterial(child.material);
-      child.userData.shared3d = true;
-    }
-  });
-
-  const info = meshVertexCount > 0 ? boundsInfoFromBox(minX, maxX, minY, maxY, minZ, maxZ) : analyzeEasyEdaObj(objText);
-
-  rawObj.scale.setScalar(info.scale);
-  const offset = computeObjOffset(info, jsonOrigin);
-  rawObj.position.set(offset.x, offset.y, offset.z);
-  const wrapper = new THREE.Group();
-  wrapper.add(rawObj);
-  return {
-    group: wrapper,
-    info,
-    name: boardName,
-    alignedToJson: offset.alignedToJson,
-    source: { name: boardName, objText, mtlText, jsonOrigin },
-  };
-}
-
-/** Reads an uploaded `.obj` or `.zip` file and builds a scaled, origin-aligned Three.js PCB preview group. */
-export async function parseAndBuildPcb3d(
-  file: File,
-  jsonOrigin?: { minX: number; maxY: number },
-): Promise<{
-  group: THREE.Group;
-  info: ObjBoundsInfo;
-  name: string;
-  alignedToJson: boolean;
-  source: SavedPcb3dSource;
-}> {
-  let objText: string;
-  let mtlText: string | undefined;
-  let boardName = file.name.replace(/\.(zip|obj)$/i, "");
-
-  if (file.name.toLowerCase().endsWith(".zip")) {
-    const extracted = await extractObjFromZip(await file.arrayBuffer());
-    objText = extracted.objText;
-    mtlText = extracted.mtlText;
-    boardName = extracted.name;
-  } else {
-    objText = await file.text();
-  }
-  return buildPcb3dFromText(objText, mtlText, boardName, jsonOrigin);
 }
 
 /**

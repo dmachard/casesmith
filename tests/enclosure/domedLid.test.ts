@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { buildEnclosure, buildLid, setManifold } from "../../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../../src/cad/enclosure/enclosureLid";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
 import type { EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
 
 let manifoldApi: ManifoldToplevel;

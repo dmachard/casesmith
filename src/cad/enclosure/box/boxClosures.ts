@@ -1,4 +1,4 @@
-import type { EnclosureBuildCtx } from "../enclosure";
+import type { EnclosureBuildCtx } from "../buildEnclosure";
 import { getScrewSpec } from "../enclosureTypes";
 import {
   getEffectiveFloorThickness,

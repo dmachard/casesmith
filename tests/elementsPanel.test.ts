@@ -22,38 +22,46 @@ vi.mock("../src/ui/actions", () => ({
     refreshCustomHighlight: mocks.refreshCustomHighlight,
   },
 }));
-vi.mock("../src/ui/viewport/sceneHelpers", () => ({
+vi.mock("../src/ui/rowHoverActions", () => ({
   attachRowHoverActions: (_row: unknown, actions: typeof mocks.hoverActions) => {
     mocks.hoverActions = actions;
   },
 }));
-vi.mock("../src/cad/enclosure/enclosure", () => ({
+vi.mock("../src/cad/enclosure/enclosureElements", () => ({
   computeDividerElements: () => [],
   computeLidElements: () => [],
   computeMountAutoElements: mocks.computeMountAutoElements,
   computeReinforcementElements: () => [],
   computeVentElements: mocks.computeVentElements,
-  getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
   getRibHeightBounds: mocks.getRibHeightBounds,
-  getSlideEntryWall: () => "front",
-  hasLid: (model?: { hollow?: boolean; lidClosure?: string }) => Boolean(model?.hollow && model?.lidClosure !== "open"),
   isHandleElementId: (id: string) => id === "__handles__" || id.startsWith("__handle_"),
   isTabElementId: (id: string) => id === "__tabs__" || id.startsWith("__tab_"),
   isFootElementId: (id: string) => id === "__feet__" || id.startsWith("__foot_"),
 }));
+vi.mock("../src/cad/enclosure/enclosureMetrics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/cad/enclosure/enclosureMetrics")>();
+  return {
+    ...actual,
+    getHandleMetrics: () => ({ valid: true, handleW: 21, handleH: 9, handleZ: 30, handlePos: 45 }),
+    getSlideEntryWall: () => "front",
+    hasLid: (model?: { hollow?: boolean; lidClosure?: string }) =>
+      Boolean(model?.hollow && model?.lidClosure !== "open"),
+  };
+});
 vi.mock("../src/ui/i18n", () => ({
   t: (key: string) => key,
   localizeAutoElement: (element: { id: string }) => ({ label: element.id, sizeText: "", faceLabel: "" }),
 }));
 
 describe("elements panel model helpers", () => {
-  let getAutoPortFeatures: typeof import("../src/ui/panels/elementsPanel").getAutoPortFeatures;
-  let getRibMoveAxis: typeof import("../src/ui/panels/elementsPanel").getRibMoveAxis;
+  let getAutoPortFeatures: typeof import("../src/ui/autoElementTools").getAutoPortFeatures;
+  let getRibMoveAxis: typeof import("../src/ui/autoElementTools").getRibMoveAxis;
   let renderBoxElements: typeof import("../src/ui/panels/elementsPanel").renderBoxElements;
 
   beforeAll(async () => {
     mountIndexHtml();
-    ({ getAutoPortFeatures, getRibMoveAxis, renderBoxElements } = await import("../src/ui/panels/elementsPanel"));
+    ({ getAutoPortFeatures, getRibMoveAxis } = await import("../src/ui/autoElementTools"));
+    ({ renderBoxElements } = await import("../src/ui/panels/elementsPanel"));
   });
 
   beforeEach(() => {
@@ -176,7 +184,7 @@ describe("elements panel model helpers", () => {
   });
 
   it("assigns yz move axis to vent_left and vent_right for both horizontal and vertical dragging", async () => {
-    const { getRibMoveAxis } = await import("../src/ui/panels/elementsPanel");
+    const { getRibMoveAxis } = await import("../src/ui/autoElementTools");
     expect(getRibMoveAxis("vent_front")).toBe("xz");
     expect(getRibMoveAxis("vent_back")).toBe("xz");
     expect(getRibMoveAxis("vent_left")).toBe("yz");

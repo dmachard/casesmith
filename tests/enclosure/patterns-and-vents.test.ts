@@ -1,12 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  computeVentElements,
-  setManifold,
-  type EnclosureModel,
-} from "../../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../../src/cad/enclosure/enclosureLid";
+import { computeVentElements } from "../../src/cad/enclosure/enclosureElements";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../../src/cad/enclosure/enclosureTypes";
 import { collectLidPatternExclusions } from "../../src/cad/enclosure/lid/lidSnapAndFinish";
 import { buildWallPattern2D, getWallPatternPeriodX } from "../../src/cad/enclosure/wallPatterns";
 

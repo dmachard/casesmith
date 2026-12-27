@@ -1,4 +1,4 @@
-import { svgFeatureFromSurfaceHit, textFeatureFromSurfaceHit } from "../../cad/enclosure/enclosure";
+import { svgFeatureFromSurfaceHit, textFeatureFromSurfaceHit } from "../../cad/enclosure/enclosureMetrics";
 import { overlapsFaceOpening } from "../../cad/enclosure/faceOpenings";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { state, type PlacingItem } from "../state";

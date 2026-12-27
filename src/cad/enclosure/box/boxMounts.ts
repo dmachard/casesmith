@@ -1,5 +1,5 @@
 import type { Manifold } from "manifold-3d";
-import type { EnclosureBuildCtx } from "../enclosure";
+import type { EnclosureBuildCtx } from "../buildEnclosure";
 import { computeKeyholePositions, getMountingTabMetrics, KEYHOLE_CUTOUT } from "../enclosureElements";
 import { getScrewSpec, type EnclosureModel } from "../enclosureTypes";
 import {

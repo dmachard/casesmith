@@ -14,6 +14,7 @@ vi.mock("manifold-3d", () => ({
   default: vi.fn(async () => ({ setup: () => {} })),
 }));
 vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
+vi.mock("../src/fontLoader", () => ({ createFetchFontLoader: () => null }));
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
   class MockWebGLRenderer {
@@ -337,7 +338,13 @@ describe("UI boot smoke test", () => {
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);
+    // Unrelated sidebar keydown must NOT schedule a WebGL render frame
     getById("reinforced-btn").dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(pendingAnimationFrames()).toBe(0);
+    // Idle canvas pointermove must NOT schedule a WebGL render frame; direct pointerdown invalidates on demand
+    dom.pane3d.querySelector("canvas")!.dispatchEvent(new Event("pointermove"));
+    expect(pendingAnimationFrames()).toBe(0);
+    dom.pane3d.querySelector("canvas")!.dispatchEvent(new Event("pointerdown"));
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);
@@ -600,7 +607,7 @@ describe("UI boot smoke test", () => {
       expect(posted).toHaveLength(1);
       expect(posted[0].model?.width).toBe(60);
 
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       // Build 1 finishes (stale since build 100 is queued) -> must not call onBuilt, must start build width=100
       workerInstance!.onmessage!({
         data: {
@@ -706,7 +713,7 @@ describe("UI boot smoke test", () => {
       expect(instances[1].posted).toHaveLength(1);
       expect(instances[1].posted[0].model?.width).toBe(90);
 
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       instances[1].onmessage!({
         data: {
           type: "built",
@@ -785,7 +792,7 @@ describe("UI boot smoke test", () => {
 
       // Complete build on worker #2 so it doesn't time out, then test stalled exportStl
       const req2 = instances[1].posted[0];
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       instances[1].onmessage!({
         data: { type: "built", reqId: req2.reqId, box: dummyMesh, lid: null, din: null, totalVol: 100, elapsedMs: 2 },
       });
@@ -936,5 +943,17 @@ describe("UI boot smoke test", () => {
       const ico = card.querySelector(".pcb-name > svg.btn-ico[aria-hidden='true']");
       expect(ico, `${card.dataset.form ?? card.dataset.lid} should have .pcb-name > svg.btn-ico`).toBeTruthy();
     }
+  });
+
+  it("declares a strict Content Security Policy meta tag in index.html", () => {
+    const html = loadIndexHtml();
+    const match = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"\s*\/>/i);
+    expect(match, "missing CSP meta tag in index.html").not.toBeNull();
+    const csp = match![1]!;
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).not.toContain("'unsafe-eval'");
   });
 });

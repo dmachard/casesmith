@@ -15,6 +15,11 @@ vi.mock("../src/ui/actions", () => ({
     setPlacingHole: mocks.action,
     setMovingRib: mocks.setMovingRib,
     hidePlacementGuides: mocks.action,
+    renderCustomHoles: vi.fn(),
+    renderBoxElements: vi.fn(),
+    renderPcbList: vi.fn(),
+    rotateMovingPcb: vi.fn(),
+    setMovingPcb: mocks.setMovingPcb,
   },
 }));
 vi.mock("../src/ui/dom", () => {
@@ -38,17 +43,10 @@ vi.mock("../src/ui/dom", () => {
     toggleTouchEditBtn: element(),
   };
 });
-vi.mock("../src/ui/panels/customPanel", () => ({ renderCustomHoles: vi.fn() }));
-vi.mock("../src/ui/panels/elementsPanel", () => ({
+vi.mock("../src/ui/autoElementTools", () => ({
   getAutoPortFeatures: () => [],
   isMovableRib: (el: { id: string }) => el.id === "vent_front" || el.id === "__handles__",
-  renderBoxElements: vi.fn(),
   startEditingAutoPort: vi.fn(),
-}));
-vi.mock("../src/ui/panels/pcbPanel", () => ({
-  renderPcbList: vi.fn(),
-  rotateMovingPcb: vi.fn(),
-  setMovingPcb: mocks.setMovingPcb,
 }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 

@@ -35,81 +35,22 @@ import {
 } from "./manifoldPrimitives";
 import { makeSvgCutters, makeTextCutters } from "./faceCutters";
 import { collectWallScreenClampParts } from "./screenClamp";
-import { collectWallSmaBracketParts, type SmaBracketFeature } from "./smaBracket";
+import { collectWallSmaBracketParts } from "./smaBracket";
 import { collectWallButtonGuideParts } from "./box/buttonGuides";
-export type { SmaBracketFeature };
-
-export {
-  featureFromSurfaceHit,
-  getConsoleSlopeMetrics,
-  getFeetMetrics,
-  getHandleMetrics,
-  getLidScrewPositions,
-  getSlideEntryWall,
-  getSlideGrooveMetrics,
-  getSlideLockScrewPos,
-  getSlideStyle,
-  getSwivelMetrics,
-  hasLid,
-  svgFeatureFromSurfaceHit,
-  textFeatureFromSurfaceHit,
-} from "./enclosureMetrics";
-export { screenClampFeatureFromSurfaceHit, smaBracketFeatureFromSurfaceHit } from "./surfaceHit";
-export { FEATURE_CAPABILITIES, isFaceUVFeature, isWallFace } from "./featureRegistry";
-export { LID_CAPABILITIES } from "./lidCapabilities";
-export { getHingeMetrics } from "./hingeMetrics";
-export {
-  getScrewSpec,
-  SCREW_BOSS_RADIUS,
-  type BoxAutoElement,
-  type DividerDirection,
-  type EnclosureFeature,
-  type EnclosureModel,
-  type LidClosure,
-  type SlideStyle,
-  type TextMode,
-  type HandlePlacement,
-  type HandleStyle,
-  type HingeLatchEdge,
-  type HingeLatchStyle,
-  type HingeStyle,
-  type MountingTabPlacement,
-  type PcbCornerCradle,
-  type ScrewSize,
-  type VentilationMode,
-  type VentPattern,
-  type VerticalPcbGuide,
-  type WallPattern,
-  type WallShelfLedge,
-  type WallSide,
-} from "./enclosureTypes";
-export { buildDinClip } from "./dinClip";
-export { manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
-export { buildButtonsExport, buildLidButtonsPreview, getLidButtonMetrics } from "./enclosureButtons";
-export {
-  computeDividerElements,
-  computeKeyholePositions,
-  computeLidElements,
-  computeMountAutoElements,
-  computeReinforcementElements,
-  computeVentElements,
-  getMountingTabMetrics,
-  getPrintWarnings,
-  getRibHeightBounds,
-  getWallElementMoveBounds,
-  isFootElementId,
-  isHandleElementId,
-  isSplitSnapLid,
-  isTabElementId,
-} from "./enclosureElements";
-export {
-  buildLidScreenFramesPreview,
-  buildScreenFramesExport,
-  buildWallScreenFramesPreview,
-  getScreenClampEarMargin,
-  type ScreenClampFeature,
-} from "./screenClamp";
-export { buildHingePinExport, buildLid, buildLidLipExport } from "./enclosureLid";
+import { addStabilizerFoot, addVerticalGuides } from "./box/verticalGuides";
+import { addHingeParts, addMagnetBosses, addSlideGroove, addSwivelParts, addThreadNeck } from "./box/boxClosures";
+import {
+  addDinClipHoles,
+  addFeetPockets,
+  addGasketGroove,
+  addKeyholes,
+  addMountingTabs,
+  addPcbCradles,
+  addScrewBosses,
+  addShelfLedges,
+  addSideHandles,
+  addStandoffs,
+} from "./box/boxMounts";
 
 export interface EnclosureBuildCtx {
   model: EnclosureModel;
@@ -125,23 +66,6 @@ export interface EnclosureBuildCtx {
   adds: Manifold[];
   cuts: Manifold[];
 }
-
-import { addStabilizerFoot, addVerticalGuides } from "./box/verticalGuides";
-import { addHingeParts, addMagnetBosses, addSlideGroove, addSwivelParts, addThreadNeck } from "./box/boxClosures";
-
-import {
-  addDinClipHoles,
-  addFeetPockets,
-  addGasketGroove,
-  addKeyholes,
-  addMountingTabs,
-  addPcbCradles,
-  addScrewBosses,
-  addShelfLedges,
-  addSideHandles,
-  addStandoffs,
-} from "./box/boxMounts";
-export { buildFeetExport, buildFeetPreview } from "./box/boxMounts";
 
 function addConsoleSlopeCut(ctx: EnclosureBuildCtx): void {
   const { model, slope, isSloped, effectiveHeight, cuts } = ctx;

@@ -58,19 +58,25 @@ function addPcbSelectionHighlight(
   perPcbGroup.add(hlMesh, hlWire);
 }
 
+interface LazyPcbMaterials {
+  get: () => { pcbMat: THREE.MeshStandardMaterial; edgeMat: THREE.LineBasicMaterial };
+}
+
 function buildPcbInnerGroup(
   pl: (typeof state.activePlacements)[number],
   spec: (typeof state.doc.pcbs)[number] | undefined,
   rotDeg: number,
   origW: number,
   origD: number,
-  pcbMat: THREE.Material,
-  edgeMat: THREE.LineBasicMaterial,
+  materials: LazyPcbMaterials,
 ): THREE.Group {
   const mesh3d = state.loadedPcb3dMap.get(pl.pcbId);
-  const innerClone = mesh3d
-    ? mesh3d.group.clone(true)
-    : spec?.photoDataUrl
+  let innerClone: THREE.Group;
+  if (mesh3d) {
+    innerClone = mesh3d.group.clone(true);
+  } else {
+    const { pcbMat, edgeMat } = materials.get();
+    innerClone = spec?.photoDataUrl
       ? makePhotoPcbGroup(clonePcbSpec(spec), origW, origD, rotDeg, pcbMat, edgeMat)
       : makePcbGroup({
           name: spec?.name ?? pl.name,
@@ -82,6 +88,7 @@ function buildPcbInnerGroup(
           edgeMat,
           ports: spec?.ports ?? [],
         });
+  }
   if (mesh3d && !mesh3d.alignedToJson) {
     innerClone.position.set((origW - mesh3d.info.widthMm) / 2, (origD - mesh3d.info.depthMm) / 2, 0);
   }
@@ -126,8 +133,18 @@ export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>):
   const firstStandoff = state.model.features.find((f) => f.kind === "standoff");
   const standoffH = firstStandoff && firstStandoff.kind === "standoff" ? firstStandoff.height : 4;
   const pcbZ = (state.model.hollow ? state.model.floorThickness : state.model.height) + standoffH;
-  const pcbMat = new THREE.MeshStandardMaterial({ color: 0x24724b, roughness: 0.45, metalness: 0.1 });
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x0d3d2a });
+  let sharedMats: { pcbMat: THREE.MeshStandardMaterial; edgeMat: THREE.LineBasicMaterial } | null = null;
+  const materials: LazyPcbMaterials = {
+    get: () => {
+      if (!sharedMats) {
+        sharedMats = {
+          pcbMat: new THREE.MeshStandardMaterial({ color: 0x24724b, roughness: 0.45, metalness: 0.1 }),
+          edgeMat: new THREE.LineBasicMaterial({ color: 0x0d3d2a }),
+        };
+      }
+      return sharedMats;
+    },
+  };
 
   for (const pl of state.activePlacements) {
     const perPcbGroup = new THREE.Group();
@@ -144,8 +161,7 @@ export function buildPcbPreviewGroup(pcbVisualGroups: Map<string, THREE.Group>):
       rotDeg,
       swapped ? pl.depth : pl.width,
       swapped ? pl.width : pl.depth,
-      pcbMat,
-      edgeMat,
+      materials,
     );
     perPcbGroup.add(placePcbRotWrapper(pl, innerClone, zBase));
 

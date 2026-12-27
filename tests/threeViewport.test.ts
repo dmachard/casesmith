@@ -35,12 +35,7 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
   },
 }));
 
-vi.mock("../src/ui/i18n", () => ({
-  getLang: () => "en",
-  onLangChange: () => {},
-  setLang: () => {},
-}));
-
+import { setLang } from "../src/ui/i18n";
 import { createThreeViewport } from "../src/ui/viewport/threeViewport";
 
 describe("createThreeViewport WebGL context recovery", () => {
@@ -53,20 +48,19 @@ describe("createThreeViewport WebGL context recovery", () => {
       const alert = pane.querySelector('[role="alert"]');
       expect(alert).not.toBeNull();
       expect(alert?.textContent).toMatch(/WebGL/i);
+
+      pane.innerHTML = "";
+      setLang("fr");
+      expect(() => createThreeViewport(pane)).toThrow(/WebGL/);
+      expect(pane.querySelector('[role="alert"]')?.textContent).toContain("Impossible d'initialiser WebGL");
     } finally {
+      setLang("en");
       rendererState.throwOnCreate = false;
     }
   });
 
   it("prevents default on webglcontextlost, skips rendering while lost, and re-bakes shadows on restore", () => {
-    document.body.innerHTML = `
-      <div id="pane"></div>
-      <button id="settings-btn"></button>
-      <div id="settings-popover"></div>
-      <div id="theme-pills"></div>
-      <div id="grid-pills"></div>
-      <div id="lang-pills"></div>
-    `;
+    document.body.innerHTML = `<div id="pane"></div>`;
     let rafCb: FrameRequestCallback | null = null;
     const origRaf = globalThis.requestAnimationFrame;
     const origCancel = globalThis.cancelAnimationFrame;
@@ -109,14 +103,7 @@ describe("createThreeViewport WebGL context recovery", () => {
   });
 
   it("guards releasePointerCapture against uncaptured pointer IDs (mobile multi-touch OrbitControls bug)", () => {
-    document.body.innerHTML = `
-      <div id="pane"></div>
-      <button id="settings-btn"></button>
-      <div id="settings-popover"></div>
-      <div id="theme-pills"></div>
-      <div id="grid-pills"></div>
-      <div id="lang-pills"></div>
-    `;
+    document.body.innerHTML = `<div id="pane"></div>`;
     const captured = new Set<number>([1]);
     const origRelease = vi.fn((id: number) => {
       if (!captured.has(id)) throw new DOMException("Invalid pointer id", "NotFoundError");
@@ -148,6 +135,28 @@ describe("createThreeViewport WebGL context recovery", () => {
     } finally {
       HTMLCanvasElement.prototype.releasePointerCapture = origProtoRelease;
       HTMLCanvasElement.prototype.hasPointerCapture = origProtoHas;
+    }
+  });
+
+  it("does not schedule idle WebGL renders on bare pointermove events", () => {
+    document.body.innerHTML = `<div id="pane"></div>`;
+    const rafSpy = vi.fn(() => 1);
+    const origRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = rafSpy;
+    try {
+      createThreeViewport(document.getElementById("pane")!);
+      // Flush initial boot frame so pendingRenderFrame resets to null
+      const bootCb = (rafSpy.mock.calls[0] as unknown as [FrameRequestCallback])[0];
+      bootCb(0);
+      rafSpy.mockClear();
+
+      rendererState.canvas!.dispatchEvent(new Event("pointermove"));
+      expect(rafSpy).not.toHaveBeenCalled();
+
+      rendererState.canvas!.dispatchEvent(new Event("pointerdown"));
+      expect(rafSpy).toHaveBeenCalledOnce();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
     }
   });
 });

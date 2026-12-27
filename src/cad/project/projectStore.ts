@@ -1,4 +1,4 @@
-import type { EnclosureFeature } from "../enclosure/enclosure";
+import type { EnclosureFeature } from "../enclosure/enclosureTypes";
 import type { PcbButton } from "../importers/pcbImport";
 import { computeAutoRoundFlat, flipPcbSpecX, rotatePcbSpec90, type CornerStyle, type PcbSpec } from "../pcb/pcbLayout";
 import { orientPcbForAppend } from "../pcb/pcbTransform";

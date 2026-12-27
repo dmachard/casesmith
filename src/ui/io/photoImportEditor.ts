@@ -141,7 +141,16 @@ export function createPhotoImportEditor(cb: PhotoImportEditorCallbacks): PhotoIm
     }
   };
 
+  const MAX_PHOTO_FILE_BYTES = 25 * 1024 * 1024;
   const loadFile = (file: File) => {
+    if (file.size > MAX_PHOTO_FILE_BYTES) {
+      const importErrorEl = document.getElementById("import-error");
+      if (importErrorEl) {
+        importErrorEl.textContent = t("err.projectTooLarge");
+        importErrorEl.style.display = "block";
+      }
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();

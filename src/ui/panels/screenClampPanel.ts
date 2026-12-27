@@ -1,4 +1,5 @@
-import { type EnclosureFeature, type ScreenClampFeature } from "../../cad/enclosure/enclosure";
+import type { EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
+import type { ScreenClampFeature } from "../../cad/enclosure/screenClamp";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { actions } from "../actions";
 import { byId, queryAll } from "../dom";

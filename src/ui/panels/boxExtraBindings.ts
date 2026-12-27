@@ -1,12 +1,12 @@
-import {
-  type DividerDirection,
-  type HandleStyle,
-  type MountingTabPlacement,
-  type ScrewSize,
-  type TextMode,
-  type WallPattern,
-  type WallSide,
-} from "../../cad/enclosure/enclosure";
+import type {
+  DividerDirection,
+  HandleStyle,
+  MountingTabPlacement,
+  ScrewSize,
+  TextMode,
+  WallPattern,
+  WallSide,
+} from "../../cad/enclosure/enclosureTypes";
 import type { BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
 import { suggestCylinderFlatDepth, type CornerStyle } from "../../cad/pcb/pcbLayout";
 import { createDefaultProjectConfig } from "../../cad/project/projectTypes";

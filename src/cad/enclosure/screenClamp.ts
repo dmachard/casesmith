@@ -222,12 +222,13 @@ function placeLocalOnWallWorld(local: Manifold, f: ScreenClampFeature, model: En
     const R = Math.min(model.width, model.depth) / 2;
     const cx = model.width / 2 + Math.cos(rad) * (R - inset);
     const cy = model.depth / 2 + Math.sin(rad) * (R - inset);
-    return local.rotate([90, 0, deg - 90]).translate([cx, cy, f.v]);
+    return transformAndDispose(local.rotate([90, 0, deg - 90]), (r) => r.translate([cx, cy, f.v]));
   }
-  if (f.face === "front") return local.rotate([90, 0, 180]).translate([f.u, inset, f.v]);
-  if (f.face === "back") return local.rotate([90, 0, 0]).translate([f.u, model.depth - inset, f.v]);
-  if (f.face === "left") return local.rotate([90, 0, 90]).translate([inset, f.u, f.v]);
-  return local.rotate([90, 0, -90]).translate([model.width - inset, f.u, f.v]);
+  if (f.face === "front") return transformAndDispose(local.rotate([90, 0, 180]), (r) => r.translate([f.u, inset, f.v]));
+  if (f.face === "back")
+    return transformAndDispose(local.rotate([90, 0, 0]), (r) => r.translate([f.u, model.depth - inset, f.v]));
+  if (f.face === "left") return transformAndDispose(local.rotate([90, 0, 90]), (r) => r.translate([inset, f.u, f.v]));
+  return transformAndDispose(local.rotate([90, 0, -90]), (r) => r.translate([model.width - inset, f.u, f.v]));
 }
 
 function placeLocalOnLidBuild(
@@ -237,7 +238,7 @@ function placeLocalOnLidBuild(
   lidThickness: number,
   mirrorY: boolean,
 ): Manifold {
-  if (mirrorY) return local.mirror([0, 1, 0]).translate([f.u, model.depth - f.v, 0]);
+  if (mirrorY) return transformAndDispose(local.mirror([0, 1, 0]), (s) => s.translate([f.u, model.depth - f.v, 0]));
   return transformAndDispose(local.mirror([0, 1, 0]), (s) =>
     transformAndDispose(s.rotate([180, 0, 0]), (r) => r.translate([f.u, f.v, lidThickness])),
   );

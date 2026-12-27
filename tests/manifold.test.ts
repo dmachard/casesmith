@@ -1,14 +1,10 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  manifoldToBinaryStl,
-  manifoldToMeshData,
-  setManifold,
-  textFeatureFromSurfaceHit,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { manifoldToBinaryStl, manifoldToMeshData, setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import { textFeatureFromSurfaceHit } from "../src/cad/enclosure/enclosureMetrics";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { buildEnclosureConfig, type PcbSpec } from "../src/cad/pcb/pcbLayout";
 
 describe("Manifold 3D Engine (parity & performance)", () => {
@@ -31,11 +27,17 @@ describe("Manifold 3D Engine (parity & performance)", () => {
     const res = buildEnclosure(model);
     expect(res.volume).toBeCloseTo(19592, 0);
 
+    const getMeshSpy = vi.spyOn(res.solid, "getMesh");
     const mesh = manifoldToMeshData(res.solid);
-    expect(mesh.triangles.length).toBeGreaterThan(30);
+    expect(getMeshSpy).toHaveBeenCalledTimes(1);
+    const triCount = mesh.vertices.length / 9;
+    expect(triCount).toBeGreaterThan(10);
+    expect(mesh.normals.length).toBe(mesh.vertices.length);
 
+    getMeshSpy.mockClear();
     const stl = manifoldToBinaryStl(res.solid);
-    expect(stl.byteLength).toBe(84 + (mesh.triangles.length / 3) * 50);
+    expect(getMeshSpy).toHaveBeenCalledTimes(1);
+    expect(stl.byteLength).toBe(84 + triCount * 50);
     res.solid.delete();
   });
 

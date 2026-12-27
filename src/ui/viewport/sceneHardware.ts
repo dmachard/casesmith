@@ -1,11 +1,7 @@
 import * as THREE from "three";
-import {
-  getConsoleSlopeMetrics,
-  getLidScrewPositions,
-  hasLid,
-  isSplitSnapLid,
-  type EnclosureModel,
-} from "../../cad/enclosure/enclosure";
+import { getConsoleSlopeMetrics, getLidScrewPositions, hasLid } from "../../cad/enclosure/enclosureMetrics";
+import { isSplitSnapLid } from "../../cad/enclosure/enclosureElements";
+import type { EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { dispatchProject, state } from "../state";
 import { t, type I18nKey } from "../i18n";
@@ -18,7 +14,7 @@ import {
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
 
-type RawMeshData = { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array };
+type RawMeshData = { vertices: Float32Array; normals: Float32Array };
 
 export function buildLidAssemblyGroup(
   lidMeshData: RawMeshData,
@@ -55,11 +51,7 @@ export function buildLidAssemblyGroup(
   return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
 }
 
-export function buildDinPivotGroup(
-  dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
-  model: EnclosureModel,
-  exploded: boolean,
-): THREE.Group {
+export function buildDinPivotGroup(dinMeshData: RawMeshData, model: EnclosureModel, exploded: boolean): THREE.Group {
   const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
   const dinPivot = new THREE.Group();
   // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview
@@ -219,8 +211,8 @@ export function canExportStlPart(model: EnclosureModel, feetEnabled: boolean, pa
 
 /** Wires box/lid color pickers and preset swatch buttons to project state and active meshes. */
 export function bindColorPickersAndSwatches(
-  getBoxMesh: () => THREE.Mesh | null,
-  getLidMesh: () => THREE.Mesh | null,
+  hasBoxMesh: () => boolean,
+  applyColors: (boxColor: number, lidColor: number) => void,
   rebuild3D: () => void,
 ): void {
   const applyColor = (kind: "box" | "lid", cssHex: string) => {
@@ -230,9 +222,8 @@ export function bindColorPickersAndSwatches(
       patchBoxConfig(`Change ${kind} color`, kind === "box" ? { boxColor: parsed } : { lidColor: parsed }),
     );
     syncColorControls(state.doc.boxColor, state.doc.lidColor);
-    const mesh = kind === "box" ? getBoxMesh() : getLidMesh();
-    if (mesh?.material instanceof THREE.MeshStandardMaterial) mesh.material.color.setHex(parsed);
-    if (!getBoxMesh()) rebuild3D();
+    applyColors(state.doc.boxColor, state.doc.lidColor);
+    if (!hasBoxMesh()) rebuild3D();
   };
   for (const id of ["box-color-input", "settings-box-color"]) {
     document
@@ -250,11 +241,8 @@ export function bindColorPickersAndSwatches(
       const lidColor = Number(btn.dataset.lid);
       dispatchProject(patchBoxConfig("Change enclosure color", { boxColor, lidColor }));
       syncColorControls(state.doc.boxColor, state.doc.lidColor);
-      const boxMesh = getBoxMesh();
-      const lidMesh = getLidMesh();
-      if (boxMesh?.material instanceof THREE.MeshStandardMaterial) boxMesh.material.color.setHex(state.doc.boxColor);
-      if (lidMesh?.material instanceof THREE.MeshStandardMaterial) lidMesh.material.color.setHex(state.doc.lidColor);
-      if (!boxMesh) rebuild3D();
+      applyColors(state.doc.boxColor, state.doc.lidColor);
+      if (!hasBoxMesh()) rebuild3D();
     });
   });
 }
@@ -383,4 +371,17 @@ export function renderVisibilityMenu(
     });
     menu.appendChild(btn);
   }
+}
+
+/** Formats the 3D viewport status line, appending a localized font-fallback notice when TTF assets failed to load. */
+export function formatBuildStatus(
+  model: Pick<EnclosureModel, "width" | "depth" | "height">,
+  elapsedMs: number,
+  failedFonts: readonly string[] | undefined,
+  t: (key: I18nKey, vars?: Record<string, string | number>) => string,
+): string {
+  const dims = `${model.width}×${model.depth}×${model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+  return failedFonts && failedFonts.length > 0
+    ? `${dims} • ${t("status.fontFallback", { fonts: failedFonts.join(", ") })}`
+    : dims;
 }

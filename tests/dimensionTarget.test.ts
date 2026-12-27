@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createDefaultProjectConfig } from "../src/cad/project/project";
-import type { BoxAutoElement, EnclosureModel } from "../src/cad/enclosure/enclosure";
+import type { BoxAutoElement, EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 const mocks = vi.hoisted(() => ({
   dispatchProject: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock("../src/ui/dom", () => {
     placeRotateBtn: el(),
   };
 });
-vi.mock("../src/ui/panels/elementsPanel", () => ({
+vi.mock("../src/ui/autoElementTools", () => ({
   getRibMoveAxis: (id: string) =>
     id === "__handles__" ? "xz" : id === "lid_screw_0" || id === "__feet__" ? "xy" : "x",
 }));

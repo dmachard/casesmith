@@ -240,10 +240,11 @@ function clipLidToOuterProfile(lid: Manifold, model: EnclosureModel, totalH: num
     -1,
     [model.width / 2, model.depth / 2],
   );
-  const clipped = lid.intersect(outerClip);
-  outerClip.delete();
-  lid.delete();
-  return clipped;
+  try {
+    return lid.intersect(outerClip);
+  } finally {
+    safeDelete(outerClip, lid);
+  }
 }
 
 export function buildSlideLid(

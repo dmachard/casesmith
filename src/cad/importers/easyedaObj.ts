@@ -1,3 +1,4 @@
+import { Inflate } from "fflate";
 import { CadError } from "../errors";
 
 export interface ObjBoundsInfo {
@@ -174,6 +175,7 @@ export function computeObjOffset(
 
 const MAX_ZIP_ARCHIVE_BYTES = 128 * 1024 * 1024;
 const MAX_ZIP_EXTRACTED_BYTES = 64 * 1024 * 1024;
+const INFLATE_CHUNK_BYTES = 64 * 1024;
 
 function invalidZip(): CadError {
   return new CadError("ERR_ZIP_INVALID", "Invalid ZIP archive.");
@@ -193,40 +195,42 @@ function hasZipRange(bytes: Uint8Array, offset: number, length: number): boolean
   );
 }
 
-async function inflateRaw(compressed: Uint8Array, maxOutputBytes: number): Promise<Uint8Array> {
+/**
+ * Streaming raw-DEFLATE via `fflate.Inflate` with strict output cap (anti-zip-bomb).
+ * EOCD/Central Directory header validation below stays manual intentionally because
+ * `fflate.Unzip` streams local headers only and ignores corrupted central directory offsets.
+ */
+function inflateRaw(compressed: Uint8Array, maxOutputBytes: number): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  let outputSize = 0;
   try {
-    const copy = new Uint8Array(compressed.byteLength);
-    copy.set(compressed);
-    const stream = new Blob([copy]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    const reader = stream.getReader();
-    const chunks: Uint8Array[] = [];
-    let outputSize = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value.byteLength > maxOutputBytes - outputSize) {
-          await reader.cancel().catch(() => undefined);
-          throw zipTooLarge();
-        }
-        chunks.push(value);
-        outputSize += value.byteLength;
+    const inflator = new Inflate((chunk) => {
+      if (chunk.byteLength > maxOutputBytes - outputSize) {
+        throw zipTooLarge();
       }
-    } finally {
-      reader.releaseLock();
+      chunks.push(chunk);
+      outputSize += chunk.byteLength;
+    });
+    if (compressed.byteLength === 0) {
+      inflator.push(compressed, true);
+    } else {
+      for (let i = 0; i < compressed.byteLength; i += INFLATE_CHUNK_BYTES) {
+        const end = Math.min(i + INFLATE_CHUNK_BYTES, compressed.byteLength);
+        inflator.push(compressed.subarray(i, end), end === compressed.byteLength);
+      }
     }
-
-    const output = new Uint8Array(outputSize);
-    let offset = 0;
-    for (const chunk of chunks) {
-      output.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return output;
   } catch (error) {
     if (error instanceof CadError) throw error;
     throw invalidZip();
   }
+
+  const output = new Uint8Array(outputSize);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
 }
 
 function locateZipCentralDirectory(
@@ -290,13 +294,13 @@ function readZipEntryMeta(bytes: Uint8Array, dv: DataView, cdOffset: number, cdE
   return { flags, method, compSize, uncompressedSize, nameLen, localHeaderOffset, recordLength };
 }
 
-async function readZipEntryBytes(
+function readZipEntryBytes(
   bytes: Uint8Array,
   dv: DataView,
   meta: ReturnType<typeof readZipEntryMeta>,
   cdStart: number,
   remainingBytes: number,
-): Promise<Uint8Array> {
+): Uint8Array {
   const { flags, method, compSize, uncompressedSize, localHeaderOffset } = meta;
   if ((flags & 0x41) !== 0) throw invalidZip();
   if (uncompressedSize > remainingBytes) throw zipTooLarge();
@@ -325,7 +329,7 @@ async function readZipEntryBytes(
     if (compSize !== uncompressedSize) throw invalidZip();
     contentBytes = rawSlice;
   } else if (method === 8) {
-    contentBytes = await inflateRaw(rawSlice, remainingBytes);
+    contentBytes = inflateRaw(rawSlice, remainingBytes);
   } else {
     throw new CadError("ERR_ZIP_METHOD", `Unsupported ZIP compression method (${method}).`, { method });
   }
@@ -354,7 +358,7 @@ export async function extractObjFromZip(buffer: ArrayBuffer): Promise<ExtractedO
     const lower = fileName.toLowerCase();
     if (!lower.endsWith(".obj") && !lower.endsWith(".mtl")) continue;
 
-    const contentBytes = await readZipEntryBytes(bytes, dv, meta, cdStart, MAX_ZIP_EXTRACTED_BYTES - extractedBytes);
+    const contentBytes = readZipEntryBytes(bytes, dv, meta, cdStart, MAX_ZIP_EXTRACTED_BYTES - extractedBytes);
     extractedBytes += contentBytes.byteLength;
     const text = decoder.decode(contentBytes);
     if (lower.endsWith(".obj")) {

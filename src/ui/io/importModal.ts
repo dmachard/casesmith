@@ -7,7 +7,7 @@ import type { SavedPcb3dSource } from "../../cad/project/project";
 import { byId } from "../dom";
 import { localizeError, onLangChange, t } from "../i18n";
 import { createPhotoImportEditor } from "./photoImportEditor";
-import { parseAndBuildPcb3d } from "../viewport/sceneHelpers";
+import { parseAndBuildPcb3d } from "../viewport/pcb3dLoader";
 
 interface ImportedPcb3d {
   group: THREE.Group;

@@ -1,8 +1,6 @@
 import type { SharedOptionValues } from "../enclosure/enclosureOptionDefaults";
 import {
   getScrewSpec,
-  getSlideEntryWall,
-  getSlideLockScrewPos,
   type EnclosureModel,
   type HandlePlacement,
   type HingeLatchEdge,
@@ -11,7 +9,8 @@ import {
   type ScrewSize,
   type SlideStyle,
   type WallSide,
-} from "../enclosure/enclosure";
+} from "../enclosure/enclosureTypes";
+import { getSlideEntryWall, getSlideLockScrewPos } from "../enclosure/enclosureMetrics";
 import { clamp, r1 } from "../math";
 import { applyEnclosureModifiers, resolveConfigOpts, type BuildThicknessOpts } from "./pcbConfigModifiers";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";

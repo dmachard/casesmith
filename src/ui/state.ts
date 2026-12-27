@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { BoxAutoElement, EnclosureFeature, EnclosureModel, TextMode } from "../cad/enclosure/enclosure";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel, TextMode } from "../cad/enclosure/enclosureTypes";
 import type { TextAlign, TextFont } from "../cad/enclosure/strokeFont";
 import type { PcbPlacement } from "../cad/pcb/pcbLayout";
 import type { ObjBoundsInfo } from "../cad/importers/easyedaObj";

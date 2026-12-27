@@ -1,12 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildEnclosure,
-  buildLid,
-  setManifold,
-  type EnclosureFeature,
-  type EnclosureModel,
-} from "../src/cad/enclosure/enclosure";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { setManifold, getApi } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureFeature, EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import {
   buildLidScreenFramesPreview,
   buildScreenFramesExport,
@@ -18,7 +15,6 @@ import {
 } from "../src/cad/enclosure/screenClamp";
 import { CadError } from "../src/cad/errors";
 import { applyEdgeDistance, applyFeatureSize } from "../src/cad/enclosure/featureBounds";
-import { getApi } from "../src/cad/enclosure/manifoldPrimitives";
 import { createDefaultProjectConfig, serializeProject } from "../src/cad/project/project";
 import { parseProject } from "../src/cad/project/projectCodec";
 import { parseEnclosureFeature } from "../src/cad/project/projectFeatureCodec";

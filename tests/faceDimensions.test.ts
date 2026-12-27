@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { setLang } from "../src/ui/i18n";
 import { computeFaceDimensions, createFaceDimensionController } from "../src/ui/viewport/faceDimensions";
 import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
@@ -207,5 +208,16 @@ describe("Face dimensions overlay & inline editing", () => {
     expect(onToggleLock).toHaveBeenCalledTimes(1);
     expect(onToggleLock).toHaveBeenCalledWith("customWidth");
     expect(badge1.classList.contains("locked")).toBe(true);
+    expect(lockBtnBefore.title).toBe("Unlock");
+
+    setLang("fr");
+    try {
+      ctrl.refresh();
+      expect(lockBtnBefore.title).toBe("Déverrouiller");
+      lockBtnBefore.click();
+      expect(lockBtnBefore.title).toBe("Verrouiller");
+    } finally {
+      setLang("en");
+    }
   });
 });

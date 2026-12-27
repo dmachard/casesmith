@@ -1,4 +1,4 @@
-import type { WallSide } from "../enclosure/enclosure";
+import type { WallSide } from "../enclosure/enclosureTypes";
 import { r1 as round1 } from "../math";
 
 export interface PcbHole {

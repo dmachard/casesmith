@@ -1,11 +1,7 @@
 import { type LidStyle, type CornerStyle } from "../../cad/pcb/pcbLayout";
-import {
-  getHandleMetrics,
-  LID_CAPABILITIES,
-  type SlideStyle,
-  type VentilationMode,
-  type WallSide,
-} from "../../cad/enclosure/enclosure";
+import { getHandleMetrics } from "../../cad/enclosure/enclosureMetrics";
+import { LID_CAPABILITIES } from "../../cad/enclosure/lidCapabilities";
+import type { SlideStyle, VentilationMode, WallSide } from "../../cad/enclosure/enclosureTypes";
 import { r1 } from "../../cad/math";
 import {
   getAllowedLids,

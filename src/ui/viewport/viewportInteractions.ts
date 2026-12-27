@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { getSwivelMetrics } from "../../cad/enclosure/enclosure";
+import { getSwivelMetrics } from "../../cad/enclosure/enclosureMetrics";
 import { isVerticalPcbMount } from "../../cad/project/project";
 import { deleteCustomFeature, patchBoxConfig, removeAutoElement } from "../../cad/project/projectStore";
 import {
@@ -11,10 +11,7 @@ import {
   toggleDimsBtn,
   toggleTouchEditBtn,
 } from "../dom";
-import { renderCustomHoles } from "../panels/customPanel";
-import { renderBoxElements } from "../panels/elementsPanel";
 import type { MeasureTool } from "./measureTool";
-import { renderPcbList, rotateMovingPcb } from "../panels/pcbPanel";
 import { getLidTopWorldZ } from "./placementOverlays";
 import type { PlacementTool } from "./placementTool";
 import type { SceneManager } from "./sceneManager";
@@ -210,6 +207,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     activeScrewHlMat?.dispose();
     activeScrewHlMat = null;
     selectedScrewGroup = null;
+    viewport.invalidate();
   };
   const formatScrewBadge = (sp: AssemblyScrewSpec): string => {
     const key = sp.group === "lid" ? "screw.lid" : sp.group === "screen" ? "screw.screen" : "screw.pcb";
@@ -228,6 +226,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       }
     });
     updateSelectionBadge(formatScrewBadge(hit.spec), "selected");
+    viewport.invalidate();
   };
 
   const findPcbAtPointer = (e: MouseEvent): string | null => {
@@ -252,7 +251,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   };
 
   placeRotateBtn.addEventListener("click", () => {
-    if (state.tool.mode === "movingPcb") rotateMovingPcb();
+    if (state.tool.mode === "movingPcb") actions.rotateMovingPcb();
     else if (state.tool.mode === "placing") placement.rotateCurrentPlacement();
   });
   placeCancelBtn.addEventListener("click", () => {
@@ -262,9 +261,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
   const clearAllSelections = () => {
     clearSelection();
     updateSelectionBadge(null, null);
-    renderCustomHoles();
-    renderBoxElements();
-    renderPcbList();
+    actions.renderCustomHoles();
+    actions.renderBoxElements();
+    actions.renderPcbList();
     sceneManager.refreshPcbPreviewGroup?.();
   };
 
@@ -331,7 +330,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     if (e.key !== "r" && e.key !== "R") return;
     if (state.tool.mode === "movingPcb") {
       e.preventDefault();
-      rotateMovingPcb();
+      actions.rotateMovingPcb();
     } else if (state.tool.mode === "placing") {
       e.preventDefault();
       placement.rotateCurrentPlacement();
@@ -362,11 +361,21 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (moveDist > maxPointerDragDist) maxPointerDragDist = moveDist;
     }
     if (state.tool.mode === "movingRib") {
-      return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+      handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+      viewport.invalidate();
+      return;
     }
-    if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
+    if (state.tool.mode === "movingPcb" && state.tool.drag) {
+      handlePcbDragMove(e, raycastHorizontalPlane, deps);
+      viewport.invalidate();
+      return;
+    }
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
-    if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
+    if (state.tool.mode === "placing") {
+      handlePlacementMove(e, raycastEnclosure, deps);
+      viewport.invalidate();
+      return;
+    }
     if (state.tool.mode === "idle" && !pointerDownXY) handleIdleMove(e);
   });
   renderer.domElement.addEventListener("pointerleave", () => {
@@ -415,9 +424,9 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     selectPcb(pcbId);
     deps.switchSidebarTab("custom");
     updateSelectionBadge(formatPcbBadge(pcbId), "selected");
-    renderCustomHoles();
-    renderBoxElements();
-    renderPcbList();
+    actions.renderCustomHoles();
+    actions.renderBoxElements();
+    actions.renderPcbList();
     deps.sceneManager.refreshPcbPreviewGroup?.();
   };
 

@@ -1,5 +1,5 @@
 import type { Manifold } from "manifold-3d";
-import type { EnclosureBuildCtx } from "../enclosure";
+import type { EnclosureBuildCtx } from "../buildEnclosure";
 import type { EnclosureFeature, EnclosureModel, ProfileShape, WallSide } from "../enclosureTypes";
 import { boxAt, extrude2D, makeProfile2D } from "../manifoldPrimitives";
 

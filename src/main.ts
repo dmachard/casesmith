@@ -11,10 +11,13 @@ import {
   type ProjectSnapshot,
 } from "./cad/project/project";
 import { clampFeatureToBox } from "./cad/enclosure/measure";
+import { onTtfFontError, setTtfFontLoader } from "./cad/enclosure/ttfFont";
+import { createFetchFontLoader } from "./fontLoader";
 import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
 import { initMobileMenus } from "./ui/mobileMenus";
+import { initSettingsPopover } from "./ui/settingsPopover";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
 import { pane3d, sidebarTabBtns, status3d, lidViewBtns, byId } from "./ui/dom";
@@ -26,12 +29,12 @@ import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel"
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";
 import { createMeasureTool, type MeasureTool } from "./ui/viewport/measureTool";
-import { renderPcbList } from "./ui/panels/pcbPanel";
+import { renderPcbList, rotateMovingPcb, setMovingPcb } from "./ui/panels/pcbPanel";
 import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initAutoSave } from "./ui/io/autoSave";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { SAMPLES } from "./ui/samples";
-import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
+import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/pcb3dLoader";
 import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,
@@ -66,13 +69,17 @@ for (const btn of sidebarTabBtns) {
 }
 
 // --- Core 3D Viewport & Tools ---
+setTtfFontLoader(createFetchFontLoader());
+onTtfFontError((fontId) => {
+  status3d.textContent = t("status.fontFallback", { fonts: fontId });
+});
 initMobileMenus();
 appVersionEl.textContent = `v${__APP_VERSION__}`;
 applyI18n();
 window.addEventListener("unhandledrejection", (e) => {
   const detail = e.reason instanceof Error ? e.reason.message : String(e.reason ?? "Unknown error");
   console.error("Unhandled promise rejection:", e.reason);
-  status3d.textContent = `Error: ${detail}`;
+  status3d.textContent = t("status.error", { msg: detail });
 });
 
 let measureTool: MeasureTool | null = null;
@@ -81,6 +88,10 @@ let projectIo: ReturnType<typeof initProjectIo> | null = null;
 
 const viewport = createThreeViewport(pane3d, () => {
   measureTool?.onBeforeRender();
+});
+initSettingsPopover({
+  setDarkTheme: viewport.setDarkTheme,
+  setGridVisible: viewport.setGridVisible,
 });
 const { renderer, controls, resize: resize3D } = viewport;
 
@@ -97,6 +108,7 @@ onToolChange(({ prev, next }) => {
   if (prev.mode === "movingPcb" && prev.drag && next.mode !== "movingPcb") {
     sceneManager?.resetPcbVisualOffset(prev.pcbId);
   }
+  viewport.invalidate();
 });
 
 function clearLoadedPcb3dCache(): void {
@@ -215,6 +227,7 @@ projectStore.subscribe((doc) => {
   }
   if (prev.boxColor !== doc.boxColor || prev.lidColor !== doc.lidColor) {
     syncColorControls(doc.boxColor, doc.lidColor);
+    sceneManager?.applyColors(doc.boxColor, doc.lidColor);
   }
   if (hasGeometryChange(prev, doc)) {
     recomputeProposals();
@@ -248,6 +261,11 @@ registerActions({
   setCanvasCursor: (cursor) => {
     renderer.domElement.style.cursor = cursor;
   },
+  renderCustomHoles,
+  renderBoxElements,
+  renderPcbList,
+  rotateMovingPcb,
+  setMovingPcb,
 });
 
 subscribeProjectHistory((canUndo, canRedo) => {
@@ -310,7 +328,9 @@ initImportModal({
 });
 
 // --- Project Save / Open ---
+let projectLoadSeq = 0;
 const applyLoadedProject = async (data: ProjectFileData) => {
+  const loadSeq = ++projectLoadSeq;
   state.needsCameraFit = true;
   clearLoadedPcb3dCache();
   cancelActiveTool({ restoreBackup: false });
@@ -332,10 +352,16 @@ const applyLoadedProject = async (data: ProjectFileData) => {
     projectIo?.setLoadingProgress(progressText);
     status3d.textContent = progressText;
     await nextPaint();
+    if (loadSeq !== projectLoadSeq) return;
     const built = await buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    if (loadSeq !== projectLoadSeq) {
+      disposePcb3dModel(built.group);
+      return;
+    }
     state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
     state.loadedPcb3dSources.set(id, built.source);
   }
+  if (loadSeq !== projectLoadSeq) return;
   if (entries.length > 0) {
     if (sceneManager?.getSceneGroup()?.visible) sceneManager.refreshPcbPreviewGroup();
     status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm`;

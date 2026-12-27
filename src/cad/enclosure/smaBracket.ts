@@ -41,12 +41,13 @@ function placeSmaOnWallWorld(local: Manifold, f: SmaBracketFeature, model: Enclo
     const R = Math.min(model.width, model.depth) / 2;
     const cx = model.width / 2 + Math.cos(rad) * R;
     const cy = model.depth / 2 + Math.sin(rad) * R;
-    return local.rotate([90, 0, deg - 90]).translate([cx, cy, f.v]);
+    return transformAndDispose(local.rotate([90, 0, deg - 90]), (r) => r.translate([cx, cy, f.v]));
   }
-  if (f.face === "front") return local.rotate([90, 0, 180]).translate([f.u, inset, f.v]);
-  if (f.face === "back") return local.rotate([90, 0, 0]).translate([f.u, model.depth - inset, f.v]);
-  if (f.face === "left") return local.rotate([90, 0, 90]).translate([inset, f.u, f.v]);
-  return local.rotate([90, 0, -90]).translate([model.width - inset, f.u, f.v]);
+  if (f.face === "front") return transformAndDispose(local.rotate([90, 0, 180]), (r) => r.translate([f.u, inset, f.v]));
+  if (f.face === "back")
+    return transformAndDispose(local.rotate([90, 0, 0]), (r) => r.translate([f.u, model.depth - inset, f.v]));
+  if (f.face === "left") return transformAndDispose(local.rotate([90, 0, 90]), (r) => r.translate([inset, f.u, f.v]));
+  return transformAndDispose(local.rotate([90, 0, -90]), (r) => r.translate([model.width - inset, f.u, f.v]));
 }
 
 /** Builds a single 45° right-triangle gusset beneath the shelf on the left or right edge. */
@@ -129,7 +130,7 @@ export function collectWallSmaBracketParts(model: EnclosureModel, adds: Manifold
 
     // Vertical SMA mounting hole (along local Y axis, centered outward at z = -depth/2).
     const smaCut = transformAndDispose(cylAt(0, 0, -(thickness + 0.2), holeD / 2, thickness + 1.2, 28), (c) =>
-      c.rotate([-90, 0, 0]).translate([0, 0, -depth / 2]),
+      transformAndDispose(c.rotate([-90, 0, 0]), (r) => r.translate([0, 0, -depth / 2])),
     );
     cuts.push(transformAndDispose(smaCut, (c) => placeSmaOnWallWorld(c, f, model)));
 

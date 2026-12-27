@@ -1,5 +1,6 @@
+import { CadError } from "../../cad/errors";
 import { type ProjectFileData } from "../../cad/project/project";
-import { parseProject } from "../../cad/project/projectCodec";
+import { MAX_PROJECT_FILE_BYTES, parseProject } from "../../cad/project/projectCodec";
 import { localizeError, t } from "../i18n";
 import { downloadBlob } from "../viewport/sceneHelpers";
 
@@ -149,6 +150,13 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     }
   };
 
+  const readProjectFileText = async (file: File): Promise<string> => {
+    if (file.size > MAX_PROJECT_FILE_BYTES) {
+      throw new CadError("ERR_PROJECT_TOO_LARGE", "Project file exceeds the supported size or element limit.");
+    }
+    return file.text();
+  };
+
   const handleOpenProject = async () => {
     const pickerWin = window as FilePickerWindow;
     if (pickerWin.showOpenFilePicker) {
@@ -163,7 +171,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
           ],
         });
         const file = await handle.getFile();
-        await loadProjectFromText(await file.text(), file.name, handle);
+        await loadProjectFromText(await readProjectFileText(file), file.name, handle);
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -201,7 +209,7 @@ export function initProjectIo(cb: ProjectIoCallbacks): {
     const file = projectInput.files?.[0];
     if (!file) return;
     try {
-      await loadProjectFromText(await file.text(), file.name, null);
+      await loadProjectFromText(await readProjectFileText(file), file.name, null);
     } catch (err) {
       cb.setStatus(t("status.openError", { msg: localizeError(err) }));
     }

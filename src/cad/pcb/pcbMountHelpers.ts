@@ -1,12 +1,7 @@
 import { findSmartScrewPositions } from "./pcbScrewPositions";
 import { collectProposalButtons, collectProposalPorts } from "./pcbProposalFeatures";
 
-import {
-  type EnclosureFeature,
-  type EnclosureModel,
-  type PcbCornerCradle,
-  type WallShelfLedge,
-} from "../enclosure/enclosure";
+import type { EnclosureFeature, EnclosureModel, PcbCornerCradle, WallShelfLedge } from "../enclosure/enclosureTypes";
 import {
   clampPcbPosition,
   type EnclosureProposal,

@@ -968,4 +968,116 @@ describe("Casesmith Project Save / Load", () => {
     };
     expect(normalizeProjectLid(withLidScreen).lidStyle).toBe("clamshell");
   });
+
+  it("rejects oversized .casesmith.json payloads and excessive PCB/customHole counts with ERR_PROJECT_TOO_LARGE", () => {
+    expect(() => parseProject(" ".repeat(32 * 1024 * 1024 + 1))).toThrowError(/exceeds/i);
+    try {
+      parseProject(" ".repeat(32 * 1024 * 1024 + 1));
+    } catch (err) {
+      expect((err as { code?: string }).code).toBe("ERR_PROJECT_TOO_LARGE");
+    }
+
+    const tooManyPcbs = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: Array.from({ length: 33 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, width: 20, depth: 20, height: 10 })),
+    });
+    expect(() => parseProject(tooManyPcbs)).toThrowError(/exceeds/i);
+
+    const tooManyHoles = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: Array.from({ length: 501 }, () => ({})),
+    });
+    expect(() => parseProject(tooManyHoles)).toThrowError(/exceeds/i);
+  });
+
+  it("validates photoDataUrl scheme and length cap in parseProject", () => {
+    const makeWithPhoto = (photoDataUrl: string) =>
+      JSON.stringify({
+        app: "casesmith",
+        version: 1,
+        pcbs: [{ id: "p1", name: "Photo", width: 30, depth: 20, height: 8, holeInset: 0, photoDataUrl }],
+      });
+
+    expect(parseProject(makeWithPhoto("data:image/jpeg;base64,/9j/4AAQSkZJRg==")).pcbs[0].photoDataUrl).toBe(
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    );
+    expect(parseProject(makeWithPhoto("data:image/png;base64,iVBORw0KGgo=")).pcbs[0].photoDataUrl).toBe(
+      "data:image/png;base64,iVBORw0KGgo=",
+    );
+    expect(() => parseProject(makeWithPhoto("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="))).toThrowError(/photo/i);
+    expect(() => parseProject(makeWithPhoto("https://evil.example/a.png"))).toThrowError(/photo/i);
+    expect(() => parseProject(makeWithPhoto(`data:image/png;base64,${"A".repeat(2 * 1024 * 1024 + 10)}`))).toThrowError(
+      /photo/i,
+    );
+  });
+
+  it("rejects excessive SVG points, oversized text features, and unbounded autoElementEdits in parseProject", () => {
+    const hugePoly = Array.from({ length: 25_001 }, (_, i) => [i * 0.0001, 0]);
+    const hugeSvgProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: [
+        {
+          id: "svg_1",
+          label: "Huge",
+          sizeText: "10 mm",
+          faceLabel: "Lid",
+          feature: {
+            id: "svg_1",
+            kind: "svg",
+            face: "lid",
+            name: "huge",
+            polygons: [hugePoly],
+            aspect: 1,
+            u: 10,
+            v: 10,
+            size: 10,
+            depth: 1,
+          },
+        },
+      ],
+    });
+    expect(() => parseProject(hugeSvgProject)).toThrowError(/custom cutout|feature/i);
+
+    const hugeTextProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: [
+        {
+          id: "txt_1",
+          label: "Text",
+          sizeText: "6 mm",
+          faceLabel: "Lid",
+          feature: {
+            id: "txt_1",
+            kind: "text",
+            face: "lid",
+            text: "A".repeat(501),
+            u: 10,
+            v: 10,
+            fontSize: 6,
+            depth: 0.6,
+          },
+        },
+      ],
+    });
+    expect(() => parseProject(hugeTextProject)).toThrowError(/custom cutout|feature/i);
+
+    const hugeEditsProject = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      autoElementEdits: {
+        suppressedIds: Array.from({ length: 501 }, (_, i) => `rib_${i}`),
+        featureOverrides: {},
+        ribPositionOverrides: {},
+      },
+    });
+    expect(() => parseProject(hugeEditsProject)).toThrowError(/automatic element edits/i);
+  });
 });

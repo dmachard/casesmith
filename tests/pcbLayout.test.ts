@@ -1,15 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import Module from "manifold-3d";
-import {
-  buildDinClip,
-  buildEnclosure,
-  buildLid,
-  getConsoleSlopeMetrics,
-  getLidScrewPositions,
-  manifoldToBinaryStl,
-  SCREW_BOSS_RADIUS,
-  setManifold,
-} from "../src/cad/enclosure/enclosure";
+import { buildDinClip } from "../src/cad/enclosure/dinClip";
+import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
+import { buildLid } from "../src/cad/enclosure/enclosureLid";
+import { getConsoleSlopeMetrics, getLidScrewPositions } from "../src/cad/enclosure/enclosureMetrics";
+import { manifoldToBinaryStl, setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import { SCREW_BOSS_RADIUS } from "../src/cad/enclosure/enclosureTypes";
 import {
   adjustLayoutForLidClosure,
   buildEnclosureConfig,

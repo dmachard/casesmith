@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { getFeetMetrics, getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosure";
-import { isStackableActive } from "../../cad/enclosure/enclosureMetrics";
+import { getPrintWarnings, isSplitSnapLid } from "../../cad/enclosure/enclosureElements";
 import { patchBoxConfig } from "../../cad/project/projectStore";
 import { dispatchProject, hasActiveEnclosure, state } from "../state";
 import { syncViewMenuVisibility } from "../mobileMenus";
@@ -35,12 +34,11 @@ import { buildPcbPreviewGroup } from "./pcbPreview";
 import {
   bindColorPickersAndSwatches,
   bindToolbarMenus,
-  buildAssemblyInsertsGroup,
-  buildAssemblyScrewsGroup,
   buildDinPivotGroup,
   buildLidAssemblyGroup,
   buildScrewGuidesGroup,
   canExportStlPart,
+  formatBuildStatus,
   renderPrintWarningsBanner,
   renderVisibilityMenu,
   resolveStlExportFilename,
@@ -48,6 +46,15 @@ import {
   updateExportSelectOptions,
   type StlExportPart,
 } from "./sceneHardware";
+import {
+  applySceneColors,
+  attachFeetGroup,
+  attachHardwareGroups,
+  detachPcbPreviewGroup,
+  disposeStackPreviewGroup,
+  updateStackPreviewGroup,
+  type SceneGroupKey,
+} from "./sceneMeshGroups";
 export { syncColorControls };
 import { applyLidDisplay } from "./lidDisplay";
 import { createSectionController } from "./sceneSection";
@@ -63,6 +70,7 @@ export interface SceneManagerDeps {
 export interface SceneManager {
   refreshPcbPreviewGroup: () => void;
   refreshStackPreview: () => void;
+  applyColors: (boxColor: number, lidColor: number) => void;
   rebuild3D: () => void;
   warmUp: () => void;
   getSceneGroup: () => THREE.Group | null;
@@ -84,19 +92,6 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let sceneGroup: THREE.Group | null = null;
   let boxMeshObj: THREE.Mesh | null = null;
   let lidMeshObj: THREE.Mesh | null = null;
-  type SceneGroupKey =
-    | "lid"
-    | "lidLip"
-    | "din"
-    | "feet"
-    | "buttons"
-    | "lidScreenFrames"
-    | "wallScreenFrames"
-    | "lidGuides"
-    | "pcb"
-    | "screws"
-    | "inserts"
-    | "stackGhost";
   const groups = new Map<SceneGroupKey, THREE.Group>();
   const getGroup = (k: SceneGroupKey): THREE.Group | null => groups.get(k) ?? null;
   const setGroup = (k: SceneGroupKey, group: THREE.Group | null): void => {
@@ -105,32 +100,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   };
 
   function refreshStackPreview() {
-    const prevGhost = getGroup("stackGhost");
-    if (prevGhost) {
-      prevGhost.parent?.remove(prevGhost);
-      prevGhost.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose();
-      });
-      groups.delete("stackGhost");
-    }
-    if (sceneGroup && boxMeshObj && isStackableActive(state.model) && state.stackPreviewCount > 0) {
-      const grp = new THREE.Group();
-      const ghostMat = new THREE.MeshStandardMaterial({
-        color: state.doc.boxColor,
-        transparent: true,
-        opacity: 0.3,
-        roughness: 0.55,
-        metalness: 0.05,
-        depthWrite: false,
-      });
-      for (let k = 1; k <= state.stackPreviewCount; k++) {
-        const boxClone = new THREE.Mesh(boxMeshObj.geometry, ghostMat);
-        boxClone.userData.stackIndex = k;
-        grp.add(boxClone);
-      }
-      sceneGroup.add(grp);
-      groups.set("stackGhost", grp);
-    }
+    updateStackPreviewGroup(groups, sceneGroup, boxMeshObj);
     syncLidDisplay();
   }
   let assemblyScrews: { mesh: THREE.Group; spec: AssemblyScrewSpec }[] = [];
@@ -170,12 +140,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   function refreshPcbPreviewGroup() {
     if (!sceneGroup) return;
-    const prevPcb = getGroup("pcb");
-    if (prevPcb) {
-      sceneGroup.remove(prevPcb);
-      disposeSceneObject(prevPcb);
-      groups.delete("pcb");
-    }
+    detachPcbPreviewGroup(groups, sceneGroup);
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
     if (!pcbRoot) {
       syncVisibilityMenu();
@@ -237,46 +202,12 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidAnimRaf = requestAnimationFrame(step);
   }
 
-  function attachFeetToRoot(
-    root: THREE.Group,
-    feetMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array } | null,
-  ) {
-    if (feetMeshData) {
-      const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
-      feetGroup.visible = state.showFeet;
-      if (state.lidExploded) feetGroup.position.z = -6;
-      groups.set("feet", feetGroup);
-      root.add(feetGroup);
-      viewport.setGroundZ(
-        -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
-        state.model.width / 2,
-        state.model.depth / 2,
-      );
-    } else {
-      viewport.setGroundZ(0, state.model.width / 2, state.model.depth / 2);
-    }
+  function attachFeetToRoot(root: THREE.Group, feetMeshData: CadBuildResult["feet"]) {
+    attachFeetGroup(groups, root, viewport, feetMeshData);
   }
 
   function attachHardwareToRoot(root: THREE.Group, screenFrames: CadBuildResult["screenFrames"]) {
-    const lidT = state.model.lidThickness ?? state.doc.lidThickness;
-    const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
-    if (screwsRes) {
-      groups.set("screws", screwsRes.group);
-      assemblyScrews = screwsRes.items;
-      root.add(screwsRes.group);
-    }
-    const insertsGroup = buildAssemblyInsertsGroup(state.model);
-    if (insertsGroup) {
-      insertsGroup.visible = state.showInserts;
-      groups.set("inserts", insertsGroup);
-      root.add(insertsGroup);
-    }
-    if (screenFrames) {
-      const wallFrames = meshDataToThreeGroup(screenFrames, 0x334155, 1);
-      wallFrames.visible = state.showWallScreenFrames;
-      groups.set("wallScreenFrames", wallFrames);
-      root.add(wallFrames);
-    }
+    assemblyScrews = attachHardwareGroups(groups, root, screenFrames);
   }
 
   function resetSceneRefs() {
@@ -286,39 +217,57 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     lidVisualOffset = { x: 0, y: 0 };
   }
 
-  function applyBuiltScene(res: CadBuildResult) {
-    const {
-      box: boxMeshData,
-      lid: lidMeshData,
-      lidLip: lidLipMeshData,
-      din: dinMeshData,
-      buttons: buttonsMeshData,
-      feet: feetMeshData,
-      hingePin: hingePinMeshData,
-      screenFrames: screenFramesMeshData,
-      lidScreenFrames: lidScreenFramesMeshData,
-      totalVol,
-      elapsedMs,
-    } = res;
-    if (sceneGroup) {
-      scene.remove(sceneGroup);
-      disposeSceneObject(sceneGroup);
+  function detachReusableParts(res: CadBuildResult) {
+    let box: { group: THREE.Group; mesh: THREE.Mesh } | null = null;
+    const prevBox = res.boxUnchanged && !res.box && boxMeshObj ? getGroup("box") : null;
+    if (prevBox && boxMeshObj) {
+      sceneGroup?.remove(prevBox);
+      box = { group: prevBox, mesh: boxMeshObj };
     }
+    let lid: {
+      group: THREE.Group;
+      mesh: THREE.Mesh;
+      buttons: THREE.Group | null;
+      lidLip: THREE.Group | null;
+      lidScreenFrames: THREE.Group | null;
+    } | null = null;
+    const prevLid = res.lidUnchanged && !res.lid && lidMeshObj ? getGroup("lid") : null;
+    if (prevLid && lidMeshObj) {
+      sceneGroup?.remove(prevLid);
+      lid = {
+        group: prevLid,
+        mesh: lidMeshObj,
+        buttons: getGroup("buttons"),
+        lidLip: getGroup("lidLip"),
+        lidScreenFrames: getGroup("lidScreenFrames"),
+      };
+    }
+    return { box, lid };
+  }
 
-    const root = new THREE.Group();
-    const boxGroup = meshDataToThreeGroup(boxMeshData, state.doc.boxColor, 1);
-    boxMeshObj = (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
-    resetSceneRefs();
-    root.add(boxGroup);
-
-    const lidAvailable = Boolean(lidMeshData);
-    animateLidBtn.style.display = lidAvailable ? "" : "none";
-    if (!lidAvailable) cancelLidAnimation(false);
-    if (lidMeshData) {
+  function attachLidToRoot(
+    root: THREE.Group,
+    res: CadBuildResult,
+    reusedLid: ReturnType<typeof detachReusableParts>["lid"],
+  ): boolean {
+    if (!res.lid && !reusedLid) {
+      animateLidBtn.style.display = "none";
+      cancelLidAnimation(false);
+      return false;
+    }
+    animateLidBtn.style.display = "";
+    if (reusedLid) {
+      groups.set("lid", reusedLid.group);
+      lidMeshObj = reusedLid.mesh;
+      setGroup("buttons", reusedLid.buttons);
+      setGroup("lidLip", reusedLid.lidLip);
+      setGroup("lidScreenFrames", reusedLid.lidScreenFrames);
+      root.add(reusedLid.group);
+    } else {
       const built = buildLidAssemblyGroup(
-        lidMeshData,
-        buttonsMeshData,
-        lidLipMeshData,
+        res.lid!,
+        res.buttons,
+        res.lidLip,
         state.model,
         state.doc.lidColor,
         state.model.lidThickness ?? state.doc.lidThickness,
@@ -328,21 +277,51 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidMeshObj = built.lidMesh;
       setGroup("buttons", built.buttonsGroup);
       setGroup("lidLip", built.lidLipGroup);
-      if (lidScreenFramesMeshData) {
-        const lidFrames = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
+      if (res.lidScreenFrames) {
+        const lidFrames = meshDataToThreeGroup(res.lidScreenFrames, 0x334155, 1);
         lidFrames.visible = state.showLidScreenFrames;
         groups.set("lidScreenFrames", lidFrames);
         built.lidGroup.add(lidFrames);
       }
       root.add(built.lidGroup);
-
-      const guidesGroup = buildScrewGuidesGroup(state.model);
-      if (guidesGroup) {
-        groups.set("lidGuides", guidesGroup);
-        root.add(guidesGroup);
-      }
-      syncLidDisplay();
     }
+    const guidesGroup = buildScrewGuidesGroup(state.model);
+    if (guidesGroup) {
+      groups.set("lidGuides", guidesGroup);
+      root.add(guidesGroup);
+    }
+    syncLidDisplay();
+    return true;
+  }
+
+  function applyBuiltScene(res: CadBuildResult) {
+    const {
+      box: boxMeshData,
+      din: dinMeshData,
+      buttons: buttonsMeshData,
+      feet: feetMeshData,
+      hasHingePin,
+      screenFrames: screenFramesMeshData,
+      lidScreenFrames: lidScreenFramesMeshData,
+      totalVol,
+      elapsedMs,
+      failedFonts,
+    } = res;
+    disposeStackPreviewGroup(groups);
+    const reused = detachReusableParts(res);
+    if (sceneGroup) {
+      scene.remove(sceneGroup);
+      disposeSceneObject(sceneGroup);
+    }
+
+    const root = new THREE.Group();
+    const boxGroup = reused.box?.group ?? meshDataToThreeGroup(boxMeshData!, state.doc.boxColor, 1);
+    boxMeshObj = reused.box?.mesh ?? (boxGroup.children.find((c) => c instanceof THREE.Mesh) as THREE.Mesh) ?? null;
+    resetSceneRefs();
+    groups.set("box", boxGroup);
+    root.add(boxGroup);
+
+    const lidAvailable = attachLidToRoot(root, res, reused.lid);
 
     if (dinMeshData) {
       const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
@@ -370,7 +349,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
     delete status3d.dataset.i18n;
-    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+    status3d.textContent = formatBuildStatus(state.model, elapsedMs, failedFonts, t);
     renderPrintWarningsBanner(printWarningEl, getPrintWarnings(state.model), state.model, t, () => {
       dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
     });
@@ -380,10 +359,10 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lid: lidAvailable,
       lidLip: lidAvailable && isSplitSnapLid(state.model),
       din: Boolean(dinMeshData),
-      buttons: Boolean(buttonsMeshData),
+      buttons: Boolean(buttonsMeshData || getGroup("buttons")),
       feet: Boolean(feetMeshData),
-      hingePin: Boolean(hingePinMeshData),
-      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData),
+      hingePin: hasHingePin,
+      screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData || getGroup("lidScreenFrames")),
     });
     viewport.invalidate();
   }
@@ -463,32 +442,56 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     deps.refreshCustomHighlight();
   });
 
-  // Binary STL exports
-  exportStlSelect.addEventListener("change", async () => {
+  // Binary STL / 3MF exports (serialized against double-clicks)
+  let exportInFlight = false;
+  const runExport = async (task: () => Promise<void>) => {
+    if (exportInFlight || !hasActiveEnclosure()) return;
+    exportInFlight = true;
+    export3mfBtn.disabled = true;
+    exportStlSelect.disabled = true;
+    try {
+      await task();
+    } finally {
+      exportInFlight = false;
+      const enabled = hasActiveEnclosure();
+      export3mfBtn.disabled = !enabled;
+      exportStlSelect.disabled = !enabled;
+    }
+  };
+  exportStlSelect.addEventListener("change", () => {
     const part = exportStlSelect.value as StlExportPart | "";
     exportStlSelect.value = "";
-    if (!part || !hasActiveEnclosure() || !canExportStlPart(state.model, Boolean(state.doc.feet), part)) return;
-    const buf = await cadWorker.exportStl(part);
-    if (!buf) return;
-    downloadBlob(new Blob([buf], { type: "application/octet-stream" }), resolveStlExportFilename(state.model, part));
+    if (!part || !canExportStlPart(state.model, Boolean(state.doc.feet), part)) return;
+    void runExport(async () => {
+      const buf = await cadWorker.exportStl(part);
+      if (buf) {
+        downloadBlob(
+          new Blob([buf], { type: "application/octet-stream" }),
+          resolveStlExportFilename(state.model, part),
+        );
+      }
+    });
   });
-  export3mfBtn.addEventListener("click", async () => {
-    if (!hasActiveEnclosure()) return;
-    const buf = await cadWorker.export3mf(state.doc.boxColor, state.doc.lidColor);
-    if (!buf) return;
-    downloadBlob(
-      new Blob([buf], { type: "model/3mf" }),
-      t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
-    );
+  export3mfBtn.addEventListener("click", () => {
+    void runExport(async () => {
+      const buf = await cadWorker.export3mf(state.doc.boxColor, state.doc.lidColor);
+      if (buf) {
+        downloadBlob(
+          new Blob([buf], { type: "model/3mf" }),
+          t("export.threemfFile", { w: state.model.width, d: state.model.depth, h: state.model.height }),
+        );
+      }
+    });
   });
 
   const section = createSectionController(viewport, () => sceneGroup);
 
-  bindColorPickersAndSwatches(
-    () => boxMeshObj,
-    () => lidMeshObj,
-    rebuild3D,
-  );
+  const applyColors = (boxColor: number, lidColor: number) => {
+    applySceneColors(groups, boxMeshObj, lidMeshObj, boxColor, lidColor);
+    viewport.invalidate();
+  };
+
+  bindColorPickersAndSwatches(() => Boolean(boxMeshObj), applyColors, rebuild3D);
 
   const syncVisibilityMenu = () => {
     renderVisibilityMenu(
@@ -518,6 +521,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   return {
     refreshPcbPreviewGroup,
     refreshStackPreview,
+    applyColors,
     rebuild3D,
     warmUp: () => cadWorker.warmUp(),
     getSceneGroup: () => sceneGroup,

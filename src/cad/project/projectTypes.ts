@@ -1,9 +1,13 @@
-import type { EnclosureFeature, SlideStyle, TextMode, VentilationMode, WallSide } from "../enclosure/enclosure";
-import {
-  type HandlePlacement,
-  type HingeLatchEdge,
-  type HingeLatchStyle,
-  type HingeStyle,
+import type {
+  EnclosureFeature,
+  SlideStyle,
+  TextMode,
+  VentilationMode,
+  WallSide,
+  HandlePlacement,
+  HingeLatchEdge,
+  HingeLatchStyle,
+  HingeStyle,
 } from "../enclosure/enclosureTypes";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureMetrics";
 import { SHARED_OPTION_DEFAULTS, type SharedOptionValues } from "../enclosure/enclosureOptionDefaults";

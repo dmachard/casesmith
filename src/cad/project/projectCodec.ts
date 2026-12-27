@@ -1,33 +1,25 @@
-import type {
-  EnclosureFeature,
-  MountingTabPlacement,
-  ScrewSize,
-  VentilationMode,
-  VentPattern,
-  WallSide,
-} from "../enclosure/enclosure";
+import {
+  type EnclosureFeature,
+  type MountingTabPlacement,
+  type ScrewSize,
+  type VentilationMode,
+  type VentPattern,
+  type WallSide,
+  WALL_PATTERNS,
+} from "../enclosure/enclosureTypes";
 import { OPTION_BOUNDS, parseSharedBoolOptions, parseSharedBoundedOptions } from "../enclosure/enclosureOptionDefaults";
-import { WALL_PATTERNS } from "../enclosure/enclosureTypes";
 import { CadError } from "../errors";
-import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
 import { r1 } from "../math";
-import type { BoxForm, CornerStyle, LidStyle, MultiLayout, PcbSpec } from "../pcb/pcbLayout";
+import type { BoxForm, CornerStyle, LidStyle, MultiLayout } from "../pcb/pcbLayout";
 import {
   createDefaultProjectConfig,
   createEmptyAutoElementEdits,
   type AutoElementEdits,
   type ProjectFileData,
   type SavedCustomItem,
-  type SavedPcb3dSource,
 } from "./project";
-import {
-  isFiniteNum,
-  isPositiveNum,
-  isRecord,
-  isSafeRecordKey,
-  isWallSide,
-  parseEnclosureFeature,
-} from "./projectFeatureCodec";
+import { parsePcb3dSources, parsePcbSpec } from "./projectPcbCodec";
+import { isFiniteNum, isRecord, isSafeRecordKey, isWallSide, parseEnclosureFeature } from "./projectFeatureCodec";
 
 const MULTI_LAYOUTS: readonly MultiLayout[] = ["col", "row", "stack"];
 const VENT_MODES: readonly VentilationMode[] = ["none", "lid", "sides", "both"];
@@ -72,143 +64,6 @@ function readOptRoundedBounded(val: unknown, b: { min: number; max: number }): n
   return isFiniteNum(val) && val >= b.min && val <= b.max ? r1(val) : undefined;
 }
 
-function parsePcbHoles(raw: unknown): PcbHole[] {
-  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
-  return raw.map((h): PcbHole => {
-    if (!isRecord(h) || !isFiniteNum(h.x) || !isFiniteNum(h.y) || !isPositiveNum(h.diameter)) {
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting hole in project file.");
-    }
-    return { x: h.x, y: h.y, diameter: h.diameter };
-  });
-}
-
-function parsePcbPorts(raw: unknown): PcbPort[] {
-  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB ports in project file.");
-  return raw.map((p): PcbPort => {
-    if (
-      !isRecord(p) ||
-      !isWallSide(p.wall) ||
-      !isFiniteNum(p.pos) ||
-      typeof p.label !== "string" ||
-      !isPositiveNum(p.width) ||
-      !isPositiveNum(p.height) ||
-      !isFiniteNum(p.centerAbovePcb) ||
-      (p.shape !== "rect" && p.shape !== "slot")
-    ) {
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB port in project file.");
-    }
-    return {
-      wall: p.wall,
-      pos: p.pos,
-      label: p.label,
-      width: p.width,
-      height: p.height,
-      centerAbovePcb: p.centerAbovePcb,
-      shape: p.shape,
-    };
-  });
-}
-
-function parsePcbButtons(raw: unknown): PcbButton[] {
-  if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-buttons in project file.");
-  return raw.map((b): PcbButton => {
-    if (
-      !isRecord(b) ||
-      !isFiniteNum(b.x) ||
-      !isFiniteNum(b.y) ||
-      typeof b.label !== "string" ||
-      (b.shape !== "round" && b.shape !== "rect") ||
-      !isPositiveNum(b.capDiameter) ||
-      b.capDiameter > 200 ||
-      (b.capHeight !== undefined && (!isPositiveNum(b.capHeight) || b.capHeight > 200)) ||
-      !isPositiveNum(b.actuatorHeight) ||
-      b.actuatorHeight > 200
-    ) {
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB push-button in project file.");
-    }
-    return {
-      x: b.x,
-      y: b.y,
-      label: b.label,
-      shape: b.shape,
-      capDiameter: b.capDiameter,
-      ...(b.capHeight !== undefined ? { capHeight: b.capHeight } : {}),
-      actuatorHeight: b.actuatorHeight,
-    };
-  });
-}
-
-function isValidPcbBase(raw: unknown): raw is Record<string, unknown> & {
-  id: string;
-  name: string;
-  width: number;
-  depth: number;
-  height: number;
-  holeInset: number;
-} {
-  return (
-    isRecord(raw) &&
-    typeof raw.id === "string" &&
-    raw.id.length > 0 &&
-    typeof raw.name === "string" &&
-    raw.name.length > 0 &&
-    isPositiveNum(raw.width) &&
-    raw.width <= 1000 &&
-    isPositiveNum(raw.depth) &&
-    raw.depth <= 1000 &&
-    isPositiveNum(raw.height) &&
-    raw.height <= 500 &&
-    isFiniteNum(raw.holeInset) &&
-    raw.holeInset >= 0
-  );
-}
-
-function applyOptionalPcbThickness(spec: PcbSpec, value: unknown): void {
-  if (value === undefined) return;
-  if (!isPositiveNum(value)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB thickness in project file.");
-  spec.thickness = value;
-}
-
-function parsePcbSpec(raw: unknown): PcbSpec {
-  if (!isValidPcbBase(raw)) {
-    throw new CadError("ERR_PROJECT_PCB", "Invalid PCB specification in project file.");
-  }
-
-  const spec: PcbSpec = {
-    id: raw.id,
-    name: raw.name,
-    width: raw.width,
-    depth: raw.depth,
-    height: raw.height,
-    holeInset: raw.holeInset,
-  };
-  applyOptionalPcbThickness(spec, raw.thickness);
-  if (raw.rotationDeg !== undefined) {
-    if (!isFiniteNum(raw.rotationDeg)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB rotation in project file.");
-    spec.rotationDeg = raw.rotationDeg;
-  }
-  if (raw.flippedFace !== undefined) {
-    if (typeof raw.flippedFace !== "boolean")
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mirror option in project file.");
-    spec.flippedFace = raw.flippedFace;
-  }
-  if (raw.holes !== undefined) spec.holes = parsePcbHoles(raw.holes);
-  if (raw.ports !== undefined) spec.ports = parsePcbPorts(raw.ports);
-  if (raw.photoDataUrl !== undefined) {
-    if (typeof raw.photoDataUrl !== "string")
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB photo in project file.");
-    spec.photoDataUrl = raw.photoDataUrl;
-  }
-  if (raw.manualPos !== undefined) {
-    if (!isRecord(raw.manualPos) || !isFiniteNum(raw.manualPos.x) || !isFiniteNum(raw.manualPos.y)) {
-      throw new CadError("ERR_PROJECT_PCB", "Invalid manual PCB position in project file.");
-    }
-    spec.manualPos = { x: raw.manualPos.x, y: raw.manualPos.y };
-  }
-  if (raw.buttons !== undefined) spec.buttons = parsePcbButtons(raw.buttons);
-  return spec;
-}
-
 const ALLOWED_LOCK_KEYS = new Set(["minX", "maxX", "minY", "maxY", "minZ", "maxZ", "width", "height", "diameter"]);
 
 function parseSavedCustomItem(raw: unknown): SavedCustomItem {
@@ -236,36 +91,15 @@ function parseSavedCustomItem(raw: unknown): SavedCustomItem {
   return item;
 }
 
-function parsePcb3dSources(raw: unknown): Record<string, SavedPcb3dSource> {
-  if (raw === undefined) return {};
-  if (!isRecord(raw)) throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model sources in project file.");
-  const out: Record<string, SavedPcb3dSource> = {};
-  for (const [key, val] of Object.entries(raw)) {
-    if (!isSafeRecordKey(key) || !isRecord(val) || typeof val.name !== "string" || typeof val.objText !== "string") {
-      throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model in project file.");
-    }
-    const entry: SavedPcb3dSource = { name: val.name, objText: val.objText };
-    if (val.mtlText !== undefined) {
-      if (typeof val.mtlText !== "string")
-        throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D material in project file.");
-      entry.mtlText = val.mtlText;
-    }
-    if (val.jsonOrigin !== undefined) {
-      if (!isRecord(val.jsonOrigin) || !isFiniteNum(val.jsonOrigin.minX) || !isFiniteNum(val.jsonOrigin.maxY)) {
-        throw new CadError("ERR_PROJECT_3D_SOURCE", "Invalid 3D model origin in project file.");
-      }
-      entry.jsonOrigin = { minX: val.jsonOrigin.minX, maxY: val.jsonOrigin.maxY };
-    }
-    out[key] = entry;
-  }
-  return out;
-}
+const MAX_AUTO_ELEMENT_EDITS = 500;
 
 function parseSizeOverrides(raw: unknown, invalid: () => CadError): Record<string, number> | undefined {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const parsed: Record<string, number> = {};
-  for (const [id, size] of Object.entries(raw)) {
+  for (const [id, size] of entries) {
     if (!isSafeRecordKey(id) || !isFiniteNum(size) || size <= 0) throw invalid();
     parsed[id] = size;
   }
@@ -275,8 +109,10 @@ function parseSizeOverrides(raw: unknown, invalid: () => CadError): Record<strin
 function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<string, string[]> | undefined {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const parsed: Record<string, string[]> = {};
-  for (const [id, keys] of Object.entries(raw)) {
+  for (const [id, keys] of entries) {
     if (!isSafeRecordKey(id) || !Array.isArray(keys)) throw invalid();
     const valid = keys.filter((k): k is string => typeof k === "string" && ALLOWED_LOCK_KEYS.has(k));
     if (valid.length > 0) parsed[id] = valid;
@@ -286,8 +122,10 @@ function parseLockedAutoDims(raw: unknown, invalid: () => CadError): Record<stri
 
 function parseFeatureOverrides(raw: unknown, invalid: () => CadError): Record<string, EnclosureFeature> {
   if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
   const featureOverrides: Record<string, EnclosureFeature> = {};
-  for (const [id, featureRaw] of Object.entries(raw)) {
+  for (const [id, featureRaw] of entries) {
     if (!isSafeRecordKey(id)) throw invalid();
     const feature = parseEnclosureFeature(
       featureRaw,
@@ -300,6 +138,18 @@ function parseFeatureOverrides(raw: unknown, invalid: () => CadError): Record<st
   return featureOverrides;
 }
 
+function parseRibPositionOverrides(raw: unknown, invalid: () => CadError): Record<string, number> {
+  if (!isRecord(raw)) throw invalid();
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_AUTO_ELEMENT_EDITS) throw invalid();
+  const ribPositionOverrides: Record<string, number> = {};
+  for (const [id, position] of entries) {
+    if (!isSafeRecordKey(id) || !isFiniteNum(position)) throw invalid();
+    ribPositionOverrides[id] = position;
+  }
+  return ribPositionOverrides;
+}
+
 function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   const invalid = () =>
     new CadError("ERR_PROJECT_AUTO_ELEMENT_EDITS", "Invalid automatic element edits in project file.");
@@ -307,24 +157,16 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
   if (!isRecord(raw)) throw invalid();
 
   const suppressedIds = raw.suppressedIds === undefined ? [] : raw.suppressedIds;
-  const featureOverridesRaw = raw.featureOverrides === undefined ? {} : raw.featureOverrides;
-  const ribPositionOverridesRaw = raw.ribPositionOverrides === undefined ? {} : raw.ribPositionOverrides;
   if (
     !Array.isArray(suppressedIds) ||
-    suppressedIds.some((id) => typeof id !== "string" || id.length === 0) ||
-    !isRecord(ribPositionOverridesRaw)
+    suppressedIds.length > MAX_AUTO_ELEMENT_EDITS ||
+    suppressedIds.some((id) => typeof id !== "string" || id.length === 0)
   ) {
     throw invalid();
   }
 
-  const featureOverrides = parseFeatureOverrides(featureOverridesRaw, invalid);
-
-  const ribPositionOverrides: Record<string, number> = {};
-  for (const [id, position] of Object.entries(ribPositionOverridesRaw)) {
-    if (!isSafeRecordKey(id) || !isFiniteNum(position)) throw invalid();
-    ribPositionOverrides[id] = position;
-  }
-
+  const featureOverrides = parseFeatureOverrides(raw.featureOverrides ?? {}, invalid);
+  const ribPositionOverrides = parseRibPositionOverrides(raw.ribPositionOverrides ?? {}, invalid);
   const sizeOverrides = parseSizeOverrides(raw.sizeOverrides, invalid);
   const lockedAutoDims = parseLockedAutoDims(raw.lockedAutoDims, invalid);
 
@@ -428,6 +270,10 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
 }
 
 export const CURRENT_PROJECT_VERSION = 1;
+export const MAX_PROJECT_FILE_BYTES = 32 * 1024 * 1024;
+const MAX_PROJECT_PCBS = 32;
+const MAX_PROJECT_CUSTOM_HOLES = 500;
+const MAX_PROJECT_3D_SOURCES = 32;
 
 type ProjectMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
 
@@ -454,11 +300,27 @@ export function migrateProjectRecord(
   return cur;
 }
 
+function assertProjectLimits(parsed: Record<string, unknown>): void {
+  const pcbs = parsed.pcbs as unknown[];
+  const customHoles = Array.isArray(parsed.customHoles) ? parsed.customHoles : [];
+  const sourceCount = isRecord(parsed.pcb3dSources) ? Object.keys(parsed.pcb3dSources).length : 0;
+  if (
+    pcbs.length > MAX_PROJECT_PCBS ||
+    customHoles.length > MAX_PROJECT_CUSTOM_HOLES ||
+    sourceCount > MAX_PROJECT_3D_SOURCES
+  ) {
+    throw new CadError("ERR_PROJECT_TOO_LARGE", "Project file exceeds the supported size or element limit.");
+  }
+}
+
 /**
  * Parses and validates a `.casesmith.json` project file,
  * running schema migrations and clamping numeric fields to safe bounds.
  */
 export function parseProject(rawText: string): ProjectFileData {
+  if (rawText.length > MAX_PROJECT_FILE_BYTES) {
+    throw new CadError("ERR_PROJECT_TOO_LARGE", "Project file exceeds the supported size or element limit.");
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(rawText);
@@ -475,6 +337,7 @@ export function parseProject(rawText: string): ProjectFileData {
   if (parsed.customHoles !== undefined && !Array.isArray(parsed.customHoles)) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
   }
+  assertProjectLimits(parsed);
 
   const pcbs = (parsed.pcbs as unknown[]).map(parsePcbSpec);
   const customHoles = Array.isArray(parsed.customHoles) ? parsed.customHoles.map(parseSavedCustomItem) : [];

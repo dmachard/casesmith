@@ -2,14 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
-import { setManifold, type EnclosureModel } from "../src/cad/enclosure/enclosure";
+import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { makeTextCutters } from "../src/cad/enclosure/faceCutters";
 import {
   buildTtfTextPolygons,
+  ensureTtfFontLoaded,
   isTtfFontLoaded,
   measureTextBox,
   measureTtfText,
+  onTtfFontError,
   registerTtfFont,
+  setTtfFontLoader,
 } from "../src/cad/enclosure/ttfFont";
 import { measureStrokeText } from "../src/cad/enclosure/strokeFont";
 import { parseProject } from "../src/cad/project/projectCodec";
@@ -139,5 +143,55 @@ describe("TrueType font support (opentype.js)", () => {
     });
     const parsed = parseProject(raw);
     expect(parsed.customHoles[0]?.feature).toMatchObject({ kind: "text", font: "orbitron" });
+  });
+
+  it("loads fonts via injected TtfFontLoader and stays pure without one", async () => {
+    setTtfFontLoader(null);
+    expect(await ensureTtfFontLoaded("inter")).toBe(false);
+    expect(isTtfFontLoaded("inter")).toBe(false);
+
+    const interBuf = fs.readFileSync(path.resolve("public/fonts/inter.ttf"));
+    const ab = interBuf.buffer.slice(interBuf.byteOffset, interBuf.byteOffset + interBuf.byteLength);
+    let calls = 0;
+    const requestedFiles: string[] = [];
+    setTtfFontLoader(async (_fontId, fileName) => {
+      calls++;
+      requestedFiles.push(fileName);
+      return fileName === "inter.ttf" ? ab : null;
+    });
+
+    try {
+      const [ok1, ok2] = await Promise.all([ensureTtfFontLoaded("inter"), ensureTtfFontLoaded("inter")]);
+      expect(ok1).toBe(true);
+      expect(ok2).toBe(true);
+      expect(calls).toBe(1);
+      expect(requestedFiles).toEqual(["inter.ttf"]);
+      expect(isTtfFontLoaded("inter")).toBe(true);
+
+      expect(await ensureTtfFontLoaded("jetbrains-mono")).toBe(false);
+      expect(isTtfFontLoaded("jetbrains-mono")).toBe(false);
+    } finally {
+      setTtfFontLoader(null);
+    }
+  });
+
+  it("notifies onTtfFontError when the font loader fails or returns null", async () => {
+    const errors: [string, unknown][] = [];
+    onTtfFontError((fontId, reason) => errors.push([fontId, reason]));
+    setTtfFontLoader(async (fontId) => {
+      if (fontId === "jetbrains-mono") throw new Error("network offline");
+      return null;
+    });
+    try {
+      expect(await ensureTtfFontLoaded("jetbrains-mono")).toBe(false);
+      expect(await ensureTtfFontLoaded("allerta-stencil")).toBe(false);
+      expect(errors).toHaveLength(2);
+      expect(errors[0]?.[0]).toBe("jetbrains-mono");
+      expect(errors[0]?.[1]).toBeInstanceOf(Error);
+      expect(errors[1]?.[0]).toBe("allerta-stencil");
+    } finally {
+      onTtfFontError(null);
+      setTtfFontLoader(null);
+    }
   });
 });

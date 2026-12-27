@@ -1,11 +1,11 @@
+import { getLidButtonMetrics } from "../enclosure/enclosureButtons";
 import {
-  getLidButtonMetrics,
   getScrewSpec,
   type EnclosureFeature,
   type EnclosureModel,
   type LidClosure,
   type WallSide,
-} from "../enclosure/enclosure";
+} from "../enclosure/enclosureTypes";
 import { shiftModelAndPlacements, type BoxPadding, type PcbPlacement } from "./pcbTransform";
 
 function hitsLidButton(

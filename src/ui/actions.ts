@@ -1,4 +1,4 @@
-import type { BoxAutoElement } from "../cad/enclosure/enclosure";
+import type { BoxAutoElement } from "../cad/enclosure/enclosureTypes";
 import type { PcbSpec } from "../cad/pcb/pcbTransform";
 import type { SavedCustomItem } from "../cad/project/project";
 import type { PlacingItem } from "./state";
@@ -18,6 +18,11 @@ export interface MainActions {
   evictPcb3dCache(id: string): void;
   setOrbitEnabled(enabled: boolean): void;
   setCanvasCursor(cursor: string): void;
+  renderCustomHoles(): void;
+  renderBoxElements(): void;
+  renderPcbList(): void;
+  rotateMovingPcb(): void;
+  setMovingPcb(id: string | null): void;
 }
 
 const actionTarget = {} as MainActions;

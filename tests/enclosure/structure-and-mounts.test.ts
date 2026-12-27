@@ -1,25 +1,25 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import Module, { type ManifoldToplevel } from "manifold-3d";
+import { buildDinClip } from "../../src/cad/enclosure/dinClip";
+import { buildEnclosure } from "../../src/cad/enclosure/buildEnclosure";
+import { buildFeetExport, buildFeetPreview } from "../../src/cad/enclosure/box/boxMounts";
+import { buildLid } from "../../src/cad/enclosure/enclosureLid";
 import {
-  buildDinClip,
-  buildEnclosure,
-  buildFeetExport,
-  buildFeetPreview,
-  buildLid,
   computeDividerElements,
   computeKeyholePositions,
   computeLidElements,
   computeMountAutoElements,
   computeReinforcementElements,
   computeVentElements,
+} from "../../src/cad/enclosure/enclosureElements";
+import {
   getLidScrewPositions,
   getSlideGrooveMetrics,
   getSlideLockScrewPos,
-  setManifold,
-  type EnclosureModel,
-} from "../../src/cad/enclosure/enclosure";
-import { getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
-import { getFeetMetrics } from "../../src/cad/enclosure/enclosureMetrics";
+  getFeetMetrics,
+} from "../../src/cad/enclosure/enclosureMetrics";
+import { setManifold } from "../../src/cad/enclosure/manifoldPrimitives";
+import { type EnclosureModel, getScrewSpec } from "../../src/cad/enclosure/enclosureTypes";
 
 let manifoldApi: ManifoldToplevel;
 

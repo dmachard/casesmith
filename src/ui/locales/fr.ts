@@ -430,7 +430,9 @@ export const fr: Record<I18nKey, string> = {
   // Status & Loading
   "status.loadingEngine": "Chargement du moteur 3D…",
   "status.loading": "Chargement…",
+  "status.error": "Erreur : {msg}",
   "status.error3d": "Erreur 3D : {msg}",
+  "status.fontFallback": "Police indisponible ({fonts}), repli vectoriel",
   "status.noCircuit": "Aucun circuit chargé",
   "status.importStart": "Importe un PCB EasyEDA pour démarrer",
   "status.computing3d": "Calcul 3D…",
@@ -441,6 +443,10 @@ export const fr: Record<I18nKey, string> = {
   "status.openError": "Erreur ouverture : {msg}",
   "status.placeElement": "Clique pour placer « {name} » • Échap pour annuler",
   "status.positionXY": "Position : X {x} • Y {y} mm",
+  "viewport.webglUnavailable":
+    "Impossible d'initialiser WebGL. Active l'accélération matérielle ou essaie un navigateur compatible WebGL.",
+  "dim.lock": "Verrouiller",
+  "dim.unlock": "Déverrouiller",
 
   // Measure Tool
   "measure.idle": "Règle : survole une arête ou clique 2 points",
@@ -547,6 +553,7 @@ export const fr: Record<I18nKey, string> = {
   "err.projectJson": "Fichier projet JSON invalide.",
   "err.projectFormat": "Format de projet non reconnu.",
   "err.projectNotCasesmith": "Ce fichier n'est pas un projet Casesmith (.casesmith.json).",
+  "err.projectTooLarge": "Le fichier projet dépasse la taille ou le nombre maximal d'éléments autorisés.",
   "err.projectPcb": "Circuit PCB invalide dans le fichier projet.",
   "err.projectCustomHole": "Découpe personnalisée invalide dans le fichier projet.",
   "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",

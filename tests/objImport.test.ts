@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/importers/easyedaObj";
 import { buildProposalFromConfig, projectDataToConfig, serializeProject } from "../src/cad/project/project";
 import { parseProject } from "../src/cad/project/projectCodec";
-import { buildPcb3dFromText } from "../src/ui/viewport/sceneHelpers";
+import { buildPcb3dFromText, parseAndBuildPcb3d } from "../src/ui/viewport/pcb3dLoader";
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   it("detects EasyEDA scale (10 mil = 0.254 mm) and computes exact dimensions in mm", () => {
@@ -66,6 +66,15 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
 
     await expect(extractObjFromZip(zipBytes.buffer as ArrayBuffer)).rejects.toMatchObject({
       code: "ERR_ZIP_TOO_LARGE",
+    });
+  });
+
+  it("rejects corrupted DEFLATE payloads with ERR_ZIP_INVALID", async () => {
+    const zipBytes = buildZipWithMethod([
+      { name: "broken.obj", data: new Uint8Array([0xff, 0x00, 0xaa]), rawLen: 10, method: 8 },
+    ]);
+    await expect(extractObjFromZip(zipBytes.buffer as ArrayBuffer)).rejects.toMatchObject({
+      code: "ERR_ZIP_INVALID",
     });
   });
 
@@ -205,6 +214,17 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     // Must reuse the 8 upgraded PBR materials instead of allocating 80 duplicate instances
     expect(uniqueMaterials.size).toBe(8);
     expect(elapsedMs).toBeLessThan(350);
+  });
+
+  it("rejects oversized raw .obj uploads before reading file contents", async () => {
+    const oversizedObj = {
+      name: "huge.obj",
+      size: 64 * 1024 * 1024 + 1,
+      text: async () => {
+        throw new Error("should not read oversized file");
+      },
+    } as unknown as File;
+    await expect(parseAndBuildPcb3d(oversizedObj)).rejects.toMatchObject({ code: "ERR_ZIP_TOO_LARGE" });
   });
 });
 

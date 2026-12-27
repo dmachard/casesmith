@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { EnclosureModel } from "../../cad/enclosure/enclosureTypes";
+import { t } from "../i18n";
 
 type DimensionKey = "customWidth" | "customDepth" | "customHeight";
 
@@ -356,7 +357,7 @@ export function createFaceDimensionController(deps: FaceDimensionControllerDeps)
             badge.append(valSpan, lockBtn);
           }
           valSpan.textContent = text;
-          const nextTitle = locked ? "Unlock" : "Lock";
+          const nextTitle = t(locked ? "dim.unlock" : "dim.lock");
           if (lockBtn.title !== nextTitle) {
             lockBtn.title = nextTitle;
             lockBtn.innerHTML = locked ? LOCK_SVG_CLOSED : LOCK_SVG_OPEN;

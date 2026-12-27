@@ -428,7 +428,9 @@ export const en = {
   // Status & Loading
   "status.loadingEngine": "Loading 3D engine…",
   "status.loading": "Loading…",
+  "status.error": "Error: {msg}",
   "status.error3d": "3D Error: {msg}",
+  "status.fontFallback": "Font unavailable ({fonts}), using fallback",
   "status.noCircuit": "No circuit loaded",
   "status.importStart": "Import an EasyEDA PCB to get started",
   "status.computing3d": "Computing 3D…",
@@ -439,6 +441,10 @@ export const en = {
   "status.openError": "Open error: {msg}",
   "status.placeElement": 'Click to place "{name}" • Esc to cancel',
   "status.positionXY": "Position: X {x} • Y {y} mm",
+  "viewport.webglUnavailable":
+    "WebGL could not be initialized. Enable hardware acceleration or try a browser with WebGL support.",
+  "dim.lock": "Lock",
+  "dim.unlock": "Unlock",
 
   // Measure Tool
   "measure.idle": "Ruler: hover an edge or click 2 points",
@@ -545,6 +551,7 @@ export const en = {
   "err.projectJson": "Invalid project JSON file.",
   "err.projectFormat": "Unrecognized project format.",
   "err.projectNotCasesmith": "This file is not a Casesmith project (.casesmith.json).",
+  "err.projectTooLarge": "Project file exceeds the supported size or element limit.",
   "err.projectPcb": "Invalid PCB specification in project file.",
   "err.projectCustomHole": "Invalid custom cutout or engraving in project file.",
   "err.project3dSource": "Invalid 3D model data in project file.",

@@ -5,7 +5,7 @@ const pcbListSection = byId("pcb-list-section");
 const pcbListEl = byId("pcb-list");
 const pcbInspectorSection = byId("pcb-inspector-section");
 const pcbInspectorEl = byId("pcb-inspector");
-import { attachRowHoverActions } from "../viewport/sceneHelpers";
+import { attachRowHoverActions } from "../rowHoverActions";
 import { getPcbThickness } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount } from "../../cad/project/project";
 import { setPcbThickness } from "../../cad/project/pcbCommands";

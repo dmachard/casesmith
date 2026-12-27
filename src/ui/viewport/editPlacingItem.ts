@@ -1,8 +1,5 @@
-import {
-  screenClampFeatureFromSurfaceHit,
-  smaBracketFeatureFromSurfaceHit,
-  type EnclosureFeature,
-} from "../../cad/enclosure/enclosure";
+import { screenClampFeatureFromSurfaceHit, smaBracketFeatureFromSurfaceHit } from "../../cad/enclosure/surfaceHit";
+import type { EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import type { FeatureKind } from "../../cad/enclosure/featureRegistry";
 import { doesScreenClampFitFace } from "../../cad/enclosure/screenClamp";
 import { t } from "../i18n";

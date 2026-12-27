@@ -1,16 +1,6 @@
 import * as THREE from "three";
-import {
-  computeDividerElements,
-  computeLidElements,
-  computeMountAutoElements,
-  computeReinforcementElements,
-  computeVentElements,
-  getWallElementMoveBounds,
-  hasLid,
-  isFootElementId,
-  type BoxAutoElement,
-  type EnclosureFeature,
-} from "../../cad/enclosure/enclosure";
+import { hasLid } from "../../cad/enclosure/enclosureMetrics";
+import type { BoxAutoElement, EnclosureFeature } from "../../cad/enclosure/enclosureTypes";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { ensureTtfFontLoaded, isTtfFontLoaded } from "../../cad/enclosure/ttfFont";
 import {
@@ -24,8 +14,8 @@ import {
   placeHintEl,
   placeRotateBtn,
 } from "../dom";
-import { renderCustomHoles } from "../panels/customPanel";
-import { getRibMoveAxis, renderBoxElements } from "../panels/elementsPanel";
+import { actions } from "../actions";
+import { getRibMoveAxis } from "../autoElementTools";
 import { disposeSceneObject } from "./sceneHelpers";
 import {
   cancelActiveTool,
@@ -57,10 +47,14 @@ export interface PlacementToolDeps {
 
 import { createDimensionGuides } from "./dimensionGuides";
 import {
-  addBoxHighlight,
+  expandGroupedMountElement,
+  findMatchingAutoElements,
+  renderAutoHighlightBoxes,
+  renderMovingRibHighlight,
+} from "./autoElementHighlight";
+import {
   buildFeatureHighlightGroup,
   computeFeatureBox3D,
-  createForbiddenFrameMesh,
   getLidTopWorldZ,
   rebuildGhostGroup,
   type FeatureBox3D,
@@ -133,8 +127,8 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
         ? next.editing
         : null;
     if (!restoredBackup && !detachedBackup) return;
-    if (restoredBackup?.kind === "autoPort" || detachedBackup?.kind === "autoPort") renderBoxElements();
-    if (restoredBackup?.kind === "custom" || detachedBackup?.kind === "custom") renderCustomHoles();
+    if (restoredBackup?.kind === "autoPort" || detachedBackup?.kind === "autoPort") actions.renderBoxElements();
+    if (restoredBackup?.kind === "custom" || detachedBackup?.kind === "custom") actions.renderCustomHoles();
     deps.rebuild3D();
   }
 
@@ -145,7 +139,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       placeBarEl.style.display = "flex";
       placeRotateBtn.style.display = "none";
       placeBarLabelEl.textContent = t("status.placeElement", { name: movingElLabel });
-      renderBoxElements();
+      actions.renderBoxElements();
     } else if (mode === "idle") {
       pane3d.style.cursor = "";
       renderer.domElement.style.cursor = "";
@@ -169,7 +163,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
 
     if (prev.mode === "movingRib" && next.mode !== "movingRib") {
       hidePlacementGuides();
-      renderBoxElements();
+      actions.renderBoxElements();
     }
     syncToolUiMode(next.mode, next.mode === "movingRib" ? localizeAutoElement(next.el).label : undefined);
     refreshCustomHighlight();
@@ -217,38 +211,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     return box;
   }
 
-  function expandGroupedMountElement(el: BoxAutoElement): BoxAutoElement {
-    if (el.id !== "__tabs__" && el.id !== "__feet__") return el;
-    const isFrontBack = (state.model.mountingTabPlacement ?? "sides") === "frontBack";
-    const groupEls = computeMountAutoElements(state.model).filter((m) =>
-      el.id === "__tabs__"
-        ? m.id === "__tabs__" && (isFrontBack ? Math.abs(m.box.cy - el.box.cy) < 1 : Math.abs(m.box.cx - el.box.cx) < 1)
-        : m.id === "__feet__",
-    );
-    if (groupEls.length <= 1) return el;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const ge of groupEls) {
-      minX = Math.min(minX, ge.box.cx - ge.box.w / 2);
-      maxX = Math.max(maxX, ge.box.cx + ge.box.w / 2);
-      minY = Math.min(minY, ge.box.cy - ge.box.d / 2);
-      maxY = Math.max(maxY, ge.box.cy + ge.box.d / 2);
-    }
-    return {
-      ...el,
-      box: {
-        cx: (minX + maxX) / 2,
-        cy: (minY + maxY) / 2,
-        z0: el.box.z0,
-        w: maxX - minX,
-        d: maxY - minY,
-        h: el.box.h,
-      },
-    };
-  }
-
   function setMovingRib(el: BoxAutoElement | null) {
     if (el) {
       const grouped = expandGroupedMountElement(el);
@@ -256,76 +218,6 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     } else if (state.tool.mode === "movingRib") {
       cancelActiveTool();
     }
-  }
-
-  function renderForbiddenRibFrame(movingRib: Extract<typeof state.tool, { mode: "movingRib" }>): void {
-    const { cx, cy, h } = movingRib.el.box;
-    if (movingRib.el.onLid) return;
-    if (movingRib.axis === "xz" || movingRib.axis === "yz") {
-      const isXz = movingRib.axis === "xz";
-      const { span, wallH, slotSpan, minCenterH, maxCenterH, minCenterZ, maxCenterZ } = getWallElementMoveBounds(
-        state.model,
-        movingRib.el,
-        movingRib.axis,
-      );
-      const frame = createForbiddenFrameMesh(
-        span,
-        wallH,
-        Math.max(0, minCenterH - slotSpan / 2),
-        Math.min(span, maxCenterH + slotSpan / 2),
-        Math.max(0, minCenterZ - h / 2),
-        Math.min(wallH, maxCenterZ + h / 2),
-      );
-      if (isXz) {
-        const isBack = cy > state.model.depth / 2;
-        frame.rotation.x = Math.PI / 2;
-        frame.position.set(0, isBack ? state.model.depth + 0.08 : -0.08, 0);
-      } else {
-        const isRight = cx > state.model.width / 2;
-        frame.rotation.order = "ZYX";
-        frame.rotation.x = Math.PI / 2;
-        frame.rotation.z = Math.PI / 2;
-        frame.position.set(isRight ? state.model.width + 0.08 : -0.08, 0, 0);
-      }
-      customHighlightGroup.add(frame);
-      return;
-    }
-    if (movingRib.axis === "xy" && isFootElementId(movingRib.id)) {
-      const margin = state.model.wallThickness + 1;
-      const frame = createForbiddenFrameMesh(
-        state.model.width,
-        state.model.depth,
-        margin,
-        state.model.width - margin,
-        margin,
-        state.model.depth - margin,
-      );
-      frame.position.set(0, 0, -0.08);
-      customHighlightGroup.add(frame);
-    }
-  }
-
-  function renderMovingRibHighlight(movingRib: Extract<typeof state.tool, { mode: "movingRib" }>): void {
-    const { cx, cy, z0, w, d, h } = movingRib.el.box;
-    const lidOffset = deps.getLidVisualOffset();
-    renderForbiddenRibFrame(movingRib);
-    const basePx = movingRib.axis === "y" ? cx : movingRib.curX;
-    const basePy = movingRib.axis === "x" ? cy : movingRib.curY;
-    const z = movingRib.el.onLid
-      ? getLidTopWorldZ() - h / 2
-      : movingRib.axis === "xz" || movingRib.axis === "yz"
-        ? movingRib.curZ
-        : z0 + h / 2;
-    addBoxHighlight(
-      customHighlightGroup,
-      { w, d, h },
-      {
-        x: movingRib.el.onLid ? basePx + lidOffset.x : basePx,
-        y: movingRib.el.onLid ? basePy + lidOffset.y : basePy,
-        z,
-      },
-      { fill: 0x22c55e, wire: 0x4ade80, opacity: 0.36 },
-    );
   }
 
   function renderSelectedAutoHighlight(id: string): boolean {
@@ -402,10 +294,12 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (!isTtfFontLoaded(font)) void ensureTtfFontLoaded(font).then((ok) => ok && refreshCustomHighlight());
   }
 
-  function refreshCustomHighlight() {
+  function syncCustomHighlight() {
     if (state.tool.mode === "idle") guides.hide();
     clearCustomHighlightGroup();
-    if (state.tool.mode === "movingRib") return renderMovingRibHighlight(state.tool);
+    if (state.tool.mode === "movingRib") {
+      return renderMovingRibHighlight(customHighlightGroup, state.tool, deps.getLidVisualOffset());
+    }
     if (state.tool.mode === "placing" || (!state.selectedCustomId && !state.selectedBoxElemId)) return;
     if (!state.selectedCustomId && state.selectedBoxElemId && renderSelectedAutoHighlight(state.selectedBoxElemId)) {
       return;
@@ -419,36 +313,11 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (state.tool.mode === "idle") showFeatureDimensionGuides(targetFeature, box, deps.getLidVisualOffset());
   }
 
-  function findMatchingAutoElements(id: string): BoxAutoElement[] {
-    return [
-      ...computeReinforcementElements(state.model),
-      ...computeDividerElements(state.model),
-      ...computeVentElements(state.model),
-      ...computeMountAutoElements(state.model),
-      ...computeLidElements(state.model),
-    ].filter((e) => e.id === id);
-  }
-
-  function renderAutoHighlightBoxes(
-    group: THREE.Group,
-    list: BoxAutoElement[],
-    lidOffset: { x: number; y: number },
-    style: { fill: number; wire: number; opacity: number },
-  ): void {
-    const lidOpen = state.showLid && hasLid(state.model);
-    for (const el of list) {
-      if (el.onLid && !lidOpen) continue;
-      const { cx, cy, z0, w, d, h } = el.box;
-      addBoxHighlight(
-        group,
-        { w, d, h },
-        {
-          x: el.onLid ? cx + lidOffset.x : cx,
-          y: el.onLid ? cy + lidOffset.y : cy,
-          z: el.onLid ? getLidTopWorldZ() - h / 2 : z0 + h / 2,
-        },
-        style,
-      );
+  function refreshCustomHighlight() {
+    try {
+      syncCustomHighlight();
+    } finally {
+      viewport.invalidate?.();
     }
   }
 
@@ -464,24 +333,28 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       hoverHighlightGroup.remove(c);
       disposeSceneObject(c);
     }
-    if (!target) return;
-    if (target.kind === "auto") {
-      const allAuto = findMatchingAutoElements(target.element.id);
-      renderAutoHighlightBoxes(
-        hoverHighlightGroup,
-        allAuto.length > 0 ? allAuto : [target.element],
-        deps.getLidVisualOffset(),
-        {
-          fill: 0x38bdf8,
-          wire: 0x0284c7,
-          opacity: 0.22,
-        },
-      );
-      return;
+    try {
+      if (!target) return;
+      if (target.kind === "auto") {
+        const allAuto = findMatchingAutoElements(target.element.id);
+        renderAutoHighlightBoxes(
+          hoverHighlightGroup,
+          allAuto.length > 0 ? allAuto : [target.element],
+          deps.getLidVisualOffset(),
+          {
+            fill: 0x38bdf8,
+            wire: 0x0284c7,
+            opacity: 0.22,
+          },
+        );
+        return;
+      }
+      const box = getCustomFeatureBox3D(target.feature);
+      if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
+      hoverHighlightGroup.add(buildFeatureHighlightGroup(box, { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.26 }));
+    } finally {
+      viewport.invalidate?.();
     }
-    const box = getCustomFeatureBox3D(target.feature);
-    if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
-    hoverHighlightGroup.add(buildFeatureHighlightGroup(box, { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.26 }));
   }
 
   return {

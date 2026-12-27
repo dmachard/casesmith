@@ -1,4 +1,4 @@
-import { type BoxAutoElement, type EnclosureFeature, type EnclosureModel } from "../../cad/enclosure/enclosure";
+import type { BoxAutoElement, EnclosureFeature, EnclosureModel } from "../../cad/enclosure/enclosureTypes";
 import { r1 } from "../../cad/math";
 import {
   applyEdgeDistance,
@@ -17,7 +17,7 @@ import {
   toggleAutoElementLock,
   upsertCustomFeature,
 } from "../../cad/project/projectStore";
-import { getRibMoveAxis } from "../panels/elementsPanel";
+import { getRibMoveAxis } from "../autoElementTools";
 import { dispatchProject, getLockedAutoDims } from "../state";
 import {
   buildAutoElementBox3D,

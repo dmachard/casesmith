@@ -1,4 +1,4 @@
-import type { EnclosureFeature, VerticalPcbGuide } from "../enclosure/enclosure";
+import type { EnclosureFeature, VerticalPcbGuide } from "../enclosure/enclosureTypes";
 import {
   getPcbThickness,
   type EnclosureProposal,

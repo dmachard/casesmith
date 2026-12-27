@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { getLang, onLangChange, setLang, type Lang } from "../i18n";
+import { t } from "../i18n";
 import { computeFitCameraPose } from "./sceneHelpers";
 
 export interface ThreeViewport {
@@ -19,7 +19,7 @@ export interface ThreeViewport {
 
 /**
  * Sets up the Three.js CAD viewport (Z-up camera, studio lighting, ground grid,
- * dark/light theme switcher, resize handling, and render loop).
+ * resize handling, and on-demand render loop).
  */
 export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => void): ThreeViewport {
   const scene = new THREE.Scene();
@@ -37,8 +37,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     fallback.style.cssText =
       "display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:var(--text,#e5e7eb);";
     const msg = document.createElement("p");
-    msg.textContent =
-      "WebGL could not be initialized. Enable hardware acceleration or try a browser with WebGL support.";
+    msg.textContent = t("viewport.webglUnavailable");
     fallback.appendChild(msg);
     pane3d.appendChild(fallback);
     throw err instanceof Error ? err : new Error("WebGL initialization failed");
@@ -97,11 +96,8 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     invalidate();
   });
   controls.addEventListener("change", invalidate);
-  for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "dblclick"]) {
+  for (const event of ["pointerdown", "pointerup", "pointercancel", "wheel", "dblclick"]) {
     renderer.domElement.addEventListener(event, invalidate);
-  }
-  for (const event of ["click", "keydown", "input", "change"]) {
-    window.addEventListener(event, invalidate);
   }
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.5));
@@ -154,7 +150,6 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   };
 
   const setDarkTheme = (isDark: boolean) => {
-    document.body.classList.toggle("dark", isDark);
     scene.remove(grid);
     grid.geometry.dispose();
     const gm = Array.isArray(grid.material) ? grid.material : [grid.material];
@@ -166,54 +161,6 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     scene.add(grid);
     invalidate();
   };
-
-  const settingsBtn = document.getElementById("settings-btn") as HTMLButtonElement;
-  const settingsPopover = document.getElementById("settings-popover")!;
-  const themeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#theme-pills .seg-btn"));
-  const setSettingsOpen = (open: boolean) => {
-    settingsPopover.classList.toggle("open", open);
-    settingsBtn.classList.toggle("open", open);
-  };
-  settingsBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setSettingsOpen(!settingsPopover.classList.contains("open"));
-  });
-  settingsPopover.addEventListener("click", (e) => e.stopPropagation());
-  window.addEventListener("click", () => {
-    if (settingsPopover.classList.contains("open")) setSettingsOpen(false);
-  });
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && settingsPopover.classList.contains("open")) setSettingsOpen(false);
-  });
-  for (const btn of themeBtns) {
-    btn.addEventListener("click", () => {
-      const isDark = btn.dataset.theme === "dark";
-      for (const b of themeBtns) b.classList.toggle("selected", (b.dataset.theme === "dark") === isDark);
-      setDarkTheme(isDark);
-    });
-  }
-
-  const gridBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#grid-pills .seg-btn"));
-  for (const btn of gridBtns) {
-    btn.addEventListener("click", () => {
-      const visible = btn.dataset.grid !== "hide";
-      for (const b of gridBtns) b.classList.toggle("selected", (b.dataset.grid !== "hide") === visible);
-      setGridVisible(visible);
-    });
-  }
-
-  const langBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("#lang-pills .seg-btn"));
-  const syncLangPills = (lang: Lang) => {
-    for (const b of langBtns) b.classList.toggle("selected", b.dataset.lang === lang);
-  };
-  syncLangPills(getLang());
-  onLangChange(syncLangPills);
-  for (const btn of langBtns) {
-    btn.addEventListener("click", () => {
-      const next = btn.dataset.lang;
-      if (next === "en" || next === "fr") setLang(next);
-    });
-  }
 
   const resize = () => {
     const w = pane3d.clientWidth || 600;
