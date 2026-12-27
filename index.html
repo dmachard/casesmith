@@ -285,7 +285,15 @@
                       <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
                     </span>
                     <div class="input-unit">
-                      <input id="wall-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
+                      <input
+                        id="wall-thick-input"
+                        data-opt="wallThickness"
+                        type="number"
+                        min="1.2"
+                        max="6"
+                        step="0.1"
+                        value="2"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -298,7 +306,15 @@
                       <span class="o-title" data-i18n="box.floorThick">Bottom thickness</span>
                     </span>
                     <div class="input-unit">
-                      <input id="floor-thick-input" type="number" min="1.2" max="6" step="0.1" value="2" />
+                      <input
+                        id="floor-thick-input"
+                        data-opt="floorThickness"
+                        type="number"
+                        min="1.2"
+                        max="6"
+                        step="0.1"
+                        value="2"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -430,7 +446,15 @@
                       </button>
                     </div>
                     <div class="input-unit">
-                      <input id="cyl-flat-depth-input" type="number" min="2" max="40" step="0.5" value="4" />
+                      <input
+                        id="cyl-flat-depth-input"
+                        data-opt="cylinderFlatDepth"
+                        type="number"
+                        min="2"
+                        max="40"
+                        step="0.5"
+                        value="4"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -446,7 +470,16 @@
                   <div id="sloped-angle-row" class="opt-row" style="display: none">
                     <span class="hint" data-i18n="box.opt.slopeAngle">Angle</span>
                     <div class="input-unit">
-                      <input id="sloped-angle-input" type="number" min="5" max="35" step="1" value="20" />
+                      <input
+                        id="sloped-angle-input"
+                        data-opt="slopeAngleDeg"
+                        data-round="1"
+                        type="number"
+                        min="5"
+                        max="35"
+                        step="1"
+                        value="20"
+                      />
                       <span>°</span>
                     </div>
                   </div>
@@ -462,7 +495,15 @@
                   <div id="base-chamfer-size-row" class="opt-row" style="display: none">
                     <span class="hint" data-i18n="custom.size">Size</span>
                     <div class="input-unit">
-                      <input id="base-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
+                      <input
+                        id="base-chamfer-size-input"
+                        data-opt="baseChamferSize"
+                        type="number"
+                        min="0.2"
+                        max="2"
+                        step="0.1"
+                        value="0.6"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -574,7 +615,16 @@
                     <div class="flex-row">
                       <span class="hint" data-i18n="box.opt.dinWidth">Width</span>
                       <div class="input-unit">
-                        <input id="din-width-input" type="number" min="10" max="40" step="1" value="20" />
+                        <input
+                          id="din-width-input"
+                          data-opt="dinClipWidth"
+                          data-round="1"
+                          type="number"
+                          min="10"
+                          max="40"
+                          step="1"
+                          value="20"
+                        />
                         <span>mm</span>
                       </div>
                     </div>
@@ -621,6 +671,8 @@
                       <span class="hint" data-i18n="box.opt.feetCount">Count</span>
                       <input
                         id="feet-count-input"
+                        data-opt="feetCount"
+                        data-round="1"
                         type="number"
                         min="2"
                         max="8"
@@ -632,14 +684,30 @@
                     <div class="flex-row">
                       <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
                       <div class="input-unit">
-                        <input id="feet-height-input" type="number" min="2" max="12" step="0.5" value="4" />
+                        <input
+                          id="feet-height-input"
+                          data-opt="feetHeight"
+                          type="number"
+                          min="2"
+                          max="12"
+                          step="0.5"
+                          value="4"
+                        />
                         <span>mm</span>
                       </div>
                     </div>
                     <div class="flex-row">
                       <span class="hint" data-i18n="lid.diameter">Diameter</span>
                       <div class="input-unit">
-                        <input id="feet-diameter-input" type="number" min="6" max="25" step="1" value="10" />
+                        <input
+                          id="feet-diameter-input"
+                          data-opt="feetDiameter"
+                          type="number"
+                          min="6"
+                          max="25"
+                          step="1"
+                          value="10"
+                        />
                         <span>mm</span>
                       </div>
                     </div>
@@ -926,6 +994,8 @@
                       <span class="hint" data-i18n="box.opt.divCompartments">Compartments</span>
                       <input
                         id="divider-count-input"
+                        data-opt="dividerCount"
+                        data-round="1"
                         type="number"
                         min="2"
                         max="10"
@@ -937,7 +1007,15 @@
                     <div class="flex-row">
                       <span class="hint" data-i18n="box.opt.divThickness">Thickness</span>
                       <div class="input-unit">
-                        <input id="divider-thick-input" type="number" min="0.8" max="4" step="0.1" value="1.5" />
+                        <input
+                          id="divider-thick-input"
+                          data-opt="dividerThickness"
+                          type="number"
+                          min="0.8"
+                          max="4"
+                          step="0.1"
+                          value="1.5"
+                        />
                         <span>mm</span>
                       </div>
                     </div>
@@ -1199,6 +1277,8 @@
                       <div class="input-unit">
                         <input
                           id="hinge-pin-diameter-input"
+                          data-opt="hingePinDiameter"
+                          data-round="100"
                           type="number"
                           min="1.0"
                           max="4.0"
@@ -1289,7 +1369,16 @@
                     <div id="hinge-stop-angle-row" class="opt-row" style="display: none">
                       <span class="hint" data-i18n="lid.hingeStopAngle">Opening angle</span>
                       <div class="input-unit">
-                        <input id="hinge-stop-angle-input" type="number" min="85" max="145" step="5" value="95" />
+                        <input
+                          id="hinge-stop-angle-input"
+                          data-opt="hingeStopAngle"
+                          data-round="1"
+                          type="number"
+                          min="85"
+                          max="145"
+                          step="5"
+                          value="95"
+                        />
                         <span>°</span>
                       </div>
                     </div>
@@ -1368,7 +1457,15 @@
                   <div class="opt-row">
                     <span class="o-title" data-i18n="lid.thickness">Lid thickness</span>
                     <div class="input-unit">
-                      <input id="lid-thick-input" type="number" min="1.2" max="6" step="0.1" value="2.4" />
+                      <input
+                        id="lid-thick-input"
+                        data-opt="lidThickness"
+                        type="number"
+                        min="1.2"
+                        max="6"
+                        step="0.1"
+                        value="2.4"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -1376,7 +1473,16 @@
                   <div class="opt-row">
                     <span class="o-title" data-i18n="lid.clearance">Lid fit clearance</span>
                     <div class="input-unit">
-                      <input id="lid-clearance-input" type="number" min="0.05" max="1" step="0.05" value="0.2" />
+                      <input
+                        id="lid-clearance-input"
+                        data-opt="lidClearance"
+                        data-round="100"
+                        type="number"
+                        min="0.05"
+                        max="1"
+                        step="0.05"
+                        value="0.2"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
@@ -1489,7 +1595,15 @@
                   <div id="lid-chamfer-size-row" class="opt-row" style="display: none">
                     <span class="hint" data-i18n="custom.size">Size</span>
                     <div class="input-unit">
-                      <input id="lid-chamfer-size-input" type="number" min="0.2" max="2" step="0.1" value="0.6" />
+                      <input
+                        id="lid-chamfer-size-input"
+                        data-opt="lidChamferSize"
+                        type="number"
+                        min="0.2"
+                        max="2"
+                        step="0.1"
+                        value="0.6"
+                      />
                       <span>mm</span>
                     </div>
                   </div>
