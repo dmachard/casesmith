@@ -51,10 +51,22 @@ export function createMeasureTool(
   measureLine.renderOrder = 13;
   measureGroup.add(measureDotA, measureDotB, measureLine);
 
+  let cachedSegmentsGroup: THREE.Group | null = null;
+  let cachedSegmentsKey = "";
+  let cachedSegments: Segment3D[] = [];
+
+  function getEdgeCacheKey(): string {
+    return `${state.lidViewMode}:${+state.showLid}:${+state.showPcb}:${+state.showLidScreenFrames}:${+state.showWallScreenFrames}:${+state.showButtons}:${+state.showScrews}:${+state.showInserts}:${+state.showFeet}:${+state.showDin}`;
+  }
+
   function clearMeasureVisuals() {
     measureGroup.visible = false;
     measureHoverDot.visible = false;
     dimBadge1.style.display = "none";
+    cachedSegmentsGroup = null;
+    cachedSegmentsKey = "";
+    cachedSegments = [];
+    viewport.invalidate();
   }
 
   onToolChange(({ prev, next }) => {
@@ -101,6 +113,10 @@ export function createMeasureTool(
   function collectSceneEdgeSegments(): Segment3D[] {
     const sceneGroup = getSceneGroup();
     if (!sceneGroup) return [];
+    const cacheKey = getEdgeCacheKey();
+    if (cachedSegmentsGroup === sceneGroup && cachedSegmentsKey === cacheKey) {
+      return cachedSegments;
+    }
     sceneGroup.updateMatrixWorld(true);
     const segments: Segment3D[] = [];
     const va = new THREE.Vector3();
@@ -118,6 +134,9 @@ export function createMeasureTool(
         });
       }
     });
+    cachedSegmentsGroup = sceneGroup;
+    cachedSegmentsKey = cacheKey;
+    cachedSegments = segments;
     return segments;
   }
 
@@ -173,6 +192,7 @@ export function createMeasureTool(
         dimBadge1.style.display = "none";
         placeBarLabelEl.textContent = t("measure.idle");
       }
+      viewport.invalidate();
       return;
     }
     // Free hover: automatically highlights the full edge under the cursor and displays its length
@@ -192,6 +212,7 @@ export function createMeasureTool(
         measureHoverDotMat.color.setHex(0x2563eb);
         placeBarLabelEl.textContent = t("measure.idle");
       }
+      viewport.invalidate();
       return;
     }
     measureHoverDot.visible = true;
@@ -200,6 +221,7 @@ export function createMeasureTool(
     if (!ptB) {
       updateMeasureVisuals(ptA, hit.point);
     }
+    viewport.invalidate();
   }
 
   function handleClick(e: PointerEvent) {
@@ -219,6 +241,7 @@ export function createMeasureTool(
     } else {
       updateMeasureVisuals(recorded.ptA, recorded.ptB);
     }
+    viewport.invalidate();
   }
 
   return { setMeasureMode, onBeforeRender, handlePointerMove, handleClick };

@@ -222,7 +222,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       din: dinMeshData,
       buttons: buttonsMeshData,
       feet: feetMeshData,
-      hingePin: hingePinMeshData,
+      hasHingePin,
       screenFrames: screenFramesMeshData,
       lidScreenFrames: lidScreenFramesMeshData,
       totalVol,
@@ -311,7 +311,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       din: Boolean(dinMeshData),
       buttons: Boolean(buttonsMeshData),
       feet: Boolean(feetMeshData),
-      hingePin: Boolean(hingePinMeshData),
+      hingePin: hasHingePin,
       screenFrames: Boolean(screenFramesMeshData || lidScreenFramesMeshData),
     });
     viewport.invalidate();

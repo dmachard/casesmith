@@ -210,6 +210,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
     activeScrewHlMat?.dispose();
     activeScrewHlMat = null;
     selectedScrewGroup = null;
+    viewport.invalidate();
   };
   const formatScrewBadge = (sp: AssemblyScrewSpec): string => {
     const key = sp.group === "lid" ? "screw.lid" : sp.group === "screen" ? "screw.screen" : "screw.pcb";
@@ -228,6 +229,7 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       }
     });
     updateSelectionBadge(formatScrewBadge(hit.spec), "selected");
+    viewport.invalidate();
   };
 
   const findPcbAtPointer = (e: MouseEvent): string | null => {
@@ -362,11 +364,21 @@ export function initViewportInteractions(viewport: ThreeViewport, deps: Viewport
       if (moveDist > maxPointerDragDist) maxPointerDragDist = moveDist;
     }
     if (state.tool.mode === "movingRib") {
-      return handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+      handleRibDragMove(e, raycastHorizontalPlane, raycastWallPlane, raycastSideWallPlane, deps);
+      viewport.invalidate();
+      return;
     }
-    if (state.tool.mode === "movingPcb" && state.tool.drag) return handlePcbDragMove(e, raycastHorizontalPlane, deps);
+    if (state.tool.mode === "movingPcb" && state.tool.drag) {
+      handlePcbDragMove(e, raycastHorizontalPlane, deps);
+      viewport.invalidate();
+      return;
+    }
     if (state.tool.mode === "measuring") return void deps.getMeasureTool()?.handlePointerMove(e);
-    if (state.tool.mode === "placing") return handlePlacementMove(e, raycastEnclosure, deps);
+    if (state.tool.mode === "placing") {
+      handlePlacementMove(e, raycastEnclosure, deps);
+      viewport.invalidate();
+      return;
+    }
     if (state.tool.mode === "idle" && !pointerDownXY) handleIdleMove(e);
   });
   renderer.domElement.addEventListener("pointerleave", () => {

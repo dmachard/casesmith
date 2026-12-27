@@ -96,7 +96,7 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
     invalidate();
   });
   controls.addEventListener("change", invalidate);
-  for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "dblclick"]) {
+  for (const event of ["pointerdown", "pointerup", "pointercancel", "wheel", "dblclick"]) {
     renderer.domElement.addEventListener(event, invalidate);
   }
 

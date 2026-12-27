@@ -53,7 +53,7 @@ export type CadWorkerResponse =
       din: MeshTransfer | null;
       buttons: MeshTransfer | null;
       feet: MeshTransfer | null;
-      hingePin: MeshTransfer | null;
+      hasHingePin: boolean;
       screenFrames: MeshTransfer | null;
       lidScreenFrames: MeshTransfer | null;
       totalVol: number;
@@ -236,7 +236,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
     let lidLip: MeshTransfer | null = null;
     let din: MeshTransfer | null = null;
     let buttons: MeshTransfer | null = null;
-    let hingePin: MeshTransfer | null = null;
+    let hasHingePin = false;
     let totalVol = boxRes.volume;
 
     if (hasLid(msg.model)) {
@@ -258,7 +258,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
       );
       if (hingePinRes) {
         totalVol += hingePinRes.volume;
-        hingePin = manifoldToMeshData(hingePinRes.solid);
+        hasHingePin = true;
       }
       const btnPrev = buildTransientMesh(() => buildLidButtonsPreview(msg.model));
       buttons = btnPrev.mesh;
@@ -284,7 +284,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
 
     const elapsedMs = performance.now() - t0;
     const transfer: Transferable[] = [];
-    for (const m of [box, lid, lidLip, din, buttons, feet, hingePin, screenFrames, lidScreenFrames]) {
+    for (const m of [box, lid, lidLip, din, buttons, feet, screenFrames, lidScreenFrames]) {
       pushMeshBuffers(m, transfer);
     }
     workerSelf.postMessage(
@@ -297,7 +297,7 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
         din,
         buttons,
         feet,
-        hingePin,
+        hasHingePin,
         screenFrames,
         lidScreenFrames,
         totalVol,

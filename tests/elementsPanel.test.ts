@@ -22,7 +22,7 @@ vi.mock("../src/ui/actions", () => ({
     refreshCustomHighlight: mocks.refreshCustomHighlight,
   },
 }));
-vi.mock("../src/ui/viewport/sceneHelpers", () => ({
+vi.mock("../src/ui/rowHoverActions", () => ({
   attachRowHoverActions: (_row: unknown, actions: typeof mocks.hoverActions) => {
     mocks.hoverActions = actions;
   },

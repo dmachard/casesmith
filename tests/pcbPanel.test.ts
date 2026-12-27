@@ -23,7 +23,7 @@ vi.mock("../src/ui/actions", () => ({
     hidePlacementGuides: mocks.hidePlacementGuides,
   },
 }));
-vi.mock("../src/ui/viewport/sceneHelpers", () => ({ attachRowHoverActions: mocks.attachRowHoverActions }));
+vi.mock("../src/ui/rowHoverActions", () => ({ attachRowHoverActions: mocks.attachRowHoverActions }));
 vi.mock("../src/ui/i18n", () => ({ t: (key: string) => key }));
 
 function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | undefined {

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { analyzeEasyEdaObj, computeObjOffset, extractObjFromZip } from "../src/cad/importers/easyedaObj";
 import { buildProposalFromConfig, projectDataToConfig, serializeProject } from "../src/cad/project/project";
 import { parseProject } from "../src/cad/project/projectCodec";
-import { buildPcb3dFromText } from "../src/ui/viewport/sceneHelpers";
+import { buildPcb3dFromText } from "../src/ui/viewport/pcb3dLoader";
 
 describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
   it("detects EasyEDA scale (10 mil = 0.254 mm) and computes exact dimensions in mm", () => {

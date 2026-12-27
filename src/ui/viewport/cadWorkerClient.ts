@@ -9,7 +9,7 @@ export interface CadBuildResult {
   din: MeshTransfer | null;
   buttons: MeshTransfer | null;
   feet: MeshTransfer | null;
-  hingePin: MeshTransfer | null;
+  hasHingePin: boolean;
   screenFrames: MeshTransfer | null;
   lidScreenFrames: MeshTransfer | null;
   totalVol: number;
@@ -101,7 +101,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
               din: msg.din,
               buttons: msg.buttons ?? null,
               feet: msg.feet ?? null,
-              hingePin: msg.hingePin ?? null,
+              hasHingePin: Boolean(msg.hasHingePin),
               screenFrames: msg.screenFrames,
               lidScreenFrames: msg.lidScreenFrames,
               totalVol: msg.totalVol,

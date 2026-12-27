@@ -4,6 +4,11 @@ import { buildEnclosure } from "../src/cad/enclosure/buildEnclosure";
 import { buildLid } from "../src/cad/enclosure/enclosureLid";
 import { hasLid } from "../src/cad/enclosure/enclosureMetrics";
 import { setManifold } from "../src/cad/enclosure/manifoldPrimitives";
+import {
+  buildLidScreenFramesPreview,
+  buildScreenFramesExport,
+  buildWallScreenFramesPreview,
+} from "../src/cad/enclosure/screenClamp";
 import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 
 let manifoldApi: ManifoldToplevel;
@@ -86,6 +91,66 @@ const SOAK_MODELS: readonly EnclosureModel[] = [
     dividerCount: 2,
     features: [],
   },
+  {
+    width: 84,
+    depth: 84,
+    height: 44,
+    wallThickness: 2.4,
+    floorThickness: 2.4,
+    lidThickness: 2.4,
+    cornerRadius: 0,
+    profileShape: "cylinder",
+    cylinderFlatSides: ["front", "right"],
+    cylinderFlatDepth: 6,
+    hollow: true,
+    lidClosure: "snap",
+    features: [
+      {
+        id: "soak-wall-screen",
+        kind: "screen-clamp",
+        face: "front",
+        u: 42,
+        v: 22,
+        windowWidth: 24,
+        windowHeight: 14,
+        pcbWidth: 32,
+        pcbHeight: 22,
+        pcbThickness: 1.6,
+        pocketDepth: 0.6,
+        lipWidth: 2.5,
+        screwCount: 4,
+        screwSize: "M2.5",
+      },
+      {
+        id: "soak-lid-screen",
+        kind: "screen-clamp",
+        face: "lid",
+        u: 42,
+        v: 42,
+        windowWidth: 22,
+        windowHeight: 12,
+        pcbWidth: 30,
+        pcbHeight: 20,
+        pcbThickness: 1.6,
+        pocketDepth: 0.6,
+        lipWidth: 2.5,
+        screwCount: 2,
+        screwSize: "M2",
+      },
+      {
+        id: "soak-sma",
+        kind: "sma-bracket",
+        face: "right",
+        u: 42,
+        v: 32,
+        width: 13,
+        depth: 13,
+        thickness: 2.8,
+        holeDiameter: 6.5,
+        cableHoleDiameter: 4,
+      },
+    ],
+  },
 ];
 
 function runOnePass(): void {
@@ -99,6 +164,18 @@ function runOnePass(): void {
           expect(lid.solid.status()).toBe("NoError");
         } finally {
           lid.solid.delete();
+        }
+      }
+      for (const extra of [
+        buildWallScreenFramesPreview(model),
+        buildLidScreenFramesPreview(model),
+        buildScreenFramesExport(model),
+      ]) {
+        if (!extra) continue;
+        try {
+          expect(extra.solid.status()).toBe("NoError");
+        } finally {
+          extra.solid.delete();
         }
       }
     } finally {

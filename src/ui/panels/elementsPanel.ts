@@ -19,7 +19,7 @@ import {
   suppressAutoElement,
 } from "../../cad/project/projectStore";
 import { dispatchProject, enterPlacingTool, selectBoxElem, state, hasActiveEnclosure } from "../state";
-import { attachRowHoverActions } from "../viewport/sceneHelpers";
+import { attachRowHoverActions } from "../rowHoverActions";
 import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
 import { renderAutoElInspector } from "./elementsInspector";

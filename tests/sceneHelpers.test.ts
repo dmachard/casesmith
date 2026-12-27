@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { buildPcb3dFromText, disposePcb3dModel } from "../src/ui/viewport/pcb3dLoader";
 import {
-  buildPcb3dFromText,
   collectAssemblyInserts,
   collectAssemblyScrews,
   computeFitCameraPose,
   demoOpenFactorAt,
-  disposePcb3dModel,
   disposeSceneObject,
   getAssemblyAnimationFactors,
   getHingeLidTransform,

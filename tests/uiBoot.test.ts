@@ -341,8 +341,10 @@ describe("UI boot smoke test", () => {
     // Unrelated sidebar keydown must NOT schedule a WebGL render frame
     getById("reinforced-btn").dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
     expect(pendingAnimationFrames()).toBe(0);
-    // Direct canvas interaction still invalidates WebGL on demand
+    // Idle canvas pointermove must NOT schedule a WebGL render frame; direct pointerdown invalidates on demand
     dom.pane3d.querySelector("canvas")!.dispatchEvent(new Event("pointermove"));
+    expect(pendingAnimationFrames()).toBe(0);
+    dom.pane3d.querySelector("canvas")!.dispatchEvent(new Event("pointerdown"));
     expect(pendingAnimationFrames()).toBe(1);
     flushAnimationFrames();
     expect(pendingAnimationFrames()).toBe(0);

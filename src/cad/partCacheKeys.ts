@@ -144,6 +144,9 @@ export function computePartCacheKeys(model: EnclosureModel, lidThickness: number
     lidClosure: model.lidClosure,
     height: model.height,
     lidThickness,
+    slopeAngleDeg: model.slopeAngleDeg,
+    lidClearance: model.lidClearance,
+    lidButtonSleeves: model.lidButtonSleeves,
     features: features.filter((f) => f.kind === "lid-button"),
   });
   const feetKey = JSON.stringify({
@@ -154,12 +157,21 @@ export function computePartCacheKeys(model: EnclosureModel, lidThickness: number
     feetLinked: model.feetLinked,
     width: model.width,
     depth: model.depth,
+    wallThickness: model.wallThickness,
+    floorThickness: model.floorThickness,
     cornerRadius: model.cornerRadius,
     profileShape: model.profileShape,
+    cylinderFlatSides: model.cylinderFlatSides,
+    cylinderFlatDepth: model.cylinderFlatDepth,
     elementPositionOverrides: model.elementPositionOverrides,
+    elementSizeOverrides: model.elementSizeOverrides,
     excludedElementIds: model.excludedElementIds,
   });
-  const screenFramesKey = JSON.stringify(features.filter((f) => f.kind === "screen-clamp"));
+  const screenFramesKey = JSON.stringify({
+    wallThickness: model.wallThickness,
+    lidThickness,
+    features: features.filter((f) => f.kind === "screen-clamp"),
+  });
 
   return {
     box: boxKey,

@@ -137,4 +137,26 @@ describe("createThreeViewport WebGL context recovery", () => {
       HTMLCanvasElement.prototype.hasPointerCapture = origProtoHas;
     }
   });
+
+  it("does not schedule idle WebGL renders on bare pointermove events", () => {
+    document.body.innerHTML = `<div id="pane"></div>`;
+    const rafSpy = vi.fn(() => 1);
+    const origRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = rafSpy;
+    try {
+      createThreeViewport(document.getElementById("pane")!);
+      // Flush initial boot frame so pendingRenderFrame resets to null
+      const bootCb = (rafSpy.mock.calls[0] as unknown as [FrameRequestCallback])[0];
+      bootCb(0);
+      rafSpy.mockClear();
+
+      rendererState.canvas!.dispatchEvent(new Event("pointermove"));
+      expect(rafSpy).not.toHaveBeenCalled();
+
+      rendererState.canvas!.dispatchEvent(new Event("pointerdown"));
+      expect(rafSpy).toHaveBeenCalledOnce();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+    }
+  });
 });

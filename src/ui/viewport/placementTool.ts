@@ -333,24 +333,28 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
       hoverHighlightGroup.remove(c);
       disposeSceneObject(c);
     }
-    if (!target) return;
-    if (target.kind === "auto") {
-      const allAuto = findMatchingAutoElements(target.element.id);
-      renderAutoHighlightBoxes(
-        hoverHighlightGroup,
-        allAuto.length > 0 ? allAuto : [target.element],
-        deps.getLidVisualOffset(),
-        {
-          fill: 0x38bdf8,
-          wire: 0x0284c7,
-          opacity: 0.22,
-        },
-      );
-      return;
+    try {
+      if (!target) return;
+      if (target.kind === "auto") {
+        const allAuto = findMatchingAutoElements(target.element.id);
+        renderAutoHighlightBoxes(
+          hoverHighlightGroup,
+          allAuto.length > 0 ? allAuto : [target.element],
+          deps.getLidVisualOffset(),
+          {
+            fill: 0x38bdf8,
+            wire: 0x0284c7,
+            opacity: 0.22,
+          },
+        );
+        return;
+      }
+      const box = getCustomFeatureBox3D(target.feature);
+      if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
+      hoverHighlightGroup.add(buildFeatureHighlightGroup(box, { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.26 }));
+    } finally {
+      viewport.invalidate?.();
     }
-    const box = getCustomFeatureBox3D(target.feature);
-    if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
-    hoverHighlightGroup.add(buildFeatureHighlightGroup(box, { fill: 0x38bdf8, wire: 0x0284c7, opacity: 0.26 }));
   }
 
   return {

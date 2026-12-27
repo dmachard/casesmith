@@ -34,7 +34,7 @@ import { createPlacementTool } from "./ui/viewport/placementTool";
 import { initAutoSave } from "./ui/io/autoSave";
 import { initProjectIo, nextPaint } from "./ui/io/projectIo";
 import { SAMPLES } from "./ui/samples";
-import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/sceneHelpers";
+import { buildPcb3dFromText, disposePcb3dModel } from "./ui/viewport/pcb3dLoader";
 import { createSceneManager, syncColorControls, type SceneManager } from "./ui/viewport/sceneManager";
 import {
   cancelActiveTool,

@@ -71,11 +71,15 @@ function applyCylinderFlats(cs: CrossSection, radius: number, flat: CylinderFlat
   const hasBack = flat.mirrorY ? flat.sides.includes("front") : flat.sides.includes("back");
   const yMin = hasFront ? -limit : -radius - 1;
   const yMax = hasBack ? limit : radius + 1;
-  const clip = CrossSection.square([xMax - xMin, yMax - yMin], false).translate([xMin, yMin]);
-  const clipped = cs.intersect(clip);
-  clip.delete();
-  cs.delete();
-  return clipped;
+  let square: CrossSection | null = null;
+  let clip: CrossSection | null = null;
+  try {
+    square = CrossSection.square([xMax - xMin, yMax - yMin], false);
+    clip = square.translate([xMin, yMin]);
+    return cs.intersect(clip);
+  } finally {
+    safeDelete(square, clip, cs);
+  }
 }
 
 /** Builds a centered 2D `CrossSection` (`rounded`, `octagon`, or `cylinder`) of size `w × d` mm. */

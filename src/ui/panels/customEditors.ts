@@ -57,7 +57,7 @@ const customSmaBtn = byId<HTMLButtonElement>("custom-sma-btn");
 const placeCustomStandoffBtn = byId<HTMLButtonElement>("place-custom-standoff");
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
-import { CUTOUT_PRESETS } from "../viewport/sceneHelpers";
+import { CUTOUT_PRESETS } from "./cutoutPresets";
 import type { TextMode } from "../../cad/enclosure/enclosureTypes";
 import { measureStrokeText, TEXT_FONT_OPTIONS, type TextAlign, type TextFont } from "../../cad/enclosure/strokeFont";
 import { ensureTtfFontLoaded, measureTtfText } from "../../cad/enclosure/ttfFont";
