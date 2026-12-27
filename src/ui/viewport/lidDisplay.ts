@@ -33,18 +33,19 @@ export interface LidDisplayRefs {
   assemblyScrews: { mesh: THREE.Group; spec: AssemblyScrewSpec }[];
 }
 
-function updateScrewsDisplay(
-  refs: LidDisplayRefs,
-  f: number,
-  liftPcb: boolean,
-  hasVisiblePcb: boolean,
-  lidLift: number,
-  pcbLift: number,
-  lidF: number,
-  pcbF: number,
-  screwF: number,
-  stackTopOffset: number,
-): void {
+interface ScrewsDisplayOpts {
+  f: number;
+  liftPcb: boolean;
+  hasVisiblePcb: boolean;
+  lidLift: number;
+  pcbLift: number;
+  pcbF: number;
+  screwF: number;
+  stackTopOffset: number;
+}
+
+function updateScrewsDisplay(refs: LidDisplayRefs, opts: ScrewsDisplayOpts): void {
+  const { f, liftPcb, hasVisiblePcb, lidLift, pcbLift, pcbF, screwF, stackTopOffset } = opts;
   const { screwsGroupObj, pcbGroupObj, assemblyScrews } = refs;
   if (!screwsGroupObj) return;
   const showScrews = state.showScrews && (liftPcb || f > 0.001);
@@ -70,7 +71,6 @@ function updateScrewsDisplay(
       mesh.rotation.z = spec.dir * screwF * Math.PI * 4;
     }
   }
-  void lidF;
 }
 
 function setMeshFade(mesh: THREE.Mesh | null | undefined, lidF: number): void {
@@ -267,7 +267,7 @@ export function applyLidDisplay(
   const lidLift = hasVisiblePcb ? state.model.height + 24 : 15;
   const lidT = state.model.lidThickness ?? state.doc.lidThickness;
   updateAccessoryLifts(refs, viewport, f, liftPcb, pcbLift, pcbF, lidT);
-  updateScrewsDisplay(refs, f, liftPcb, hasVisiblePcb, lidLift, pcbLift, lidF, pcbF, screwF, stackTopOffset);
+  updateScrewsDisplay(refs, { f, liftPcb, hasVisiblePcb, lidLift, pcbLift, pcbF, screwF, stackTopOffset });
   const lidVisualOffset = updateLidGroupPose(refs, f, lidT, lidLift, lidF, hasVisiblePcb, stackTopOffset);
   if (lidVisualOffset === null) return null;
   onAfterSync();

@@ -8,7 +8,6 @@ import {
 import { getCylinderFlatSpec } from "../../cad/enclosure/enclosureMetrics";
 import { getSmaBracketVerticalSpan } from "../../cad/enclosure/smaBracket";
 import { state, type PlacingItem } from "../state";
-export { createDimensionGuides } from "./dimensionGuides";
 
 import { layoutStrokeText } from "../../cad/enclosure/strokeFont";
 import { buildTtfTextPolygons, measureTextBox } from "../../cad/enclosure/ttfFont";

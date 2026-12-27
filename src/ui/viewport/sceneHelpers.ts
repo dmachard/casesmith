@@ -1,6 +1,4 @@
 import * as THREE from "three";
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
-import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import {
   analyzeEasyEdaObj,
   boundsInfoFromBox,
@@ -224,17 +222,28 @@ function addPcbPorts(
   }
 }
 
+export interface PcbGroupOpts {
+  name: string;
+  holes: readonly PcbHole[];
+  origW: number;
+  origD: number;
+  rotDeg: number;
+  pcbMat: THREE.Material;
+  edgeMat: THREE.LineBasicMaterial;
+  ports?: readonly PcbPort[];
+}
+
 /** Builds an extruded PCB preview with mounting holes. */
-export function makePcbGroup(
-  name: string,
-  holes: readonly PcbHole[],
-  origW: number,
-  origD: number,
-  rotDeg: number,
-  pcbMat: THREE.Material,
-  edgeMat: THREE.LineBasicMaterial,
-  ports: readonly PcbPort[] = [],
-): THREE.Group {
+export function makePcbGroup({
+  name,
+  holes,
+  origW,
+  origD,
+  rotDeg,
+  pcbMat,
+  edgeMat,
+  ports = [],
+}: PcbGroupOpts): THREE.Group {
   const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
   addPcbPorts(group, ports, origW, origD, rotDeg, thickness);
   const label = name.replace(/[_-]+/g, " ").trim();
@@ -363,15 +372,23 @@ export function disposePcb3dModel(root: THREE.Object3D): void {
  * Parses an EasyEDA OBJ/MTL 3D model, upgrades raw materials to PBR for readable contrast,
  * scales from 10 mil to mm, and aligns it to the local PCB origin.
  */
-export function buildPcb3dFromText(
+export async function buildPcb3dFromText(
   objText: string,
   mtlText: string | undefined,
   boardName: string,
   jsonOrigin?: { minX: number; maxY: number },
-): { group: THREE.Group; info: ObjBoundsInfo; name: string; alignedToJson: boolean; source: SavedPcb3dSource } {
+): Promise<{
+  group: THREE.Group;
+  info: ObjBoundsInfo;
+  name: string;
+  alignedToJson: boolean;
+  source: SavedPcb3dSource;
+}> {
+  const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
   const objLoader = new OBJLoader();
   if (mtlText) {
     // EasyEDA appends non-standard `endmtl` lines that break Three.js MTLLoader
+    const { MTLLoader } = await import("three/examples/jsm/loaders/MTLLoader.js");
     const cleanMtl = mtlText.replace(/^\s*endmtl\s*$/gm, "");
     const mtlLoader = new MTLLoader();
     const materials = mtlLoader.parse(cleanMtl, "");

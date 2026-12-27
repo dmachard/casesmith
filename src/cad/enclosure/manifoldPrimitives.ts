@@ -148,22 +148,38 @@ export function extrude2D(cs: CrossSection, h: number, z0 = 0, xy?: [number, num
   }
 }
 
+export interface ExtrudeProfileRingOpts {
+  cx: number;
+  cy: number;
+  outerW: number;
+  outerD: number;
+  innerW: number;
+  innerD: number;
+  rOut: number;
+  rIn: number;
+  z0: number;
+  height: number;
+  shape?: ProfileShape;
+  angleDeg?: number;
+  flat?: CylinderFlatSpec;
+}
+
 /** Extrudes a hollow 2D ring (`outer - inner`) centered at `(cx, cy)` from `z0` with thickness `height`. */
-export function extrudeProfileRing(
-  cx: number,
-  cy: number,
-  outerW: number,
-  outerD: number,
-  innerW: number,
-  innerD: number,
-  rOut: number,
-  rIn: number,
-  z0: number,
-  height: number,
-  shape: ProfileShape = "rounded",
+export function extrudeProfileRing({
+  cx,
+  cy,
+  outerW,
+  outerD,
+  innerW,
+  innerD,
+  rOut,
+  rIn,
+  z0,
+  height,
+  shape = "rounded",
   angleDeg = 0,
-  flat?: CylinderFlatSpec,
-): Manifold {
+  flat,
+}: ExtrudeProfileRingOpts): Manifold {
   const outer = makeProfile2D(outerW, outerD, rOut, shape, angleDeg, flat);
   let ring: CrossSection;
   try {
@@ -227,19 +243,32 @@ export function xCylAt(
   return rotateAndTranslate(raw, [0, len >= 0 ? 90 : -90, 0], [x0, cy, cz]);
 }
 
+export interface ExtrudeChamferedBaseOpts {
+  w: number;
+  d: number;
+  h: number;
+  r: number;
+  shape: ProfileShape;
+  angleDeg: number;
+  c: number;
+  cx: number;
+  cy: number;
+  flat?: CylinderFlatSpec;
+}
+
 /** Extrudes a `ProfileShape` body with a 45° bottom chamfer of size `c` (used for enclosure base and lid outer edge). */
-export function extrudeChamferedBase(
-  w: number,
-  d: number,
-  h: number,
-  r: number,
-  shape: ProfileShape,
-  angleDeg: number,
-  c: number,
-  cx: number,
-  cy: number,
-  flat?: CylinderFlatSpec,
-): Manifold {
+export function extrudeChamferedBase({
+  w,
+  d,
+  h,
+  r,
+  shape,
+  angleDeg,
+  c,
+  cx,
+  cy,
+  flat,
+}: ExtrudeChamferedBaseOpts): Manifold {
   const outerProf = makeProfile2D(w, d, r, shape, angleDeg, flat);
   const eps = 0.05;
   const { Manifold } = getApi();
@@ -376,75 +405,45 @@ export function makeWallCutoutSolid(
   return rotateAndTranslate(raw, [90, 0, 90], [width - wallT / 2, f.pos, f.z]);
 }
 
-/**
- * Builds the separate 35 mm DIN rail clip (EN 60715), laid flat on its side (z = 0..20 mm):
- * support-free, layers aligned with the C-profile (5x stronger clip flex), with 2 M3 pilot holes (20 mm pitch).
- */
-export function buildDinClip(opts?: { railSize?: 15 | 35; clipWidth?: number }): { solid: Manifold; volume: number } {
-  const { CrossSection, Manifold } = getApi();
-  const railSize = opts?.railSize === 15 ? 15 : 35;
-  const clipWidth = Math.max(10, Math.min(40, opts?.clipWidth ?? 20));
-  const half = railSize === 15 ? 7.7 : 17.7;
-  const holeX = railSize === 15 ? 5 : 10;
-  // 2D profile in the XY plane: X = rail axis, Y = depth under box (0 = box mounting face, +11 = rail side)
-  const poly: Vec2[] = [
-    [-(half + 7.3), 0], // screwdriver release tab on spring side
-    [half + 3.8, 0], // top base edge
-    [half + 3.8, 10.5], // top fixed hook (outer)
-    [half - 2.9, 10.5], // top fixed hook lip
-    [half - 2.9, 8.2], // top rail underside seat
-    [half, 8.2], // top rail groove bottom
-    [half, 4.0], // rail back (4 mm base)
-    [-half, 4.0], // rail back on spring side
-    [-half, 8.0], // bottom rail groove bottom
-    [-(half - 2.5), 8.0], // bottom spring hook lip
-    [-(half - 2.5), 9.8], // 45° snap-in ramp
-    [-(half - 0.2), 11.2],
-    [-(half + 3.5), 11.2], // spring arm
-    [-(half + 3.5), 3.2], // tab junction
-    [-(half + 7.3), 3.2], // release tab tip
-  ];
-  const cs = CrossSection.ofPolygons([poly]);
-  let clip = extrude2D(cs, clipWidth, 0);
-  const cuts: Manifold[] = [];
-  try {
-    // 2 M3 pilot holes (Ø2.8 mm) at x = ±holeX, drilled perpendicular to the base (Y axis) centered at Z = clipWidth/2
-    for (const hx of [-holeX, holeX]) {
-      const raw = Manifold.cylinder(6, 1.4, 1.4, 24, true);
-      cuts.push(rotateAndTranslate(raw, [90, 0, 0], [hx, 2.0, clipWidth / 2]));
-    }
-    clip = diffAll(clip, cuts);
-    return { solid: clip, volume: clip.volume() };
-  } catch (error) {
-    safeDelete(clip, ...cuts);
-    throw error;
-  }
+/** Iterates over every triangle of `solid.getMesh()`, invoking `visit` with vertex positions and unit face normal. */
+interface MeshTriangle {
+  t: number;
+  ax: number;
+  ay: number;
+  az: number;
+  bx: number;
+  by: number;
+  bz: number;
+  cx: number;
+  cy: number;
+  cz: number;
+  nx: number;
+  ny: number;
+  nz: number;
 }
 
-/** Iterates over every triangle of `solid.getMesh()`, invoking `visit` with vertex positions and unit face normal. */
-function forEachMeshTriangle(
-  solid: Manifold,
-  visit: (
-    t: number,
-    ax: number,
-    ay: number,
-    az: number,
-    bx: number,
-    by: number,
-    bz: number,
-    cx: number,
-    cy: number,
-    cz: number,
-    nx: number,
-    ny: number,
-    nz: number,
-  ) => void,
-): void {
+function forEachMeshTriangle(solid: Manifold, visit: (tri: MeshTriangle) => void): void {
   const mesh = solid.getMesh();
   const numProp = mesh.numProp;
   const vp = mesh.vertProperties;
   const tv = mesh.triVerts;
   const triCount = tv.length / 3;
+  // Reusable scratch object to avoid allocating per triangle in the hot loop.
+  const tri: MeshTriangle = {
+    t: 0,
+    ax: 0,
+    ay: 0,
+    az: 0,
+    bx: 0,
+    by: 0,
+    bz: 0,
+    cx: 0,
+    cy: 0,
+    cz: 0,
+    nx: 0,
+    ny: 0,
+    nz: 0,
+  };
 
   for (let t = 0; t < triCount; t++) {
     const i0 = tv[t * 3] * numProp;
@@ -470,7 +469,8 @@ function forEachMeshTriangle(
     const ny = e1z * e2x - e1x * e2z;
     const nz = e1x * e2y - e1y * e2x;
     const nLen = Math.hypot(nx, ny, nz) || 1;
-    visit(t, ax, ay, az, bx, by, bz, cx, cy, cz, nx / nLen, ny / nLen, nz / nLen);
+    Object.assign(tri, { t, ax, ay, az, bx, by, bz, cx, cy, cz, nx: nx / nLen, ny: ny / nLen, nz: nz / nLen });
+    visit(tri);
   }
 }
 
@@ -487,25 +487,25 @@ export function manifoldToMeshData(solid: Manifold): {
   const normals = new Float32Array(triCount * 9);
   const triangles = new Uint32Array(triCount * 3);
 
-  forEachMeshTriangle(solid, (t, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz) => {
-    const base = t * 9;
-    vertices[base] = ax;
-    vertices[base + 1] = ay;
-    vertices[base + 2] = az;
-    vertices[base + 3] = bx;
-    vertices[base + 4] = by;
-    vertices[base + 5] = bz;
-    vertices[base + 6] = cx;
-    vertices[base + 7] = cy;
-    vertices[base + 8] = cz;
+  forEachMeshTriangle(solid, (tri) => {
+    const base = tri.t * 9;
+    vertices[base] = tri.ax;
+    vertices[base + 1] = tri.ay;
+    vertices[base + 2] = tri.az;
+    vertices[base + 3] = tri.bx;
+    vertices[base + 4] = tri.by;
+    vertices[base + 5] = tri.bz;
+    vertices[base + 6] = tri.cx;
+    vertices[base + 7] = tri.cy;
+    vertices[base + 8] = tri.cz;
     for (let k = 0; k < 3; k++) {
-      normals[base + k * 3] = nx;
-      normals[base + k * 3 + 1] = ny;
-      normals[base + k * 3 + 2] = nz;
+      normals[base + k * 3] = tri.nx;
+      normals[base + k * 3 + 1] = tri.ny;
+      normals[base + k * 3 + 2] = tri.nz;
     }
-    triangles[t * 3] = t * 3;
-    triangles[t * 3 + 1] = t * 3 + 1;
-    triangles[t * 3 + 2] = t * 3 + 2;
+    triangles[tri.t * 3] = tri.t * 3;
+    triangles[tri.t * 3 + 1] = tri.t * 3 + 1;
+    triangles[tri.t * 3 + 2] = tri.t * 3 + 2;
   });
   return { vertices, normals, triangles };
 }
@@ -519,20 +519,20 @@ export function manifoldToBinaryStl(solid: Manifold): ArrayBuffer {
   const view = new DataView(buf);
   view.setUint32(80, triCount, true);
 
-  forEachMeshTriangle(solid, (t, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz) => {
-    const off = 84 + t * 50;
-    view.setFloat32(off, nx, true);
-    view.setFloat32(off + 4, ny, true);
-    view.setFloat32(off + 8, nz, true);
-    view.setFloat32(off + 12, ax, true);
-    view.setFloat32(off + 16, ay, true);
-    view.setFloat32(off + 20, az, true);
-    view.setFloat32(off + 24, bx, true);
-    view.setFloat32(off + 28, by, true);
-    view.setFloat32(off + 32, bz, true);
-    view.setFloat32(off + 36, cx, true);
-    view.setFloat32(off + 40, cy, true);
-    view.setFloat32(off + 44, cz, true);
+  forEachMeshTriangle(solid, (tri) => {
+    const off = 84 + tri.t * 50;
+    view.setFloat32(off, tri.nx, true);
+    view.setFloat32(off + 4, tri.ny, true);
+    view.setFloat32(off + 8, tri.nz, true);
+    view.setFloat32(off + 12, tri.ax, true);
+    view.setFloat32(off + 16, tri.ay, true);
+    view.setFloat32(off + 20, tri.az, true);
+    view.setFloat32(off + 24, tri.bx, true);
+    view.setFloat32(off + 28, tri.by, true);
+    view.setFloat32(off + 32, tri.bz, true);
+    view.setFloat32(off + 36, tri.cx, true);
+    view.setFloat32(off + 40, tri.cy, true);
+    view.setFloat32(off + 44, tri.cz, true);
     view.setUint16(off + 48, 0, true);
   });
   return buf;

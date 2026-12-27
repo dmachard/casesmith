@@ -442,19 +442,19 @@ export function addGasketGroove(ctx: EnclosureBuildCtx): void {
   const gInnerD = depth - wallThickness - grooveW;
   if (gInnerW <= minInnerSpan || gInnerD <= minInnerSpan) return;
   cuts.push(
-    extrudeProfileRing(
-      width / 2,
-      depth / 2,
-      width - wallThickness + grooveW,
-      depth - wallThickness + grooveW,
-      gInnerW,
-      gInnerD,
-      Math.max(0, r - (wallThickness - grooveW) / 2),
-      Math.max(0, r - (wallThickness + grooveW) / 2),
-      effectiveHeight - grooveD,
-      grooveD + 0.5,
+    extrudeProfileRing({
+      cx: width / 2,
+      cy: depth / 2,
+      outerW: width - wallThickness + grooveW,
+      outerD: depth - wallThickness + grooveW,
+      innerW: gInnerW,
+      innerD: gInnerD,
+      rOut: Math.max(0, r - (wallThickness - grooveW) / 2),
+      rIn: Math.max(0, r - (wallThickness + grooveW) / 2),
+      z0: effectiveHeight - grooveD,
+      height: grooveD + 0.5,
       shape,
       angleDeg,
-    ),
+    }),
   );
 }

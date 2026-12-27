@@ -85,16 +85,18 @@ function addStencilBridgesForCutout(cs: CrossSection): CrossSection {
   return current;
 }
 
-function placeLidCrossSection(
-  oriented: CrossSection,
-  f: { u: number; v: number },
-  model: EnclosureModel,
-  mode: TextMode,
-  t: number,
-  d: number,
-  extH: number,
-  mirrorY: boolean,
-): Manifold {
+interface LidCrossSectionOpts {
+  oriented: CrossSection;
+  f: { u: number; v: number };
+  model: EnclosureModel;
+  mode: TextMode;
+  t: number;
+  d: number;
+  extH: number;
+  mirrorY: boolean;
+}
+
+function placeLidCrossSection({ oriented, f, model, mode, t, d, extH, mirrorY }: LidCrossSectionOpts): Manifold {
   const { CrossSection } = getApi();
   const margin = 0.5;
   let lidClip: CrossSection;
@@ -193,17 +195,29 @@ function getPlanarWallTransform(
   return byFace[face];
 }
 
-function placePlanarWallCrossSection(
-  oriented: CrossSection,
-  f: { face: "front" | "back" | "left" | "right"; u: number; v: number },
-  model: EnclosureModel,
-  mode: TextMode,
-  d: number,
-  wallExtH: number,
-  sag: number,
-  marginBottom: number,
-  wallClipH: number,
-): Manifold {
+interface PlanarWallCrossSectionOpts {
+  oriented: CrossSection;
+  f: { face: "front" | "back" | "left" | "right"; u: number; v: number };
+  model: EnclosureModel;
+  mode: TextMode;
+  d: number;
+  wallExtH: number;
+  sag: number;
+  marginBottom: number;
+  wallClipH: number;
+}
+
+function placePlanarWallCrossSection({
+  oriented,
+  f,
+  model,
+  mode,
+  d,
+  wallExtH,
+  sag,
+  marginBottom,
+  wallClipH,
+}: PlanarWallCrossSectionOpts): Manifold {
   const faceW = f.face === "front" || f.face === "back" ? model.width : model.depth;
   const marginU = Math.max(0.5, model.wallThickness * 0.5);
   const wallClip = makeClipRect(marginU - f.u, marginBottom - f.v, Math.max(1, faceW - 2 * marginU), wallClipH);
@@ -235,7 +249,7 @@ function placeFaceCrossSection(
   const oriented = rotDeg !== 0 ? cs.rotate(rotDeg) : cs;
   if (rotDeg !== 0) cs.delete();
   if (f.face === "lid") {
-    return placeLidCrossSection(oriented, f, model, mode, t, d, extH, opts?.mirrorLidY ?? true);
+    return placeLidCrossSection({ oriented, f, model, mode, t, d, extH, mirrorY: opts?.mirrorLidY ?? true });
   }
   const isCyl = model.profileShape === "cylinder";
   const flat = isCyl ? getCylinderFlatSpec(model) : undefined;
@@ -246,17 +260,17 @@ function placeFaceCrossSection(
   if (isCyl && !isFlatSide) {
     return placeCylinderWallCrossSection(oriented, wallFace, model, mode, d, marginBottom, wallClipH);
   }
-  return placePlanarWallCrossSection(
+  return placePlanarWallCrossSection({
     oriented,
-    wallFace,
+    f: wallFace,
     model,
     mode,
     d,
-    extH,
-    isCyl ? flat!.depth : 0,
+    wallExtH: extH,
+    sag: isCyl ? flat!.depth : 0,
     marginBottom,
     wallClipH,
-  );
+  });
 }
 
 /** Generates 3D solids for engraving, embossing, or cutting an SVG icon/logo onto a wall or lid face. */
@@ -299,23 +313,35 @@ function buildStrokeCapsule2D(ax: number, ay: number, bx: number, by: number, st
   }
 }
 
-function placeStrokeCapsule(
-  f: Extract<EnclosureFeature, { kind: "text" }>,
-  model: EnclosureModel,
-  mode: TextMode,
-  t: number,
-  d: number,
-  extH: number,
-  seg: [number, number, number, number],
-  buildCapsule2D: (ax: number, ay: number, bx: number, by: number) => CrossSection,
-  opts?: { lidThickness?: number; mirrorLidY?: boolean },
-): Manifold {
+interface StrokeCapsuleOpts {
+  f: Extract<EnclosureFeature, { kind: "text" }>;
+  model: EnclosureModel;
+  mode: TextMode;
+  t: number;
+  d: number;
+  extH: number;
+  seg: [number, number, number, number];
+  buildCapsule2D: (ax: number, ay: number, bx: number, by: number) => CrossSection;
+  mirrorLidY?: boolean;
+}
+
+function placeStrokeCapsule({
+  f,
+  model,
+  mode,
+  t,
+  d,
+  extH,
+  seg,
+  buildCapsule2D,
+  mirrorLidY = true,
+}: StrokeCapsuleOpts): Manifold {
   const [x1, y1, x2, y2] = seg;
   if (f.face === "lid") {
-    const mirrorY = opts?.mirrorLidY ?? true;
-    const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
-    const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
-    const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+    const sy1 = mirrorLidY ? model.depth - (f.v + y1) : f.v + y1;
+    const sy2 = mirrorLidY ? model.depth - (f.v + y2) : f.v + y2;
+    const zStart =
+      mode === "emboss" ? (mirrorLidY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorLidY ? -0.2 : t - d;
     return extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart);
   }
   const pick = (emboss: number, cutout: number, engrave: number) =>
@@ -372,7 +398,9 @@ export function makeTextCutters(
         ox2 * cos - oy2 * sin,
         ox2 * sin + oy2 * cos,
       ];
-      cutters.push(placeStrokeCapsule(f, model, mode, t, d, extH, seg, buildCapsule2D, opts));
+      cutters.push(
+        placeStrokeCapsule({ f, model, mode, t, d, extH, seg, buildCapsule2D, mirrorLidY: opts?.mirrorLidY }),
+      );
     }
     return cutters;
   } catch (error) {

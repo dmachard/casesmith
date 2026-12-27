@@ -72,4 +72,67 @@ test.describe("Viewport 3D tools", () => {
     await expect(placeBar).toBeHidden();
     expect(errors).toEqual([]);
   });
+
+  test("toggles section cut plane slider and exports STL without console errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    const exportSelect = page.locator("#export-stl-select");
+    await expect(exportSelect).toBeEnabled({ timeout: 20_000 });
+
+    const sectionBar = page.locator("#section-bar");
+    const sectionSlider = page.locator("#section-slider");
+    await page.locator("#toggle-section").click();
+    await expect(sectionBar).toBeVisible();
+    await sectionSlider.fill("10");
+    await sectionSlider.dispatchEvent("input");
+    await page.locator("#section-close-btn").click();
+    await expect(sectionBar).toBeHidden();
+
+    const downloadPromise = page.waitForEvent("download");
+    await exportSelect.selectOption("box");
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.stl$/i);
+    expect(errors).toEqual([]);
+  });
+
+  test("loads lazy sample project and supports undo/redo without console errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    await page.locator("#samples-btn").click();
+    await expect(page.locator("#samples-popover")).toBeVisible();
+    await page.locator('[data-sample-id="desk-organizer-jar"]').click();
+    await expect(page.locator("#samples-popover")).toBeHidden();
+    // Wait until the lazy sample actually finishes loading before toggling an option.
+    await expect(page.locator('[data-form="round"]')).toHaveClass(/selected/);
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    // desk-organizer-jar starts with baseChamfer: true; toggle it off to exercise undo/redo.
+    const baseChamferBtn = page.locator("#base-chamfer-btn");
+    await expect(baseChamferBtn).toHaveClass(/selected/);
+    await baseChamferBtn.click();
+    await expect(baseChamferBtn).not.toHaveClass(/selected/);
+
+    const undoBtn = page.locator("#undo-project");
+    const redoBtn = page.locator("#redo-project");
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    await expect(baseChamferBtn).toHaveClass(/selected/);
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+    await expect(baseChamferBtn).not.toHaveClass(/selected/);
+
+    expect(errors).toEqual([]);
+  });
 });

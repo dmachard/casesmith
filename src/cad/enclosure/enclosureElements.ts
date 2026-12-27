@@ -117,17 +117,28 @@ export function getWallVentCenterZ(
   return r1(clamp(ov, minZ, maxZ));
 }
 
+export interface WallVentSlotXsOpts {
+  features: EnclosureFeature[];
+  wallSide: WallSide;
+  startX: number;
+  count: number;
+  pitch: number;
+  slotW: number;
+  centerZ: number;
+  slotH: number;
+}
+
 /** Filters candidate X positions of side-wall ventilation slots to avoid colliding with ports or engraved text. */
-export function computeWallVentSlotXs(
-  features: EnclosureFeature[],
-  wallSide: WallSide,
-  startX: number,
-  count: number,
-  pitch: number,
-  slotW: number,
-  centerZ: number,
-  slotH: number,
-): number[] {
+export function computeWallVentSlotXs({
+  features,
+  wallSide,
+  startX,
+  count,
+  pitch,
+  slotW,
+  centerZ,
+  slotH,
+}: WallVentSlotXsOpts): number[] {
   const wallPorts = features.filter((f) => f.kind === "wall-cutout" && f.wall === wallSide);
   const wallTexts = features
     .filter(
@@ -262,7 +273,7 @@ function computeWallVentElements(model: EnclosureModel, excluded: Set<string>): 
     const { slotW, slotH, pitch, count } = layout;
     const startPos = getWallVentStartX(model, wallSide, layout);
     const centerZ = getWallVentCenterZ(model, wallSide, wallH, layout);
-    const xs = computeWallVentSlotXs(features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+    const xs = computeWallVentSlotXs({ features, wallSide, startX: startPos, count, pitch, slotW, centerZ, slotH });
     if (xs.length === 0) continue;
     const spanW = xs[xs.length - 1] - xs[0] + slotW;
     const centerPos = (xs[0] + xs[xs.length - 1]) / 2;
@@ -397,7 +408,16 @@ export function makeWallVentCutters(
   const out: Manifold[] = [];
 
   if (pattern === "slots") {
-    const xs = computeWallVentSlotXs(model.features, wallSide, startPos, count, pitch, slotW, centerZ, slotH);
+    const xs = computeWallVentSlotXs({
+      features: model.features,
+      wallSide,
+      startX: startPos,
+      count,
+      pitch,
+      slotW,
+      centerZ,
+      slotH,
+    });
     for (const sPos of xs) {
       const raw = extrude2D(makeProfile2D(slotW, slotH, 0.9), cutDepth, -cutDepth / 2);
       out.push(

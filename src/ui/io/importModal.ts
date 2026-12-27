@@ -1,8 +1,5 @@
 import type * as THREE from "three";
 import { CadError } from "../../cad/errors";
-import { parseEasyEdaJson } from "../../cad/importers/easyeda";
-import { parseEagleBrd } from "../../cad/importers/eagle";
-import { parseKicadPcb } from "../../cad/importers/kicad";
 import type { ObjBoundsInfo } from "../../cad/importers/easyedaObj";
 import type { PcbButton, PcbImportGeometry, PcbPort } from "../../cad/importers/pcbImport";
 import type { PcbSpec } from "../../cad/pcb/pcbLayout";
@@ -191,14 +188,21 @@ export function initImportModal(cb: ImportModalCallbacks): { collapse: () => voi
       );
     }
     const text = await file.text();
-    if (isEagleBoard) return { parsed: parseEagleBrd(text), isEagleBoard, isKicadBoard };
-    if (isKicadBoard) return { parsed: parseKicadPcb(text), isEagleBoard, isKicadBoard };
+    if (isEagleBoard) {
+      const { parseEagleBrd } = await import("../../cad/importers/eagle");
+      return { parsed: parseEagleBrd(text), isEagleBoard, isKicadBoard };
+    }
+    if (isKicadBoard) {
+      const { parseKicadPcb } = await import("../../cad/importers/kicad");
+      return { parsed: parseKicadPcb(text), isEagleBoard, isKicadBoard };
+    }
     let json: unknown;
     try {
       json = JSON.parse(text) as unknown;
     } catch {
       throw new CadError("ERR_EASYEDA_JSON", "Invalid EasyEDA JSON file.");
     }
+    const { parseEasyEdaJson } = await import("../../cad/importers/easyeda");
     return { parsed: parseEasyEdaJson(json), isEagleBoard, isKicadBoard };
   };
 

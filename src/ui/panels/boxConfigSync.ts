@@ -16,143 +16,129 @@ import {
   isVerticalPcbMount,
 } from "../../cad/project/project";
 import {
-  proposalsSection,
-  pcbMountSection,
   mountFlatBtn,
   mountVerticalBtn,
-  layoutSection,
   formPillBtns,
   lidPillBtns,
   layoutColBtn,
   layoutRowBtn,
   layoutStackBtn,
-  screwOptsEl,
   screwSizeBtns,
   screwCountBtns,
-  screwsInvertedBtn,
-  heatSetInsertsBtn,
-  wallThickInput,
-  floorThickInput,
-  lidThickInput,
-  lidClearanceInput,
   domedLidBtn,
-  magnetClosureBtn,
-  magnetSizeRow,
   magnetSizeBtns,
-  lidChamferBtn,
-  lidChamferSizeRow,
-  lidChamferSizeInput,
-  lidFlutesBtn,
-  lidBorderBtn,
   lidRibsBtn,
-  splitLidBtn,
-  lidSnapLatchesBtn,
-  lidBorderModeRow,
   lidBorderModeBtns,
-  lidPatternRow,
   lidPatternBtns,
   lidPatternModeBtns,
   cornerToggleBtn,
-  cornerOptsRow,
   cornerStyleBtns,
-  cornerSizeWrap,
   cornerSizeInput,
-  cylFlatDepthInput,
-  cylFlatRow,
   cylFlatSideBtns,
-  lidThickSection,
-  slideOptsEl,
   slideStyleBtns,
-  slideLockBtn,
-  slideThumbBtn,
-  slideScrewSizeRow,
-  clamshellOptsEl,
-  clamshellScrewsBtn,
   ventToggleBtn,
   lidVentBtn,
-  wallVentDimsRow,
   wallVentPatternBtns,
   wallVentCountInput,
   wallVentHeightInput,
-  lidVentDimsRow,
   lidVentPatternBtns,
   lidVentCountInput,
   lidVentLengthInput,
   slopedFaceBtn,
   swivelModeBtns,
-  swivelOptsEl,
-  hingeOptsRow,
   hingeStyleBtns,
-  hingePinRow,
-  hingePinDiameterInput,
-  hingeLatchBtn,
-  hingeLatchStyleRow,
   hingeLatchStyleBtns,
-  hingeLatchEdgeRow,
   hingeLatchEdgeBtns,
   hingeCountBtns,
-  hingeStopBtn,
-  hingeStopAngleRow,
-  hingeStopAngleInput,
-  slopedAngleRow,
-  slopedAngleInput,
   reinforcedBtn,
-  reinforcedExteriorBtn,
   mountingTabsBtn,
-  mountingTabsSizeRow,
   mountingTabsSizeBtns,
   mountingTabsPlaceBtns,
   mountingTabsCountBtns,
   keyholeMountsBtn,
   dinClipBtn,
-  dinOptsRow,
   dinSizeBtns,
-  dinWidthInput,
   gasketGrooveBtn,
   wallFlutesBtn,
-  wallPatternRow,
   wallPatternBtns,
   wallPatternModeBtns,
-  baseChamferBtn,
-  baseChamferSizeRow,
-  baseChamferSizeInput,
   lidPryNotchBtn,
   lidButtonSleevesBtn,
   dividersBtn,
-  dividersOptsRow,
-  dividersDimsRow,
   dividerDirBtns,
-  dividerCountInput,
-  dividerThickInput,
-  dividersRoundedBtn,
   dividersScoopBtn,
   stackableBtn,
-  stackablePreviewRow,
   stackablePreviewBtns,
   feetBtn,
-  feetHeightRow,
-  feetCountInput,
-  feetDiameterInput,
-  feetHeightInput,
   feetLinkedBtn,
   mountingTabsLinkedBtn,
   handlesBtn,
-  handleStyleRow,
   handleStyleBtns,
-  handlePlacementRow,
   handlePlacementBtns,
   handleLinkedBtn,
-  handlesDimsRow,
   handleWInput,
   handleHInput,
-  freeWidthRow,
-  freeWidthLabel,
-  freeDepthRow,
   boxWidthInput,
   boxDepthInput,
   boxHeightInput,
   resetBoxHeightBtn,
+  byId,
 } from "../dom";
+
+const proposalsSection = byId("proposals-section");
+const pcbMountSection = byId("pcb-mount-section");
+const layoutSection = byId("layout-section");
+const screwOptsEl = byId("screw-opts");
+const screwsInvertedBtn = byId<HTMLButtonElement>("screws-inverted-btn");
+const heatSetInsertsBtn = byId<HTMLButtonElement>("heat-set-inserts-btn");
+const slideOptsEl = byId("slide-opts");
+const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
+const slideThumbBtn = byId<HTMLButtonElement>("slide-thumb-btn");
+const slideScrewSizeRow = byId("slide-screw-size-row");
+const clamshellOptsEl = byId("clamshell-opts");
+const clamshellScrewsBtn = byId<HTMLButtonElement>("clamshell-screws-btn");
+const swivelOptsEl = byId("swivel-opts");
+const magnetClosureBtn = byId<HTMLButtonElement>("magnet-closure-btn");
+const magnetSizeRow = byId("magnet-size-row");
+const lidChamferBtn = byId<HTMLButtonElement>("lid-chamfer-btn");
+const lidChamferSizeRow = byId("lid-chamfer-size-row");
+const lidFlutesBtn = byId<HTMLButtonElement>("lid-flutes-btn");
+const lidBorderBtn = byId<HTMLButtonElement>("lid-border-btn");
+const splitLidBtn = byId<HTMLButtonElement>("split-lid-btn");
+const lidSnapLatchesBtn = byId<HTMLButtonElement>("lid-snap-latches-btn");
+const hingeOptsRow = byId("hinge-opts");
+const hingePinRow = byId("hinge-pin-row");
+const hingeLatchBtn = byId<HTMLButtonElement>("hinge-latch-btn");
+const hingeLatchStyleRow = byId("hinge-latch-style-row");
+const hingeLatchEdgeRow = byId("hinge-latch-edge-row");
+const hingeStopBtn = byId<HTMLButtonElement>("hinge-stop-btn");
+const hingeStopAngleRow = byId("hinge-stop-angle-row");
+const lidBorderModeRow = byId("lid-border-mode-row");
+const lidPatternRow = byId("lid-pattern-row");
+const lidThickSection = byId("lid-thick-section");
+const wallVentDimsRow = byId("wall-vent-dims-row");
+const lidVentDimsRow = byId("lid-vent-dims-row");
+const slopedAngleRow = byId("sloped-angle-row");
+const reinforcedExteriorBtn = byId<HTMLButtonElement>("reinforced-exterior-btn");
+const mountingTabsSizeRow = byId("mounting-tabs-size-row");
+const dinOptsRow = byId("din-opts-row");
+const wallPatternRow = byId("wall-pattern-row");
+const baseChamferBtn = byId<HTMLButtonElement>("base-chamfer-btn");
+const baseChamferSizeRow = byId("base-chamfer-size-row");
+const dividersOptsRow = byId("dividers-opts-row");
+const dividersDimsRow = byId("dividers-dims-row");
+const dividersRoundedBtn = byId<HTMLButtonElement>("dividers-rounded-btn");
+const stackablePreviewRow = byId("stackable-preview-row");
+const feetHeightRow = byId("feet-height-row");
+const handleStyleRow = byId("handle-style-row");
+const handlePlacementRow = byId("handle-placement-row");
+const handlesDimsRow = byId("handles-dims-row");
+const freeWidthRow = byId("free-width-row");
+const freeWidthLabel = byId("free-width-label");
+const freeDepthRow = byId("free-depth-row");
+const cornerOptsRow = byId("corner-opts-row");
+const cornerSizeWrap = byId("corner-size-wrap");
+const cylFlatRow = byId("cyl-flat-row");
 import { hasActiveEnclosure, state } from "../state";
 import { t } from "../i18n";
 
@@ -237,7 +223,6 @@ function syncLidSurfaceControls(): void {
 
   lidChamferBtn.classList.toggle("selected", doc.lidChamfer);
   showEl(lidChamferSizeRow, doc.lidChamfer);
-  lidChamferSizeInput.value = String(doc.lidChamferSize);
   lidFlutesBtn.classList.toggle("selected", doc.lidFlutes);
   lidBorderBtn.classList.toggle("selected", doc.lidBorder);
   showEl(lidRibsBtn, cap.supportsRibs);
@@ -264,7 +249,6 @@ function syncCornerControls(): void {
     const side = btn.dataset.flatside;
     btn.classList.toggle("selected", Boolean(side && doc.cylinderFlatSides.includes(side as WallSide)));
   }
-  cylFlatDepthInput.value = String(doc.cylinderFlatDepth);
   showEl(cornerOptsRow, cornerActive);
   selectByData(cornerStyleBtns, "corner", doc.cornerStyle);
   showEl(cornerSizeWrap, cornerActive);
@@ -299,7 +283,6 @@ function syncClosureOptionSections(allowed: readonly LidStyle[]): void {
   showEl(hingeOptsRow, doc.lidStyle === "hinge" && allowed.includes("hinge"));
   selectByData(hingeStyleBtns, "hingestyle", doc.hingeStyle);
   showEl(hingePinRow, doc.hingeStyle === "pin");
-  hingePinDiameterInput.value = String(doc.hingePinDiameter);
   hingeLatchBtn.classList.toggle("selected", doc.hingeLatch);
   showEl(hingeLatchStyleRow, doc.hingeLatch);
   selectByData(hingeLatchStyleBtns, "hingelatchstyle", doc.hingeLatchStyle);
@@ -310,7 +293,6 @@ function syncClosureOptionSections(allowed: readonly LidStyle[]): void {
   setBtnEnabled(hingeStopBtn, hingeStopOk, t("lid.hingeStopUnavailable"));
   hingeStopBtn.classList.toggle("selected", doc.hingeStop);
   showEl(hingeStopAngleRow, hingeStopOk && doc.hingeStop);
-  hingeStopAngleInput.value = String(doc.hingeStopAngle);
 }
 
 /** Syncs all form, lid, screw, thickness, corner, and option pills with `state.doc`. */
@@ -320,13 +302,10 @@ export function renderConfigSelectors() {
   const rawAllowed = getAllowedLids(doc.boxForm, isVerticalPcbMount(doc), sloped, hasActiveLidButtons(doc));
   const allowed = hasWallMountedAttachment(doc) ? rawAllowed.filter((lid) => lid !== "clamshell") : rawAllowed;
   syncFormAndLidPills(allowed, sloped);
-  wallThickInput.value = String(doc.wallThickness);
-  floorThickInput.value = String(doc.floorThickness);
-  lidThickInput.value = String(doc.lidThickness);
-  lidClearanceInput.value = String(doc.lidClearance);
   syncLidSurfaceControls();
   syncCornerControls();
   syncClosureOptionSections(allowed);
+  syncDataOptElements();
 }
 
 function syncVentControls(): void {
@@ -351,7 +330,6 @@ function syncMountAndDinControls(sloped: boolean): void {
   setBtnEnabled(slopedFaceBtn, !(doc.boxForm === "box" && hasActiveLidButtons(doc)));
   slopedFaceBtn.classList.toggle("selected", sloped);
   showEl(slopedAngleRow, sloped);
-  slopedAngleInput.value = String(doc.slopeAngleDeg);
 
   reinforcedBtn.classList.toggle("selected", doc.reinforced);
   showEl(reinforcedExteriorBtn, doc.reinforced && doc.boxForm !== "round");
@@ -370,7 +348,6 @@ function syncMountAndDinControls(sloped: boolean): void {
   dinClipBtn.classList.toggle("selected", doc.dinRailClip);
   showEl(dinOptsRow, dinOk && doc.dinRailClip);
   selectByNumericData(dinSizeBtns, "dinsize", doc.dinRailSize);
-  dinWidthInput.value = String(doc.dinClipWidth);
 }
 
 function syncPatternAndInteriorControls(sloped: boolean): void {
@@ -386,7 +363,6 @@ function syncPatternAndInteriorControls(sloped: boolean): void {
   selectByData(wallPatternModeBtns, "mode", doc.wallPatternMode);
   baseChamferBtn.classList.toggle("selected", doc.baseChamfer);
   showEl(baseChamferSizeRow, doc.baseChamfer);
-  baseChamferSizeInput.value = String(doc.baseChamferSize);
 
   const pryOk = !sloped && LID_CAPABILITIES[doc.lidStyle].supportsPryNotch;
   setBtnEnabled(lidPryNotchBtn, pryOk);
@@ -400,8 +376,6 @@ function syncPatternAndInteriorControls(sloped: boolean): void {
   showEl(dividersOptsRow, !sloped && doc.dividers);
   showEl(dividersDimsRow, !sloped && doc.dividers);
   selectByData(dividerDirBtns, "divdir", doc.dividerDir);
-  dividerCountInput.value = String(doc.dividerCount);
-  dividerThickInput.value = String(doc.dividerThickness);
   showEl(dividersRoundedBtn, !sloped && doc.dividers);
   dividersRoundedBtn.classList.toggle("selected", doc.dividerRounded);
   showEl(dividersScoopBtn, !sloped && doc.dividers);
@@ -437,9 +411,6 @@ function syncFeetAndHandleControls(sloped: boolean): void {
   const { doc } = state;
   feetBtn.classList.toggle("selected", doc.feet);
   showEl(feetHeightRow, doc.feet);
-  feetCountInput.value = String(doc.feetCount);
-  feetDiameterInput.value = String(doc.feetDiameter);
-  feetHeightInput.value = String(doc.feetHeight);
   showEl(feetLinkedBtn, doc.feet);
   feetLinkedBtn.classList.toggle("selected", doc.feetLinked !== false);
 
@@ -464,6 +435,20 @@ function syncFeetAndHandleControls(sloped: boolean): void {
   handleHInput.value = String(doc.handleHeight ?? hm.handleH);
 }
 
+function syncDataOptElements(): void {
+  const { doc } = state;
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-opt]")) {
+    const key = btn.dataset.opt as keyof typeof doc | undefined;
+    if (!key) continue;
+    btn.classList.toggle("selected", Boolean(doc[key]));
+  }
+  for (const input of document.querySelectorAll<HTMLInputElement>("input[data-opt]")) {
+    const key = input.dataset.opt as keyof typeof doc | undefined;
+    if (!key) continue;
+    input.value = String(doc[key]);
+  }
+}
+
 /** Synchronizes sidebar enclosure dimension inputs, pill toggles, and corner controls from `state.doc` and `state.model`. */
 export function syncBoxInputs() {
   const { doc } = state;
@@ -472,6 +457,7 @@ export function syncBoxInputs() {
   syncMountAndDinControls(sloped);
   syncPatternAndInteriorControls(sloped);
   syncFeetAndHandleControls(sloped);
+  syncDataOptElements();
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   showEl(freeWidthRow, isFree);
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");

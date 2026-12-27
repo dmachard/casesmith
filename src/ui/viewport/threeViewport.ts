@@ -28,7 +28,21 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   // CAD Z-up convention so X/Y match the 2D PCB plane and Z is extrusion height
   camera.up.set(0, 0, 1);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (err) {
+    const fallback = document.createElement("div");
+    fallback.setAttribute("role", "alert");
+    fallback.style.cssText =
+      "display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:var(--text,#e5e7eb);";
+    const msg = document.createElement("p");
+    msg.textContent =
+      "WebGL could not be initialized. Enable hardware acceleration or try a browser with WebGL support.";
+    fallback.appendChild(msg);
+    pane3d.appendChild(fallback);
+    throw err instanceof Error ? err : new Error("WebGL initialization failed");
+  }
   renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
@@ -39,7 +53,21 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   renderer.toneMappingExposure = 1.2;
   pane3d.appendChild(renderer.domElement);
 
-  const controls = new OrbitControls(camera, renderer.domElement);
+  // Work around Three.js OrbitControls calling releasePointerCapture with an uncaptured pointerId on multi-touch lift.
+  const dom = renderer.domElement;
+  const origReleasePointerCapture = dom.releasePointerCapture?.bind(dom);
+  if (origReleasePointerCapture) {
+    dom.releasePointerCapture = (pointerId: number) => {
+      if (typeof dom.hasPointerCapture === "function" && !dom.hasPointerCapture(pointerId)) return;
+      try {
+        origReleasePointerCapture(pointerId);
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "NotFoundError")) throw err;
+      }
+    };
+  }
+
+  const controls = new OrbitControls(camera, dom);
   controls.enableDamping = true;
 
   let pendingRenderFrame: number | null = null;

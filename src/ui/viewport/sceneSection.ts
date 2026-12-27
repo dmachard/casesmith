@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import { sectionAxisBtns, sectionBarEl, sectionCloseBtn, sectionSlider, sectionValEl, toggleSectionBtn } from "../dom";
+import { sectionSlider, toggleSectionBtn, byId, queryAll } from "../dom";
+
+const sectionBarEl = byId("section-bar");
+const sectionAxisBtns = queryAll<HTMLButtonElement>("#section-axis-pills .seg-btn");
+const sectionValEl = byId("section-val");
+const sectionCloseBtn = byId<HTMLButtonElement>("section-close-btn");
 import { state } from "../state";
 import type { ThreeViewport } from "./threeViewport";
 

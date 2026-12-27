@@ -28,18 +28,23 @@ const WALL_PATTERN_PERIOD_X: Partial<Record<WallPattern, number>> = {
   voronoi: 16.8,
 };
 
-function pushStaggeredGrid(
-  bars: CrossSection[],
-  availW: number,
-  availH: number,
-  wrapX: boolean,
-  r: number,
-  dx: number,
-  dy: number,
-  makeShape: (x: number, y: number) => CrossSection,
-): void {
+interface StaggeredGridOpts {
+  bars: CrossSection[];
+  availW: number;
+  availH: number;
+  wrapX: boolean;
+  r: number;
+  dx: number;
+  dy: number;
+  makeShape: (x: number, y: number) => CrossSection;
+}
+
+function pushStaggeredGrid({ bars, availW, availH, wrapX, r, dx, dy, makeShape }: StaggeredGridOpts): void {
   const cols = Math.floor((availW - 2 * r) / dx) + 1;
-  const rows = Math.floor((availH - 2 * r) / dy) + 1;
+  const rowsFit = Math.floor((availH - 2 * r) / dy) + 1;
+  // Fall back to one centered row when availH < 2 * r; buildWallPattern2D clips it to availH.
+  const clipY = rowsFit < 1;
+  const rows = clipY ? 1 : rowsFit;
   const colStart = wrapX ? -1 : 0;
   const colEnd = wrapX ? cols : cols - 1;
   for (let row = 0; row < rows; row++) {
@@ -47,7 +52,7 @@ function pushStaggeredGrid(
     const xShift = row % 2 === 1 ? dx / 2 : 0;
     for (let col = colStart; col <= colEnd; col++) {
       const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-      if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      if ((!wrapX && Math.abs(x) + r > availW / 2) || (!clipY && Math.abs(y) + r > availH / 2)) continue;
       bars.push(makeShape(x, y));
     }
   }
@@ -97,29 +102,38 @@ function buildDiamond({ availW, availH, pushBar }: PatternBuildCtx): void {
 }
 
 function buildDots({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx): void {
-  pushStaggeredGrid(bars, availW, availH, wrapX, 1.65, 5.4, 4.7, (x, y) => {
-    let c: CrossSection | null = null;
-    try {
-      c = CrossSection.circle(1.65, 16);
-      return c.translate([x, y]);
-    } finally {
-      safeDelete(c);
-    }
+  pushStaggeredGrid({
+    bars,
+    availW,
+    availH,
+    wrapX,
+    r: 1.65,
+    dx: 5.4,
+    dy: 4.7,
+    makeShape: (x, y) => {
+      let c: CrossSection | null = null;
+      try {
+        c = CrossSection.circle(1.65, 16);
+        return c.translate([x, y]);
+      } finally {
+        safeDelete(c);
+      }
+    },
   });
 }
 
 function buildHex({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx): void {
   const r = 3.2;
   const rib = 1.6;
-  pushStaggeredGrid(
+  pushStaggeredGrid({
     bars,
     availW,
     availH,
     wrapX,
     r,
-    Math.sqrt(3) * r + rib,
-    1.5 * r + (Math.sqrt(3) / 2) * rib,
-    (x, y) => {
+    dx: Math.sqrt(3) * r + rib,
+    dy: 1.5 * r + (Math.sqrt(3) / 2) * rib,
+    makeShape: (x, y) => {
       let hex: CrossSection | null = null;
       let rot: CrossSection | null = null;
       try {
@@ -130,7 +144,7 @@ function buildHex({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx
         safeDelete(rot, hex);
       }
     },
-  );
+  });
 }
 
 function buildWaves({ CrossSection, bars, availW, availH }: PatternBuildCtx): void {
@@ -159,15 +173,17 @@ function buildTriangles({ CrossSection, bars, availW, availH, wrapX }: PatternBu
   const rib = 1.4;
   const dx = (Math.sqrt(3) * r + rib) * 0.54;
   const dy = 1.5 * r + rib * 0.9;
+  const halfW = (Math.sqrt(3) / 2) * r;
+  const halfH = 0.75 * r;
   const cols = Math.floor(availW / dx) + 2;
-  const rows = Math.floor(availH / dy) + 2;
+  const rows = Math.floor((availH - 2 * halfH) / dy) + 1;
   for (let row = 0; row < rows; row++) {
     const yBase = -((rows - 1) * dy) / 2 + row * dy;
     for (let col = 0; col < cols; col++) {
       const x = -((cols - 1) * dx) / 2 + col * dx;
       const flip = (row + col) % 2 === 1;
       const y = yBase + (flip ? r * 0.25 : -r * 0.25);
-      if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      if ((!wrapX && Math.abs(x) + halfW > availW / 2) || Math.abs(yBase) + halfH > availH / 2) continue;
       let tri: CrossSection | null = null;
       let rot: CrossSection | null = null;
       try {

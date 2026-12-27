@@ -117,17 +117,29 @@ function appendTowerPortFeatures(
   }
 }
 
-function computeTowerPcbCoords(
-  pcb: PcbSpec,
-  layout: MultiLayout,
-  pcbCount: number,
-  wall: number,
-  floor: number,
-  marginX: number,
-  topGap: number,
-  height: number,
-  cursors: { x: number; y: number; z: number },
-) {
+interface TowerPcbCoordsOpts {
+  pcb: PcbSpec;
+  layout: MultiLayout;
+  pcbCount: number;
+  wall: number;
+  floor: number;
+  marginX: number;
+  topGap: number;
+  height: number;
+  cursors: { x: number; y: number; z: number };
+}
+
+function computeTowerPcbCoords({
+  pcb,
+  layout,
+  pcbCount,
+  wall,
+  floor,
+  marginX,
+  topGap,
+  height,
+  cursors,
+}: TowerPcbCoordsOpts) {
   const ports = pcb.ports ?? [];
   const flipped = ports.filter((u) => u.wall === "front").length > ports.filter((u) => u.wall === "back").length;
   const hasTopPort = ports.some((u) => (flipped ? u.wall === "front" : u.wall === "back"));
@@ -158,17 +170,17 @@ export function buildTowerProposal(pcbs: PcbSpec[], layout: MultiLayout = "col",
   let portIdx = 1;
 
   for (const pcb of pcbs) {
-    const { flipped, plX, pcbY, pcbZ, slotCenter } = computeTowerPcbCoords(
+    const { flipped, plX, pcbY, pcbZ, slotCenter } = computeTowerPcbCoords({
       pcb,
       layout,
-      pcbs.length,
+      pcbCount: pcbs.length,
       wall,
       floor,
       marginX,
       topGap,
       height,
       cursors,
-    );
+    });
 
     placements.push({
       pcbId: pcb.id,

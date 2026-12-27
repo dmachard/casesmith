@@ -270,18 +270,18 @@ export function buildAutoElementDimensionTarget(
 }
 
 export interface DimensionGuidesLike {
-  showEditableFeatureDimensions: (
-    f: EnclosureFeature,
-    box: FeatureBox3D,
-    lidOffset: { x: number; y: number },
-    onEdit: (edge: EdgeKey, newDist: number) => void,
-    onEditSize?: (dim: SizeKey, newValue: number) => void,
-    lockedDims?: readonly string[],
-    onToggleLock?: (key: string) => void,
-    hiddenEdges?: readonly EdgeKey[],
-    blockedSizes?: readonly SizeKey[],
-    sizeOverride?: { width: number; height: number },
-  ) => void;
+  showEditableFeatureDimensions: (opts: {
+    feature: EnclosureFeature;
+    box: FeatureBox3D;
+    lidOffset: { x: number; y: number };
+    onEdit: (edge: EdgeKey, newDist: number) => void;
+    onEditSize?: (dim: SizeKey, newValue: number) => void;
+    lockedDims?: readonly string[];
+    onToggleLock?: (key: string) => void;
+    hiddenEdges?: readonly EdgeKey[];
+    blockedSizes?: readonly SizeKey[];
+    sizeOverride?: { width: number; height: number };
+  }) => void;
 }
 
 /** Renders a `DimensionTarget` through the shared overlay guide renderer. */
@@ -290,16 +290,16 @@ export function showDimensionTarget(
   target: DimensionTarget,
   lidOffset: { x: number; y: number },
 ): void {
-  guides.showEditableFeatureDimensions(
-    target.feature,
-    target.box,
+  guides.showEditableFeatureDimensions({
+    feature: target.feature,
+    box: target.box,
     lidOffset,
-    target.onEditEdge,
-    target.onEditSize,
-    target.lockedDims,
-    target.onToggleLock,
-    target.hiddenEdges,
-    target.blockedSizes,
-    target.sizeOverride,
-  );
+    onEdit: target.onEditEdge,
+    onEditSize: target.onEditSize,
+    lockedDims: target.lockedDims,
+    onToggleLock: target.onToggleLock,
+    hiddenEdges: target.hiddenEdges,
+    blockedSizes: target.blockedSizes,
+    sizeOverride: target.sizeOverride,
+  });
 }

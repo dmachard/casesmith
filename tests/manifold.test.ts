@@ -76,24 +76,24 @@ describe("Manifold 3D Engine (parity & performance)", () => {
     ];
     const cfg = buildEnclosureConfig(pcbs, "box", "col", "slide");
     const m: EnclosureModel = { ...cfg.model, ventilation: "both" };
-    const tWall = textFeatureFromSurfaceHit(
-      "t1",
-      "USB\nCHARGE",
-      5,
-      { x: 45, y: 0, z: 16, nx: 0, ny: -1, nz: 0, onLid: false },
-      m,
-      0,
-      "center",
-    ).feature;
-    const tLid = textFeatureFromSurfaceHit(
-      "t2",
-      "STATION\nMETEO V2",
-      6,
-      { x: 48, y: 42, z: m.height, nx: 0, ny: 0, nz: 1, onLid: true },
-      m,
-      0,
-      "center",
-    ).feature;
+    const tWall = textFeatureFromSurfaceHit({
+      id: "t1",
+      text: "USB\nCHARGE",
+      fontSize: 5,
+      hit: { x: 45, y: 0, z: 16, nx: 0, ny: -1, nz: 0, onLid: false },
+      model: m,
+      rotation: 0,
+      align: "center",
+    }).feature;
+    const tLid = textFeatureFromSurfaceHit({
+      id: "t2",
+      text: "STATION\nMETEO V2",
+      fontSize: 6,
+      hit: { x: 48, y: 42, z: m.height, nx: 0, ny: 0, nz: 1, onLid: true },
+      model: m,
+      rotation: 0,
+      align: "center",
+    }).feature;
 
     const mWithText: EnclosureModel = { ...m, features: [...m.features, tWall, tLid] };
     const plainBox = buildEnclosure(mWithText, { skipText: true });

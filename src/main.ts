@@ -17,7 +17,11 @@ import { actions, registerActions } from "./ui/actions";
 import { initMobileMenus } from "./ui/mobileMenus";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
-import { appVersionEl, pane3d, redoProjectBtn, sidebarTabBtns, status3d, lidViewBtns, undoProjectBtn } from "./ui/dom";
+import { pane3d, sidebarTabBtns, status3d, lidViewBtns, byId } from "./ui/dom";
+
+const appVersionEl = byId("app-version");
+const undoProjectBtn = byId<HTMLButtonElement>("undo-project");
+const redoProjectBtn = byId<HTMLButtonElement>("redo-project");
 import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel";
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";
@@ -62,6 +66,15 @@ for (const btn of sidebarTabBtns) {
 }
 
 // --- Core 3D Viewport & Tools ---
+initMobileMenus();
+appVersionEl.textContent = `v${__APP_VERSION__}`;
+applyI18n();
+window.addEventListener("unhandledrejection", (e) => {
+  const detail = e.reason instanceof Error ? e.reason.message : String(e.reason ?? "Unknown error");
+  console.error("Unhandled promise rejection:", e.reason);
+  status3d.textContent = `Error: ${detail}`;
+});
+
 let measureTool: MeasureTool | null = null;
 let sceneManager: SceneManager | null = null;
 let projectIo: ReturnType<typeof initProjectIo> | null = null;
@@ -319,7 +332,7 @@ const applyLoadedProject = async (data: ProjectFileData) => {
     projectIo?.setLoadingProgress(progressText);
     status3d.textContent = progressText;
     await nextPaint();
-    const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    const built = await buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
     state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
     state.loadedPcb3dSources.set(id, built.source);
   }
@@ -383,7 +396,7 @@ if (samplesBtn && samplesPopover) {
     item.addEventListener("click", () => {
       samplesPopover.classList.remove("open");
       samplesBtn.classList.remove("open");
-      void projectIo?.loadProjectText(sample.raw, sample.fileName);
+      void sample.load().then((raw) => projectIo?.loadProjectText(raw, sample.fileName));
     });
     samplesPopover.appendChild(item);
   }
@@ -421,9 +434,6 @@ onLangChange(() => {
 });
 
 // Boot
-initMobileMenus();
-appVersionEl.textContent = `v${__APP_VERSION__}`;
-applyI18n();
 renderCustomHoles();
 switchSidebarTab("box");
 sceneManager.warmUp();

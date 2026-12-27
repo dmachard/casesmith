@@ -412,7 +412,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   );
   const zones = model.pcbZones ?? [];
   const screwBosses = collectScrewBosses(model, excluded);
-  const ctx = createReinforcementContext(
+  const ctx = createReinforcementContext({
     model,
     innerW,
     innerD,
@@ -425,7 +425,7 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
     zones,
     screwBosses,
     pushIf,
-  );
+  });
 
   addFloorRibGrid(ctx);
   addCornerGussets(ctx);
@@ -433,20 +433,34 @@ export function computeReinforcementElements(model: EnclosureModel): BoxAutoElem
   return out;
 }
 
-function createReinforcementContext(
-  model: EnclosureModel,
-  innerW: number,
-  innerD: number,
-  floorRibH: number,
-  ribW: number,
-  vertH: number,
-  exterior: boolean,
-  posOverrides: Record<string, number>,
-  wallCutouts: Extract<EnclosureFeature, { kind: "wall-cutout" }>[],
-  zones: NonNullable<EnclosureModel["pcbZones"]>,
-  screwBosses: { x: number; y: number; r: number }[],
-  pushIf: (el: BoxAutoElement) => void,
-): ReinforcementContext {
+function createReinforcementContext(opts: {
+  model: EnclosureModel;
+  innerW: number;
+  innerD: number;
+  floorRibH: number;
+  ribW: number;
+  vertH: number;
+  exterior: boolean;
+  posOverrides: Record<string, number>;
+  wallCutouts: Extract<EnclosureFeature, { kind: "wall-cutout" }>[];
+  zones: NonNullable<EnclosureModel["pcbZones"]>;
+  screwBosses: { x: number; y: number; r: number }[];
+  pushIf: (el: BoxAutoElement) => void;
+}): ReinforcementContext {
+  const {
+    model,
+    innerW,
+    innerD,
+    floorRibH,
+    ribW,
+    vertH,
+    exterior,
+    posOverrides,
+    wallCutouts,
+    zones,
+    screwBosses,
+    pushIf,
+  } = opts;
   return {
     model,
     innerW,

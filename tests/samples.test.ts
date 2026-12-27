@@ -18,9 +18,9 @@ describe("Sample .casesmith.json projects", () => {
     expect(SAMPLES.length).toBeGreaterThanOrEqual(8);
   });
 
-  it.each(SAMPLES)("builds valid manifold geometry for sample $id", ({ fileName, raw }) => {
+  it.each(SAMPLES)("builds valid manifold geometry for sample $id", async ({ fileName, load }) => {
     expect(fileName).toMatch(/\.casesmith\.json$/);
-    const parsed = parseProject(raw);
+    const parsed = parseProject(await load());
     const config = projectDataToConfig(parsed);
     const prop = buildProposalFromConfig(config);
     prop.model.features.push(...config.customHoles.map((c) => c.feature));

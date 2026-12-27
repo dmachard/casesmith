@@ -70,17 +70,18 @@ function getDivThickness(ctx: DividerContext, id: string): number {
   return ov != null ? r1(clamp(ov, 0.8, 4)) : ctx.divT;
 }
 
-function makeDividerElement(
-  id: string,
-  isX: boolean,
-  label: string,
-  pos: number,
-  mid: number,
-  len: number,
-  elT: number,
-  elH: number,
-  floorThickness: number,
-): BoxAutoElement {
+function makeDividerElement(opts: {
+  id: string;
+  isX: boolean;
+  label: string;
+  pos: number;
+  mid: number;
+  len: number;
+  elT: number;
+  elH: number;
+  floorThickness: number;
+}): BoxAutoElement {
+  const { id, isX, label, pos, mid, len, elT, elH, floorThickness } = opts;
   return {
     id,
     kind: "rib",
@@ -130,18 +131,19 @@ function getCrossHalfThickness(ctx: DividerContext, crossAxis: "x" | "y", idx: n
   return (thicknesses.length > 0 ? Math.max(...thicknesses) : ctx.divT) / 2;
 }
 
-function pushSegmentedDivider(
-  ctx: DividerContext,
-  baseId: string,
-  axis: "x" | "y",
-  idx: number,
-  linePos: number,
-  span: number,
-  crossSpan: number,
-  cMin: number,
-  cMax: number,
-  crossBreaks: number[],
-): void {
+function pushSegmentedDivider(opts: {
+  ctx: DividerContext;
+  baseId: string;
+  axis: "x" | "y";
+  idx: number;
+  linePos: number;
+  span: number;
+  crossSpan: number;
+  cMin: number;
+  cMax: number;
+  crossBreaks: number[];
+}): void {
+  const { ctx, baseId, axis, idx, linePos, span, crossSpan, cMin, cMax, crossBreaks } = opts;
   const isX = axis === "x";
   const labelPrefix = isX ? "Vertical divider" : "Horizontal divider";
   const crossAxis = isX ? "y" : "x";
@@ -157,17 +159,17 @@ function pushSegmentedDivider(
     const b = endPt + (s < pts.length - 2 ? getCrossHalfThickness(ctx, crossAxis, idx, s) : 0);
     if (b - a < 1) continue;
     ctx.out.push(
-      makeDividerElement(
-        segId,
+      makeDividerElement({
+        id: segId,
         isX,
-        `${labelPrefix} #${idx + 1} (${s + 1})`,
+        label: `${labelPrefix} #${idx + 1} (${s + 1})`,
         pos,
-        (a + b) / 2,
-        b - a,
-        getDivThickness(ctx, segId),
-        getDivHeight(ctx, segId),
-        ctx.floorThickness,
-      ),
+        mid: (a + b) / 2,
+        len: b - a,
+        elT: getDivThickness(ctx, segId),
+        elH: getDivHeight(ctx, segId),
+        floorThickness: ctx.floorThickness,
+      }),
     );
   }
 }
@@ -188,35 +190,36 @@ function pushDividerSpan(
   if (!bounds) return;
   const [cMin, cMax] = bounds;
   if (crossBreaks.length > 0) {
-    pushSegmentedDivider(ctx, baseId, axis, idx, linePos, span, crossSpan, cMin, cMax, crossBreaks);
+    pushSegmentedDivider({ ctx, baseId, axis, idx, linePos, span, crossSpan, cMin, cMax, crossBreaks });
     return;
   }
   const pos = r1(clamp(ctx.posOverrides[baseId] ?? linePos, ctx.wallThickness + 3, span - ctx.wallThickness - 3));
   ctx.out.push(
-    makeDividerElement(
-      baseId,
+    makeDividerElement({
+      id: baseId,
       isX,
-      `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
+      label: `${isX ? "Vertical divider" : "Horizontal divider"} #${idx + 1}`,
       pos,
-      (cMin + cMax) / 2,
-      cMax - cMin,
-      getDivThickness(ctx, baseId),
-      getDivHeight(ctx, baseId),
-      ctx.floorThickness,
-    ),
+      mid: (cMin + cMax) / 2,
+      len: cMax - cMin,
+      elT: getDivThickness(ctx, baseId),
+      elH: getDivHeight(ctx, baseId),
+      floorThickness: ctx.floorThickness,
+    }),
   );
 }
 
-function computeDividerLinePositions(
-  axis: "x" | "y",
-  dir: string,
-  wallCount: number,
-  compartments: number,
-  wallThickness: number,
-  span: number,
-  innerSpan: number,
-  posOverrides: Record<string, number>,
-): number[] {
+function computeDividerLinePositions(opts: {
+  axis: "x" | "y";
+  dir: string;
+  wallCount: number;
+  compartments: number;
+  wallThickness: number;
+  span: number;
+  innerSpan: number;
+  posOverrides: Record<string, number>;
+}): number[] {
+  const { axis, dir, wallCount, compartments, wallThickness, span, innerSpan, posOverrides } = opts;
   const active = axis === "x" ? dir === "vertical" || dir === "both" : dir === "horizontal" || dir === "both";
   if (!active) return [];
   return Array.from({ length: wallCount }, (_, i) => {
@@ -264,26 +267,26 @@ export function computeDividerElements(model: EnclosureModel): BoxAutoElement[] 
   const dir = model.dividerDir ?? "vertical";
   const innerW = ctx.width - 2 * ctx.wallThickness;
   const innerD = ctx.depth - 2 * ctx.wallThickness;
-  const xLines = computeDividerLinePositions(
-    "x",
+  const xLines = computeDividerLinePositions({
+    axis: "x",
     dir,
     wallCount,
     compartments,
-    ctx.wallThickness,
-    ctx.width,
-    innerW,
-    ctx.posOverrides,
-  );
-  const yLines = computeDividerLinePositions(
-    "y",
+    wallThickness: ctx.wallThickness,
+    span: ctx.width,
+    innerSpan: innerW,
+    posOverrides: ctx.posOverrides,
+  });
+  const yLines = computeDividerLinePositions({
+    axis: "y",
     dir,
     wallCount,
     compartments,
-    ctx.wallThickness,
-    ctx.depth,
-    innerD,
-    ctx.posOverrides,
-  );
+    wallThickness: ctx.wallThickness,
+    span: ctx.depth,
+    innerSpan: innerD,
+    posOverrides: ctx.posOverrides,
+  });
   for (let i = 0; i < xLines.length; i++) pushDividerSpan(ctx, "x", i, xLines[i], dir === "both" ? yLines : []);
   for (let i = 0; i < yLines.length; i++) pushDividerSpan(ctx, "y", i, yLines[i], dir === "both" ? xLines : []);
   return ctx.out;

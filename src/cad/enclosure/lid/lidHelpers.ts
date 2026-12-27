@@ -114,24 +114,34 @@ export function addLidPatternIfEnabled(
 function addStackableLidRimIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
-  plateW: number,
-  plateD: number,
-  cx: number,
-  cy: number,
-  thickness: number,
-  mirrorY: boolean,
+  opts: { plateW: number; plateD: number; cx: number; cy: number; thickness: number; mirrorY: boolean },
 ): void {
   if (!isStackableActive(model)) return;
   const rimH = STACKABLE.stepHeightMm;
   const innerW = model.width - 2 * model.wallThickness;
   const innerD = model.depth - 2 * model.wallThickness;
-  if (plateW - innerW < 1.4 || plateD - innerD < 1.4) return;
+  if (opts.plateW - innerW < 1.4 || opts.plateD - innerD < 1.4) return;
   const rOut = Math.max(0, model.cornerRadius ?? 0);
   const rIn = Math.max(0, rOut - model.wallThickness);
   const shape = model.profileShape ?? "rounded";
   const angleDeg = model.profileAngleDeg ?? 0;
-  const z0 = mirrorY ? -rimH : thickness - 0.2;
-  adds.push(extrudeProfileRing(cx, cy, plateW, plateD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
+  const z0 = opts.mirrorY ? -rimH : opts.thickness - 0.2;
+  adds.push(
+    extrudeProfileRing({
+      cx: opts.cx,
+      cy: opts.cy,
+      outerW: opts.plateW,
+      outerD: opts.plateD,
+      innerW,
+      innerD,
+      rOut,
+      rIn,
+      z0,
+      height: rimH + 0.2,
+      shape,
+      angleDeg,
+    }),
+  );
 }
 
 function makeArchVaultSolid(
@@ -209,16 +219,12 @@ export function addLidBorderIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
   cuts: Manifold[],
-  plateW: number,
-  plateD: number,
-  cx: number,
-  cy: number,
-  thickness: number,
-  mirrorY: boolean,
+  opts: { plateW: number; plateD: number; cx: number; cy: number; thickness: number; mirrorY: boolean },
 ): void {
+  const { plateW, plateD, cx, cy, thickness, mirrorY } = opts;
   addDomedVaultIfEnabled(model, adds, cuts, plateW, plateD, thickness);
   if (isDomedLidActive(model)) return;
-  addStackableLidRimIfEnabled(model, adds, plateW, plateD, cx, cy, thickness, mirrorY);
+  addStackableLidRimIfEnabled(model, adds, opts);
   if (!model.lidBorder) return;
   const inset = Math.max(2.5, (model.lidChamfer ? (model.lidChamferSize ?? 0.6) : 0) + 2.2);
   const rimW = 1.2;
@@ -235,7 +241,9 @@ export function addLidBorderIfEnabled(
   const engrave = model.lidBorderMode === "engrave";
   const z0 = engrave ? (mirrorY ? -0.2 : thickness - rimH) : mirrorY ? -rimH : thickness - 0.2;
   const target = engrave ? cuts : adds;
-  target.push(extrudeProfileRing(cx, cy, outerW, outerD, innerW, innerD, rOut, rIn, z0, rimH + 0.2, shape, angleDeg));
+  target.push(
+    extrudeProfileRing({ cx, cy, outerW, outerD, innerW, innerD, rOut, rIn, z0, height: rimH + 0.2, shape, angleDeg }),
+  );
 }
 
 function getRibLayout(model: EnclosureModel, plateW: number, plateD: number) {
@@ -289,13 +297,9 @@ export function getSplitRibPinPositions(
 function appendLidRibSolids(
   model: EnclosureModel,
   adds: Manifold[],
-  cx: number,
-  cy: number,
-  spanW: number,
-  spanD: number,
-  z0: number,
-  h: number,
+  opts: { cx: number; cy: number; spanW: number; spanD: number; z0: number; h: number },
 ): void {
+  const { cx, cy, spanW, spanD, z0, h } = opts;
   const ribW = 1.8;
   const { CrossSection } = getApi();
   const pushRib = (w: number, d: number, x: number, y: number) =>
@@ -319,15 +323,18 @@ function appendLidRibSolids(
 export function addLidRibsIfEnabled(
   model: EnclosureModel,
   adds: Manifold[],
-  plateW: number,
-  plateD: number,
-  cx: number,
-  cy: number,
-  thickness: number,
-  mirrorY = true,
-  skipWhenSplit = true,
-  standaloneZ0?: number,
+  opts: {
+    plateW: number;
+    plateD: number;
+    cx: number;
+    cy: number;
+    thickness: number;
+    mirrorY?: boolean;
+    skipWhenSplit?: boolean;
+    standaloneZ0?: number;
+  },
 ): void {
+  const { plateW, plateD, cx, cy, thickness, mirrorY = true, skipWhenSplit = true, standaloneZ0 } = opts;
   const closed = model.lidClosure !== "open" && model.lidClosure !== "slide";
   if (!model.lidRibs || !closed || isDomedLidActive(model) || (skipWhenSplit && isSplitSnapLid(model))) return;
   const { spanW, spanD } = getRibLayout(model, plateW, plateD);
@@ -336,25 +343,28 @@ export function addLidRibsIfEnabled(
   const ribH = 2.0;
   const z0 = standaloneZ0 ?? (mirrorY ? thickness - 0.2 : -ribH);
   const h = standaloneZ0 !== undefined ? ribH : ribH + 0.2;
-  appendLidRibSolids(model, adds, cx, cy, spanW, spanD, z0, h);
+  appendLidRibSolids(model, adds, { cx, cy, spanW, spanD, z0, h });
 }
 
 export function makeLidPlate(
   model: EnclosureModel,
-  w: number,
-  d: number,
-  h: number,
-  r: number,
-  shape: ProfileShape,
-  angleDeg: number,
-  cx: number,
-  cy: number,
-  mirrorY = true,
+  opts: {
+    w: number;
+    d: number;
+    h: number;
+    r: number;
+    shape: ProfileShape;
+    angleDeg: number;
+    cx: number;
+    cy: number;
+    mirrorY?: boolean;
+  },
 ): Manifold {
+  const { w, d, h, r, shape, angleDeg, cx, cy, mirrorY = true } = opts;
   const flat = getCylinderFlatSpec(model, mirrorY);
   if (model.lidChamfer && h > 1 && w > 4 && d > 4) {
     const c = Math.max(0.2, Math.min(2, h * 0.5, model.lidChamferSize ?? 0.6));
-    return extrudeChamferedBase(w, d, h, r, shape, angleDeg, c, cx, cy, flat);
+    return extrudeChamferedBase({ w, d, h, r, shape, angleDeg, c, cx, cy, flat });
   }
   return extrude2D(makeProfile2D(w, d, r, shape, angleDeg, flat), h, 0, [cx, cy]);
 }
@@ -478,14 +488,17 @@ export function collectLidCutouts(
 export function addLidVentIfEnabled(
   model: EnclosureModel,
   cuts: Manifold[],
-  cx: number,
-  cy: number,
-  availW: number,
-  availD: number,
-  thickness: number,
-  mirrorY: boolean,
-  defaultMaxLen: number = LID_VENT_DEFAULTS.maxSlotLenMm,
+  opts: {
+    cx: number;
+    cy: number;
+    availW: number;
+    availD: number;
+    thickness: number;
+    mirrorY: boolean;
+    defaultMaxLen?: number;
+  },
 ): void {
+  const { cx, cy, availW, availD, thickness, mirrorY, defaultMaxLen = LID_VENT_DEFAULTS.maxSlotLenMm } = opts;
   if ((model.excludedElementIds ?? []).includes("vent_lid")) return;
   if ((model.ventilation === "lid" || model.ventilation === "both") && !isDomedLidActive(model)) {
     const slotLen = Math.max(6, Math.min(model.lidVentLength ?? defaultMaxLen, availD));
@@ -493,20 +506,16 @@ export function addLidVentIfEnabled(
   }
 }
 
-export { addInnerLip, addSnapLatchesToLip, addSnapLatchGrooves, finalizeLid } from "./lidSnapAndFinish";
-
 /** Applies the standard mirrored-Y lid vent cutout centered on the plate. */
 export function addCenteredLidVent(model: EnclosureModel, cuts: Manifold[], thickness: number): void {
-  addLidVentIfEnabled(
-    model,
-    cuts,
-    model.width / 2,
-    model.depth / 2,
-    model.width - LID_VENT_DEFAULTS.widthMarginMm,
-    Math.max(0, model.depth - LID_VENT_DEFAULTS.depthMarginMm),
+  addLidVentIfEnabled(model, cuts, {
+    cx: model.width / 2,
+    cy: model.depth / 2,
+    availW: model.width - LID_VENT_DEFAULTS.widthMarginMm,
+    availD: Math.max(0, model.depth - LID_VENT_DEFAULTS.depthMarginMm),
     thickness,
-    true,
-  );
+    mirrorY: true,
+  });
 }
 
 /**
@@ -529,8 +538,9 @@ export function addLidSurfaceFinish(
     collectLidStandoffs(model, thickness, true, adds, cuts);
   }
   addLidPatternIfEnabled(model, adds, cuts, thickness, true);
-  addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, thickness, true);
+  const geom = { plateW: width, plateD: depth, cx: width / 2, cy: depth / 2, thickness, mirrorY: true };
+  addLidBorderIfEnabled(model, adds, cuts, geom);
   if (options.ribs) {
-    addLidRibsIfEnabled(model, adds, width, depth, width / 2, depth / 2, thickness, true);
+    addLidRibsIfEnabled(model, adds, geom);
   }
 }

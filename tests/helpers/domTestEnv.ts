@@ -1,8 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const sanitizedIndexHtml = fs
-  .readFileSync(path.resolve("index.html"), "utf8")
+const HTML_INCLUDE_RE = /^[ \t]*<!--\s*@include\s+([^\s]+)\s*-->[ \t]*\r?$/gm;
+
+/** Reads `index.html` with `<!-- @include ... -->` template partials expanded. */
+export function loadIndexHtml(): string {
+  return fs
+    .readFileSync(path.resolve("index.html"), "utf8")
+    .replace(HTML_INCLUDE_RE, (_, relPath: string) =>
+      fs.readFileSync(path.resolve(relPath), "utf8").replace(/\n$/, ""),
+    );
+}
+
+const sanitizedIndexHtml = loadIndexHtml()
   .replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi, "")
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
 

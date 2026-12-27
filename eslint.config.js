@@ -27,6 +27,7 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-floating-promises": "error",
       "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
+      "max-params": ["error", 7],
       complexity: ["error", 15],
     },
   },

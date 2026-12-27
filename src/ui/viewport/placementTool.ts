@@ -55,11 +55,11 @@ export interface PlacementToolDeps {
   getLidVisualOffset: () => { x: number; y: number };
 }
 
+import { createDimensionGuides } from "./dimensionGuides";
 import {
   addBoxHighlight,
   buildFeatureHighlightGroup,
   computeFeatureBox3D,
-  createDimensionGuides,
   createForbiddenFrameMesh,
   getLidTopWorldZ,
   rebuildGhostGroup,

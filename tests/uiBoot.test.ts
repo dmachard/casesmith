@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { mountIndexHtml } from "./helpers/domTestEnv";
+import { loadIndexHtml, mountIndexHtml } from "./helpers/domTestEnv";
 import { readBundledCss } from "./helpers/readCss";
 
 // UI boot smoke test: loads src/main.ts against real index.html IDs
@@ -124,10 +124,9 @@ describe("UI boot smoke test", () => {
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");
     expect(document.getElementById("brand-tagline")).not.toBeNull();
-    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain(
-      "Design your own 3D-printable boxes and enclosures.",
-    );
-    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
+    const indexHtml = loadIndexHtml();
+    expect(indexHtml).toContain("Design your own 3D-printable boxes and enclosures.");
+    expect(indexHtml).toContain('href="/favicon.svg?v=3"');
     expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "custom")!.click();
@@ -466,11 +465,12 @@ describe("UI boot smoke test", () => {
     expect(samplesPopover.classList.contains("open")).toBe(true);
     const jarItem = samplesPopover.querySelector<HTMLButtonElement>('[data-sample-id="desk-organizer-jar"]')!;
     jarItem.click();
-    flushAnimationFrames();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => {
+      flushAnimationFrames();
+      expect(projectStore.getSnapshot().boxForm).toBe("round");
+      expect(projectStore.getSnapshot().lidStyle).toBe("thread");
+    });
     expect(samplesPopover.classList.contains("open")).toBe(false);
-    expect(projectStore.getSnapshot().boxForm).toBe("round");
-    expect(projectStore.getSnapshot().lidStyle).toBe("thread");
 
     state.lidViewMode = "closed";
     animateLidBtn.click();
@@ -793,6 +793,66 @@ describe("UI boot smoke test", () => {
       const stlPromise = client.exportStl("box");
       await expect(stlPromise).resolves.toBeNull();
       expect(instances[1].terminated).toBe(true);
+    } finally {
+      (globalThis as { Worker?: unknown }).Worker = prevWorker;
+    }
+  });
+
+  it("cadWorkerClient keeps build timeout active across clear() when a build is in flight", async () => {
+    const instances: {
+      onmessage: ((ev: { data: unknown }) => void) | null;
+      onerror: ((ev: { message?: string }) => void) | null;
+      onmessageerror: (() => void) | null;
+      terminated: boolean;
+      posted: { type: string; reqId?: number; model?: { width: number } }[];
+    }[] = [];
+
+    class HungWorker {
+      onmessage: ((ev: { data: unknown }) => void) | null = null;
+      onerror: ((ev: { message?: string }) => void) | null = null;
+      onmessageerror: (() => void) | null = null;
+      terminated = false;
+      posted: { type: string; reqId?: number; model?: { width: number } }[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(msg: { type: string; reqId?: number; model?: { width: number } }) {
+        this.posted.push(msg);
+      }
+      terminate() {
+        this.terminated = true;
+      }
+    }
+
+    const prevWorker = (globalThis as { Worker?: unknown }).Worker;
+    (globalThis as { Worker?: unknown }).Worker = HungWorker;
+    try {
+      const { createCadWorkerClient } = await import("../src/ui/viewport/cadWorkerClient");
+      const client = createCadWorkerClient(
+        { onBuilt: () => {}, onError: () => {} },
+        { buildTimeoutMs: 25, stlTimeoutMs: 25 },
+      );
+      const mkModel = (width: number) => ({
+        width,
+        depth: 40,
+        height: 20,
+        hollow: true,
+        wallThickness: 2,
+        floorThickness: 2,
+        cornerRadius: 3,
+        lidClosure: "snap" as const,
+        features: [],
+      });
+
+      client.requestBuild(mkModel(50), 2.4);
+      client.clear();
+      client.requestBuild(mkModel(80), 2.4);
+
+      await vi.waitFor(() => {
+        expect(instances[0].terminated).toBe(true);
+        expect(instances.length).toBeGreaterThanOrEqual(2);
+      });
+      expect(instances[1].posted[0].model?.width).toBe(80);
     } finally {
       (globalThis as { Worker?: unknown }).Worker = prevWorker;
     }

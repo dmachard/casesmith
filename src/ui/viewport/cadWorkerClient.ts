@@ -175,7 +175,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
   }
 
   function clear() {
-    clearBuildTimer();
+    if (inFlightBuildId === null) clearBuildTimer();
     pendingBuild = null;
     latestBuildId = ++seq;
     drainStlResolvers();

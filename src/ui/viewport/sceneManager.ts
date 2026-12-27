@@ -84,26 +84,34 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   let sceneGroup: THREE.Group | null = null;
   let boxMeshObj: THREE.Mesh | null = null;
   let lidMeshObj: THREE.Mesh | null = null;
-  let lidGroupObj: THREE.Group | null = null;
-  let lidLipGroupObj: THREE.Group | null = null;
-  let dinGroupObj: THREE.Group | null = null;
-  let feetGroupObj: THREE.Group | null = null;
-  let buttonsGroupObj: THREE.Group | null = null;
-  let lidScreenFramesGroupObj: THREE.Group | null = null;
-  let wallScreenFramesGroupObj: THREE.Group | null = null;
-  let lidGuidesGroupObj: THREE.Group | null = null;
-  let pcbGroupObj: THREE.Group | null = null;
-  let screwsGroupObj: THREE.Group | null = null;
-  let insertsGroupObj: THREE.Group | null = null;
-  let stackGhostGroupObj: THREE.Group | null = null;
+  type SceneGroupKey =
+    | "lid"
+    | "lidLip"
+    | "din"
+    | "feet"
+    | "buttons"
+    | "lidScreenFrames"
+    | "wallScreenFrames"
+    | "lidGuides"
+    | "pcb"
+    | "screws"
+    | "inserts"
+    | "stackGhost";
+  const groups = new Map<SceneGroupKey, THREE.Group>();
+  const getGroup = (k: SceneGroupKey): THREE.Group | null => groups.get(k) ?? null;
+  const setGroup = (k: SceneGroupKey, group: THREE.Group | null): void => {
+    if (group) groups.set(k, group);
+    else groups.delete(k);
+  };
 
   function refreshStackPreview() {
-    if (stackGhostGroupObj) {
-      stackGhostGroupObj.parent?.remove(stackGhostGroupObj);
-      stackGhostGroupObj.traverse((o) => {
+    const prevGhost = getGroup("stackGhost");
+    if (prevGhost) {
+      prevGhost.parent?.remove(prevGhost);
+      prevGhost.traverse((o) => {
         if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose();
       });
-      stackGhostGroupObj = null;
+      groups.delete("stackGhost");
     }
     if (sceneGroup && boxMeshObj && isStackableActive(state.model) && state.stackPreviewCount > 0) {
       const grp = new THREE.Group();
@@ -121,7 +129,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         grp.add(boxClone);
       }
       sceneGroup.add(grp);
-      stackGhostGroupObj = grp;
+      groups.set("stackGhost", grp);
     }
     syncLidDisplay();
   }
@@ -141,11 +149,13 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         b.classList.toggle("active", state.showLid && b.dataset.lidView === state.lidViewMode);
       }
     }
-    if (pcbGroupObj) pcbGroupObj.position.z = 0;
-    if (buttonsGroupObj) buttonsGroupObj.position.z = 0;
-    if (lidScreenFramesGroupObj) lidScreenFramesGroupObj.position.z = 0;
-    if (lidLipGroupObj) lidLipGroupObj.position.z = (state.model.lidThickness ?? state.doc.lidThickness) + 2;
-    if (restorePose && lidGroupObj) syncLidDisplay();
+    for (const k of ["pcb", "buttons", "lidScreenFrames"] as const) {
+      const g = getGroup(k);
+      if (g) g.position.z = 0;
+    }
+    const lidLip = getGroup("lidLip");
+    if (lidLip) lidLip.position.z = (state.model.lidThickness ?? state.doc.lidThickness) + 2;
+    if (restorePose && groups.has("lid")) syncLidDisplay();
   }
   const pcbVisualGroups = new Map<string, THREE.Group>();
 
@@ -160,10 +170,11 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
 
   function refreshPcbPreviewGroup() {
     if (!sceneGroup) return;
-    if (pcbGroupObj) {
-      sceneGroup.remove(pcbGroupObj);
-      disposeSceneObject(pcbGroupObj);
-      pcbGroupObj = null;
+    const prevPcb = getGroup("pcb");
+    if (prevPcb) {
+      sceneGroup.remove(prevPcb);
+      disposeSceneObject(prevPcb);
+      groups.delete("pcb");
     }
     const pcbRoot = buildPcbPreviewGroup(pcbVisualGroups);
     if (!pcbRoot) {
@@ -173,7 +184,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       return;
     }
     pcbRoot.visible = state.showPcb;
-    pcbGroupObj = pcbRoot;
+    groups.set("pcb", pcbRoot);
     sceneGroup.add(pcbRoot);
     syncVisibilityMenu();
     renderer.shadowMap.needsUpdate = true;
@@ -183,17 +194,17 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
   function syncLidDisplay(openFactor = state.lidExploded ? 1 : 0, liftPcb = false) {
     const nextOffset = applyLidDisplay(
       {
-        lidGroupObj,
+        lidGroupObj: getGroup("lid"),
         lidMeshObj,
-        lidLipGroupObj,
-        dinGroupObj,
-        feetGroupObj,
-        buttonsGroupObj,
-        lidScreenFramesGroupObj,
-        lidGuidesGroupObj,
-        pcbGroupObj,
-        screwsGroupObj,
-        stackGhostGroupObj,
+        lidLipGroupObj: getGroup("lidLip"),
+        dinGroupObj: getGroup("din"),
+        feetGroupObj: getGroup("feet"),
+        buttonsGroupObj: getGroup("buttons"),
+        lidScreenFramesGroupObj: getGroup("lidScreenFrames"),
+        lidGuidesGroupObj: getGroup("lidGuides"),
+        pcbGroupObj: getGroup("pcb"),
+        screwsGroupObj: getGroup("screws"),
+        stackGhostGroupObj: getGroup("stackGhost"),
         assemblyScrews,
       },
       viewport,
@@ -234,7 +245,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const feetGroup = meshDataToThreeGroup(feetMeshData, 0x334155, 1);
       feetGroup.visible = state.showFeet;
       if (state.lidExploded) feetGroup.position.z = -6;
-      feetGroupObj = feetGroup;
+      groups.set("feet", feetGroup);
       root.add(feetGroup);
       viewport.setGroundZ(
         -getFeetMetrics(state.model).footH - (state.lidExploded ? 6 : 0),
@@ -250,36 +261,27 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const lidT = state.model.lidThickness ?? state.doc.lidThickness;
     const screwsRes = buildAssemblyScrewsGroup(state.model, lidT, state.activePlacements.length > 0);
     if (screwsRes) {
-      screwsGroupObj = screwsRes.group;
+      groups.set("screws", screwsRes.group);
       assemblyScrews = screwsRes.items;
       root.add(screwsRes.group);
     }
     const insertsGroup = buildAssemblyInsertsGroup(state.model);
     if (insertsGroup) {
       insertsGroup.visible = state.showInserts;
-      insertsGroupObj = insertsGroup;
+      groups.set("inserts", insertsGroup);
       root.add(insertsGroup);
     }
     if (screenFrames) {
-      wallScreenFramesGroupObj = meshDataToThreeGroup(screenFrames, 0x334155, 1);
-      wallScreenFramesGroupObj.visible = state.showWallScreenFrames;
-      root.add(wallScreenFramesGroupObj);
+      const wallFrames = meshDataToThreeGroup(screenFrames, 0x334155, 1);
+      wallFrames.visible = state.showWallScreenFrames;
+      groups.set("wallScreenFrames", wallFrames);
+      root.add(wallFrames);
     }
   }
 
   function resetSceneRefs() {
     lidMeshObj = null;
-    lidGroupObj = null;
-    lidLipGroupObj = null;
-    dinGroupObj = null;
-    feetGroupObj = null;
-    buttonsGroupObj = null;
-    lidScreenFramesGroupObj = null;
-    wallScreenFramesGroupObj = null;
-    lidGuidesGroupObj = null;
-    pcbGroupObj = null;
-    screwsGroupObj = null;
-    insertsGroupObj = null;
+    groups.clear();
     assemblyScrews = [];
     lidVisualOffset = { x: 0, y: 0 };
   }
@@ -322,20 +324,21 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
         state.model.lidThickness ?? state.doc.lidThickness,
         state.lidExploded,
       );
-      lidGroupObj = built.lidGroup;
+      groups.set("lid", built.lidGroup);
       lidMeshObj = built.lidMesh;
-      buttonsGroupObj = built.buttonsGroup;
-      lidLipGroupObj = built.lidLipGroup;
+      setGroup("buttons", built.buttonsGroup);
+      setGroup("lidLip", built.lidLipGroup);
       if (lidScreenFramesMeshData) {
-        lidScreenFramesGroupObj = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
-        lidScreenFramesGroupObj.visible = state.showLidScreenFrames;
-        built.lidGroup.add(lidScreenFramesGroupObj);
+        const lidFrames = meshDataToThreeGroup(lidScreenFramesMeshData, 0x334155, 1);
+        lidFrames.visible = state.showLidScreenFrames;
+        groups.set("lidScreenFrames", lidFrames);
+        built.lidGroup.add(lidFrames);
       }
       root.add(built.lidGroup);
 
       const guidesGroup = buildScrewGuidesGroup(state.model);
       if (guidesGroup) {
-        lidGuidesGroupObj = guidesGroup;
+        groups.set("lidGuides", guidesGroup);
         root.add(guidesGroup);
       }
       syncLidDisplay();
@@ -344,7 +347,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     if (dinMeshData) {
       const dinPivot = buildDinPivotGroup(dinMeshData, state.model, state.lidExploded);
       dinPivot.visible = state.showDin;
-      dinGroupObj = dinPivot;
+      groups.set("din", dinPivot);
       root.add(dinPivot);
     }
 
@@ -438,8 +441,9 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       const mode = (btn.dataset.lidView ?? "exploded") as "closed" | "exploded" | "flat";
       for (const b of lidViewBtns) b.classList.toggle("active", b === btn);
       state.lidViewMode = mode;
-      if (dinGroupObj) dinGroupObj.position.z = state.lidExploded ? -12 : 0;
-      if (lidGroupObj) syncLidDisplay();
+      const dinGroup = getGroup("din");
+      if (dinGroup) dinGroup.position.z = state.lidExploded ? -12 : 0;
+      if (groups.has("lid")) syncLidDisplay();
       else rebuild3D();
       if (hasActiveEnclosure() && (mode === "flat" || prevMode === "flat")) {
         const fitW = mode === "flat" ? state.model.width * 2 + 16 : state.model.width;
@@ -491,15 +495,15 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       visibilityMenuWrap,
       visibilityMenu,
       {
-        lid: lidGroupObj,
-        pcb: pcbGroupObj,
-        lidFrame: lidScreenFramesGroupObj,
-        wallFrame: wallScreenFramesGroupObj,
-        buttons: buttonsGroupObj,
-        screws: screwsGroupObj,
-        inserts: insertsGroupObj,
-        feet: feetGroupObj,
-        din: dinGroupObj,
+        lid: getGroup("lid"),
+        pcb: getGroup("pcb"),
+        lidFrame: getGroup("lidScreenFrames"),
+        wallFrame: getGroup("wallScreenFrames"),
+        buttons: getGroup("buttons"),
+        screws: getGroup("screws"),
+        inserts: getGroup("inserts"),
+        feet: getGroup("feet"),
+        din: getGroup("din"),
       },
       t,
       quickLidBtn,
@@ -519,7 +523,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     getSceneGroup: () => sceneGroup,
     getBoxMesh: () => boxMeshObj,
     getLidMesh: () => lidMeshObj,
-    getScrewsGroup: () => screwsGroupObj,
+    getScrewsGroup: () => getGroup("screws"),
     getLidVisualOffset: () => ({ ...lidVisualOffset }),
     getPcbVisualGroups: () => [...pcbVisualGroups].map(([pcbId, group]) => ({ pcbId, group })),
     setPcbVisualOffset: (pcbId, x, y) => pcbVisualGroups.get(pcbId)?.position.set(x, y, 0),

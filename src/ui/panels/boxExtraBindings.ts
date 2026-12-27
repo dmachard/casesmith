@@ -7,32 +7,26 @@ import {
   type WallPattern,
   type WallSide,
 } from "../../cad/enclosure/enclosure";
+import type { BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
 import { suggestCylinderFlatDepth, type CornerStyle } from "../../cad/pcb/pcbLayout";
+import { createDefaultProjectConfig } from "../../cad/project/projectTypes";
 import { setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import {
-  baseChamferBtn,
-  baseChamferSizeInput,
   boxDepthInput,
   boxHeightInput,
   boxWidthInput,
   cornerSizeInput,
   cornerStyleBtns,
   cornerToggleBtn,
-  cylFlatDepthInput,
   cylFlatSideBtns,
   dinClipBtn,
   dinSizeBtns,
-  dinWidthInput,
   dividerCountInput,
   dividerDirBtns,
   dividerThickInput,
   dividersBtn,
-  dividersRoundedBtn,
-  dividersScoopBtn,
   feetBtn,
-  feetCountInput,
-  feetDiameterInput,
   feetHeightInput,
   feetLinkedBtn,
   gasketGrooveBtn,
@@ -50,17 +44,21 @@ import {
   mountingTabsLinkedBtn,
   mountingTabsPlaceBtns,
   mountingTabsSizeBtns,
-  reinforcedBtn,
-  reinforcedExteriorBtn,
   resetBoxHeightBtn,
-  slopedAngleInput,
   slopedFaceBtn,
   stackableBtn,
   stackablePreviewBtns,
-  wallFlutesBtn,
   wallPatternBtns,
   wallPatternModeBtns,
+  byId,
 } from "../dom";
+
+const slopedAngleInput = byId<HTMLInputElement>("sloped-angle-input");
+const dinWidthInput = byId<HTMLInputElement>("din-width-input");
+const baseChamferSizeInput = byId<HTMLInputElement>("base-chamfer-size-input");
+const feetCountInput = byId<HTMLInputElement>("feet-count-input");
+const feetDiameterInput = byId<HTMLInputElement>("feet-diameter-input");
+const cylFlatDepthInput = byId<HTMLInputElement>("cyl-flat-depth-input");
 import { dispatchProject, state } from "../state";
 import { onClickAll } from "../dom";
 import { lastCornerStyle, setLastCornerStyle, syncBoxInputs } from "./boxConfigSync";
@@ -69,10 +67,8 @@ export interface BoxBindingHelpers {
   dispatchConfig: (label: string, patch: BoxConfigPatch) => void;
   bindClampedInput: (
     input: HTMLInputElement,
-    field: keyof BoxConfigPatch,
+    field: BoundedOptionKey & keyof BoxConfigPatch,
     label: string,
-    min: number,
-    max: number,
     roundFactor?: number,
     onInvalid?: (() => void) | null,
   ) => void;
@@ -85,21 +81,31 @@ export interface BoxBindingHelpers {
   ) => void;
 }
 
+const BOOLEAN_OPTS = new Set<keyof BoxConfigPatch>(
+  Object.entries(createDefaultProjectConfig())
+    .filter(([, v]) => typeof v === "boolean")
+    .map(([k]) => k as keyof BoxConfigPatch),
+);
+
+function bindDataOptToggles(dispatchConfig: BoxBindingHelpers["dispatchConfig"]): void {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-opt]")) {
+    const key = btn.dataset.opt as keyof BoxConfigPatch | undefined;
+    if (!key || !BOOLEAN_OPTS.has(key)) continue;
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      const current = Boolean(state.doc[key as keyof typeof state.doc]);
+      dispatchConfig(`Toggle ${key}`, { [key]: !current } as BoxConfigPatch);
+    });
+  }
+}
+
 export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDimInput }: BoxBindingHelpers): void {
+  bindDataOptToggles(dispatchConfig);
   slopedFaceBtn.addEventListener("click", () => {
     if (slopedFaceBtn.disabled) return;
     dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
   });
-  bindClampedInput(slopedAngleInput, "slopeAngleDeg", "Change slope angle", 5, 35, 1, syncBoxInputs);
-  reinforcedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
-  });
-  reinforcedExteriorBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle exterior reinforcement", { reinforcedExterior: !state.doc.reinforcedExterior });
-  });
-  wallFlutesBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle wall pattern", { wallFlutes: !state.doc.wallFlutes });
-  });
+  bindClampedInput(slopedAngleInput, "slopeAngleDeg", "Change slope angle", 1, syncBoxInputs);
   onClickAll(wallPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change wall pattern", { wallPattern: next });
@@ -108,10 +114,7 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     const next = (btn.dataset.mode as TextMode) ?? "engrave";
     dispatchConfig("Change wall pattern mode", { wallPatternMode: next });
   });
-  baseChamferBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle base chamfer", { baseChamfer: !state.doc.baseChamfer });
-  });
-  bindClampedInput(baseChamferSizeInput, "baseChamferSize", "Change base chamfer size", 0.2, 2, 10, syncBoxInputs);
+  bindClampedInput(baseChamferSizeInput, "baseChamferSize", "Change base chamfer size", 10, syncBoxInputs);
   lidPryNotchBtn.addEventListener("click", () => {
     if (lidPryNotchBtn.disabled) return;
     dispatchConfig("Toggle lid pry notch", { lidPryNotch: !state.doc.lidPryNotch });
@@ -128,14 +131,8 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     const next = (btn.dataset.divdir as DividerDirection) ?? "vertical";
     dispatchConfig("Change divider direction", { dividerDir: next });
   });
-  bindClampedInput(dividerCountInput, "dividerCount", "Change divider count", 2, 10, 1);
-  bindClampedInput(dividerThickInput, "dividerThickness", "Change divider thickness", 0.8, 4, 10);
-  dividersRoundedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
-  });
-  dividersScoopBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle divider finger scoop", { dividerScoop: !state.doc.dividerScoop });
-  });
+  bindClampedInput(dividerCountInput, "dividerCount", "Change divider count", 1);
+  bindClampedInput(dividerThickInput, "dividerThickness", "Change divider thickness", 10);
   stackableBtn.addEventListener("click", () => {
     if (stackableBtn.disabled) return;
     const next = !state.doc.stackable;
@@ -156,9 +153,9 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     const next = !state.doc.feet;
     dispatchConfig("Toggle snap-in feet", { feet: next, stackable: next ? false : state.doc.stackable });
   });
-  bindClampedInput(feetCountInput, "feetCount", "Change feet count", 2, 8, 1);
-  bindClampedInput(feetDiameterInput, "feetDiameter", "Change feet diameter", 6, 25, 10);
-  bindClampedInput(feetHeightInput, "feetHeight", "Change feet height", 2, 12, 10);
+  bindClampedInput(feetCountInput, "feetCount", "Change feet count", 1);
+  bindClampedInput(feetDiameterInput, "feetDiameter", "Change feet diameter", 10);
+  bindClampedInput(feetHeightInput, "feetHeight", "Change feet height", 10);
   handlesBtn.addEventListener("click", () => {
     if (handlesBtn.disabled) return;
     dispatchConfig("Toggle side handles", { handles: !state.doc.handles });
@@ -182,8 +179,8 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   feetLinkedBtn.addEventListener("click", () => {
     dispatchConfig("Toggle feet link", { feetLinked: state.doc.feetLinked === false });
   });
-  bindClampedInput(handleWInput, "handleWidth", "Change handle width", 10, 80, 10);
-  bindClampedInput(handleHInput, "handleHeight", "Change handle height", 5, 25, 10);
+  bindClampedInput(handleWInput, "handleWidth", "Change handle width", 10);
+  bindClampedInput(handleHInput, "handleHeight", "Change handle height", 10);
   mountingTabsBtn.addEventListener("click", () => {
     dispatchConfig("Toggle mounting tabs", { mountingTabs: !state.doc.mountingTabs });
   });
@@ -210,7 +207,7 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     const size = Number(btn.dataset.dinsize) === 15 ? 15 : 35;
     dispatchConfig("Change DIN rail size", { dinRailSize: size });
   });
-  bindClampedInput(dinWidthInput, "dinClipWidth", "Change DIN clip width", 10, 40, 1);
+  bindClampedInput(dinWidthInput, "dinClipWidth", "Change DIN clip width", 1);
   gasketGrooveBtn.addEventListener("click", () => {
     if (gasketGrooveBtn.disabled) return;
     dispatchProject(setGasketGroove(!state.doc.gasketGroove));
@@ -232,7 +229,7 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
     if (next !== "square") setLastCornerStyle(next);
     dispatchProject(setCornerStyle(next));
   });
-  bindClampedInput(cornerSizeInput, "cornerSize", "Change corner size", 1, 20, 10, null);
+  bindClampedInput(cornerSizeInput, "cornerSize", "Change corner size", 10, null);
   for (const btn of cylFlatSideBtns) {
     btn.addEventListener("click", () => {
       const side = btn.dataset.flatside as WallSide | undefined;
@@ -249,5 +246,5 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
       dispatchConfig("Toggle round flat wall", patch);
     });
   }
-  bindClampedInput(cylFlatDepthInput, "cylinderFlatDepth", "Change flat wall depth", 2, 40, 10, null);
+  bindClampedInput(cylFlatDepthInput, "cylinderFlatDepth", "Change flat wall depth", 10, null);
 }

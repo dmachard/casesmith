@@ -70,75 +70,21 @@
   opacity: 1;
 }
 .btn-ico {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+  color: var(--accent);
 }
 .pcb-row.tool-card {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 9px;
-}
-.pcb-row.tool-card .seg-bar.grid-4 .seg-btn,
-.seg-bar .seg-btn:has(.pat-ico) {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 5px 3px;
-  font-size: 10.5px;
-}
-.pat-ico {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.78;
-}
-.seg-btn.selected .pat-ico {
-  opacity: 1;
-}
-.btn-ico {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  color: var(--muted);
-}
-.pcb-row.tool-card.selected .seg-bar.grid-4 .seg-btn,
-.seg-bar .seg-btn:has(.pat-ico) {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 5px 3px;
-  font-size: 10.5px;
-}
-.pat-ico {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.78;
-}
-.seg-btn.selected .pat-ico {
-  opacity: 1;
-}
-.btn-ico {
-  color: var(--accent);
 }
 button.primary .btn-ico {
   color: currentColor;

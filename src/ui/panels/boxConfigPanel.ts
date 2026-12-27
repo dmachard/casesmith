@@ -1,4 +1,5 @@
 import { computeAutoRoundFlat, type BoxForm, type LidStyle } from "../../cad/pcb/pcbLayout";
+import { OPTION_BOUNDS, type BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
 import { type SlideStyle, type TextMode, type WallPattern } from "../../cad/enclosure/enclosure";
 import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig, type BoxConfigPatch } from "../../cad/project/projectStore";
@@ -12,29 +13,15 @@ import {
   layoutStackBtn,
   screwSizeBtns,
   screwCountBtns,
-  screwsInvertedBtn,
-  heatSetInsertsBtn,
   wallThickInput,
   floorThickInput,
   lidThickInput,
   lidClearanceInput,
-  domedLidBtn,
-  magnetClosureBtn,
   magnetSizeBtns,
-  lidChamferBtn,
-  lidChamferSizeInput,
-  lidFlutesBtn,
-  lidBorderBtn,
-  lidRibsBtn,
-  splitLidBtn,
-  lidSnapLatchesBtn,
   lidBorderModeBtns,
   lidPatternBtns,
   lidPatternModeBtns,
   slideStyleBtns,
-  slideLockBtn,
-  slideThumbBtn,
-  clamshellScrewsBtn,
   ventToggleBtn,
   lidVentBtn,
   wallVentPatternBtns,
@@ -45,16 +32,17 @@ import {
   lidVentLengthInput,
   swivelModeBtns,
   hingeStyleBtns,
-  hingePinDiameterInput,
-  hingeLatchBtn,
   hingeLatchStyleBtns,
   hingeLatchEdgeBtns,
   hingeCountBtns,
-  hingeStopBtn,
-  hingeStopAngleInput,
   wallPatternBtns,
   onClickAll,
+  byId,
 } from "../dom";
+
+const lidChamferSizeInput = byId<HTMLInputElement>("lid-chamfer-size-input");
+const hingePinDiameterInput = byId<HTMLInputElement>("hinge-pin-diameter-input");
+const hingeStopAngleInput = byId<HTMLInputElement>("hinge-stop-angle-input");
 import { dispatchProject, state } from "../state";
 import { type ScrewSize, type VentilationMode, type VentPattern } from "../../cad/enclosure/enclosure";
 import { attachPatternPreviews, VENT_PATTERN_SVG_BODY } from "./boxPatternPreviews";
@@ -67,13 +55,12 @@ function dispatchConfig(label: string, patch: BoxConfigPatch): void {
 
 function bindClampedInput(
   input: HTMLInputElement,
-  field: keyof BoxConfigPatch,
+  field: BoundedOptionKey & keyof BoxConfigPatch,
   label: string,
-  min: number,
-  max: number,
   roundFactor = 10,
   onInvalid: (() => void) | null = renderConfigSelectors,
 ): void {
+  const { min, max } = OPTION_BOUNDS[field];
   input.addEventListener("change", () => {
     const v = Number(input.value);
     if (Number.isFinite(v)) {
@@ -133,24 +120,9 @@ export function initBoxConfigPanel(): void {
   onClickAll(screwCountBtns, (btn) => {
     dispatchConfig("Change screw count", { screwCount: (Number(btn.dataset.count) as 2 | 4 | 6) || 4 });
   });
-  screwsInvertedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle inverted screws", { screwsInverted: !state.doc.screwsInverted });
-  });
-  heatSetInsertsBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle heat-set inserts", { heatSetInserts: !state.doc.heatSetInserts });
-  });
   onClickAll(slideStyleBtns, (btn) => {
     const slideStyle = (btn.dataset.slideStyle as SlideStyle) ?? "inner";
     dispatchConfig("Change slide rail style", { slideStyle, slideOuter: slideStyle === "outer" });
-  });
-  slideLockBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle slide lock screw", { slideLockScrew: !state.doc.slideLockScrew });
-  });
-  slideThumbBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle slide thumb notch", { slideThumbNotch: !state.doc.slideThumbNotch });
-  });
-  clamshellScrewsBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle clamshell screws", { clamshellScrews: !state.doc.clamshellScrews });
   });
   onClickAll(swivelModeBtns, (btn) => {
     const swivelMode = btn.dataset.swivelMode === "snap" ? "snap" : "screw";
@@ -159,9 +131,6 @@ export function initBoxConfigPanel(): void {
   onClickAll(hingeStyleBtns, (btn) => {
     const hingeStyle = btn.dataset.hingestyle === "pin" ? "pin" : btn.dataset.hingestyle === "clip" ? "clip" : "snap";
     dispatchConfig("Change hinge style", { hingeStyle });
-  });
-  hingeLatchBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle front snap-latch", { hingeLatch: !state.doc.hingeLatch });
   });
   onClickAll(hingeLatchStyleBtns, (btn) => {
     const hingeLatchStyle = btn.dataset.hingelatchstyle === "pocket" ? "pocket" : "tab";
@@ -176,52 +145,24 @@ export function initBoxConfigPanel(): void {
           : "rounded";
     dispatchConfig("Change front latch edges", { hingeLatchEdge });
   });
-  bindClampedInput(hingePinDiameterInput, "hingePinDiameter", "Change hinge pin diameter", 1.0, 4.0, 100);
+  bindClampedInput(hingePinDiameterInput, "hingePinDiameter", "Change hinge pin diameter", 100);
   onClickAll(hingeCountBtns, (btn) => {
     const raw = Number(btn.dataset.hingecount);
     const hingeCount: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
     dispatchConfig("Change hinge count", { hingeCount });
   });
-  hingeStopBtn.addEventListener("click", () => {
-    if (hingeStopBtn.disabled) return;
-    dispatchConfig("Toggle hinge travel stop", { hingeStop: !state.doc.hingeStop });
-  });
-  bindClampedInput(hingeStopAngleInput, "hingeStopAngle", "Change hinge stop angle", 85, 145, 1);
-  bindClampedInput(wallThickInput, "wallThickness", "Change wall thickness", 1.2, 6, 10);
-  bindClampedInput(floorThickInput, "floorThickness", "Change bottom thickness", 1.2, 6, 10);
-  bindClampedInput(lidThickInput, "lidThickness", "Change lid thickness", 1.2, 6, 10);
-  bindClampedInput(lidClearanceInput, "lidClearance", "Change lid fit clearance", 0.05, 1, 100);
-  domedLidBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle domed chest lid", { domedLid: !state.doc.domedLid });
-  });
-  magnetClosureBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle magnetic closure", { magnetClosure: !state.doc.magnetClosure });
-  });
+  bindClampedInput(hingeStopAngleInput, "hingeStopAngle", "Change hinge stop angle", 1);
+  bindClampedInput(wallThickInput, "wallThickness", "Change wall thickness", 10);
+  bindClampedInput(floorThickInput, "floorThickness", "Change bottom thickness", 10);
+  bindClampedInput(lidThickInput, "lidThickness", "Change lid thickness", 10);
+  bindClampedInput(lidClearanceInput, "lidClearance", "Change lid fit clearance", 100);
   for (const btn of magnetSizeBtns) {
     btn.addEventListener("click", () => {
       const magnetSize = btn.dataset.magsize === "8x3" ? "8x3" : "6x2";
       dispatchConfig("Change magnet size", { magnetSize });
     });
   }
-  lidChamferBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
-  });
-  bindClampedInput(lidChamferSizeInput, "lidChamferSize", "Change lid chamfer size", 0.2, 2, 10);
-  lidFlutesBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle lid pattern", { lidFlutes: !state.doc.lidFlutes });
-  });
-  lidBorderBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle lid border", { lidBorder: !state.doc.lidBorder });
-  });
-  lidRibsBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle lid stiffening ribs", { lidRibs: !state.doc.lidRibs });
-  });
-  splitLidBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle 2-part snap lid", { splitLid: !state.doc.splitLid });
-  });
-  lidSnapLatchesBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle snap latches", { snapLatches: !state.doc.snapLatches });
-  });
+  bindClampedInput(lidChamferSizeInput, "lidChamferSize", "Change lid chamfer size", 10);
   onClickAll(lidBorderModeBtns, (btn) => {
     const next = btn.dataset.bordermode === "engrave" ? "engrave" : "emboss";
     dispatchConfig("Change lid border mode", { lidBorderMode: next });
