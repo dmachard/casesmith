@@ -108,6 +108,7 @@ onToolChange(({ prev, next }) => {
   if (prev.mode === "movingPcb" && prev.drag && next.mode !== "movingPcb") {
     sceneManager?.resetPcbVisualOffset(prev.pcbId);
   }
+  viewport.invalidate();
 });
 
 function clearLoadedPcb3dCache(): void {

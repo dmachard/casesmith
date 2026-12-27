@@ -401,7 +401,7 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (!isTtfFontLoaded(font)) void ensureTtfFontLoaded(font).then((ok) => ok && refreshCustomHighlight());
   }
 
-  function refreshCustomHighlight() {
+  function syncCustomHighlight() {
     if (state.tool.mode === "idle") guides.hide();
     clearCustomHighlightGroup();
     if (state.tool.mode === "movingRib") return renderMovingRibHighlight(state.tool);
@@ -416,6 +416,14 @@ export function createPlacementTool(viewport: ThreeViewport, deps: PlacementTool
     if (!box || (box.onLid && (!state.showLid || !hasLid(state.model)))) return;
     customHighlightGroup.add(buildFeatureHighlightGroup(box));
     if (state.tool.mode === "idle") showFeatureDimensionGuides(targetFeature, box, deps.getLidVisualOffset());
+  }
+
+  function refreshCustomHighlight() {
+    try {
+      syncCustomHighlight();
+    } finally {
+      viewport.invalidate?.();
+    }
   }
 
   function findMatchingAutoElements(id: string): BoxAutoElement[] {

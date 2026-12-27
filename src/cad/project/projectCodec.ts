@@ -428,6 +428,10 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
 }
 
 export const CURRENT_PROJECT_VERSION = 1;
+export const MAX_PROJECT_FILE_BYTES = 32 * 1024 * 1024;
+const MAX_PROJECT_PCBS = 32;
+const MAX_PROJECT_CUSTOM_HOLES = 500;
+const MAX_PROJECT_3D_SOURCES = 32;
 
 type ProjectMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
 
@@ -454,11 +458,27 @@ export function migrateProjectRecord(
   return cur;
 }
 
+function assertProjectLimits(parsed: Record<string, unknown>): void {
+  const pcbs = parsed.pcbs as unknown[];
+  const customHoles = Array.isArray(parsed.customHoles) ? parsed.customHoles : [];
+  const sourceCount = isRecord(parsed.pcb3dSources) ? Object.keys(parsed.pcb3dSources).length : 0;
+  if (
+    pcbs.length > MAX_PROJECT_PCBS ||
+    customHoles.length > MAX_PROJECT_CUSTOM_HOLES ||
+    sourceCount > MAX_PROJECT_3D_SOURCES
+  ) {
+    throw new CadError("ERR_PROJECT_TOO_LARGE", "Project file exceeds the supported size or element limit.");
+  }
+}
+
 /**
  * Parses and validates a `.casesmith.json` project file,
  * running schema migrations and clamping numeric fields to safe bounds.
  */
 export function parseProject(rawText: string): ProjectFileData {
+  if (rawText.length > MAX_PROJECT_FILE_BYTES) {
+    throw new CadError("ERR_PROJECT_TOO_LARGE", "Project file exceeds the supported size or element limit.");
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(rawText);
@@ -475,6 +495,7 @@ export function parseProject(rawText: string): ProjectFileData {
   if (parsed.customHoles !== undefined && !Array.isArray(parsed.customHoles)) {
     throw new CadError("ERR_PROJECT_CUSTOM_HOLE", "Invalid custom cutout list in project file.");
   }
+  assertProjectLimits(parsed);
 
   const pcbs = (parsed.pcbs as unknown[]).map(parsePcbSpec);
   const customHoles = Array.isArray(parsed.customHoles) ? parsed.customHoles.map(parseSavedCustomItem) : [];

@@ -551,6 +551,7 @@ export const en = {
   "err.projectJson": "Invalid project JSON file.",
   "err.projectFormat": "Unrecognized project format.",
   "err.projectNotCasesmith": "This file is not a Casesmith project (.casesmith.json).",
+  "err.projectTooLarge": "Project file exceeds the supported size or element limit.",
   "err.projectPcb": "Invalid PCB specification in project file.",
   "err.projectCustomHole": "Invalid custom cutout or engraving in project file.",
   "err.project3dSource": "Invalid 3D model data in project file.",

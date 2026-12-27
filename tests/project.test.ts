@@ -968,4 +968,28 @@ describe("Casesmith Project Save / Load", () => {
     };
     expect(normalizeProjectLid(withLidScreen).lidStyle).toBe("clamshell");
   });
+
+  it("rejects oversized .casesmith.json payloads and excessive PCB/customHole counts with ERR_PROJECT_TOO_LARGE", () => {
+    expect(() => parseProject(" ".repeat(32 * 1024 * 1024 + 1))).toThrowError(/exceeds/i);
+    try {
+      parseProject(" ".repeat(32 * 1024 * 1024 + 1));
+    } catch (err) {
+      expect((err as { code?: string }).code).toBe("ERR_PROJECT_TOO_LARGE");
+    }
+
+    const tooManyPcbs = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: Array.from({ length: 33 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, width: 20, depth: 20, height: 10 })),
+    });
+    expect(() => parseProject(tooManyPcbs)).toThrowError(/exceeds/i);
+
+    const tooManyHoles = JSON.stringify({
+      app: "casesmith",
+      version: 1,
+      pcbs: [],
+      customHoles: Array.from({ length: 501 }, () => ({})),
+    });
+    expect(() => parseProject(tooManyHoles)).toThrowError(/exceeds/i);
+  });
 });

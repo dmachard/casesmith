@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const packageJson: { version: string } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
@@ -48,7 +48,7 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
     watch: {
-      usePolling: true,
+      usePolling: process.env.CHOKIDAR_USEPOLLING === "true" || existsSync("/.dockerenv"),
     },
   },
 });

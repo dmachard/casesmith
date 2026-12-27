@@ -99,9 +99,6 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "dblclick"]) {
     renderer.domElement.addEventListener(event, invalidate);
   }
-  for (const event of ["click", "keydown", "input", "change"]) {
-    window.addEventListener(event, invalidate);
-  }
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.5));
   scene.add(new THREE.HemisphereLight(0xf5f9ff, 0x2a3240, 0.75));

@@ -553,6 +553,7 @@ export const fr: Record<I18nKey, string> = {
   "err.projectJson": "Fichier projet JSON invalide.",
   "err.projectFormat": "Format de projet non reconnu.",
   "err.projectNotCasesmith": "Ce fichier n'est pas un projet Casesmith (.casesmith.json).",
+  "err.projectTooLarge": "Le fichier projet dépasse la taille ou le nombre maximal d'éléments autorisés.",
   "err.projectPcb": "Circuit PCB invalide dans le fichier projet.",
   "err.projectCustomHole": "Découpe personnalisée invalide dans le fichier projet.",
   "err.project3dSource": "Modèle 3D invalide dans le fichier projet.",

@@ -122,6 +122,7 @@ const CAD_ERROR_KEY_MAP: Record<CadErrorCode, I18nKey> = {
   ERR_PROJECT_JSON: "err.projectJson",
   ERR_PROJECT_FORMAT: "err.projectFormat",
   ERR_PROJECT_NOT_CASESMITH: "err.projectNotCasesmith",
+  ERR_PROJECT_TOO_LARGE: "err.projectTooLarge",
   ERR_PROJECT_PCB: "err.projectPcb",
   ERR_PROJECT_CUSTOM_HOLE: "err.projectCustomHole",
   ERR_PROJECT_3D_SOURCE: "err.project3dSource",
