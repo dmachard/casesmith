@@ -16,7 +16,8 @@ import {
   unionAll,
   xCylAt,
 } from "../manifoldPrimitives";
-import { addCenteredLidVent, addLidSurfaceFinish, finalizeLid, LID, makeLidPlate } from "./lidHelpers";
+import { addCenteredLidVent, addLidSurfaceFinish, LID, makeLidPlate } from "./lidHelpers";
+import { finalizeLid } from "./lidSnapAndFinish";
 import { addSlideThumbNotchIfEnabled } from "./slideLid";
 
 function addClipHingeEars(

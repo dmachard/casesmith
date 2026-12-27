@@ -26,10 +26,10 @@ import {
   addLidVentIfEnabled,
   applyLidStandoffs,
   collectLidCutouts,
-  finalizeLid,
   LID,
   makeLidPlate,
 } from "./lidHelpers";
+import { finalizeLid } from "./lidSnapAndFinish";
 
 function getSlideNotchCoord(entry: string, size: number, entryDist: number): number {
   if (entry === "right" || entry === "back") return size - entryDist;

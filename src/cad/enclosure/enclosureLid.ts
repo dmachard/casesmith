@@ -30,19 +30,17 @@ import { makeHelicalThread } from "./helicalThread";
 
 import {
   addCenteredLidVent,
-  addInnerLip,
   addLidBorderIfEnabled,
   addLidPatternIfEnabled,
   addLidRibsIfEnabled,
   addLidSurfaceFinish,
   addLidVentIfEnabled,
-  addSnapLatchesToLip,
   collectLidCutouts,
-  finalizeLid,
   getSplitRibPinPositions,
   LID,
   makeLidPlate,
 } from "./lid/lidHelpers";
+import { addInnerLip, addSnapLatchesToLip, finalizeLid } from "./lid/lidSnapAndFinish";
 import { addMagnetLidPockets, getSplitLidPinPositions } from "./lid/lidPockets";
 import { buildHingeLid, buildHingePinExport } from "./lid/hingeLid";
 export { buildHingePinExport };

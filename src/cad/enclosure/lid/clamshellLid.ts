@@ -14,7 +14,6 @@ import {
   unionAll,
 } from "../manifoldPrimitives";
 import {
-  addInnerLip,
   addLidBorderIfEnabled,
   addLidPatternIfEnabled,
   addLidRibsIfEnabled,
@@ -25,6 +24,7 @@ import {
   LID,
   makeLidPlate,
 } from "./lidHelpers";
+import { addInnerLip } from "./lidSnapAndFinish";
 import { collectLidButtonParts } from "../enclosureButtons";
 import { getSplitLidPinPositions } from "./lidPockets";
 

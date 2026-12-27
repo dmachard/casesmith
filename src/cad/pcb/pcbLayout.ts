@@ -21,7 +21,8 @@ import {
 import { clamp, r1 } from "../math";
 import { applyEnclosureModifiers, resolveConfigOpts, type BuildThicknessOpts } from "./pcbConfigModifiers";
 import { buildRoundFlatProposal } from "./pcbFlatProposals";
-import { adjustLayoutForLidClosure, findSmartScrewPositions, makeProposal } from "./pcbMountHelpers";
+import { makeProposal } from "./pcbMountHelpers";
+import { adjustLayoutForLidClosure, findSmartScrewPositions } from "./pcbScrewPositions";
 import {
   DEFAULT_PCB_THICKNESS_MM,
   clampPcbPosition,

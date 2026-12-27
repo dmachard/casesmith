@@ -17,7 +17,8 @@ import {
   isStackableActive,
   STACKABLE,
 } from "./enclosureMetrics";
-import { addSnapLatchGrooves, LID } from "./lid/lidHelpers";
+import { LID } from "./lid/lidHelpers";
+import { addSnapLatchGrooves } from "./lid/lidSnapAndFinish";
 import { CadError } from "../errors";
 import {
   boxAt,

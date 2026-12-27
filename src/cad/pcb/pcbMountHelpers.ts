@@ -1,5 +1,4 @@
 import { findSmartScrewPositions } from "./pcbScrewPositions";
-export { adjustLayoutForLidClosure, findSmartScrewPositions } from "./pcbScrewPositions";
 
 import {
   type EnclosureFeature,
