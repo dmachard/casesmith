@@ -66,6 +66,15 @@ for (const btn of sidebarTabBtns) {
 }
 
 // --- Core 3D Viewport & Tools ---
+initMobileMenus();
+appVersionEl.textContent = `v${__APP_VERSION__}`;
+applyI18n();
+window.addEventListener("unhandledrejection", (e) => {
+  const detail = e.reason instanceof Error ? e.reason.message : String(e.reason ?? "Unknown error");
+  console.error("Unhandled promise rejection:", e.reason);
+  status3d.textContent = `Error: ${detail}`;
+});
+
 let measureTool: MeasureTool | null = null;
 let sceneManager: SceneManager | null = null;
 let projectIo: ReturnType<typeof initProjectIo> | null = null;
@@ -425,9 +434,6 @@ onLangChange(() => {
 });
 
 // Boot
-initMobileMenus();
-appVersionEl.textContent = `v${__APP_VERSION__}`;
-applyI18n();
 renderCustomHoles();
 switchSidebarTab("box");
 sceneManager.warmUp();

@@ -5,6 +5,7 @@ const rendererState = vi.hoisted(() => ({
   render: vi.fn(),
   shadowMap: { enabled: false, type: 0, autoUpdate: true, needsUpdate: false },
   canvas: null as HTMLCanvasElement | null,
+  throwOnCreate: false,
 }));
 
 vi.mock("three", async () => {
@@ -16,6 +17,7 @@ vi.mock("three", async () => {
     toneMapping = 0;
     toneMappingExposure = 1;
     constructor() {
+      if (rendererState.throwOnCreate) throw new Error("WebGL context creation failed");
       rendererState.canvas = this.domElement;
     }
     setPixelRatio() {}
@@ -42,6 +44,20 @@ vi.mock("../src/ui/i18n", () => ({
 import { createThreeViewport } from "../src/ui/viewport/threeViewport";
 
 describe("createThreeViewport WebGL context recovery", () => {
+  it("renders a fallback alert inside pane3d and rethrows when WebGLRenderer creation fails", () => {
+    document.body.innerHTML = `<div id="pane"></div>`;
+    const pane = document.getElementById("pane")!;
+    rendererState.throwOnCreate = true;
+    try {
+      expect(() => createThreeViewport(pane)).toThrow(/WebGL/);
+      const alert = pane.querySelector('[role="alert"]');
+      expect(alert).not.toBeNull();
+      expect(alert?.textContent).toMatch(/WebGL/i);
+    } finally {
+      rendererState.throwOnCreate = false;
+    }
+  });
+
   it("prevents default on webglcontextlost, skips rendering while lost, and re-bakes shadows on restore", () => {
     document.body.innerHTML = `
       <div id="pane"></div>
