@@ -37,19 +37,20 @@ Built with [Manifold 3D](https://github.com/elalish/manifold) (WASM) and [Three.
 - **Shapes**: rectangular, round and optional sloped console (5°–35°).
 - **Corners & edges**: sharp, rounded or chamfered corners, configurable base chamfer.
 - **Compartments**: vertical, horizontal or grid dividers with configurable thickness.
-- **Mounting**: M2/M3/M4 wall tabs, keyhole slots, 35 mm DIN rail clip and snap-in feet.
-- **Additional features**: anti-torsion ribs, side handles and passive ventilation.
-- **Surface patterns**: Flutes, Rings, Chevron, Diamond and Geo patterns on walls and lids.
+- **Mounting**: M2/M3/M4 wall tabs, keyhole slots, 35 mm DIN rail clip, snap-in feet and heat-set brass inserts.
+- **Additional features**: anti-torsion ribs, side handles, passive ventilation, stackable rims and rear screen clamp frames / SMA antenna brackets.
+- **Surface patterns**: Flutes, Rings, Chevron, Diamond, Voronoi and Geo patterns on walls and lids.
 
 ### Lids & Closures
 
 Several closure systems are available:
 
-- **Snap-fit**: alignment lip with configurable clearance.
-- **Sliding lid**: inner groove or outer cap with dovetail rails.
-- **Screwed lid**: M2, M3 or M4 screws, with 2, 4 or 6 mounting posts.
+- **Snap-fit**: alignment lip with configurable clearance and optional domed/stackable variants.
+- **Sliding lid**: inner groove, outer cap or flush dovetail rails with optional lock screw and thumb notch.
+- **Screwed lid**: M2, M3 or M4 screws, with 2, 4 or 6 mounting posts (with optional heat-set inserts or magnets).
 - **Clamshell**: two-part enclosure with optional corner screws.
-- **Hinged lid**: snap-in rear hinge with front clip.
+- **Hinged & swivel lids**: snap-in, pin or clip rear hinge with front latch, or pivot swivel lid.
+- **Threaded lid**: screw-on cap for round enclosures.
 - **Open enclosure**: no lid, with optional top chamfer.
 
 ### PCB Import & Customization
@@ -59,8 +60,8 @@ Several closure systems are available:
 - **Photo import**: use a calibrated PCB photo to help position connectors and buttons.
 - **Automatic mounting**: PCB standoffs and edge ports.
 - **Multiple PCBs**: arrange boards in columns, rows, stacked or vertical configurations.
-- **Custom cutouts**: holes, rectangles and presets for USB-C, SMA, OLED, RJ45, switches and LEDs.
-- **Text**: multiline vector engraving on any face.
+- **Custom cutouts & hardware**: holes, rectangles, screen clamp frames, SMA brackets and presets for USB-C, SMA, OLED, RJ45, switches and LEDs.
+- **Text & SVG**: multiline vector/TTF engraving or embossing and custom SVG icon import on any face.
 
 ### Editing & Workflow
 

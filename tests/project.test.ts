@@ -992,4 +992,25 @@ describe("Casesmith Project Save / Load", () => {
     });
     expect(() => parseProject(tooManyHoles)).toThrowError(/exceeds/i);
   });
+
+  it("validates photoDataUrl scheme and length cap in parseProject", () => {
+    const makeWithPhoto = (photoDataUrl: string) =>
+      JSON.stringify({
+        app: "casesmith",
+        version: 1,
+        pcbs: [{ id: "p1", name: "Photo", width: 30, depth: 20, height: 8, holeInset: 0, photoDataUrl }],
+      });
+
+    expect(parseProject(makeWithPhoto("data:image/jpeg;base64,/9j/4AAQSkZJRg==")).pcbs[0].photoDataUrl).toBe(
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    );
+    expect(parseProject(makeWithPhoto("data:image/png;base64,iVBORw0KGgo=")).pcbs[0].photoDataUrl).toBe(
+      "data:image/png;base64,iVBORw0KGgo=",
+    );
+    expect(() => parseProject(makeWithPhoto("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="))).toThrowError(/photo/i);
+    expect(() => parseProject(makeWithPhoto("https://evil.example/a.png"))).toThrowError(/photo/i);
+    expect(() => parseProject(makeWithPhoto(`data:image/png;base64,${"A".repeat(2 * 1024 * 1024 + 10)}`))).toThrowError(
+      /photo/i,
+    );
+  });
 });

@@ -4,6 +4,16 @@ import type { PcbSpec } from "../pcb/pcbLayout";
 import { isFiniteNum, isPositiveNum, isRecord, isSafeRecordKey, isWallSide } from "./projectFeatureCodec";
 import type { SavedPcb3dSource } from "./projectTypes";
 
+const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_PHOTO_DATA_URL_CHARS = 2 * 1024 * 1024;
+
+function parsePhotoDataUrl(raw: unknown): string {
+  if (typeof raw !== "string" || raw.length > MAX_PHOTO_DATA_URL_CHARS || !SAFE_PHOTO_DATA_URL_RE.test(raw)) {
+    throw new CadError("ERR_PROJECT_PCB", "Invalid PCB photo in project file.");
+  }
+  return raw;
+}
+
 function parsePcbHoles(raw: unknown): PcbHole[] {
   if (!Array.isArray(raw)) throw new CadError("ERR_PROJECT_PCB", "Invalid PCB mounting holes in project file.");
   return raw.map((h): PcbHole => {
@@ -127,11 +137,7 @@ export function parsePcbSpec(raw: unknown): PcbSpec {
   }
   if (raw.holes !== undefined) spec.holes = parsePcbHoles(raw.holes);
   if (raw.ports !== undefined) spec.ports = parsePcbPorts(raw.ports);
-  if (raw.photoDataUrl !== undefined) {
-    if (typeof raw.photoDataUrl !== "string")
-      throw new CadError("ERR_PROJECT_PCB", "Invalid PCB photo in project file.");
-    spec.photoDataUrl = raw.photoDataUrl;
-  }
+  if (raw.photoDataUrl !== undefined) spec.photoDataUrl = parsePhotoDataUrl(raw.photoDataUrl);
   if (raw.manualPos !== undefined) {
     if (!isRecord(raw.manualPos) || !isFiniteNum(raw.manualPos.x) || !isFiniteNum(raw.manualPos.y)) {
       throw new CadError("ERR_PROJECT_PCB", "Invalid manual PCB position in project file.");
