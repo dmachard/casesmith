@@ -18,7 +18,6 @@ import {
   lidThickInput,
   lidClearanceInput,
   magnetSizeBtns,
-  lidChamferSizeInput,
   lidBorderModeBtns,
   lidPatternBtns,
   lidPatternModeBtns,
@@ -33,14 +32,17 @@ import {
   lidVentLengthInput,
   swivelModeBtns,
   hingeStyleBtns,
-  hingePinDiameterInput,
   hingeLatchStyleBtns,
   hingeLatchEdgeBtns,
   hingeCountBtns,
-  hingeStopAngleInput,
   wallPatternBtns,
   onClickAll,
+  byId,
 } from "../dom";
+
+const lidChamferSizeInput = byId<HTMLInputElement>("lid-chamfer-size-input");
+const hingePinDiameterInput = byId<HTMLInputElement>("hinge-pin-diameter-input");
+const hingeStopAngleInput = byId<HTMLInputElement>("hinge-stop-angle-input");
 import { dispatchProject, state } from "../state";
 import { type ScrewSize, type VentilationMode, type VentPattern } from "../../cad/enclosure/enclosure";
 import { attachPatternPreviews, VENT_PATTERN_SVG_BODY } from "./boxPatternPreviews";

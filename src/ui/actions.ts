@@ -20,9 +20,20 @@ export interface MainActions {
   setCanvasCursor(cursor: string): void;
 }
 
-export const actions = {} as MainActions;
+const actionTarget = {} as MainActions;
+
+/** Shared facade populated by `registerActions`; throws explicitly on unregistered required calls. */
+export const actions = new Proxy(actionTarget, {
+  get(target, prop, receiver) {
+    if (prop in target) return Reflect.get(target, prop, receiver);
+    if (typeof prop === "string" && prop !== "setEditMode3d") {
+      throw new Error(`actions.${prop} called before registerActions()`);
+    }
+    return undefined;
+  },
+});
 
 /** Binds the composition-root `MainActions` implementation into the shared `actions` facade at startup. */
 export function registerActions(impl: MainActions): void {
-  Object.assign(actions, impl);
+  Object.assign(actionTarget, impl);
 }

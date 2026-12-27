@@ -16,127 +16,129 @@ import {
   isVerticalPcbMount,
 } from "../../cad/project/project";
 import {
-  proposalsSection,
-  pcbMountSection,
   mountFlatBtn,
   mountVerticalBtn,
-  layoutSection,
   formPillBtns,
   lidPillBtns,
   layoutColBtn,
   layoutRowBtn,
   layoutStackBtn,
-  screwOptsEl,
   screwSizeBtns,
   screwCountBtns,
-  screwsInvertedBtn,
-  heatSetInsertsBtn,
   domedLidBtn,
-  magnetClosureBtn,
-  magnetSizeRow,
   magnetSizeBtns,
-  lidChamferBtn,
-  lidChamferSizeRow,
-  lidFlutesBtn,
-  lidBorderBtn,
   lidRibsBtn,
-  splitLidBtn,
-  lidSnapLatchesBtn,
-  lidBorderModeRow,
   lidBorderModeBtns,
-  lidPatternRow,
   lidPatternBtns,
   lidPatternModeBtns,
   cornerToggleBtn,
-  cornerOptsRow,
   cornerStyleBtns,
-  cornerSizeWrap,
   cornerSizeInput,
-  cylFlatRow,
   cylFlatSideBtns,
-  lidThickSection,
-  slideOptsEl,
   slideStyleBtns,
-  slideLockBtn,
-  slideThumbBtn,
-  slideScrewSizeRow,
-  clamshellOptsEl,
-  clamshellScrewsBtn,
   ventToggleBtn,
   lidVentBtn,
-  wallVentDimsRow,
   wallVentPatternBtns,
   wallVentCountInput,
   wallVentHeightInput,
-  lidVentDimsRow,
   lidVentPatternBtns,
   lidVentCountInput,
   lidVentLengthInput,
   slopedFaceBtn,
   swivelModeBtns,
-  swivelOptsEl,
-  hingeOptsRow,
   hingeStyleBtns,
-  hingePinRow,
-  hingeLatchBtn,
-  hingeLatchStyleRow,
   hingeLatchStyleBtns,
-  hingeLatchEdgeRow,
   hingeLatchEdgeBtns,
   hingeCountBtns,
-  hingeStopBtn,
-  hingeStopAngleRow,
-  slopedAngleRow,
   reinforcedBtn,
-  reinforcedExteriorBtn,
   mountingTabsBtn,
-  mountingTabsSizeRow,
   mountingTabsSizeBtns,
   mountingTabsPlaceBtns,
   mountingTabsCountBtns,
   keyholeMountsBtn,
   dinClipBtn,
-  dinOptsRow,
   dinSizeBtns,
   gasketGrooveBtn,
   wallFlutesBtn,
-  wallPatternRow,
   wallPatternBtns,
   wallPatternModeBtns,
-  baseChamferBtn,
-  baseChamferSizeRow,
   lidPryNotchBtn,
   lidButtonSleevesBtn,
   dividersBtn,
-  dividersOptsRow,
-  dividersDimsRow,
   dividerDirBtns,
-  dividersRoundedBtn,
   dividersScoopBtn,
   stackableBtn,
-  stackablePreviewRow,
   stackablePreviewBtns,
   feetBtn,
-  feetHeightRow,
   feetLinkedBtn,
   mountingTabsLinkedBtn,
   handlesBtn,
-  handleStyleRow,
   handleStyleBtns,
-  handlePlacementRow,
   handlePlacementBtns,
   handleLinkedBtn,
-  handlesDimsRow,
   handleWInput,
   handleHInput,
-  freeWidthRow,
-  freeWidthLabel,
-  freeDepthRow,
   boxWidthInput,
   boxDepthInput,
   boxHeightInput,
   resetBoxHeightBtn,
+  byId,
 } from "../dom";
+
+const proposalsSection = byId("proposals-section");
+const pcbMountSection = byId("pcb-mount-section");
+const layoutSection = byId("layout-section");
+const screwOptsEl = byId("screw-opts");
+const screwsInvertedBtn = byId<HTMLButtonElement>("screws-inverted-btn");
+const heatSetInsertsBtn = byId<HTMLButtonElement>("heat-set-inserts-btn");
+const slideOptsEl = byId("slide-opts");
+const slideLockBtn = byId<HTMLButtonElement>("slide-lock-btn");
+const slideThumbBtn = byId<HTMLButtonElement>("slide-thumb-btn");
+const slideScrewSizeRow = byId("slide-screw-size-row");
+const clamshellOptsEl = byId("clamshell-opts");
+const clamshellScrewsBtn = byId<HTMLButtonElement>("clamshell-screws-btn");
+const swivelOptsEl = byId("swivel-opts");
+const magnetClosureBtn = byId<HTMLButtonElement>("magnet-closure-btn");
+const magnetSizeRow = byId("magnet-size-row");
+const lidChamferBtn = byId<HTMLButtonElement>("lid-chamfer-btn");
+const lidChamferSizeRow = byId("lid-chamfer-size-row");
+const lidFlutesBtn = byId<HTMLButtonElement>("lid-flutes-btn");
+const lidBorderBtn = byId<HTMLButtonElement>("lid-border-btn");
+const splitLidBtn = byId<HTMLButtonElement>("split-lid-btn");
+const lidSnapLatchesBtn = byId<HTMLButtonElement>("lid-snap-latches-btn");
+const hingeOptsRow = byId("hinge-opts");
+const hingePinRow = byId("hinge-pin-row");
+const hingeLatchBtn = byId<HTMLButtonElement>("hinge-latch-btn");
+const hingeLatchStyleRow = byId("hinge-latch-style-row");
+const hingeLatchEdgeRow = byId("hinge-latch-edge-row");
+const hingeStopBtn = byId<HTMLButtonElement>("hinge-stop-btn");
+const hingeStopAngleRow = byId("hinge-stop-angle-row");
+const lidBorderModeRow = byId("lid-border-mode-row");
+const lidPatternRow = byId("lid-pattern-row");
+const lidThickSection = byId("lid-thick-section");
+const wallVentDimsRow = byId("wall-vent-dims-row");
+const lidVentDimsRow = byId("lid-vent-dims-row");
+const slopedAngleRow = byId("sloped-angle-row");
+const reinforcedExteriorBtn = byId<HTMLButtonElement>("reinforced-exterior-btn");
+const mountingTabsSizeRow = byId("mounting-tabs-size-row");
+const dinOptsRow = byId("din-opts-row");
+const wallPatternRow = byId("wall-pattern-row");
+const baseChamferBtn = byId<HTMLButtonElement>("base-chamfer-btn");
+const baseChamferSizeRow = byId("base-chamfer-size-row");
+const dividersOptsRow = byId("dividers-opts-row");
+const dividersDimsRow = byId("dividers-dims-row");
+const dividersRoundedBtn = byId<HTMLButtonElement>("dividers-rounded-btn");
+const stackablePreviewRow = byId("stackable-preview-row");
+const feetHeightRow = byId("feet-height-row");
+const handleStyleRow = byId("handle-style-row");
+const handlePlacementRow = byId("handle-placement-row");
+const handlesDimsRow = byId("handles-dims-row");
+const freeWidthRow = byId("free-width-row");
+const freeWidthLabel = byId("free-width-label");
+const freeDepthRow = byId("free-depth-row");
+const cornerOptsRow = byId("corner-opts-row");
+const cornerSizeWrap = byId("corner-size-wrap");
+const cylFlatRow = byId("cyl-flat-row");
 import { hasActiveEnclosure, state } from "../state";
 import { t } from "../i18n";
 

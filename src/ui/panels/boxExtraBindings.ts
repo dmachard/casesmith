@@ -13,25 +13,20 @@ import { createDefaultProjectConfig } from "../../cad/project/projectTypes";
 import { setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import {
-  baseChamferSizeInput,
   boxDepthInput,
   boxHeightInput,
   boxWidthInput,
   cornerSizeInput,
   cornerStyleBtns,
   cornerToggleBtn,
-  cylFlatDepthInput,
   cylFlatSideBtns,
   dinClipBtn,
   dinSizeBtns,
-  dinWidthInput,
   dividerCountInput,
   dividerDirBtns,
   dividerThickInput,
   dividersBtn,
   feetBtn,
-  feetCountInput,
-  feetDiameterInput,
   feetHeightInput,
   feetLinkedBtn,
   gasketGrooveBtn,
@@ -50,13 +45,20 @@ import {
   mountingTabsPlaceBtns,
   mountingTabsSizeBtns,
   resetBoxHeightBtn,
-  slopedAngleInput,
   slopedFaceBtn,
   stackableBtn,
   stackablePreviewBtns,
   wallPatternBtns,
   wallPatternModeBtns,
+  byId,
 } from "../dom";
+
+const slopedAngleInput = byId<HTMLInputElement>("sloped-angle-input");
+const dinWidthInput = byId<HTMLInputElement>("din-width-input");
+const baseChamferSizeInput = byId<HTMLInputElement>("base-chamfer-size-input");
+const feetCountInput = byId<HTMLInputElement>("feet-count-input");
+const feetDiameterInput = byId<HTMLInputElement>("feet-diameter-input");
+const cylFlatDepthInput = byId<HTMLInputElement>("cyl-flat-depth-input");
 import { dispatchProject, state } from "../state";
 import { onClickAll } from "../dom";
 import { lastCornerStyle, setLastCornerStyle, syncBoxInputs } from "./boxConfigSync";

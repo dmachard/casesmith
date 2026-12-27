@@ -26,20 +26,19 @@ import { actions } from "../actions";
 import { localizeAutoElement, t } from "../i18n";
 import { renderAutoElInspector } from "./elementsInspector";
 import { createListHint, createListRow, createRectDimRow, createScalarMmRow } from "./inspectorControls";
-import {
-  tabCountBox,
-  tabCountLid,
-  boxElementsSection,
-  boxElementsListEl,
-  boxElemInspectorSection,
-  boxElemInspectorEl,
-  resetAutoPortsBtn,
-  lidElementsSection,
-  lidElementsListEl,
-  lidElemInspectorSection,
-  lidElemInspectorEl,
-  resetLidElementsBtn,
-} from "../dom";
+import { resetAutoPortsBtn, byId } from "../dom";
+
+const tabCountBox = byId("tab-count-box");
+const tabCountLid = byId("tab-count-lid");
+const boxElementsSection = byId("box-elements-section");
+const boxElementsListEl = byId("box-elements-list");
+const boxElemInspectorSection = byId("box-elem-inspector-section");
+const boxElemInspectorEl = byId("box-elem-inspector");
+const lidElementsSection = byId("lid-elements-section");
+const lidElementsListEl = byId("lid-elements-list");
+const lidElemInspectorSection = byId("lid-elem-inspector-section");
+const lidElemInspectorEl = byId("lid-elem-inspector");
+const resetLidElementsBtn = byId<HTMLButtonElement>("reset-lid-elements");
 
 /**
  * Enclosure & Lid Auto-Elements panel: lists auto-generated ports, ribs, gussets,

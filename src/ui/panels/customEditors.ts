@@ -1,57 +1,60 @@
 import {
-  customPresetRow,
   customDiamRow,
   customRectRow,
   customEditorSection,
-  customEditorTitle,
   customTextRow,
-  customPcbBtn,
   pcbImportPanel,
-  customPcbPresetBtn,
-  pcbPresetPanel,
-  pcbPresetList,
-  pcbPresetAppendInput,
-  customPresetBtn,
   customTextInput,
   customTextSize,
   customPresetGrid,
   customHoleBtn,
-  placeCustomDiamBtn,
   customDiamInput,
   customDiamDepth,
-  customDiamDepthWrap,
-  customDiamModeBtns,
   customRectBtn,
-  placeCustomRectBtn,
   customRectW,
   customRectH,
   customRectDepth,
-  customRectDepthWrap,
-  customRectModeBtns,
   customTextBtn,
   customTextAlignBtns,
   customTextModeBtns,
   customTextFontSelect,
-  placeCustomTextBtn,
   customSvgBtn,
   customSvgRow,
   customSvgGrid,
-  customSvgUploadBtn,
-  customSvgFileInput,
   customSvgSize,
   customSvgDepth,
   customSvgModeBtns,
-  customStandoffBtn,
-  customStandoffRow,
-  customStandoffOuter,
-  customStandoffHole,
-  customStandoffHeight,
-  customStandoffSideBtns,
-  placeCustomStandoffBtn,
-  customScreenBtn,
   customScreenRow,
-  customSmaBtn,
+  byId,
+  queryAll,
 } from "../dom";
+
+const customEditorTitle = byId("custom-editor-title");
+const customPcbBtn = byId<HTMLButtonElement>("custom-pcb-btn");
+const customPcbPresetBtn = byId<HTMLButtonElement>("custom-pcb-preset-btn");
+const pcbPresetPanel = byId("pcb-preset-panel");
+const pcbPresetList = byId("pcb-preset-list");
+const pcbPresetAppendInput = byId<HTMLInputElement>("pcb-preset-append");
+const customPresetBtn = byId<HTMLButtonElement>("custom-preset-btn");
+const customPresetRow = byId("custom-preset-row");
+const customDiamDepthWrap = byId("custom-diam-depth-wrap");
+const customDiamModeBtns = queryAll<HTMLButtonElement>("#custom-diam-mode .seg-btn");
+const placeCustomDiamBtn = byId<HTMLButtonElement>("place-custom-diam");
+const customRectDepthWrap = byId("custom-rect-depth-wrap");
+const customRectModeBtns = queryAll<HTMLButtonElement>("#custom-rect-mode .seg-btn");
+const placeCustomRectBtn = byId<HTMLButtonElement>("place-custom-rect");
+const placeCustomTextBtn = byId<HTMLButtonElement>("place-custom-text");
+const customSvgUploadBtn = byId<HTMLButtonElement>("custom-svg-upload-btn");
+const customSvgFileInput = byId<HTMLInputElement>("custom-svg-file");
+const customStandoffBtn = byId<HTMLButtonElement>("custom-standoff-btn");
+const customStandoffRow = byId("custom-standoff-row");
+const customStandoffOuter = byId<HTMLInputElement>("custom-standoff-outer");
+const customStandoffHole = byId<HTMLInputElement>("custom-standoff-hole");
+const customStandoffHeight = byId<HTMLInputElement>("custom-standoff-height");
+const customStandoffSideBtns = queryAll<HTMLButtonElement>("#custom-standoff-side .seg-btn");
+const customScreenBtn = byId<HTMLButtonElement>("custom-screen-btn");
+const customSmaBtn = byId<HTMLButtonElement>("custom-sma-btn");
+const placeCustomStandoffBtn = byId<HTMLButtonElement>("place-custom-standoff");
 import { parseSvgPaths, SVG_ICON_LIBRARY } from "../../cad/importers/svg";
 import { state, updatePlacingItem } from "../state";
 import { CUTOUT_PRESETS } from "../viewport/sceneHelpers";
