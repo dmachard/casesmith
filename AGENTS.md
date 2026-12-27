@@ -53,7 +53,8 @@ Split by nameable responsibility, never to dodge a line count. Fix guard failure
 
 - All serializable, undoable settings live in `projectStore` (`state.doc: ProjectSnapshot`, deeply frozen). `ProjectStore.dispatch` enforces `normalizeProjectLid`.
 - UI only dispatches; `doc` changes rebuild via `projectStore.subscribe`, tool changes via `onToolChange`.
-- Named commands only: define `ProjectCommand` builders in `src/cad/project/projectStore.ts` and dispatch via `actions.dispatchProject(...)`. No inline `{ label, reduce }` objects in `src/ui/`.
+- Named commands only: define `ProjectCommand` builders in `src/cad/project/projectStore.ts` and dispatch via `dispatchProject(...)` from `src/ui/state.ts`. No inline `{ label, reduce }` objects in `src/ui/`.
+- New box options go in `src/cad/enclosure/enclosureOptionDefaults.ts`; bind pure boolean toggles via `data-opt` in `index.html`.
 - Pipeline: `state.doc` -> `buildProposalFromConfig` -> `applyProposal` -> `cadWorkerClient.requestBuild` -> `SceneManager`.
 
 ### 3. 3D Tool State Machine (`state.tool`)
