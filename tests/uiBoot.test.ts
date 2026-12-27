@@ -938,4 +938,16 @@ describe("UI boot smoke test", () => {
       expect(ico, `${card.dataset.form ?? card.dataset.lid} should have .pcb-name > svg.btn-ico`).toBeTruthy();
     }
   });
+
+  it("declares a strict Content Security Policy meta tag in index.html", () => {
+    const html = loadIndexHtml();
+    const match = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"\s*\/>/i);
+    expect(match, "missing CSP meta tag in index.html").not.toBeNull();
+    const csp = match![1]!;
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).not.toContain("'unsafe-eval'");
+  });
 });

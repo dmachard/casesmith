@@ -96,8 +96,8 @@ describe("CAD worker solid transactions", () => {
       await workerScope.onmessage?.({ data } as MessageEvent);
     };
 
-    await send({ type: "build", reqId: 1, model: {}, lidThickness: 2 });
-    await send({ type: "build", reqId: 2, model: {}, lidThickness: 2 });
+    await send({ type: "build", reqId: 1, model: { width: 100 }, lidThickness: 2 });
+    await send({ type: "build", reqId: 2, model: { width: 120 }, lidThickness: 2 });
 
     expect(order.indexOf("delete-old-box")).toBeLessThan(order.indexOf("build-new-box"));
     expect(order.indexOf("delete-old-lid")).toBeLessThan(order.indexOf("build-new-box"));
@@ -227,5 +227,214 @@ describe("CAD worker solid transactions", () => {
 
     expect(mocks.buildLid).toHaveBeenCalledWith({ lidThickness: 3.5 }, { thickness: 3.5, lipHeight: 2 });
     expect(mocks.buildLidLipExport).toHaveBeenCalledWith({ lidThickness: 3.5 }, { thickness: 3.5, lipHeight: 2 });
+  });
+
+  it("reuses cached box solid when only lid text or DIN clip width changes", async () => {
+    vi.resetModules();
+    const messages: { type: string; totalVol?: number }[] = [];
+    const workerScope: {
+      onmessage: ((event: MessageEvent) => void) | null;
+      postMessage: (message: { type: string; totalVol?: number }) => void;
+    } = {
+      onmessage: null,
+      postMessage: (message) => messages.push(message),
+    };
+    Object.assign(globalThis, { self: workerScope });
+
+    const boxSolid = { delete: vi.fn() };
+    const lid1 = { delete: vi.fn() };
+    const lid2 = { delete: vi.fn() };
+    const din1 = { delete: vi.fn() };
+    const din2 = { delete: vi.fn() };
+
+    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    mocks.buildLid
+      .mockReset()
+      .mockReturnValueOnce({ solid: lid1, volume: 20 })
+      .mockReturnValueOnce({ solid: lid2, volume: 22 });
+    mocks.buildDinClip
+      .mockReset()
+      .mockReturnValueOnce({ solid: din1, volume: 8 })
+      .mockReturnValueOnce({ solid: din2, volume: 10 });
+    mocks.hasLid.mockReturnValue(true);
+    mocks.isSplitSnapLid.mockReturnValue(false);
+    mocks.buildHingePinExport.mockReset().mockReturnValue(null);
+    mocks.buildLidButtonsPreview.mockReset().mockReturnValue(null);
+    mocks.buildFeetPreview.mockReset().mockReturnValue(null);
+    mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.buildLidScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.manifoldToMeshData.mockImplementation(() => ({
+      vertices: new Float32Array([0]),
+      normals: new Float32Array([0]),
+      triangles: new Uint32Array([0]),
+    }));
+
+    await import("../src/cad/cadWorker");
+    const send = async (data: unknown) => {
+      await workerScope.onmessage?.({ data } as MessageEvent);
+    };
+
+    const baseModel = {
+      width: 100,
+      depth: 70,
+      height: 30,
+      hollow: true,
+      wallThickness: 2,
+      floorThickness: 2,
+      dinRailClip: true,
+      dinRailSize: 35,
+      dinClipWidth: 20,
+      features: [{ id: "t1", kind: "text", face: "lid", text: "Hello", u: 50, v: 35, fontSize: 8, depth: 0.6 }],
+    };
+
+    // Build 1: builds box, lid, din
+    await send({ type: "build", reqId: 30, model: baseModel, lidThickness: 2.4 });
+    expect(mocks.buildEnclosure).toHaveBeenCalledTimes(1);
+    expect(mocks.buildLid).toHaveBeenCalledTimes(1);
+    expect(mocks.buildDinClip).toHaveBeenCalledTimes(1);
+
+    // Build 2: change lid text only -> box & din reused, only lid rebuilt
+    await send({
+      type: "build",
+      reqId: 31,
+      model: {
+        ...baseModel,
+        features: [{ id: "t1", kind: "text", face: "lid", text: "World", u: 50, v: 35, fontSize: 8, depth: 0.6 }],
+      },
+      lidThickness: 2.4,
+    });
+    expect(mocks.buildEnclosure).toHaveBeenCalledTimes(1);
+    expect(mocks.buildLid).toHaveBeenCalledTimes(2);
+    expect(mocks.buildDinClip).toHaveBeenCalledTimes(1);
+    expect(boxSolid.delete).not.toHaveBeenCalled();
+    expect(lid1.delete).toHaveBeenCalledOnce();
+    expect(din1.delete).not.toHaveBeenCalled();
+
+    // Build 3: change dinClipWidth only -> box & lid reused, only din rebuilt
+    await send({
+      type: "build",
+      reqId: 32,
+      model: {
+        ...baseModel,
+        dinClipWidth: 30,
+        features: [{ id: "t1", kind: "text", face: "lid", text: "World", u: 50, v: 35, fontSize: 8, depth: 0.6 }],
+      },
+      lidThickness: 2.4,
+    });
+    expect(mocks.buildEnclosure).toHaveBeenCalledTimes(1);
+    expect(mocks.buildLid).toHaveBeenCalledTimes(2);
+    expect(mocks.buildDinClip).toHaveBeenCalledTimes(2);
+    expect(boxSolid.delete).not.toHaveBeenCalled();
+    expect(lid2.delete).not.toHaveBeenCalled();
+    expect(din1.delete).toHaveBeenCalledOnce();
+    expect(messages.at(-1)?.totalVol).toBe(132);
+  });
+
+  it("reports failedFonts in built response when a requested TTF font cannot be loaded", async () => {
+    vi.resetModules();
+    const { setTtfFontLoader } = await import("../src/cad/enclosure/ttfFont");
+    const messages: { type: string; failedFonts?: string[] }[] = [];
+    const workerScope: {
+      onmessage: ((event: MessageEvent) => void) | null;
+      postMessage: (message: { type: string; failedFonts?: string[] }) => void;
+    } = {
+      onmessage: null,
+      postMessage: (message) => messages.push(message),
+    };
+    Object.assign(globalThis, { self: workerScope });
+
+    const boxSolid = { delete: vi.fn() };
+    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    mocks.hasLid.mockReturnValue(false);
+    mocks.buildFeetPreview.mockReset().mockReturnValue(null);
+    mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.buildLidScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.manifoldToMeshData.mockImplementation(() => ({
+      vertices: new Float32Array([0]),
+      normals: new Float32Array([0]),
+      triangles: new Uint32Array([0]),
+    }));
+
+    await import("../src/cad/cadWorker");
+    setTtfFontLoader(async () => null);
+    try {
+      await workerScope.onmessage?.({
+        data: {
+          type: "build",
+          reqId: 40,
+          model: {
+            width: 80,
+            depth: 60,
+            height: 25,
+            features: [
+              {
+                id: "t1",
+                kind: "text",
+                face: "front",
+                text: "Hi",
+                font: "orbitron",
+                u: 40,
+                v: 12,
+                fontSize: 6,
+                depth: 0.6,
+              },
+            ],
+          },
+          lidThickness: 2.4,
+        },
+      } as MessageEvent);
+      expect(messages.find((m) => m.type === "built")?.failedFonts).toEqual(["orbitron"]);
+    } finally {
+      setTtfFontLoader(null);
+    }
+  });
+
+  it("reports failedFonts in built response when a requested TTF font cannot be loaded", async () => {
+    vi.resetModules();
+    const { setTtfFontLoader } = await import("../src/cad/enclosure/ttfFont");
+    const messages: { type: string; failedFonts?: string[] }[] = [];
+    const workerScope: {
+      onmessage: ((event: MessageEvent) => void) | null;
+      postMessage: (message: { type: string; failedFonts?: string[] }) => void;
+    } = {
+      onmessage: null,
+      postMessage: (message) => messages.push(message),
+    };
+    Object.assign(globalThis, { self: workerScope });
+
+    const boxSolid = { delete: vi.fn() };
+    mocks.buildEnclosure.mockReset().mockReturnValue({ solid: boxSolid, volume: 100 });
+    mocks.hasLid.mockReturnValue(false);
+    mocks.buildFeetPreview.mockReset().mockReturnValue(null);
+    mocks.buildWallScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.buildLidScreenFramesPreview.mockReset().mockReturnValue(null);
+    mocks.manifoldToMeshData.mockImplementation(() => ({
+      vertices: new Float32Array([0]),
+      normals: new Float32Array([0]),
+      triangles: new Uint32Array([0]),
+    }));
+
+    await import("../src/cad/cadWorker");
+    setTtfFontLoader(async () => null);
+    try {
+      await workerScope.onmessage?.({
+        data: {
+          type: "build",
+          reqId: 40,
+          model: {
+            width: 80,
+            depth: 60,
+            height: 25,
+            features: [
+              { id: "t1", kind: "text", face: "front", text: "Hi", font: "orbitron", u: 40, v: 12, fontSize: 6, depth: 0.6 },
+            ],
+          },
+          lidThickness: 2.4,
+        },
+      } as MessageEvent);
+      expect(messages.find((m) => m.type === "built")?.failedFonts).toEqual(["orbitron"]);
+    } finally {
+      setTtfFontLoader(null);
+    }
   });
 });

@@ -432,6 +432,7 @@ export const fr: Record<I18nKey, string> = {
   "status.loading": "Chargement…",
   "status.error": "Erreur : {msg}",
   "status.error3d": "Erreur 3D : {msg}",
+  "status.fontFallback": "Police indisponible ({fonts}), repli vectoriel",
   "status.noCircuit": "Aucun circuit chargé",
   "status.importStart": "Importe un PCB EasyEDA pour démarrer",
   "status.computing3d": "Calcul 3D…",

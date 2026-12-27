@@ -14,6 +14,7 @@ export interface CadBuildResult {
   lidScreenFrames: MeshTransfer | null;
   totalVol: number;
   elapsedMs: number;
+  failedFonts?: string[];
 }
 
 export interface CadWorkerCallbacks {
@@ -105,6 +106,7 @@ export function createCadWorkerClient(cb: CadWorkerCallbacks, opts: CadWorkerOpt
               lidScreenFrames: msg.lidScreenFrames,
               totalVol: msg.totalVol,
               elapsedMs: msg.elapsedMs,
+              failedFonts: msg.failedFonts,
             });
           }
           flushPendingBuild();

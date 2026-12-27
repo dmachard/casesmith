@@ -41,6 +41,7 @@ import {
   buildLidAssemblyGroup,
   buildScrewGuidesGroup,
   canExportStlPart,
+  formatBuildStatus,
   renderPrintWarningsBanner,
   renderVisibilityMenu,
   resolveStlExportFilename,
@@ -299,6 +300,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
       lidScreenFrames: lidScreenFramesMeshData,
       totalVol,
       elapsedMs,
+      failedFonts,
     } = res;
     if (sceneGroup) {
       scene.remove(sceneGroup);
@@ -370,7 +372,7 @@ export function createSceneManager(viewport: ThreeViewport, deps: SceneManagerDe
     const gramsPLA = (totalVol * 0.00124).toFixed(1);
     metricsEl.textContent = `${(totalVol / 1000).toFixed(1)} cm³ (~${gramsPLA} g PLA)`;
     delete status3d.dataset.i18n;
-    status3d.textContent = `${state.model.width}×${state.model.depth}×${state.model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+    status3d.textContent = formatBuildStatus(state.model, elapsedMs, failedFonts, t);
     renderPrintWarningsBanner(printWarningEl, getPrintWarnings(state.model), state.model, t, () => {
       dispatchProject(patchBoxConfig("Split lid into 2 STLs", { splitLid: true }));
     });

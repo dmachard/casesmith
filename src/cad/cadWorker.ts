@@ -21,7 +21,8 @@ import { isSplitSnapLid } from "./enclosure/enclosureElements";
 import { manifoldToBinaryStl, manifoldToMeshData, setManifold, safeDelete } from "./enclosure/manifoldPrimitives";
 import type { EnclosureModel } from "./enclosure/enclosureTypes";
 import { build3mfArchive, type Export3mfPart } from "./enclosure/export3mf";
-import { ensureTtfFontLoaded, isTtfFontLoaded, setTtfFontLoader } from "./enclosure/ttfFont";
+import { ensureTtfFontLoaded, isTtfFontLoaded, isTtfTextFont, setTtfFontLoader } from "./enclosure/ttfFont";
+import { computePartCacheKeys, type CacheablePart } from "./partCacheKeys";
 import { createFetchFontLoader } from "../fontLoader";
 
 setTtfFontLoader(createFetchFontLoader());
@@ -32,7 +33,7 @@ export interface MeshTransfer {
   triangles: Uint32Array;
 }
 
-export type StlExportPart = "box" | "lid" | "lidLip" | "din" | "buttons" | "feet" | "hingePin" | "screenFrames";
+export type StlExportPart = CacheablePart;
 
 export type CadWorkerRequest =
   | { type: "init" }
@@ -57,6 +58,7 @@ export type CadWorkerResponse =
       lidScreenFrames: MeshTransfer | null;
       totalVol: number;
       elapsedMs: number;
+      failedFonts?: string[];
     }
   | {
       type: "stl";
@@ -66,10 +68,17 @@ export type CadWorkerResponse =
     }
   | { type: "error"; reqId?: number; code?: CadErrorCode; message: string };
 
+interface CachedPart {
+  key: string;
+  solid: Manifold;
+  volume: number;
+}
+
 let initPromise: Promise<void> | null = null;
-// Live WASM solids retained for subsequent STL/3MF export requests
+// Live WASM solids retained for incremental rebuilds and subsequent STL/3MF export requests
 let currentModel: EnclosureModel | null = null;
-const cachedSolids = new Map<StlExportPart, Manifold>();
+let currentKeys: Record<StlExportPart, string> | null = null;
+const cachedParts = new Map<StlExportPart, CachedPart>();
 
 /** Lazily loads and initializes the Manifold WASM module once per worker lifecycle. */
 function ensureManifold(): Promise<void> {
@@ -89,10 +98,23 @@ function ensureManifold(): Promise<void> {
 
 /** Releases all cached WASM solids to prevent linear-memory leaks across rebuilds. */
 function clearSolids() {
-  const solids = Array.from(cachedSolids.values());
+  const solids = Array.from(cachedParts.values(), (entry) => entry.solid);
   currentModel = null;
-  cachedSolids.clear();
+  currentKeys = null;
+  cachedParts.clear();
   safeDelete(...solids);
+}
+
+/** Evicts only solids whose input cache key changed, freeing WASM memory before rebuilding replacements. */
+function evictInvalidatedParts(nextKeys: Record<StlExportPart, string>) {
+  const stale: Manifold[] = [];
+  for (const [part, entry] of cachedParts) {
+    if (entry.key !== nextKeys[part]) {
+      cachedParts.delete(part);
+      stale.push(entry.solid);
+    }
+  }
+  safeDelete(...stale);
 }
 
 /** Collects underlying ArrayBuffers so mesh data is transferred zero-copy to the main thread. */
@@ -108,22 +130,24 @@ interface WorkerScope {
 }
 const workerSelf = self as unknown as WorkerScope;
 
-async function loadMissingFonts(model: EnclosureModel): Promise<void> {
+async function loadMissingFonts(model: EnclosureModel): Promise<string[]> {
   const neededFonts = new Set<string>();
   for (const f of model.features ?? []) {
-    if (f.kind === "text" && f.font && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
+    if (f.kind === "text" && isTtfTextFont(f.font) && !isTtfFontLoaded(f.font)) neededFonts.add(f.font);
   }
-  if (neededFonts.size > 0) {
-    await Promise.all(Array.from(neededFonts, (font) => ensureTtfFontLoaded(font as never)));
-  }
+  if (neededFonts.size === 0) return [];
+  const results = await Promise.all(
+    Array.from(neededFonts, async (font) => ({ font, ok: await ensureTtfFontLoaded(font as never) })),
+  );
+  return results.filter((r) => !r.ok).map((r) => r.font);
 }
 
 function getOrBuildLazySolid(part: StlExportPart, build: (model: EnclosureModel) => Manifold | null): Manifold | null {
-  let solid = cachedSolids.get(part) ?? null;
-  if (!solid && currentModel) {
-    solid = build(currentModel);
-    if (solid) cachedSolids.set(part, solid);
-  }
+  const cached = cachedParts.get(part);
+  if (cached) return cached.solid;
+  if (!currentModel) return null;
+  const solid = build(currentModel);
+  if (solid && currentKeys) cachedParts.set(part, { key: currentKeys[part], solid, volume: 0 });
   return solid;
 }
 
@@ -135,7 +159,7 @@ const LAZY_BUILDERS: Partial<Record<StlExportPart, (model: EnclosureModel) => Ma
 
 function resolveExportSolid(part: StlExportPart): Manifold | null {
   const lazy = LAZY_BUILDERS[part];
-  return lazy ? getOrBuildLazySolid(part, lazy) : (cachedSolids.get(part) ?? null);
+  return lazy ? getOrBuildLazySolid(part, lazy) : (cachedParts.get(part)?.solid ?? null);
 }
 
 function buildOptionalScreenFramesPreview(model: EnclosureModel): {
@@ -156,73 +180,95 @@ function buildOptionalScreenFramesPreview(model: EnclosureModel): {
   }
 }
 
-async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
-  clearSolids();
-  await loadMissingFonts(msg.model);
-  const t0 = performance.now();
-  let boxSolid: Manifold | null = null;
-  let lidSolid: Manifold | null = null;
-  let lidLipSolid: Manifold | null = null;
-  let dinSolid: Manifold | null = null;
-  let buttonsPreviewSolid: Manifold | null = null;
-  let feetPreviewSolid: Manifold | null = null;
-  let hingePinSolid: Manifold | null = null;
+interface StagedPart {
+  part: StlExportPart;
+  entry: CachedPart;
+}
+
+function getOrBuildCachedPart(
+  part: StlExportPart,
+  key: string,
+  staged: StagedPart[],
+  build: () => { solid: Manifold; volume: number } | null,
+): { solid: Manifold; volume: number } | null {
+  const cached = cachedParts.get(part);
+  if (cached && cached.key === key) {
+    return { solid: cached.solid, volume: cached.volume };
+  }
+  const built = build();
+  if (!built) return null;
+  staged.push({ part, entry: { key, solid: built.solid, volume: built.volume } });
+  return built;
+}
+
+function buildTransientMesh(build: () => { solid: Manifold; volume: number } | null): {
+  mesh: MeshTransfer | null;
+  volume: number;
+} {
+  const res = build();
+  if (!res) return { mesh: null, volume: 0 };
   try {
-    const boxRes = buildEnclosure(msg.model);
-    boxSolid = boxRes.solid;
-    const box = manifoldToMeshData(boxSolid);
+    return { mesh: manifoldToMeshData(res.solid), volume: res.volume };
+  } finally {
+    safeDelete(res.solid);
+  }
+}
+
+async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build" }>): Promise<void> {
+  const failedFonts = await loadMissingFonts(msg.model);
+  const lidThickness = msg.model.lidThickness ?? msg.lidThickness;
+  const nextKeys = computePartCacheKeys(msg.model, lidThickness);
+  evictInvalidatedParts(nextKeys);
+
+  const t0 = performance.now();
+  const staged: StagedPart[] = [];
+  try {
+    const boxRes = getOrBuildCachedPart("box", nextKeys.box, staged, () => buildEnclosure(msg.model))!;
+    const box = manifoldToMeshData(boxRes.solid);
     let lid: MeshTransfer | null = null;
     let lidLip: MeshTransfer | null = null;
     let din: MeshTransfer | null = null;
     let buttons: MeshTransfer | null = null;
-    let feet: MeshTransfer | null = null;
     let hingePin: MeshTransfer | null = null;
     let totalVol = boxRes.volume;
 
     if (hasLid(msg.model)) {
-      const lidThickness = msg.model.lidThickness ?? msg.lidThickness;
-      const lidRes = buildLid(msg.model, { thickness: lidThickness, lipHeight: 2 });
-      lidSolid = lidRes.solid;
+      const lidRes = getOrBuildCachedPart("lid", nextKeys.lid, staged, () =>
+        buildLid(msg.model, { thickness: lidThickness, lipHeight: 2 }),
+      )!;
       totalVol += lidRes.volume;
-      lid = manifoldToMeshData(lidSolid);
+      lid = manifoldToMeshData(lidRes.solid);
 
       if (isSplitSnapLid(msg.model)) {
-        const lipRes = buildLidLipExport(msg.model, { thickness: lidThickness, lipHeight: 2 });
-        lidLipSolid = lipRes.solid;
+        const lipRes = getOrBuildCachedPart("lidLip", nextKeys.lidLip, staged, () =>
+          buildLidLipExport(msg.model, { thickness: lidThickness, lipHeight: 2 }),
+        )!;
         totalVol += lipRes.volume;
-        lidLip = manifoldToMeshData(lidLipSolid);
+        lidLip = manifoldToMeshData(lipRes.solid);
       }
-      const hingePinRes = buildHingePinExport(msg.model);
+      const hingePinRes = getOrBuildCachedPart("hingePin", nextKeys.hingePin, staged, () =>
+        buildHingePinExport(msg.model),
+      );
       if (hingePinRes) {
-        hingePinSolid = hingePinRes.solid;
         totalVol += hingePinRes.volume;
-        hingePin = manifoldToMeshData(hingePinSolid);
+        hingePin = manifoldToMeshData(hingePinRes.solid);
       }
-      const previewRes = buildLidButtonsPreview(msg.model);
-      if (previewRes) {
-        buttonsPreviewSolid = previewRes.solid;
-        totalVol += previewRes.volume;
-        buttons = manifoldToMeshData(buttonsPreviewSolid);
-        safeDelete(buttonsPreviewSolid);
-        buttonsPreviewSolid = null;
-      }
+      const btnPrev = buildTransientMesh(() => buildLidButtonsPreview(msg.model));
+      buttons = btnPrev.mesh;
+      totalVol += btnPrev.volume;
     }
 
     if (msg.model.dinRailClip) {
-      const dinRes = buildDinClip({ railSize: msg.model.dinRailSize, clipWidth: msg.model.dinClipWidth });
-      dinSolid = dinRes.solid;
+      const dinRes = getOrBuildCachedPart("din", nextKeys.din, staged, () =>
+        buildDinClip({ railSize: msg.model.dinRailSize, clipWidth: msg.model.dinClipWidth }),
+      )!;
       totalVol += dinRes.volume;
       din = manifoldToMeshData(dinRes.solid);
     }
 
-    const feetPreviewRes = buildFeetPreview(msg.model);
-    if (feetPreviewRes) {
-      feetPreviewSolid = feetPreviewRes.solid;
-      totalVol += feetPreviewRes.volume;
-      feet = manifoldToMeshData(feetPreviewSolid);
-      safeDelete(feetPreviewSolid);
-      feetPreviewSolid = null;
-    }
+    const feetPrev = buildTransientMesh(() => buildFeetPreview(msg.model));
+    const feet = feetPrev.mesh;
+    totalVol += feetPrev.volume;
 
     const screenFramesRes = buildOptionalScreenFramesPreview(msg.model);
     const screenFrames = screenFramesRes.mesh;
@@ -249,27 +295,20 @@ async function handleBuildMessage(msg: Extract<CadWorkerRequest, { type: "build"
         lidScreenFrames,
         totalVol,
         elapsedMs,
+        ...(failedFonts.length > 0 ? { failedFonts } : {}),
       },
       transfer,
     );
     currentModel = msg.model;
-    const builtSolids: [StlExportPart, Manifold | null][] = [
-      ["box", boxSolid],
-      ["lid", lidSolid],
-      ["lidLip", lidLipSolid],
-      ["din", dinSolid],
-      ["hingePin", hingePinSolid],
-    ];
-    for (const [part, solid] of builtSolids) {
-      if (solid) cachedSolids.set(part, solid);
+    currentKeys = nextKeys;
+    for (const { part, entry } of staged) {
+      cachedParts.set(part, entry);
     }
-    boxSolid = null;
-    lidSolid = null;
-    lidLipSolid = null;
-    dinSolid = null;
-    hingePinSolid = null;
-  } finally {
-    safeDelete(boxSolid, lidSolid, lidLipSolid, dinSolid, buttonsPreviewSolid, feetPreviewSolid, hingePinSolid);
+    staged.length = 0;
+  } catch (err) {
+    safeDelete(...staged.map((s) => s.entry.solid));
+    clearSolids();
+    throw err;
   }
 }
 

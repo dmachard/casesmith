@@ -11,10 +11,12 @@ const TTF_FONT_FILES: Record<TtfTextFont, string> = {
 };
 
 export type TtfFontLoader = (fontId: TtfTextFont, fileName: string) => Promise<ArrayBuffer | null>;
+export type TtfFontErrorListener = (fontId: TtfTextFont, reason: unknown) => void;
 
 const loadedFonts = new Map<TtfTextFont, Font>();
 const loadingPromises = new Map<TtfTextFont, Promise<boolean>>();
 let fontLoader: TtfFontLoader | null = null;
+let fontErrorListener: TtfFontErrorListener | null = null;
 let opentypePromise: Promise<typeof import("opentype.js")> | null = null;
 
 function loadOpentype(): Promise<typeof import("opentype.js")> {
@@ -27,7 +29,12 @@ export function setTtfFontLoader(loader: TtfFontLoader | null): void {
   fontLoader = loader;
 }
 
-function isTtfTextFont(font: string | undefined): font is TtfTextFont {
+/** Registers a callback invoked when a configured `TtfFontLoader` fails to fetch or parse a `.ttf` font. */
+export function onTtfFontError(listener: TtfFontErrorListener | null): void {
+  fontErrorListener = listener;
+}
+
+export function isTtfTextFont(font: string | undefined): font is TtfTextFont {
   return Boolean(font && font in TTF_FONT_FILES);
 }
 
@@ -52,10 +59,14 @@ export async function ensureTtfFontLoaded(fontId: TextFont): Promise<boolean> {
   const promise = (async () => {
     try {
       const buf = await loader(fontId, TTF_FONT_FILES[fontId]);
-      if (!buf) return false;
+      if (!buf) {
+        fontErrorListener?.(fontId, new Error(`Font asset unavailable: ${TTF_FONT_FILES[fontId]}`));
+        return false;
+      }
       await registerTtfFont(fontId, buf);
       return true;
-    } catch {
+    } catch (err) {
+      fontErrorListener?.(fontId, err);
       return false;
     } finally {
       loadingPromises.delete(fontId);

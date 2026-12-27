@@ -430,6 +430,7 @@ export const en = {
   "status.loading": "Loading…",
   "status.error": "Error: {msg}",
   "status.error3d": "3D Error: {msg}",
+  "status.fontFallback": "Font unavailable ({fonts}), using fallback",
   "status.noCircuit": "No circuit loaded",
   "status.importStart": "Import an EasyEDA PCB to get started",
   "status.computing3d": "Computing 3D…",

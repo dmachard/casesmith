@@ -380,3 +380,16 @@ export function renderVisibilityMenu(
     menu.appendChild(btn);
   }
 }
+
+/** Formats the 3D viewport status line, appending a localized font-fallback notice when TTF assets failed to load. */
+export function formatBuildStatus(
+  model: Pick<EnclosureModel, "width" | "depth" | "height">,
+  elapsedMs: number,
+  failedFonts: readonly string[] | undefined,
+  t: (key: I18nKey, vars?: Record<string, string | number>) => string,
+): string {
+  const dims = `${model.width}×${model.depth}×${model.height} mm (${elapsedMs.toFixed(0)} ms)`;
+  return failedFonts && failedFonts.length > 0
+    ? `${dims} • ${t("status.fontFallback", { fonts: failedFonts.join(", ") })}`
+    : dims;
+}

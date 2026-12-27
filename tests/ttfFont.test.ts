@@ -11,6 +11,7 @@ import {
   isTtfFontLoaded,
   measureTextBox,
   measureTtfText,
+  onTtfFontError,
   registerTtfFont,
   setTtfFontLoader,
 } from "../src/cad/enclosure/ttfFont";
@@ -170,6 +171,26 @@ describe("TrueType font support (opentype.js)", () => {
       expect(await ensureTtfFontLoaded("jetbrains-mono")).toBe(false);
       expect(isTtfFontLoaded("jetbrains-mono")).toBe(false);
     } finally {
+      setTtfFontLoader(null);
+    }
+  });
+
+  it("notifies onTtfFontError when the font loader fails or returns null", async () => {
+    const errors: [string, unknown][] = [];
+    onTtfFontError((fontId, reason) => errors.push([fontId, reason]));
+    setTtfFontLoader(async (fontId) => {
+      if (fontId === "jetbrains-mono") throw new Error("network offline");
+      return null;
+    });
+    try {
+      expect(await ensureTtfFontLoaded("jetbrains-mono")).toBe(false);
+      expect(await ensureTtfFontLoaded("allerta-stencil")).toBe(false);
+      expect(errors).toHaveLength(2);
+      expect(errors[0]?.[0]).toBe("jetbrains-mono");
+      expect(errors[0]?.[1]).toBeInstanceOf(Error);
+      expect(errors[1]?.[0]).toBe("allerta-stencil");
+    } finally {
+      onTtfFontError(null);
       setTtfFontLoader(null);
     }
   });
