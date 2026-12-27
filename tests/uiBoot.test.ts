@@ -466,11 +466,12 @@ describe("UI boot smoke test", () => {
     expect(samplesPopover.classList.contains("open")).toBe(true);
     const jarItem = samplesPopover.querySelector<HTMLButtonElement>('[data-sample-id="desk-organizer-jar"]')!;
     jarItem.click();
-    flushAnimationFrames();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => {
+      flushAnimationFrames();
+      expect(projectStore.getSnapshot().boxForm).toBe("round");
+      expect(projectStore.getSnapshot().lidStyle).toBe("thread");
+    });
     expect(samplesPopover.classList.contains("open")).toBe(false);
-    expect(projectStore.getSnapshot().boxForm).toBe("round");
-    expect(projectStore.getSnapshot().lidStyle).toBe("thread");
 
     state.lidViewMode = "closed";
     animateLidBtn.click();

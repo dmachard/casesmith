@@ -387,7 +387,7 @@ if (samplesBtn && samplesPopover) {
     item.addEventListener("click", () => {
       samplesPopover.classList.remove("open");
       samplesBtn.classList.remove("open");
-      void projectIo?.loadProjectText(sample.raw, sample.fileName);
+      void sample.load().then((raw) => projectIo?.loadProjectText(raw, sample.fileName));
     });
     samplesPopover.appendChild(item);
   }
