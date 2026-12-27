@@ -30,7 +30,6 @@ setTtfFontLoader(createFetchFontLoader());
 export interface MeshTransfer {
   vertices: Float32Array;
   normals: Float32Array;
-  triangles: Uint32Array;
 }
 
 export type StlExportPart = CacheablePart;
@@ -126,7 +125,7 @@ function evictInvalidatedParts(nextKeys: Record<StlExportPart, string>) {
 /** Collects underlying ArrayBuffers so mesh data is transferred zero-copy to the main thread. */
 function pushMeshBuffers(m: MeshTransfer | null, out: Transferable[]) {
   if (!m) return;
-  out.push(m.vertices.buffer, m.normals.buffer, m.triangles.buffer);
+  out.push(m.vertices.buffer, m.normals.buffer);
 }
 
 // Minimal worker global typing to avoid adding the "webworker" lib to the DOM tsconfig

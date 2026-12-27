@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import fs from "node:fs";
 
 test.describe("Viewport 3D tools", () => {
   test("switches lid view mode between exploded and closed without WebGL/console errors", async ({ page }) => {
@@ -133,6 +134,119 @@ test.describe("Viewport 3D tools", () => {
     await redoBtn.click();
     await expect(baseChamferBtn).not.toHaveClass(/selected/);
 
+    expect(errors).toEqual([]);
+  });
+
+  test("exports a valid multi-object 3MF archive without console errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    const export3mfBtn = page.locator("#export-3mf");
+    await expect(export3mfBtn).toBeEnabled({ timeout: 20_000 });
+
+    const downloadPromise = page.waitForEvent("download");
+    await export3mfBtn.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.3mf$/i);
+
+    const filePath = await download.path();
+    expect(filePath).not.toBeNull();
+    const buf = fs.readFileSync(filePath!);
+    expect(buf.byteLength).toBeGreaterThan(200);
+    // 3MF is an OPC ZIP package starting with PK\x03\x04
+    expect(buf[0]).toBe(0x50);
+    expect(buf[1]).toBe(0x4b);
+    expect(buf[2]).toBe(0x03);
+    expect(buf[3]).toBe(0x04);
+    expect(errors).toEqual([]);
+  });
+
+  test("updates colors via swatches and supports color undo/redo without console errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    await page.locator("#settings-btn").click();
+    const firstSwatch = page.locator("#swatches .swatch").nth(0);
+    const secondSwatch = page.locator("#swatches .swatch").nth(1);
+    await expect(firstSwatch).toHaveClass(/active/);
+
+    await secondSwatch.click();
+    await expect(secondSwatch).toHaveClass(/active/);
+    await expect(firstSwatch).not.toHaveClass(/active/);
+
+    const undoBtn = page.locator("#undo-project");
+    const redoBtn = page.locator("#redo-project");
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    await expect(firstSwatch).toHaveClass(/active/);
+    await expect(secondSwatch).not.toHaveClass(/active/);
+
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+    await expect(secondSwatch).toHaveClass(/active/);
+    expect(errors).toEqual([]);
+  });
+
+  test("preserves WebGL integrity when editing lid with stackable preview enabled", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    await page.locator("#stackable-btn").click();
+    await expect(page.locator("#stackable-btn")).toHaveClass(/selected/);
+    await page.locator('[data-stackpreview="1"]').click();
+    await expect(page.locator('[data-stackpreview="1"]')).toHaveClass(/selected/);
+
+    const metrics = page.locator("#metrics");
+    const beforeMetrics = (await metrics.textContent()) ?? "";
+
+    await page.locator('button.tab-btn[data-tab="lid"]').click();
+    await page.locator("#lid-flutes-btn").click();
+    await expect(page.locator("#lid-flutes-btn")).toHaveClass(/selected/);
+    await expect(metrics).not.toHaveText(beforeMetrics, { timeout: 15_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test("commits a rectangular cutout directly on the 3D canvas", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
+
+    await page.locator('button.tab-btn[data-tab="custom"]').click();
+    await page.locator("#custom-rect-btn").click();
+    await page.locator("#place-custom-rect").click();
+    await expect(page.locator("#place-bar")).toBeVisible();
+
+    const canvas = page.locator("#pane-3d canvas");
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + box!.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.click(cx, cy);
+
+    await expect(page.locator("#place-bar")).toBeHidden({ timeout: 10_000 });
+    await expect(page.locator("#tab-count-custom")).toHaveText("1");
     expect(errors).toEqual([]);
   });
 });

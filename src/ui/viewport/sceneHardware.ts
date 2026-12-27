@@ -14,7 +14,7 @@ import {
   type AssemblyScrewSpec,
 } from "./sceneHelpers";
 
-type RawMeshData = { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array };
+type RawMeshData = { vertices: Float32Array; normals: Float32Array };
 
 export function buildLidAssemblyGroup(
   lidMeshData: RawMeshData,
@@ -51,11 +51,7 @@ export function buildLidAssemblyGroup(
   return { lidGroup, lidMesh, buttonsGroup, lidLipGroup };
 }
 
-export function buildDinPivotGroup(
-  dinMeshData: { vertices: Float32Array; normals: Float32Array; triangles: Uint32Array },
-  model: EnclosureModel,
-  exploded: boolean,
-): THREE.Group {
+export function buildDinPivotGroup(dinMeshData: RawMeshData, model: EnclosureModel, exploded: boolean): THREE.Group {
   const dinGroup = meshDataToThreeGroup(dinMeshData, 0x334155, 1);
   const dinPivot = new THREE.Group();
   // Align the clip (exported flat on its side in STL) underneath the enclosure in the 3D preview

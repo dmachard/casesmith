@@ -10,7 +10,7 @@
 
 Casesmith is a lightweight parametric CAD tool for designing custom 3D-printable enclosures.
 
-Start with a simple box or import a PCB and build an enclosure around it. Adjust dimensions, add cutouts, mounting points, lids, hinges, text or decorative patterns, then export everything as binary STL files.
+Start with a simple box or import a PCB and build an enclosure around it. Adjust dimensions, add cutouts, mounting points, lids, hinges, text or decorative patterns, then export everything as binary STL or multi-object 3MF files.
 
 No installation, no account. Everything runs locally in your browser.
 

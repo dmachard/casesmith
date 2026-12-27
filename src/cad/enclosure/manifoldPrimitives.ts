@@ -478,18 +478,16 @@ function forEachMeshTriangle(mesh: ReturnType<Manifold["getMesh"]>, visit: (tri:
 }
 
 /**
- * Converts a Manifold into flat buffers (unindexed triangles + per-face normals) for crisp CAD shading in Three.js.
+ * Converts a Manifold into flat buffers (non-indexed triangles + per-face normals) for crisp CAD shading in Three.js.
  */
 export function manifoldToMeshData(solid: Manifold): {
   vertices: Float32Array;
   normals: Float32Array;
-  triangles: Uint32Array;
 } {
   const mesh = solid.getMesh();
   const triCount = mesh.triVerts.length / 3;
   const vertices = new Float32Array(triCount * 9);
   const normals = new Float32Array(triCount * 9);
-  const triangles = new Uint32Array(triCount * 3);
 
   forEachMeshTriangle(mesh, (tri) => {
     const base = tri.t * 9;
@@ -507,11 +505,8 @@ export function manifoldToMeshData(solid: Manifold): {
       normals[base + k * 3 + 1] = tri.ny;
       normals[base + k * 3 + 2] = tri.nz;
     }
-    triangles[tri.t * 3] = tri.t * 3;
-    triangles[tri.t * 3 + 1] = tri.t * 3 + 1;
-    triangles[tri.t * 3 + 2] = tri.t * 3 + 2;
   });
-  return { vertices, normals, triangles };
+  return { vertices, normals };
 }
 
 /**

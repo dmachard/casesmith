@@ -607,7 +607,7 @@ describe("UI boot smoke test", () => {
       expect(posted).toHaveLength(1);
       expect(posted[0].model?.width).toBe(60);
 
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       // Build 1 finishes (stale since build 100 is queued) -> must not call onBuilt, must start build width=100
       workerInstance!.onmessage!({
         data: {
@@ -713,7 +713,7 @@ describe("UI boot smoke test", () => {
       expect(instances[1].posted).toHaveLength(1);
       expect(instances[1].posted[0].model?.width).toBe(90);
 
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       instances[1].onmessage!({
         data: {
           type: "built",
@@ -792,7 +792,7 @@ describe("UI boot smoke test", () => {
 
       // Complete build on worker #2 so it doesn't time out, then test stalled exportStl
       const req2 = instances[1].posted[0];
-      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array(), triangles: new Uint32Array() };
+      const dummyMesh = { vertices: new Float32Array(), normals: new Float32Array() };
       instances[1].onmessage!({
         data: { type: "built", reqId: req2.reqId, box: dummyMesh, lid: null, din: null, totalVol: 100, elapsedMs: 2 },
       });

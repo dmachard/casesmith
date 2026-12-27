@@ -231,7 +231,6 @@ describe("sceneManager.rebuild3D when enclosure is removed", () => {
     const boxMesh = {
       vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
       normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-      triangles: new Uint32Array([0, 1, 2]),
     };
 
     mocks.onBuilt?.({
@@ -308,7 +307,6 @@ describe("sceneManager.rebuild3D when enclosure is removed", () => {
       box: {
         vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
         normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-        triangles: new Uint32Array([0, 1, 2]),
       },
       lid: null,
       lidLip: null,

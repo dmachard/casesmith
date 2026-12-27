@@ -30,12 +30,14 @@ describe("Manifold 3D Engine (parity & performance)", () => {
     const getMeshSpy = vi.spyOn(res.solid, "getMesh");
     const mesh = manifoldToMeshData(res.solid);
     expect(getMeshSpy).toHaveBeenCalledTimes(1);
-    expect(mesh.triangles.length).toBeGreaterThan(30);
+    const triCount = mesh.vertices.length / 9;
+    expect(triCount).toBeGreaterThan(10);
+    expect(mesh.normals.length).toBe(mesh.vertices.length);
 
     getMeshSpy.mockClear();
     const stl = manifoldToBinaryStl(res.solid);
     expect(getMeshSpy).toHaveBeenCalledTimes(1);
-    expect(stl.byteLength).toBe(84 + (mesh.triangles.length / 3) * 50);
+    expect(stl.byteLength).toBe(84 + triCount * 50);
     res.solid.delete();
   });
 

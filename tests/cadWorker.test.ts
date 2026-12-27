@@ -88,7 +88,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
 
     await import("../src/cad/cadWorker");
@@ -156,7 +155,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
     mocks.manifoldToBinaryStl.mockReset().mockReturnValue(stlBuf);
 
@@ -217,7 +215,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
 
     await import("../src/cad/cadWorker");
@@ -273,7 +270,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
 
     await import("../src/cad/cadWorker");
@@ -386,7 +382,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
 
     await import("../src/cad/cadWorker");
@@ -453,7 +448,6 @@ describe("CAD worker solid transactions", () => {
     mocks.manifoldToMeshData.mockImplementation(() => ({
       vertices: new Float32Array([0]),
       normals: new Float32Array([0]),
-      triangles: new Uint32Array([0]),
     }));
     mocks.manifoldToBinaryStl.mockReset().mockReturnValue(stlBuf);
 

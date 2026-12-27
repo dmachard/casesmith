@@ -21,18 +21,15 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Wraps flat CAD mesh buffers in a Three.js Group with shaded faces and sharp crease edges. */
+/** Wraps flat non-indexed CAD mesh buffers in a Three.js Group with shaded faces and sharp crease edges. */
 export function meshDataToThreeGroup(
-  meshData: { vertices: ArrayLike<number>; normals: ArrayLike<number>; triangles: number[] | Uint32Array },
+  meshData: { vertices: ArrayLike<number>; normals: ArrayLike<number> },
   color: number,
   opacity = 1,
 ): THREE.Group {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute("position", new THREE.Float32BufferAttribute(meshData.vertices, 3));
   geom.setAttribute("normal", new THREE.Float32BufferAttribute(meshData.normals, 3));
-  geom.setIndex(
-    Array.isArray(meshData.triangles) ? meshData.triangles : new THREE.Uint32BufferAttribute(meshData.triangles, 1),
-  );
 
   const g = new THREE.Group();
   const mesh = new THREE.Mesh(

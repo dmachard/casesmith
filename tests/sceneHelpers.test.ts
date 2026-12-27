@@ -14,10 +14,24 @@ import {
   makePcbGroup,
   makePhotoPcbGroup,
   makeScrewMesh,
+  meshDataToThreeGroup,
   resolvePreviewPcbHoles,
 } from "../src/ui/viewport/sceneHelpers";
 
 describe("3D PCB model disposal", () => {
+  it("builds non-indexed BufferGeometry in meshDataToThreeGroup without an identity index buffer", () => {
+    const group = meshDataToThreeGroup(
+      {
+        vertices: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      },
+      0x4a6fa5,
+    );
+    const mesh = group.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh)!;
+    expect(mesh.geometry.index).toBeNull();
+    expect(mesh.geometry.getAttribute("position").count).toBe(3);
+    disposeSceneObject(group);
+  });
   it("cuts imported mounting holes into the fallback PCB preview", () => {
     const board = makePcbGroup({
       name: "AHT20",
