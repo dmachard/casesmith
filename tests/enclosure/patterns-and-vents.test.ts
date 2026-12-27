@@ -984,4 +984,35 @@ describe("3D Enclosure CSG Engine — patterns-and-vents", () => {
       tri.solid.delete();
     }
   });
+
+  it("renders hex wall pattern on shallow enclosures where slotH < 2 * r", () => {
+    const pat = buildWallPattern2D(40, 5.5, "hex", []);
+    try {
+      expect(pat).not.toBeNull();
+      expect(pat!.area()).toBeGreaterThan(20);
+    } finally {
+      pat?.delete();
+    }
+
+    const base: EnclosureModel = {
+      width: 60,
+      depth: 60,
+      height: 12,
+      wallThickness: 2,
+      floorThickness: 2,
+      cornerRadius: 15,
+      hollow: true,
+      lidClosure: "open",
+      features: [],
+    };
+    const plain = buildEnclosure(base);
+    const hex = buildEnclosure({ ...base, wallFlutes: true, wallPattern: "hex", wallPatternMode: "engrave" });
+    try {
+      expect(hex.solid.status()).toBe("NoError");
+      expect(hex.volume).toBeLessThan(plain.volume - 10);
+    } finally {
+      plain.solid.delete();
+      hex.solid.delete();
+    }
+  });
 });

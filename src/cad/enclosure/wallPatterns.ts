@@ -39,7 +39,10 @@ function pushStaggeredGrid(
   makeShape: (x: number, y: number) => CrossSection,
 ): void {
   const cols = Math.floor((availW - 2 * r) / dx) + 1;
-  const rows = Math.floor((availH - 2 * r) / dy) + 1;
+  const rowsFit = Math.floor((availH - 2 * r) / dy) + 1;
+  // Fall back to one centered row when availH < 2 * r; buildWallPattern2D clips it to availH.
+  const clipY = rowsFit < 1;
+  const rows = clipY ? 1 : rowsFit;
   const colStart = wrapX ? -1 : 0;
   const colEnd = wrapX ? cols : cols - 1;
   for (let row = 0; row < rows; row++) {
@@ -47,7 +50,7 @@ function pushStaggeredGrid(
     const xShift = row % 2 === 1 ? dx / 2 : 0;
     for (let col = colStart; col <= colEnd; col++) {
       const x = -((cols - 1) * dx) / 2 + col * dx + xShift;
-      if ((!wrapX && Math.abs(x) + r > availW / 2) || Math.abs(y) + r > availH / 2) continue;
+      if ((!wrapX && Math.abs(x) + r > availW / 2) || (!clipY && Math.abs(y) + r > availH / 2)) continue;
       bars.push(makeShape(x, y));
     }
   }

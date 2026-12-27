@@ -450,7 +450,7 @@
                       <span>°</span>
                     </div>
                   </div>
-                  <button id="base-chamfer-btn" class="opt-row clickable" type="button">
+                  <button id="base-chamfer-btn" data-opt="baseChamfer" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M3 3h10v7l-3 3H6l-3-3z" />
@@ -793,7 +793,7 @@
                       </div>
                     </div>
                   </div>
-                  <button id="wall-flutes-btn" class="opt-row clickable" type="button">
+                  <button id="wall-flutes-btn" data-opt="wallFlutes" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M3.5 3v10M6.5 3v10M9.5 3v10M12.5 3v10" />
@@ -861,7 +861,7 @@
                       </button>
                     </div>
                   </div>
-                  <button id="reinforced-btn" class="opt-row clickable" type="button">
+                  <button id="reinforced-btn" data-opt="reinforced" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
@@ -873,6 +873,7 @@
                   </button>
                   <button
                     id="reinforced-exterior-btn"
+                    data-opt="reinforcedExterior"
                     class="opt-row clickable opt-sub"
                     type="button"
                     style="display: none"
@@ -943,6 +944,7 @@
                   </div>
                   <button
                     id="dividers-rounded-btn"
+                    data-opt="dividerRounded"
                     class="opt-row clickable opt-sub"
                     type="button"
                     style="display: none"
@@ -950,7 +952,13 @@
                     <span class="hint" data-i18n="box.opt.divRounded">Rounded corners</span>
                     <span class="switch"></span>
                   </button>
-                  <button id="dividers-scoop-btn" class="opt-row clickable opt-sub" type="button" style="display: none">
+                  <button
+                    id="dividers-scoop-btn"
+                    data-opt="dividerScoop"
+                    class="opt-row clickable opt-sub"
+                    type="button"
+                    style="display: none"
+                  >
                     <span class="hint" data-i18n="box.opt.divScoop">Rounded bottom</span>
                     <span class="switch"></span>
                   </button>

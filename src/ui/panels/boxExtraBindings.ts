@@ -9,10 +9,10 @@ import {
 } from "../../cad/enclosure/enclosure";
 import type { BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
 import { suggestCylinderFlatDepth, type CornerStyle } from "../../cad/pcb/pcbLayout";
+import { createDefaultProjectConfig } from "../../cad/project/projectTypes";
 import { setCornerStyle, setGasketGroove, type BoxConfigPatch } from "../../cad/project/projectStore";
 import { actions } from "../actions";
 import {
-  baseChamferBtn,
   baseChamferSizeInput,
   boxDepthInput,
   boxHeightInput,
@@ -29,8 +29,6 @@ import {
   dividerDirBtns,
   dividerThickInput,
   dividersBtn,
-  dividersRoundedBtn,
-  dividersScoopBtn,
   feetBtn,
   feetCountInput,
   feetDiameterInput,
@@ -51,14 +49,11 @@ import {
   mountingTabsLinkedBtn,
   mountingTabsPlaceBtns,
   mountingTabsSizeBtns,
-  reinforcedBtn,
-  reinforcedExteriorBtn,
   resetBoxHeightBtn,
   slopedAngleInput,
   slopedFaceBtn,
   stackableBtn,
   stackablePreviewBtns,
-  wallFlutesBtn,
   wallPatternBtns,
   wallPatternModeBtns,
 } from "../dom";
@@ -84,21 +79,31 @@ export interface BoxBindingHelpers {
   ) => void;
 }
 
+const BOOLEAN_OPTS = new Set<keyof BoxConfigPatch>(
+  Object.entries(createDefaultProjectConfig())
+    .filter(([, v]) => typeof v === "boolean")
+    .map(([k]) => k as keyof BoxConfigPatch),
+);
+
+function bindDataOptToggles(dispatchConfig: BoxBindingHelpers["dispatchConfig"]): void {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-opt]")) {
+    const key = btn.dataset.opt as keyof BoxConfigPatch | undefined;
+    if (!key || !BOOLEAN_OPTS.has(key)) continue;
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      const current = Boolean(state.doc[key as keyof typeof state.doc]);
+      dispatchConfig(`Toggle ${key}`, { [key]: !current } as BoxConfigPatch);
+    });
+  }
+}
+
 export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDimInput }: BoxBindingHelpers): void {
+  bindDataOptToggles(dispatchConfig);
   slopedFaceBtn.addEventListener("click", () => {
     if (slopedFaceBtn.disabled) return;
     dispatchConfig("Toggle sloped face", { slopedFace: !state.doc.slopedFace });
   });
   bindClampedInput(slopedAngleInput, "slopeAngleDeg", "Change slope angle", 1, syncBoxInputs);
-  reinforcedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle reinforcement", { reinforced: !state.doc.reinforced });
-  });
-  reinforcedExteriorBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle exterior reinforcement", { reinforcedExterior: !state.doc.reinforcedExterior });
-  });
-  wallFlutesBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle wall pattern", { wallFlutes: !state.doc.wallFlutes });
-  });
   onClickAll(wallPatternBtns, (btn) => {
     const next = (btn.dataset.pattern as WallPattern) ?? "flutes";
     dispatchConfig("Change wall pattern", { wallPattern: next });
@@ -106,9 +111,6 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   onClickAll(wallPatternModeBtns, (btn) => {
     const next = (btn.dataset.mode as TextMode) ?? "engrave";
     dispatchConfig("Change wall pattern mode", { wallPatternMode: next });
-  });
-  baseChamferBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle base chamfer", { baseChamfer: !state.doc.baseChamfer });
   });
   bindClampedInput(baseChamferSizeInput, "baseChamferSize", "Change base chamfer size", 10, syncBoxInputs);
   lidPryNotchBtn.addEventListener("click", () => {
@@ -129,12 +131,6 @@ export function initBoxExtraBindings({ dispatchConfig, bindClampedInput, bindDim
   });
   bindClampedInput(dividerCountInput, "dividerCount", "Change divider count", 1);
   bindClampedInput(dividerThickInput, "dividerThickness", "Change divider thickness", 10);
-  dividersRoundedBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle rounded dividers", { dividerRounded: !state.doc.dividerRounded });
-  });
-  dividersScoopBtn.addEventListener("click", () => {
-    dispatchConfig("Toggle divider finger scoop", { dividerScoop: !state.doc.dividerScoop });
-  });
   stackableBtn.addEventListener("click", () => {
     if (stackableBtn.disabled) return;
     const next = !state.doc.stackable;
