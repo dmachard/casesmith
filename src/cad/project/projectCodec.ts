@@ -6,6 +6,7 @@ import type {
   VentPattern,
   WallSide,
 } from "../enclosure/enclosure";
+import { OPTION_BOUNDS } from "../enclosure/enclosureOptionDefaults";
 import { WALL_PATTERNS } from "../enclosure/enclosureTypes";
 import { CadError } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -51,24 +52,24 @@ function readOptionalEnum<T extends string>(val: unknown, allowed: readonly T[])
   return allowed.includes(val as T) ? (val as T) : undefined;
 }
 
-function readRange(val: unknown, min: number, max: number, fallback: number): number {
-  return isFiniteNum(val) && val >= min && val <= max ? val : fallback;
+function readBounded(val: unknown, b: { min: number; max: number }, fallback: number): number {
+  return isFiniteNum(val) && val >= b.min && val <= b.max ? val : fallback;
 }
 
-function readOptionalRange(val: unknown, min: number, max: number): number | undefined {
-  return isFiniteNum(val) && val >= min && val <= max ? val : undefined;
+function readOptBounded(val: unknown, b: { min: number; max: number }): number | undefined {
+  return isFiniteNum(val) && val >= b.min && val <= b.max ? val : undefined;
 }
 
-function readIntRange(val: unknown, min: number, max: number, fallback: number): number {
-  return isFiniteNum(val) && val >= min && val <= max ? Math.round(val) : fallback;
+function readIntBounded(val: unknown, b: { min: number; max: number }, fallback: number): number {
+  return isFiniteNum(val) && val >= b.min && val <= b.max ? Math.round(val) : fallback;
 }
 
-function readRoundedRange(val: unknown, min: number, max: number, fallback: number): number {
-  return isFiniteNum(val) && val >= min && val <= max ? r1(val) : fallback;
+function readRoundedBounded(val: unknown, b: { min: number; max: number }, fallback: number): number {
+  return isFiniteNum(val) && val >= b.min && val <= b.max ? r1(val) : fallback;
 }
 
-function readOptionalRoundedRange(val: unknown, min: number, max: number): number | undefined {
-  return isFiniteNum(val) && val >= min && val <= max ? r1(val) : undefined;
+function readOptRoundedBounded(val: unknown, b: { min: number; max: number }): number | undefined {
+  return isFiniteNum(val) && val >= b.min && val <= b.max ? r1(val) : undefined;
 }
 
 function parsePcbHoles(raw: unknown): PcbHole[] {
@@ -339,10 +340,7 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
 type Defaults = ReturnType<typeof createDefaultProjectConfig>;
 
 function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
-  const lidClearance =
-    isFiniteNum(obj.lidClearance) && obj.lidClearance > 0 && obj.lidClearance <= 1
-      ? obj.lidClearance
-      : def.lidClearance;
+  const lidClearance = readBounded(obj.lidClearance, OPTION_BOUNDS.lidClearance, def.lidClearance);
   return {
     lidStyle: readEnum(obj.lidStyle, LID_STYLES, def.lidStyle),
     splitLid: Boolean(obj.splitLid),
@@ -357,18 +355,18 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
     snapLatches: Boolean(obj.snapLatches),
     hingeCount: (obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
     hingeStyle: readEnum(obj.hingeStyle, HINGE_STYLES, "snap"),
-    hingePinDiameter: readRange(obj.hingePinDiameter, 1.0, 4.0, def.hingePinDiameter),
+    hingePinDiameter: readBounded(obj.hingePinDiameter, OPTION_BOUNDS.hingePinDiameter, def.hingePinDiameter),
     hingeLatch: Boolean(obj.hingeLatch),
     hingeLatchStyle: (obj.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "tab" | "pocket",
     hingeLatchEdge: readEnum(obj.hingeLatchEdge, HINGE_LATCH_EDGES, "rounded"),
     hingeStop: Boolean(obj.hingeStop),
-    hingeStopAngle: readRange(obj.hingeStopAngle, 85, 145, def.hingeStopAngle),
+    hingeStopAngle: readBounded(obj.hingeStopAngle, OPTION_BOUNDS.hingeStopAngle, def.hingeStopAngle),
     clamshellScrews: Boolean(obj.clamshellScrews),
     swivelMode: (obj.swivelMode === "snap" ? "snap" : def.swivelMode) as Defaults["swivelMode"],
-    lidThickness: readRange(obj.lidThickness, 1.2, 6, def.lidThickness),
+    lidThickness: readBounded(obj.lidThickness, OPTION_BOUNDS.lidThickness, def.lidThickness),
     lidClearance,
     lidChamfer: Boolean(obj.lidChamfer),
-    lidChamferSize: readRange(obj.lidChamferSize, 0.2, 2, def.lidChamferSize),
+    lidChamferSize: readBounded(obj.lidChamferSize, OPTION_BOUNDS.lidChamferSize, def.lidChamferSize),
     lidFlutes: Boolean(obj.lidFlutes),
     lidBorder: Boolean(obj.lidBorder),
     lidBorderMode: (obj.lidBorderMode === "engrave" ? "engrave" : "emboss") as "engrave" | "emboss",
@@ -384,9 +382,10 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
 }
 
 function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
-  const wallThickness = readRange(obj.wallThickness, 1.2, 6, def.wallThickness);
+  const wallBounds = OPTION_BOUNDS.wallThickness;
+  const wallThickness = readBounded(obj.wallThickness, wallBounds, def.wallThickness);
   const floorFallback =
-    isFiniteNum(obj.wallThickness) && obj.wallThickness >= 1.2 && obj.wallThickness <= 6
+    isFiniteNum(obj.wallThickness) && obj.wallThickness >= wallBounds.min && obj.wallThickness <= wallBounds.max
       ? Math.max(2, obj.wallThickness)
       : def.floorThickness;
   return {
@@ -394,43 +393,43 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     cylinderFlatSides: Array.isArray(obj.cylinderFlatSides)
       ? obj.cylinderFlatSides.filter((s): s is WallSide => isWallSide(s))
       : [],
-    cylinderFlatDepth: readRange(obj.cylinderFlatDepth, 2, 40, def.cylinderFlatDepth),
+    cylinderFlatDepth: readBounded(obj.cylinderFlatDepth, OPTION_BOUNDS.cylinderFlatDepth, def.cylinderFlatDepth),
     wallThickness,
-    floorThickness: readRange(obj.floorThickness, 1.2, 6, floorFallback),
+    floorThickness: readBounded(obj.floorThickness, OPTION_BOUNDS.floorThickness, floorFallback),
     cornerStyle: readEnum(obj.cornerStyle, CORNER_STYLES, def.cornerStyle),
-    cornerSize: readOptionalRange(obj.cornerSize, 0, 25),
-    customWidth: readOptionalRange(obj.customWidth, 20, 300),
-    customDepth: readOptionalRange(obj.customDepth, 20, 300),
-    customHeight: readOptionalRange(obj.customHeight, 12, 300),
+    cornerSize: readOptBounded(obj.cornerSize, OPTION_BOUNDS.cornerSize),
+    customWidth: readOptBounded(obj.customWidth, OPTION_BOUNDS.customWidth),
+    customDepth: readOptBounded(obj.customDepth, OPTION_BOUNDS.customDepth),
+    customHeight: readOptBounded(obj.customHeight, OPTION_BOUNDS.customHeight),
     lockedFaceDims: Array.isArray(obj.lockedFaceDims)
       ? obj.lockedFaceDims.filter(
           (k): k is "customWidth" | "customDepth" | "customHeight" =>
             k === "customWidth" || k === "customDepth" || k === "customHeight",
         )
       : undefined,
-    enclosureWidth: readOptionalRange(obj.enclosureWidth, 20, 300),
-    enclosureDepth: readOptionalRange(obj.enclosureDepth, 20, 300),
+    enclosureWidth: readOptBounded(obj.enclosureWidth, OPTION_BOUNDS.enclosureWidth),
+    enclosureDepth: readOptBounded(obj.enclosureDepth, OPTION_BOUNDS.enclosureDepth),
     multiLayout: readEnum(obj.multiLayout, MULTI_LAYOUTS, def.multiLayout),
     ventilation: readEnum(obj.ventilation, VENT_MODES, def.ventilation),
-    wallVentCount: readIntRange(obj.wallVentCount, 1, 30, def.wallVentCount),
-    wallVentHeight: readRoundedRange(obj.wallVentHeight, 4, 80, def.wallVentHeight),
+    wallVentCount: readIntBounded(obj.wallVentCount, OPTION_BOUNDS.wallVentCount, def.wallVentCount),
+    wallVentHeight: readRoundedBounded(obj.wallVentHeight, OPTION_BOUNDS.wallVentHeight, def.wallVentHeight),
     wallVentPattern: readEnum(obj.wallVentPattern, VENT_PATTERNS, def.wallVentPattern),
-    lidVentCount: readIntRange(obj.lidVentCount, 1, 24, def.lidVentCount),
-    lidVentLength: readRoundedRange(obj.lidVentLength, 6, 120, def.lidVentLength),
+    lidVentCount: readIntBounded(obj.lidVentCount, OPTION_BOUNDS.lidVentCount, def.lidVentCount),
+    lidVentLength: readRoundedBounded(obj.lidVentLength, OPTION_BOUNDS.lidVentLength, def.lidVentLength),
     lidVentPattern: readEnum(obj.lidVentPattern, VENT_PATTERNS, def.lidVentPattern),
     wallFlutes: Boolean(obj.wallFlutes),
     wallPattern: readEnum(obj.wallPattern, WALL_PATTERNS, def.wallPattern),
     wallPatternMode: readEnum(obj.wallPatternMode, PATTERN_MODES, def.wallPatternMode),
     baseChamfer: Boolean(obj.baseChamfer),
-    baseChamferSize: readRange(obj.baseChamferSize, 0.2, 2, def.baseChamferSize),
+    baseChamferSize: readBounded(obj.baseChamferSize, OPTION_BOUNDS.baseChamferSize, def.baseChamferSize),
     gasketGroove: Boolean(obj.gasketGroove),
     reinforced: Boolean(obj.reinforced),
     reinforcedExterior: Boolean(obj.reinforcedExterior),
-    ribWidth: readOptionalRoundedRange(obj.ribWidth, 1, 8),
+    ribWidth: readOptRoundedBounded(obj.ribWidth, OPTION_BOUNDS.ribWidth),
     stackable: Boolean(obj.stackable),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
-    slopeAngleDeg: readRange(obj.slopeAngleDeg, 5, 35, def.slopeAngleDeg),
+    slopeAngleDeg: readBounded(obj.slopeAngleDeg, OPTION_BOUNDS.slopeAngleDeg, def.slopeAngleDeg),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
   };
@@ -447,23 +446,23 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
     keyholeMounts: Boolean(obj.keyholeMounts),
     dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
     dinRailSize: (obj.dinRailSize === 15 ? 15 : 35) as 15 | 35,
-    dinClipWidth: readRange(obj.dinClipWidth, 10, 40, def.dinClipWidth),
+    dinClipWidth: readBounded(obj.dinClipWidth, OPTION_BOUNDS.dinClipWidth, def.dinClipWidth),
     feet: Boolean(obj.feet),
-    feetHeight: readRange(obj.feetHeight, 2, 12, def.feetHeight),
-    feetCount: readIntRange(obj.feetCount, 2, 8, def.feetCount),
-    feetDiameter: readRoundedRange(obj.feetDiameter, 6, 25, def.feetDiameter),
+    feetHeight: readBounded(obj.feetHeight, OPTION_BOUNDS.feetHeight, def.feetHeight),
+    feetCount: readIntBounded(obj.feetCount, OPTION_BOUNDS.feetCount, def.feetCount),
+    feetDiameter: readRoundedBounded(obj.feetDiameter, OPTION_BOUNDS.feetDiameter, def.feetDiameter),
     feetLinked: obj.feetLinked === undefined ? true : Boolean(obj.feetLinked),
     handles: Boolean(obj.handles),
     handleStyle: (obj.handleStyle === "frontNotch" ? "frontNotch" : "side") as "side" | "frontNotch",
     handlePlacement: readOptionalEnum(obj.handlePlacement, HANDLE_PLACEMENTS),
     handleLinked: obj.handleLinked === undefined ? true : Boolean(obj.handleLinked),
-    handleWidth: readOptionalRoundedRange(obj.handleWidth, 10, 80),
-    handleHeight: readOptionalRoundedRange(obj.handleHeight, 5, 25),
+    handleWidth: readOptRoundedBounded(obj.handleWidth, OPTION_BOUNDS.handleWidth),
+    handleHeight: readOptRoundedBounded(obj.handleHeight, OPTION_BOUNDS.handleHeight),
     dividers: Boolean(obj.dividers),
     dividerDir: readEnum(obj.dividerDir, DIVIDER_DIRS, def.dividerDir),
-    dividerCount: readIntRange(obj.dividerCount, 2, 10, def.dividerCount),
-    dividerThickness: readRoundedRange(obj.dividerThickness, 0.8, 4, def.dividerThickness),
-    dividerHeight: readOptionalRoundedRange(obj.dividerHeight, 3, 200),
+    dividerCount: readIntBounded(obj.dividerCount, OPTION_BOUNDS.dividerCount, def.dividerCount),
+    dividerThickness: readRoundedBounded(obj.dividerThickness, OPTION_BOUNDS.dividerThickness, def.dividerThickness),
+    dividerHeight: readOptRoundedBounded(obj.dividerHeight, OPTION_BOUNDS.dividerHeight),
     dividerRounded: Boolean(obj.dividerRounded),
     dividerScoop: Boolean(obj.dividerScoop),
   };

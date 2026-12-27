@@ -216,10 +216,16 @@ describe("Casesmith Project Save / Load", () => {
 
   it("falls back to the default lid fit clearance when the saved value is missing or out of range", () => {
     const base = JSON.parse(serializeProjectConfig(createDefaultProjectConfig())) as Record<string, unknown>;
-    for (const bad of [undefined, -0.1, 0, 5, "0.3"]) {
+    for (const bad of [undefined, -0.1, 0, 0.01, 5, "0.3"]) {
       const restored = projectDataToConfig(parseProject(JSON.stringify({ ...base, lidClearance: bad })));
       expect(restored.lidClearance).toBe(0.2);
     }
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, lidClearance: 0.05 }))).lidClearance).toBe(0.05);
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, lidClearance: 1 }))).lidClearance).toBe(1);
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, cornerSize: 0 }))).cornerSize).toBeUndefined();
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, cornerSize: 25 }))).cornerSize).toBeUndefined();
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, cornerSize: 1 }))).cornerSize).toBe(1);
+    expect(projectDataToConfig(parseProject(JSON.stringify({ ...base, cornerSize: 20 }))).cornerSize).toBe(20);
   });
 
   it("builds an EnclosureProposal directly from ProjectConfig including ventilation and mountingTabs", () => {

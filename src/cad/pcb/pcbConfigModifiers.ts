@@ -1,4 +1,5 @@
 import { clamp, r1 } from "../math";
+import { OPTION_BOUNDS, SHARED_OPTION_DEFAULTS } from "../enclosure/enclosureOptionDefaults";
 import type { EnclosureModel } from "../enclosure/enclosure";
 import type { ResolvedConfigOpts } from "./pcbLayout";
 import type { BoxForm, EnclosureProposal } from "./pcbTransform";
@@ -32,71 +33,24 @@ function definedOnly<T extends object>(raw: T | undefined): Partial<T> {
   return out;
 }
 
-const DEFAULT_OPT_VALUES = {
-  reinforced: false,
-  reinforcedExterior: false,
-  wallFlutes: false,
-  wallPattern: "flutes" as const,
-  wallVentPattern: "slots" as const,
-  lidVentPattern: "slots" as const,
-  baseChamfer: false,
-  baseChamferSize: 0.6,
-  lidChamfer: false,
-  lidChamferSize: 0.6,
-  lidFlutes: false,
-  lidBorder: false,
-  lidBorderMode: "emboss" as const,
-  lidRibs: false,
-  lidPattern: "flutes" as const,
-  feet: false,
-  feetHeight: 4,
-  feetCount: 4,
-  feetDiameter: 10,
-  feetLinked: true,
-  stackable: false,
-  domedLid: false,
-  magnetClosure: false,
-  magnetSize: "6x2" as const,
-  handles: false,
-  handleStyle: "side" as const,
-  handleLinked: true,
-  lidPryNotch: false,
-  lidButtonSleeves: true,
-  dividers: false,
-  dividerDir: "vertical" as const,
-  dividerCount: 3,
-  dividerThickness: 1.5,
-  slideLockScrew: false,
-  slideOuter: false,
-  slideThumbNotch: false,
-  snapLatches: false,
-  hingeCount: 1 as const,
-  hingeLatch: false,
-  hingeStop: false,
-  clamshellScrews: false,
-  swivelMode: "screw" as const,
-  screwsInverted: false,
-  heatSetInserts: false,
-  cornerStyle: "rounded" as const,
-  keyholeMounts: false,
-  dinRailClip: false,
-  dinRailSize: 35 as const,
-  dinClipWidth: 20,
-  mountingTabScrewSize: "M4" as const,
-  mountingTabPlacement: "sides" as const,
-  mountingTabCount: 2 as const,
-  mountingTabLinked: true,
-  slopeAngleDeg: 20,
-};
-
 function resolveHingeConfigOpts(raw?: BuildThicknessOpts) {
   return {
     hingeCount: (raw?.hingeCount === 2 ? 2 : raw?.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
     hingeStyle: resolveHingeStyle(raw?.hingeStyle),
-    hingePinDiameter: resolveClampedOpt(raw?.hingePinDiameter, 1.0, 4.0, 1.75),
+    hingePinDiameter: resolveClampedOpt(
+      raw?.hingePinDiameter,
+      OPTION_BOUNDS.hingePinDiameter.min,
+      OPTION_BOUNDS.hingePinDiameter.max,
+      1.75,
+    ),
     hingeLatchStyle: (raw?.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "pocket" | "tab",
     hingeLatchEdge: resolveHingeLatchEdge(raw?.hingeLatchEdge),
-    hingeStopAngle: resolveClampedOpt(raw?.hingeStopAngle, 85, 145, 95),
+    hingeStopAngle: resolveClampedOpt(
+      raw?.hingeStopAngle,
+      OPTION_BOUNDS.hingeStopAngle.min,
+      OPTION_BOUNDS.hingeStopAngle.max,
+      95,
+    ),
   };
 }
 
@@ -114,7 +68,7 @@ export function resolveConfigOpts(form: BoxForm, raw?: BuildThicknessOpts): Reso
   const slopedFace = form === "box" && Boolean(raw?.slopedFace);
   const gasketGroove = Boolean(raw?.gasketGroove) && !slopedFace;
   return {
-    ...DEFAULT_OPT_VALUES,
+    ...SHARED_OPTION_DEFAULTS,
     ...definedOnly(raw),
     ...resolveBaseThicknessOpts(raw, gasketGroove),
     ...resolveHingeConfigOpts(raw),

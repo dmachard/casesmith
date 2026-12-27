@@ -1,4 +1,5 @@
 import { computeAutoRoundFlat, type BoxForm, type LidStyle } from "../../cad/pcb/pcbLayout";
+import { OPTION_BOUNDS, type BoundedOptionKey } from "../../cad/enclosure/enclosureOptionDefaults";
 import { type SlideStyle, type TextMode, type WallPattern } from "../../cad/enclosure/enclosure";
 import { clonePcbSpec } from "../../cad/project/project";
 import { patchBoxConfig, type BoxConfigPatch } from "../../cad/project/projectStore";
@@ -67,13 +68,12 @@ function dispatchConfig(label: string, patch: BoxConfigPatch): void {
 
 function bindClampedInput(
   input: HTMLInputElement,
-  field: keyof BoxConfigPatch,
+  field: BoundedOptionKey & keyof BoxConfigPatch,
   label: string,
-  min: number,
-  max: number,
   roundFactor = 10,
   onInvalid: (() => void) | null = renderConfigSelectors,
 ): void {
+  const { min, max } = OPTION_BOUNDS[field];
   input.addEventListener("change", () => {
     const v = Number(input.value);
     if (Number.isFinite(v)) {
@@ -176,7 +176,7 @@ export function initBoxConfigPanel(): void {
           : "rounded";
     dispatchConfig("Change front latch edges", { hingeLatchEdge });
   });
-  bindClampedInput(hingePinDiameterInput, "hingePinDiameter", "Change hinge pin diameter", 1.0, 4.0, 100);
+  bindClampedInput(hingePinDiameterInput, "hingePinDiameter", "Change hinge pin diameter", 100);
   onClickAll(hingeCountBtns, (btn) => {
     const raw = Number(btn.dataset.hingecount);
     const hingeCount: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
@@ -186,11 +186,11 @@ export function initBoxConfigPanel(): void {
     if (hingeStopBtn.disabled) return;
     dispatchConfig("Toggle hinge travel stop", { hingeStop: !state.doc.hingeStop });
   });
-  bindClampedInput(hingeStopAngleInput, "hingeStopAngle", "Change hinge stop angle", 85, 145, 1);
-  bindClampedInput(wallThickInput, "wallThickness", "Change wall thickness", 1.2, 6, 10);
-  bindClampedInput(floorThickInput, "floorThickness", "Change bottom thickness", 1.2, 6, 10);
-  bindClampedInput(lidThickInput, "lidThickness", "Change lid thickness", 1.2, 6, 10);
-  bindClampedInput(lidClearanceInput, "lidClearance", "Change lid fit clearance", 0.05, 1, 100);
+  bindClampedInput(hingeStopAngleInput, "hingeStopAngle", "Change hinge stop angle", 1);
+  bindClampedInput(wallThickInput, "wallThickness", "Change wall thickness", 10);
+  bindClampedInput(floorThickInput, "floorThickness", "Change bottom thickness", 10);
+  bindClampedInput(lidThickInput, "lidThickness", "Change lid thickness", 10);
+  bindClampedInput(lidClearanceInput, "lidClearance", "Change lid fit clearance", 100);
   domedLidBtn.addEventListener("click", () => {
     dispatchConfig("Toggle domed chest lid", { domedLid: !state.doc.domedLid });
   });
@@ -206,7 +206,7 @@ export function initBoxConfigPanel(): void {
   lidChamferBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid chamfer", { lidChamfer: !state.doc.lidChamfer });
   });
-  bindClampedInput(lidChamferSizeInput, "lidChamferSize", "Change lid chamfer size", 0.2, 2, 10);
+  bindClampedInput(lidChamferSizeInput, "lidChamferSize", "Change lid chamfer size", 10);
   lidFlutesBtn.addEventListener("click", () => {
     dispatchConfig("Toggle lid pattern", { lidFlutes: !state.doc.lidFlutes });
   });
