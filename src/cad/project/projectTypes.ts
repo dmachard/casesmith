@@ -1,18 +1,4 @@
-import type {
-  DividerDirection,
-  EnclosureFeature,
-  HandleStyle,
-  MagnetSize,
-  MountingTabPlacement,
-  ScrewSize,
-  SlideStyle,
-  SwivelMode,
-  TextMode,
-  VentilationMode,
-  VentPattern,
-  WallPattern,
-  WallSide,
-} from "../enclosure/enclosure";
+import type { EnclosureFeature, SlideStyle, TextMode, VentilationMode, WallSide } from "../enclosure/enclosure";
 import {
   type HandlePlacement,
   type HingeLatchEdge,
@@ -20,8 +6,8 @@ import {
   type HingeStyle,
 } from "../enclosure/enclosureTypes";
 import { DEFAULT_LID_CLEARANCE } from "../enclosure/enclosureMetrics";
-import { SHARED_OPTION_DEFAULTS } from "../enclosure/enclosureOptionDefaults";
-import { type BoxForm, type CornerStyle, type LidStyle, type MultiLayout, type PcbSpec } from "../pcb/pcbLayout";
+import { SHARED_OPTION_DEFAULTS, type SharedOptionValues } from "../enclosure/enclosureOptionDefaults";
+import { type BoxForm, type LidStyle, type MultiLayout, type PcbSpec } from "../pcb/pcbLayout";
 
 export interface SavedCustomItem {
   id: string;
@@ -48,7 +34,7 @@ export interface AutoElementEdits {
 }
 
 /** Single source of truth for serializable enclosure & circuit document settings. */
-export interface ProjectConfig {
+export interface ProjectConfig extends Omit<SharedOptionValues, "lidButtonSleeves"> {
   freeBox: boolean;
   pcbs: PcbSpec[];
   boxForm: BoxForm;
@@ -56,31 +42,19 @@ export interface ProjectConfig {
   cylinderFlatDepth: number;
   lidStyle: LidStyle;
   splitLid: boolean;
-  screwSize: ScrewSize;
+  screwSize: SharedOptionValues["mountingTabScrewSize"];
   screwCount: 2 | 4 | 6;
-  screwsInverted: boolean;
-  heatSetInserts: boolean;
-  slideLockScrew: boolean;
-  slideOuter: boolean;
   slideStyle: SlideStyle;
-  slideThumbNotch: boolean;
-  snapLatches: boolean;
-  hingeCount: 1 | 2 | 3;
   hingeStyle: HingeStyle;
   hingePinDiameter: number;
-  hingeLatch: boolean;
   hingeLatchStyle: HingeLatchStyle;
   hingeLatchEdge: HingeLatchEdge;
-  hingeStop: boolean;
   hingeStopAngle: number;
-  clamshellScrews: boolean;
-  swivelMode: SwivelMode;
   wallThickness: number;
   floorThickness: number;
   lidThickness: number;
   /** Lid fit clearance per side in mm (printer tolerance) */
   lidClearance: number;
-  cornerStyle: CornerStyle;
   cornerSize?: number;
   customWidth: number;
   customDepth: number;
@@ -94,63 +68,22 @@ export interface ProjectConfig {
   ventilation: VentilationMode;
   wallVentCount: number;
   wallVentHeight: number;
-  wallVentPattern: VentPattern;
   lidVentCount: number;
   lidVentLength: number;
-  lidVentPattern: VentPattern;
   mountingTabs: boolean;
-  mountingTabScrewSize: ScrewSize;
-  mountingTabPlacement: MountingTabPlacement;
-  mountingTabCount: 2 | 4;
-  mountingTabLinked: boolean;
-  keyholeMounts: boolean;
-  dinRailClip: boolean;
-  dinRailSize: 15 | 35;
-  dinClipWidth: number;
   gasketGroove: boolean;
-  reinforced: boolean;
-  reinforcedExterior: boolean;
   ribWidth?: number;
-  wallFlutes: boolean;
-  wallPattern: WallPattern;
   wallPatternMode: TextMode;
-  baseChamfer: boolean;
-  baseChamferSize: number;
-  lidChamfer: boolean;
-  lidChamferSize: number;
-  lidFlutes: boolean;
-  lidBorder: boolean;
-  lidBorderMode: "emboss" | "engrave";
-  lidRibs: boolean;
-  lidPattern: WallPattern;
   lidPatternMode: TextMode;
-  feet: boolean;
-  feetHeight: number;
-  feetCount: number;
-  feetDiameter: number;
-  feetLinked: boolean;
-  stackable: boolean;
-  domedLid: boolean;
-  magnetClosure: boolean;
-  magnetSize: MagnetSize;
-  handles: boolean;
-  handleStyle: HandleStyle;
   handlePlacement?: HandlePlacement;
-  handleLinked: boolean;
   handleWidth?: number;
   handleHeight?: number;
-  lidPryNotch: boolean;
   lidButtonSleeves?: boolean;
-  dividers: boolean;
-  dividerDir: DividerDirection;
-  dividerCount: number;
-  dividerThickness: number;
   dividerHeight?: number;
   dividerRounded: boolean;
   dividerScoop: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
-  slopeAngleDeg: number;
   boxColor: number;
   lidColor: number;
   customHoles: SavedCustomItem[];

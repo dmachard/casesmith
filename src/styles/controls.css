@@ -457,3 +457,24 @@ select:focus {
   color: var(--accent);
   font-weight: 600;
 }
+
+.text-left {
+  text-align: left;
+}
+.flex-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flex-row-full {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.flex-1 {
+  flex: 1;
+}
+.ml-auto {
+  margin-left: auto;
+}

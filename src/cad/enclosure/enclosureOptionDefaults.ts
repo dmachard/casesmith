@@ -176,3 +176,33 @@ export const OPTION_BOUNDS = {
 } as const;
 
 export type BoundedOptionKey = keyof typeof OPTION_BOUNDS;
+
+const PLAIN_BOUNDED_KEYS = [
+  "lidClearance",
+  "hingePinDiameter",
+  "hingeStopAngle",
+  "lidThickness",
+  "lidChamferSize",
+  "cylinderFlatDepth",
+  "wallThickness",
+  "baseChamferSize",
+  "slopeAngleDeg",
+  "dinClipWidth",
+  "feetHeight",
+] as const;
+
+type PlainBoundedKey = (typeof PLAIN_BOUNDED_KEYS)[number];
+
+/** Reads required plain-bounded numeric options using `OPTION_BOUNDS` and caller defaults. */
+export function parseSharedBoundedOptions(
+  obj: Record<string, unknown>,
+  def: Record<PlainBoundedKey, number>,
+): Record<PlainBoundedKey, number> {
+  const out = {} as Record<PlainBoundedKey, number>;
+  for (const k of PLAIN_BOUNDED_KEYS) {
+    const raw = obj[k];
+    const b = OPTION_BOUNDS[k];
+    out[k] = typeof raw === "number" && Number.isFinite(raw) && raw >= b.min && raw <= b.max ? raw : def[k];
+  }
+  return out;
+}

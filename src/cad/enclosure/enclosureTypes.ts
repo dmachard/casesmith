@@ -1,3 +1,4 @@
+import type { SharedOptionValues } from "./enclosureOptionDefaults";
 import type { TextAlign, TextFont } from "./strokeFont";
 
 export const WALL_SIDES = ["front", "back", "left", "right"] as const;
@@ -287,7 +288,7 @@ export interface CylinderFlatSpec {
   mirrorY?: boolean;
 }
 
-export interface EnclosureModel {
+export interface EnclosureModel extends Partial<Omit<SharedOptionValues, "cornerStyle">> {
   width: number;
   depth: number;
   height: number;
@@ -311,38 +312,17 @@ export interface EnclosureModel {
   stabilizerFoot?: boolean;
   screwSize?: ScrewSize;
   screwCount?: 2 | 4 | 6;
-  /** Invert screw direction (enter from enclosure floor into threaded lid bosses) */
-  screwsInverted?: boolean;
-  /** Use calibrated bores for heat-set brass inserts instead of self-tapping pilot holes. */
-  heatSetInserts?: boolean;
   screwPositions?: [number, number][];
-  /** Locking screw at the end of the slide rail to secure the sliding lid */
-  slideLockScrew?: boolean;
-  /** Outer wrap-around sliding cap instead of internal groove */
-  slideOuter?: boolean;
   /** Sliding lid rail style ("inner" | "outer" | "flush"); defaults to "outer" if slideOuter is set, else "inner" */
   slideStyle?: SlideStyle;
-  /** Shallow thumb grip notch on the top face of the sliding lid near the entry edge */
-  slideThumbNotch?: boolean;
-  /** Corner screws fastening the top and bottom clamshell half-shells together */
-  clamshellScrews?: boolean;
-  /** Pivot retention mode for swivel lids: M3 screw axis (default) or split snap-fit pin */
-  swivelMode?: SwivelMode;
-  /** Slotted cantilever snap-fit latches on snap-lid side lips with matching 45-deg box grooves */
-  snapLatches?: boolean;
-  /** Number of rear hinge knuckles (1, 2, or 3; defaults to 1) */
-  hingeCount?: 1 | 2 | 3;
   /** Rear hinge mechanism: "snap" (tapered snap-in pegs, default) or "pin" (2-1 knuckle hinge with through-pin) */
   hingeStyle?: HingeStyle;
   /** Nominal diameter in mm of the hinge pin/filament rod when hingeStyle is "pin" (defaults to 1.75) */
   hingePinDiameter?: number;
-  /** External front snap-latch tab on hinged lid + 45° ramp catch on front box wall */
-  hingeLatch?: boolean;
   /** Front snap-latch mechanism: "tab" (windowed outer tab, default) or "pocket" (hollow box socket + lid tongue) */
   hingeLatchStyle?: HingeLatchStyle;
   /** Corner edge profile of the front snap-latch ("rounded" default, "chamfer", or "square") */
   hingeLatchEdge?: HingeLatchEdge;
-  hingeStop?: boolean;
   hingeStopAngle?: number;
   verticalGuides?: VerticalPcbGuide[];
   shelfLedges?: WallShelfLedge[];
@@ -350,80 +330,19 @@ export interface EnclosureModel {
   ventilation?: VentilationMode;
   wallVentCount?: number;
   wallVentHeight?: number;
-  wallVentPattern?: VentPattern;
   lidVentCount?: number;
   lidVentLength?: number;
-  lidVentPattern?: VentPattern;
   mountingTabs?: boolean;
-  /** Screw size for external mounting tabs (defaults to M4) */
-  mountingTabScrewSize?: ScrewSize;
-  /** Placement of external mounting tabs: left/right sides (default) or front/back */
-  mountingTabPlacement?: MountingTabPlacement;
-  /** Total number of external mounting tabs: 2 (1 per side, default) or 4 (2 per side) */
-  mountingTabCount?: 2 | 4;
-  /** Whether mounting tabs move together as a group (default true) */
-  mountingTabLinked?: boolean;
-  /** Keyhole wall mounts integrated into the floor with zero exterior protrusion */
-  keyholeMounts?: boolean;
-  dinRailClip?: boolean;
-  dinRailSize?: 15 | 35;
-  dinClipWidth?: number;
-  /** Top face slope angle in degrees (e.g. 20° for a sloped console) */
-  slopeAngleDeg?: number;
   /** O-ring / TPU filament gasket groove on the top rim (outdoor enclosure) */
   gasketGroove?: boolean;
-  reinforced?: boolean;
-  /** Place vertical reinforcement ribs on exterior walls instead of inside */
-  reinforcedExterior?: boolean;
   ribWidth?: number;
   elementSizeOverrides?: Record<string, number>;
-  /** Magnetic lid closure with corner magnet pockets (snap / hinge) */
-  magnetClosure?: boolean;
-  magnetSize?: MagnetSize;
-  /** Decorative vertical grip flutes recessed into outer walls */
-  wallFlutes?: boolean;
-  wallPattern?: WallPattern;
   wallPatternMode?: TextMode;
-  /** 45-degree chamfer size (mm) on the bottom outer perimeter (defaults to 0.6 mm) */
-  baseChamfer?: boolean;
-  baseChamferSize?: number;
-  lidChamfer?: boolean;
-  lidChamferSize?: number;
-  lidFlutes?: boolean;
-  lidPattern?: WallPattern;
   lidPatternMode?: TextMode;
-  /** 0.6 mm perimeter border frame on top of the lid (embossed or engraved) */
-  lidBorder?: boolean;
-  lidBorderMode?: "emboss" | "engrave";
-  /** Underside stiffening ribs inside the enclosure cavity */
-  lidRibs?: boolean;
-  feet?: boolean;
-  feetHeight?: number;
-  feetCount?: number;
-  feetDiameter?: number;
-  /** Whether snap-in feet move together as a group (default true) */
-  feetLinked?: boolean;
-  /** Interlocking bottom step and top lid rim for stacking identical enclosures */
-  stackable?: boolean;
-  /** Barrel-vaulted chest-style domed lid (snap / hinge enclosures) */
-  domedLid?: boolean;
-  handles?: boolean;
-  handleStyle?: HandleStyle;
   /** Wall placement: "sides" (default) or "frontBack" for slots; "front" (default) or "back" for U-notch */
   handlePlacement?: HandlePlacement;
-  /** Mirror both handle slots together (default true). When false, each wall handle moves independently. */
-  handleLinked?: boolean;
   handleWidth?: number;
   handleHeight?: number;
-  /** Centered 10×1.6 mm pry notch on the front top rim for snap/clamshell lids */
-  lidPryNotch?: boolean;
-  /** Concentric guide sleeves under the lid around push-button collars (defaults to true) */
-  lidButtonSleeves?: boolean;
-  /** Interior compartment divider walls */
-  dividers?: boolean;
-  dividerDir?: DividerDirection;
-  dividerCount?: number;
-  dividerThickness?: number;
   dividerHeight?: number;
   dividerRounded?: boolean;
   dividerScoop?: boolean;

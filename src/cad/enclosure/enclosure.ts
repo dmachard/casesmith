@@ -68,8 +68,6 @@ export {
   type LidClosure,
   type SlideStyle,
   type TextMode,
-  type SwivelMode,
-  type MagnetSize,
   type HandlePlacement,
   type HandleStyle,
   type HingeLatchEdge,

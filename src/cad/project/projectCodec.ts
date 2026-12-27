@@ -6,7 +6,7 @@ import type {
   VentPattern,
   WallSide,
 } from "../enclosure/enclosure";
-import { OPTION_BOUNDS, parseSharedBoolOptions } from "../enclosure/enclosureOptionDefaults";
+import { OPTION_BOUNDS, parseSharedBoolOptions, parseSharedBoundedOptions } from "../enclosure/enclosureOptionDefaults";
 import { WALL_PATTERNS } from "../enclosure/enclosureTypes";
 import { CadError } from "../errors";
 import type { PcbButton, PcbHole, PcbPort } from "../importers/pcbImport";
@@ -340,7 +340,6 @@ function parseAutoElementEdits(raw: unknown): AutoElementEdits {
 type Defaults = ReturnType<typeof createDefaultProjectConfig>;
 
 function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
-  const lidClearance = readBounded(obj.lidClearance, OPTION_BOUNDS.lidClearance, def.lidClearance);
   return {
     lidStyle: readEnum(obj.lidStyle, LID_STYLES, def.lidStyle),
     splitLid: Boolean(obj.splitLid),
@@ -350,14 +349,9 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
     slideStyle: readEnum(obj.slideStyle, SLIDE_STYLES, obj.slideOuter ? "outer" : "inner"),
     hingeCount: (obj.hingeCount === 2 ? 2 : obj.hingeCount === 3 ? 3 : 1) as 1 | 2 | 3,
     hingeStyle: readEnum(obj.hingeStyle, HINGE_STYLES, "snap"),
-    hingePinDiameter: readBounded(obj.hingePinDiameter, OPTION_BOUNDS.hingePinDiameter, def.hingePinDiameter),
     hingeLatchStyle: (obj.hingeLatchStyle === "pocket" ? "pocket" : "tab") as "tab" | "pocket",
     hingeLatchEdge: readEnum(obj.hingeLatchEdge, HINGE_LATCH_EDGES, "rounded"),
-    hingeStopAngle: readBounded(obj.hingeStopAngle, OPTION_BOUNDS.hingeStopAngle, def.hingeStopAngle),
     swivelMode: (obj.swivelMode === "snap" ? "snap" : def.swivelMode) as Defaults["swivelMode"],
-    lidThickness: readBounded(obj.lidThickness, OPTION_BOUNDS.lidThickness, def.lidThickness),
-    lidClearance,
-    lidChamferSize: readBounded(obj.lidChamferSize, OPTION_BOUNDS.lidChamferSize, def.lidChamferSize),
     lidBorderMode: (obj.lidBorderMode === "engrave" ? "engrave" : "emboss") as "engrave" | "emboss",
     lidPattern: readEnum(obj.lidPattern, WALL_PATTERNS, def.lidPattern),
     lidPatternMode: readEnum(obj.lidPatternMode, PATTERN_MODES, def.lidPatternMode),
@@ -367,7 +361,6 @@ function parseLidConfig(obj: Record<string, unknown>, def: Defaults) {
 
 function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
   const wallBounds = OPTION_BOUNDS.wallThickness;
-  const wallThickness = readBounded(obj.wallThickness, wallBounds, def.wallThickness);
   const floorFallback =
     isFiniteNum(obj.wallThickness) && obj.wallThickness >= wallBounds.min && obj.wallThickness <= wallBounds.max
       ? Math.max(2, obj.wallThickness)
@@ -377,8 +370,6 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     cylinderFlatSides: Array.isArray(obj.cylinderFlatSides)
       ? obj.cylinderFlatSides.filter((s): s is WallSide => isWallSide(s))
       : [],
-    cylinderFlatDepth: readBounded(obj.cylinderFlatDepth, OPTION_BOUNDS.cylinderFlatDepth, def.cylinderFlatDepth),
-    wallThickness,
     floorThickness: readBounded(obj.floorThickness, OPTION_BOUNDS.floorThickness, floorFallback),
     cornerStyle: readEnum(obj.cornerStyle, CORNER_STYLES, def.cornerStyle),
     cornerSize: readOptBounded(obj.cornerSize, OPTION_BOUNDS.cornerSize),
@@ -403,12 +394,10 @@ function parseShellAndVentConfig(obj: Record<string, unknown>, def: Defaults) {
     lidVentPattern: readEnum(obj.lidVentPattern, VENT_PATTERNS, def.lidVentPattern),
     wallPattern: readEnum(obj.wallPattern, WALL_PATTERNS, def.wallPattern),
     wallPatternMode: readEnum(obj.wallPatternMode, PATTERN_MODES, def.wallPatternMode),
-    baseChamferSize: readBounded(obj.baseChamferSize, OPTION_BOUNDS.baseChamferSize, def.baseChamferSize),
     gasketGroove: Boolean(obj.gasketGroove),
     ribWidth: readOptRoundedBounded(obj.ribWidth, OPTION_BOUNDS.ribWidth),
     verticalMount: Boolean(obj.verticalMount),
     slopedFace: Boolean(obj.slopedFace),
-    slopeAngleDeg: readBounded(obj.slopeAngleDeg, OPTION_BOUNDS.slopeAngleDeg, def.slopeAngleDeg),
     boxColor: isFiniteNum(obj.boxColor) ? obj.boxColor : def.boxColor,
     lidColor: isFiniteNum(obj.lidColor) ? obj.lidColor : def.lidColor,
   };
@@ -423,8 +412,6 @@ function parseMountsAndInteriorConfig(obj: Record<string, unknown>, def: Default
     mountingTabCount: (obj.mountingTabCount === 4 ? 4 : 2) as 2 | 4,
     dinRailClip: Boolean(obj.dinRailClip) || isLegacyDin,
     dinRailSize: (obj.dinRailSize === 15 ? 15 : 35) as 15 | 35,
-    dinClipWidth: readBounded(obj.dinClipWidth, OPTION_BOUNDS.dinClipWidth, def.dinClipWidth),
-    feetHeight: readBounded(obj.feetHeight, OPTION_BOUNDS.feetHeight, def.feetHeight),
     feetCount: readIntBounded(obj.feetCount, OPTION_BOUNDS.feetCount, def.feetCount),
     feetDiameter: readRoundedBounded(obj.feetDiameter, OPTION_BOUNDS.feetDiameter, def.feetDiameter),
     handleStyle: (obj.handleStyle === "frontNotch" ? "frontNotch" : "side") as "side" | "frontNotch",
@@ -499,6 +486,7 @@ export function parseProject(rawText: string): ProjectFileData {
     freeBox: Boolean(parsed.freeBox) || pcbs.length === 0,
     pcbs,
     ...parseSharedBoolOptions(parsed),
+    ...parseSharedBoundedOptions(parsed, def),
     ...parseShellAndVentConfig(parsed, def),
     ...parseLidConfig(parsed, def),
     ...parseMountsAndInteriorConfig(parsed, def),
