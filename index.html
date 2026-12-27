@@ -3,7 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Casesmith</title>
+    <title>Casesmith — Parametric 3D Enclosure Designer</title>
+    <meta
+      name="description"
+      content="Design 3D-printable parametric boxes and PCB enclosures directly in your browser. Export STL and 3MF ready to slice."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dmachard.github.io/casesmith/" />
+    <meta property="og:title" content="Casesmith — Parametric 3D Enclosure Designer" />
+    <meta
+      property="og:description"
+      content="Design 3D-printable parametric boxes and PCB enclosures directly in your browser. Export STL and 3MF ready to slice."
+    />
+    <meta property="og:image" content="https://dmachard.github.io/casesmith/preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Casesmith — Parametric 3D Enclosure Designer" />
+    <meta name="twitter:image" content="https://dmachard.github.io/casesmith/preview.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -2597,7 +2612,7 @@ TEXT</textarea>
             <option value="screenFrames" data-i18n="export.screenFrames" hidden>Screen Frames STL</option>
           </select>
         </div>
-        <div id="loading-overlay">
+        <div id="loading-overlay" role="status" aria-live="polite">
           <div class="loading-card">
             <span class="loading-spinner"></span>
             <div id="loading-label" data-i18n="status.loading">Loading…</div>
@@ -2612,11 +2627,11 @@ TEXT</textarea>
       <span>• made by dmachard</span>
     </footer>
 
-    <div id="save-modal">
+    <div id="save-modal" role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
       <div class="modal-box" style="width: 380px">
         <h3>
-          <span data-i18n="save.title">Save Project</span>
-          <button id="close-save" class="small">✕</button>
+          <span id="save-modal-title" data-i18n="save.title">Save Project</span>
+          <button id="close-save" class="small" type="button" aria-label="Close">✕</button>
         </h3>
         <label
           ><span data-i18n="save.filename">File name</span>
