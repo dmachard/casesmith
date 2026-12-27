@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { findHoveredEdge, measureDistance3D, snapPointToSegments, type Segment3D } from "../../cad/enclosure/measure";
 import { enterMeasureTool, onToolChange, recordMeasurePoint, state } from "../state";
-import { dimBadge1, pane3d, placeBarEl, placeBarLabelEl, placeRotateBtn, toggleMeasureBtn } from "../dom";
+import { dimBadge1, pane3d, placeBarEl, placeBarLabelEl, placeRotateBtn, byId } from "../dom";
+
+const toggleMeasureBtn = byId<HTMLButtonElement>("toggle-measure");
 import { t } from "../i18n";
 import type { ThreeViewport } from "./threeViewport";
 

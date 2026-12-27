@@ -17,7 +17,11 @@ import { actions, registerActions } from "./ui/actions";
 import { initMobileMenus } from "./ui/mobileMenus";
 import { initBoxConfigPanel, renderConfigSelectors, syncBoxInputs } from "./ui/panels/boxConfigPanel";
 import { initCustomPanel, renderCustomHoles } from "./ui/panels/customPanel";
-import { appVersionEl, pane3d, redoProjectBtn, sidebarTabBtns, status3d, lidViewBtns, undoProjectBtn } from "./ui/dom";
+import { pane3d, sidebarTabBtns, status3d, lidViewBtns, byId } from "./ui/dom";
+
+const appVersionEl = byId("app-version");
+const undoProjectBtn = byId<HTMLButtonElement>("undo-project");
+const redoProjectBtn = byId<HTMLButtonElement>("redo-project");
 import { initElementsPanel, renderBoxElements } from "./ui/panels/elementsPanel";
 import { applyI18n, onLangChange, t } from "./ui/i18n";
 import { initImportModal } from "./ui/io/importModal";

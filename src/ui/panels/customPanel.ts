@@ -1,4 +1,8 @@
-import { tabCountCustom, customHolesListEl, customInspectorSection, customInspectorEl } from "../dom";
+import { tabCountCustom, byId } from "../dom";
+
+const customHolesListEl = byId("custom-holes-list");
+const customInspectorSection = byId("custom-inspector-section");
+const customInspectorEl = byId("custom-inspector");
 import { dispatchProject, selectCustom, state } from "../state";
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { type EnclosureFeature, type TextMode } from "../../cad/enclosure/enclosure";

@@ -1,23 +1,23 @@
 import { type EnclosureFeature, type ScreenClampFeature } from "../../cad/enclosure/enclosure";
 import type { SavedCustomItem } from "../../cad/project/project";
 import { actions } from "../actions";
-import {
-  addCustomScreenBtn,
-  customScreenFrameStyleBtns,
-  customScreenLip,
-  customScreenMarginL,
-  customScreenMarginT,
-  customScreenPcbH,
-  customScreenPcbT,
-  customScreenPcbW,
-  customScreenPocket,
-  customScreenScrewCountBtns,
-  customScreenScrewSize,
-  customScreenWinChamfer,
-  customScreenWinH,
-  customScreenWinRadius,
-  customScreenWinW,
-} from "../dom";
+import { byId, queryAll } from "../dom";
+
+const customScreenWinW = byId<HTMLInputElement>("custom-screen-win-w");
+const customScreenWinH = byId<HTMLInputElement>("custom-screen-win-h");
+const customScreenMarginL = byId<HTMLInputElement>("custom-screen-margin-l");
+const customScreenMarginT = byId<HTMLInputElement>("custom-screen-margin-t");
+const customScreenPcbW = byId<HTMLInputElement>("custom-screen-pcb-w");
+const customScreenPcbH = byId<HTMLInputElement>("custom-screen-pcb-h");
+const customScreenPcbT = byId<HTMLInputElement>("custom-screen-pcb-t");
+const customScreenPocket = byId<HTMLInputElement>("custom-screen-pocket");
+const customScreenLip = byId<HTMLInputElement>("custom-screen-lip");
+const customScreenWinRadius = byId<HTMLInputElement>("custom-screen-win-radius");
+const customScreenWinChamfer = byId<HTMLInputElement>("custom-screen-win-chamfer");
+const customScreenScrewCountBtns = queryAll<HTMLButtonElement>("#custom-screen-screw-count .seg-btn");
+const customScreenScrewSize = byId<HTMLSelectElement>("custom-screen-screw-size");
+const customScreenFrameStyleBtns = queryAll<HTMLButtonElement>("#custom-screen-frame-style .seg-btn");
+const addCustomScreenBtn = byId<HTMLButtonElement>("add-custom-screen");
 import { t } from "../i18n";
 import { createRectDimRow, createScalarMmRow } from "./inspectorControls";
 

@@ -1,14 +1,10 @@
 import { dispatchProject, endPcbDrag, enterMovingPcbTool, onToolChange, selectPcb, state } from "../state";
-import {
-  placeBarEl,
-  placeRotateBtn,
-  placeBarLabelEl,
-  tabCountCustom,
-  pcbListSection,
-  pcbListEl,
-  pcbInspectorSection,
-  pcbInspectorEl,
-} from "../dom";
+import { placeBarEl, placeRotateBtn, placeBarLabelEl, tabCountCustom, byId } from "../dom";
+
+const pcbListSection = byId("pcb-list-section");
+const pcbListEl = byId("pcb-list");
+const pcbInspectorSection = byId("pcb-inspector-section");
+const pcbInspectorEl = byId("pcb-inspector");
 import { attachRowHoverActions } from "../viewport/sceneHelpers";
 import { getPcbThickness } from "../../cad/pcb/pcbLayout";
 import { isVerticalPcbMount } from "../../cad/project/project";
