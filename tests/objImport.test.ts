@@ -69,6 +69,15 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     });
   });
 
+  it("rejects corrupted DEFLATE payloads with ERR_ZIP_INVALID", async () => {
+    const zipBytes = buildZipWithMethod([
+      { name: "broken.obj", data: new Uint8Array([0xff, 0x00, 0xaa]), rawLen: 10, method: 8 },
+    ]);
+    await expect(extractObjFromZip(zipBytes.buffer as ArrayBuffer)).rejects.toMatchObject({
+      code: "ERR_ZIP_INVALID",
+    });
+  });
+
   it("aligns the 3D mesh to the JSON origin when matching, and falls back to the bounding box on mismatch", () => {
     const info = analyzeEasyEdaObj("v 4046.765 -3203.665 0\nv 4401.289 -3047.207 68.898\n");
 
