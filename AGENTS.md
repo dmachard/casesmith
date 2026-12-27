@@ -35,6 +35,7 @@ Enforced by `eslint.config.js` (`error`, not warnings):
 - `src/cad/**/*.ts` must never import `src/ui/`.
 - No floating promises in `src/**/*.ts`.
 - `max-lines`: 500 effective lines (`skipBlankLines`, `skipComments`); `locales/` exempt.
+- `max-params`: 7.
 - `complexity`: 15.
 - No manual `actions.rebuild3D` / `actions.recomputeProposals` calls in UI (`no-restricted-syntax`).
 - No runtime circular imports (`scripts/check-cycles.mjs`).
@@ -73,3 +74,4 @@ Split by nameable responsibility, never to dodge a line count. Fix guard failure
 - Code, comments, JSDoc, and test descriptions in **English**; keep TypeScript `strict: true` (no `any`).
 - Reuse existing helpers (`git grep` / codegraph) before creating new ones; avoid new grab-bag `utils`/`helpers` files.
 - End every code task with a short **Structure check** (any smells, workarounds, or suggested follow-up) and a ready-to-copy conventional commit message.
+- If `src/ui/viewport/` changed, cite the `e2e/` spec added (or explain why none applies).
