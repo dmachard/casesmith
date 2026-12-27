@@ -85,16 +85,18 @@ function addStencilBridgesForCutout(cs: CrossSection): CrossSection {
   return current;
 }
 
-function placeLidCrossSection(
-  oriented: CrossSection,
-  f: { u: number; v: number },
-  model: EnclosureModel,
-  mode: TextMode,
-  t: number,
-  d: number,
-  extH: number,
-  mirrorY: boolean,
-): Manifold {
+interface LidCrossSectionOpts {
+  oriented: CrossSection;
+  f: { u: number; v: number };
+  model: EnclosureModel;
+  mode: TextMode;
+  t: number;
+  d: number;
+  extH: number;
+  mirrorY: boolean;
+}
+
+function placeLidCrossSection({ oriented, f, model, mode, t, d, extH, mirrorY }: LidCrossSectionOpts): Manifold {
   const { CrossSection } = getApi();
   const margin = 0.5;
   let lidClip: CrossSection;
@@ -193,17 +195,29 @@ function getPlanarWallTransform(
   return byFace[face];
 }
 
-function placePlanarWallCrossSection(
-  oriented: CrossSection,
-  f: { face: "front" | "back" | "left" | "right"; u: number; v: number },
-  model: EnclosureModel,
-  mode: TextMode,
-  d: number,
-  wallExtH: number,
-  sag: number,
-  marginBottom: number,
-  wallClipH: number,
-): Manifold {
+interface PlanarWallCrossSectionOpts {
+  oriented: CrossSection;
+  f: { face: "front" | "back" | "left" | "right"; u: number; v: number };
+  model: EnclosureModel;
+  mode: TextMode;
+  d: number;
+  wallExtH: number;
+  sag: number;
+  marginBottom: number;
+  wallClipH: number;
+}
+
+function placePlanarWallCrossSection({
+  oriented,
+  f,
+  model,
+  mode,
+  d,
+  wallExtH,
+  sag,
+  marginBottom,
+  wallClipH,
+}: PlanarWallCrossSectionOpts): Manifold {
   const faceW = f.face === "front" || f.face === "back" ? model.width : model.depth;
   const marginU = Math.max(0.5, model.wallThickness * 0.5);
   const wallClip = makeClipRect(marginU - f.u, marginBottom - f.v, Math.max(1, faceW - 2 * marginU), wallClipH);
@@ -235,7 +249,7 @@ function placeFaceCrossSection(
   const oriented = rotDeg !== 0 ? cs.rotate(rotDeg) : cs;
   if (rotDeg !== 0) cs.delete();
   if (f.face === "lid") {
-    return placeLidCrossSection(oriented, f, model, mode, t, d, extH, opts?.mirrorLidY ?? true);
+    return placeLidCrossSection({ oriented, f, model, mode, t, d, extH, mirrorY: opts?.mirrorLidY ?? true });
   }
   const isCyl = model.profileShape === "cylinder";
   const flat = isCyl ? getCylinderFlatSpec(model) : undefined;
@@ -246,17 +260,17 @@ function placeFaceCrossSection(
   if (isCyl && !isFlatSide) {
     return placeCylinderWallCrossSection(oriented, wallFace, model, mode, d, marginBottom, wallClipH);
   }
-  return placePlanarWallCrossSection(
+  return placePlanarWallCrossSection({
     oriented,
-    wallFace,
+    f: wallFace,
     model,
     mode,
     d,
-    extH,
-    isCyl ? flat!.depth : 0,
+    wallExtH: extH,
+    sag: isCyl ? flat!.depth : 0,
     marginBottom,
     wallClipH,
-  );
+  });
 }
 
 /** Generates 3D solids for engraving, embossing, or cutting an SVG icon/logo onto a wall or lid face. */

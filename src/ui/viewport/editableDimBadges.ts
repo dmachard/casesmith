@@ -154,17 +154,18 @@ export function createEditableDimBadgeRenderer(deps: EditableDimBadgesDeps) {
     ];
   }
 
-  function bindSingleSizeBadge(
-    el: HTMLElement,
-    idx: number,
-    value: number,
-    label: string,
-    worldPos: THREE.Vector3,
-    isBlocked: boolean,
-    isLocked: boolean,
-    onCommit: (v: number) => void,
-    onToggle?: () => void,
-  ) {
+  function bindSingleSizeBadge(opts: {
+    el: HTMLElement;
+    idx: number;
+    value: number;
+    label: string;
+    worldPos: THREE.Vector3;
+    isBlocked: boolean;
+    isLocked: boolean;
+    onCommit: (v: number) => void;
+    onToggle?: () => void;
+  }) {
+    const { el, idx, value, label, worldPos, isBlocked, isLocked, onCommit, onToggle } = opts;
     positionBadge(el, worldPos, label, false);
     bindEditableBadge(el, idx, value, label, onCommit, isLocked, isBlocked ? undefined : onToggle);
     el.classList.toggle("blocked", isBlocked);
@@ -220,71 +221,74 @@ export function createEditableDimBadgeRenderer(deps: EditableDimBadgesDeps) {
     }
   }
 
-  function bindSizeBadges(
-    box: FeatureBox3D,
-    c: THREE.Vector3,
-    hw: number,
-    hh: number,
-    blockedSizes: readonly SizeKey[] | undefined,
-    lockedSet: Set<string>,
-    onEditSize: (dim: SizeKey, newValue: number) => void,
-    toggle: (key: string) => (() => void) | undefined,
-    sizeOverride?: { width: number; height: number },
-  ) {
+  function bindSizeBadges(opts: {
+    box: FeatureBox3D;
+    c: THREE.Vector3;
+    hw: number;
+    hh: number;
+    blockedSizes: readonly SizeKey[] | undefined;
+    lockedSet: Set<string>;
+    onEditSize: (dim: SizeKey, newValue: number) => void;
+    toggle: (key: string) => (() => void) | undefined;
+    sizeOverride?: { width: number; height: number };
+  }) {
+    const { box, c, hw, hh, blockedSizes, lockedSet, onEditSize, toggle, sizeOverride } = opts;
     const blockedSizeSet = new Set(blockedSizes ?? []);
     if (box.isRound) {
-      bindSingleSizeBadge(
-        sizeBadgeA,
-        4,
-        box.w,
-        `Ø ${box.w.toFixed(1)} mm`,
-        c,
-        blockedSizeSet.has("diameter"),
-        lockedSet.has("diameter"),
-        (v) => onEditSize("diameter", v),
-        toggle("diameter"),
-      );
+      bindSingleSizeBadge({
+        el: sizeBadgeA,
+        idx: 4,
+        value: box.w,
+        label: `Ø ${box.w.toFixed(1)} mm`,
+        worldPos: c,
+        isBlocked: blockedSizeSet.has("diameter"),
+        isLocked: lockedSet.has("diameter"),
+        onCommit: (v) => onEditSize("diameter", v),
+        onToggle: toggle("diameter"),
+      });
       return;
     }
     const dispW = sizeOverride?.width ?? box.w;
     const dispH = sizeOverride?.height ?? box.h;
     const { posW, posH } = getSizeBadgePositions(c, hw, hh, box.normal);
-    bindSingleSizeBadge(
-      sizeBadgeA,
-      4,
-      dispW,
-      `L ${dispW.toFixed(1)} mm`,
-      posW,
-      blockedSizeSet.has("width"),
-      lockedSet.has("width"),
-      (v) => onEditSize("width", v),
-      toggle("width"),
-    );
-    bindSingleSizeBadge(
-      sizeBadgeB,
-      5,
-      dispH,
-      `H ${dispH.toFixed(1)} mm`,
-      posH,
-      blockedSizeSet.has("height"),
-      lockedSet.has("height"),
-      (v) => onEditSize("height", v),
-      toggle("height"),
-    );
+    bindSingleSizeBadge({
+      el: sizeBadgeA,
+      idx: 4,
+      value: dispW,
+      label: `L ${dispW.toFixed(1)} mm`,
+      worldPos: posW,
+      isBlocked: blockedSizeSet.has("width"),
+      isLocked: lockedSet.has("width"),
+      onCommit: (v) => onEditSize("width", v),
+      onToggle: toggle("width"),
+    });
+    bindSingleSizeBadge({
+      el: sizeBadgeB,
+      idx: 5,
+      value: dispH,
+      label: `H ${dispH.toFixed(1)} mm`,
+      worldPos: posH,
+      isBlocked: blockedSizeSet.has("height"),
+      isLocked: lockedSet.has("height"),
+      onCommit: (v) => onEditSize("height", v),
+      onToggle: toggle("height"),
+    });
   }
 
-  function showEditableFeatureDimensions(
-    _f: EnclosureFeature,
-    box: FeatureBox3D,
-    lidOffset: { x: number; y: number },
-    onEdit: (edge: EdgeKey, newDist: number) => void,
-    onEditSize?: (dim: SizeKey, newValue: number) => void,
-    lockedDims?: readonly string[],
-    onToggleLock?: (key: string) => void,
-    hiddenEdges?: readonly EdgeKey[],
-    blockedSizes?: readonly SizeKey[],
-    sizeOverride?: { width: number; height: number },
-  ) {
+  function showEditableFeatureDimensions(opts: {
+    feature: EnclosureFeature;
+    box: FeatureBox3D;
+    lidOffset: { x: number; y: number };
+    onEdit: (edge: EdgeKey, newDist: number) => void;
+    onEditSize?: (dim: SizeKey, newValue: number) => void;
+    lockedDims?: readonly string[];
+    onToggleLock?: (key: string) => void;
+    hiddenEdges?: readonly EdgeKey[];
+    blockedSizes?: readonly SizeKey[];
+    sizeOverride?: { width: number; height: number };
+  }) {
+    const { box, lidOffset, onEdit, onEditSize, lockedDims, onToggleLock, hiddenEdges, blockedSizes, sizeOverride } =
+      opts;
     const hw = box.w / 2;
     const hh = box.h / 2;
     const c = box.center.clone().addScaledVector(box.normal, 0.35);
@@ -304,7 +308,7 @@ export function createEditableDimBadgeRenderer(deps: EditableDimBadgesDeps) {
       deoverlapBadges(badges, pane3d.clientWidth, pane3d.clientHeight);
       return;
     }
-    bindSizeBadges(box, c, hw, hh, blockedSizes, lockedSet, onEditSize, toggle, sizeOverride);
+    bindSizeBadges({ box, c, hw, hh, blockedSizes, lockedSet, onEditSize, toggle, sizeOverride });
     deoverlapBadges([...badges, sizeBadgeA, sizeBadgeB], pane3d.clientWidth, pane3d.clientHeight);
   }
 

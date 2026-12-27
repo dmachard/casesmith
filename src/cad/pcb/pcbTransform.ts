@@ -64,19 +64,33 @@ export interface BoxPadding {
  * Clamps a PCB's (x, y) position inside the enclosure walls
  * and prevents overlap with other already-placed PCBs.
  */
-export function clampPcbPosition(
-  x: number,
-  y: number,
-  pcbW: number,
-  pcbD: number,
-  boxW: number,
-  boxD: number,
-  wall: number,
-  profileShape: "rounded" | "cylinder" = "rounded",
-  obstacles?: { x: number; y: number; width: number; depth: number }[],
-  fallback?: { x: number; y: number },
-  gap: number = 1.5,
-): { x: number; y: number } {
+export interface ClampPcbPositionOpts {
+  x: number;
+  y: number;
+  pcbW: number;
+  pcbD: number;
+  boxW: number;
+  boxD: number;
+  wall: number;
+  profileShape?: "rounded" | "cylinder";
+  obstacles?: { x: number; y: number; width: number; depth: number }[];
+  fallback?: { x: number; y: number };
+  gap?: number;
+}
+
+export function clampPcbPosition({
+  x,
+  y,
+  pcbW,
+  pcbD,
+  boxW,
+  boxD,
+  wall,
+  profileShape = "rounded",
+  obstacles,
+  fallback,
+  gap = 1.5,
+}: ClampPcbPositionOpts): { x: number; y: number } {
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const pad = wall + 0.5;
   const minX = pad;

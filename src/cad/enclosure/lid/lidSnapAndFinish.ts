@@ -77,16 +77,18 @@ function getSnapLatchMetrics(
   };
 }
 
-function extrudeBevelTrap(
-  x0: number,
-  cy: number,
-  z0: number,
-  spanY: number,
-  innerOverlap: number,
-  outDepth: number,
-  halfH: number,
-  xSign: 1 | -1,
-): Manifold {
+interface BevelTrapOpts {
+  x0: number;
+  cy: number;
+  z0: number;
+  spanY: number;
+  innerOverlap: number;
+  outDepth: number;
+  halfH: number;
+  xSign: 1 | -1;
+}
+
+function extrudeBevelTrap({ x0, cy, z0, spanY, innerOverlap, outDepth, halfH, xSign }: BevelTrapOpts): Manifold {
   const { CrossSection } = getApi();
   const bevel = Math.min(outDepth, Math.max(0.1, halfH - 0.08));
   const rawPts: [number, number][] = [
@@ -159,7 +161,18 @@ export function addSnapLatchesToLip(
       boxAt(lipCx, cy - slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
       boxAt(lipCx, cy + slitOffset, slitZ0, lipWall + 1.2, m.slitW, slitH),
     );
-    adds.push(extrudeBevelTrap(edgeX, cy, beadZ, m.tabW, 0.25, m.beadOut, m.beadH / 2, xSign));
+    adds.push(
+      extrudeBevelTrap({
+        x0: edgeX,
+        cy,
+        z0: beadZ,
+        spanY: m.tabW,
+        innerOverlap: 0.25,
+        outDepth: m.beadOut,
+        halfH: m.beadH / 2,
+        xSign,
+      }),
+    );
   }
 }
 
@@ -179,7 +192,18 @@ export function addSnapLatchGrooves(
   for (const { side, inset } of sides) {
     const isLeft = side === "left";
     const x0 = isLeft ? model.wallThickness + inset : model.width - model.wallThickness - inset;
-    cuts.push(extrudeBevelTrap(x0, cy, grooveZ, m.grooveW, 0.25, m.grooveDepth, m.grooveH / 2, isLeft ? -1 : 1));
+    cuts.push(
+      extrudeBevelTrap({
+        x0,
+        cy,
+        z0: grooveZ,
+        spanY: m.grooveW,
+        innerOverlap: 0.25,
+        outDepth: m.grooveDepth,
+        halfH: m.grooveH / 2,
+        xSign: isLeft ? -1 : 1,
+      }),
+    );
   }
 }
 
@@ -213,21 +237,21 @@ export function addInnerLip(
   if (lipOuterW <= lipWall * 2 + minSpan || lipOuterD <= lipWall * 2 + minSpan) return;
   const lipR = Math.max(0, params.cornerRadius - params.wallX - params.clearance);
   adds.push(
-    extrudeProfileRing(
-      params.plateW / 2,
-      params.plateD / 2,
-      lipOuterW,
-      lipOuterD,
-      lipOuterW - 2 * lipWall,
-      lipOuterD - 2 * lipWall,
-      lipR,
-      Math.max(0, lipR - lipWall),
-      params.z0,
-      params.lipHeight,
-      params.shape ?? "rounded",
-      params.angleDeg ?? 0,
-      params.flat,
-    ),
+    extrudeProfileRing({
+      cx: params.plateW / 2,
+      cy: params.plateD / 2,
+      outerW: lipOuterW,
+      outerD: lipOuterD,
+      innerW: lipOuterW - 2 * lipWall,
+      innerD: lipOuterD - 2 * lipWall,
+      rOut: lipR,
+      rIn: Math.max(0, lipR - lipWall),
+      z0: params.z0,
+      height: params.lipHeight,
+      shape: params.shape ?? "rounded",
+      angleDeg: params.angleDeg ?? 0,
+      flat: params.flat,
+    }),
   );
 }
 

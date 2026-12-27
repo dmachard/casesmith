@@ -115,7 +115,16 @@ export function buildHingeLid(
     latchPocketWall,
   } = m;
 
-  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, {
+    w: width,
+    d: depth,
+    h: opts.thickness,
+    r,
+    shape,
+    angleDeg,
+    cx: width / 2,
+    cy: depth / 2,
+  });
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {

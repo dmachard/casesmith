@@ -28,16 +28,18 @@ const WALL_PATTERN_PERIOD_X: Partial<Record<WallPattern, number>> = {
   voronoi: 16.8,
 };
 
-function pushStaggeredGrid(
-  bars: CrossSection[],
-  availW: number,
-  availH: number,
-  wrapX: boolean,
-  r: number,
-  dx: number,
-  dy: number,
-  makeShape: (x: number, y: number) => CrossSection,
-): void {
+interface StaggeredGridOpts {
+  bars: CrossSection[];
+  availW: number;
+  availH: number;
+  wrapX: boolean;
+  r: number;
+  dx: number;
+  dy: number;
+  makeShape: (x: number, y: number) => CrossSection;
+}
+
+function pushStaggeredGrid({ bars, availW, availH, wrapX, r, dx, dy, makeShape }: StaggeredGridOpts): void {
   const cols = Math.floor((availW - 2 * r) / dx) + 1;
   const rowsFit = Math.floor((availH - 2 * r) / dy) + 1;
   // Fall back to one centered row when availH < 2 * r; buildWallPattern2D clips it to availH.
@@ -100,29 +102,38 @@ function buildDiamond({ availW, availH, pushBar }: PatternBuildCtx): void {
 }
 
 function buildDots({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx): void {
-  pushStaggeredGrid(bars, availW, availH, wrapX, 1.65, 5.4, 4.7, (x, y) => {
-    let c: CrossSection | null = null;
-    try {
-      c = CrossSection.circle(1.65, 16);
-      return c.translate([x, y]);
-    } finally {
-      safeDelete(c);
-    }
+  pushStaggeredGrid({
+    bars,
+    availW,
+    availH,
+    wrapX,
+    r: 1.65,
+    dx: 5.4,
+    dy: 4.7,
+    makeShape: (x, y) => {
+      let c: CrossSection | null = null;
+      try {
+        c = CrossSection.circle(1.65, 16);
+        return c.translate([x, y]);
+      } finally {
+        safeDelete(c);
+      }
+    },
   });
 }
 
 function buildHex({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx): void {
   const r = 3.2;
   const rib = 1.6;
-  pushStaggeredGrid(
+  pushStaggeredGrid({
     bars,
     availW,
     availH,
     wrapX,
     r,
-    Math.sqrt(3) * r + rib,
-    1.5 * r + (Math.sqrt(3) / 2) * rib,
-    (x, y) => {
+    dx: Math.sqrt(3) * r + rib,
+    dy: 1.5 * r + (Math.sqrt(3) / 2) * rib,
+    makeShape: (x, y) => {
       let hex: CrossSection | null = null;
       let rot: CrossSection | null = null;
       try {
@@ -133,7 +144,7 @@ function buildHex({ CrossSection, bars, availW, availH, wrapX }: PatternBuildCtx
         safeDelete(rot, hex);
       }
     },
-  );
+  });
 }
 
 function buildWaves({ CrossSection, bars, availW, availH }: PatternBuildCtx): void {

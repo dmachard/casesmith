@@ -222,17 +222,28 @@ function addPcbPorts(
   }
 }
 
+export interface PcbGroupOpts {
+  name: string;
+  holes: readonly PcbHole[];
+  origW: number;
+  origD: number;
+  rotDeg: number;
+  pcbMat: THREE.Material;
+  edgeMat: THREE.LineBasicMaterial;
+  ports?: readonly PcbPort[];
+}
+
 /** Builds an extruded PCB preview with mounting holes. */
-export function makePcbGroup(
-  name: string,
-  holes: readonly PcbHole[],
-  origW: number,
-  origD: number,
-  rotDeg: number,
-  pcbMat: THREE.Material,
-  edgeMat: THREE.LineBasicMaterial,
-  ports: readonly PcbPort[] = [],
-): THREE.Group {
+export function makePcbGroup({
+  name,
+  holes,
+  origW,
+  origD,
+  rotDeg,
+  pcbMat,
+  edgeMat,
+  ports = [],
+}: PcbGroupOpts): THREE.Group {
   const { group, thickness } = makePcbSlabGroup(holes, origW, origD, rotDeg, pcbMat, edgeMat);
   addPcbPorts(group, ports, origW, origD, rotDeg, thickness);
   const label = name.replace(/[_-]+/g, " ").trim();

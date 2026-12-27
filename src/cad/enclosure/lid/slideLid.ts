@@ -79,7 +79,16 @@ function buildFlushSlideLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { skirtThick, dropH, ribOut, ribH, entry, horiz, entryInset, skirtLen } = getFlushSlideMetrics(model);
 
-  const lid = makeLidPlate(model, width, depth, opts.thickness, r, shape, angleDeg, width / 2, depth / 2);
+  const lid = makeLidPlate(model, {
+    w: width,
+    d: depth,
+    h: opts.thickness,
+    r,
+    shape,
+    angleDeg,
+    cx: width / 2,
+    cy: depth / 2,
+  });
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -122,17 +131,16 @@ function buildOuterSlideLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const { railOut, railH, railTopLand, clear, capPad, skirtDrop, horiz, railSpan } = getOuterSlideMetrics(model);
 
-  const lid = makeLidPlate(
-    model,
-    width + 2 * capPad,
-    depth + 2 * capPad,
-    opts.thickness,
-    r + capPad,
+  const lid = makeLidPlate(model, {
+    w: width + 2 * capPad,
+    d: depth + 2 * capPad,
+    h: opts.thickness,
+    r: r + capPad,
     shape,
     angleDeg,
-    width / 2,
-    depth / 2,
-  );
+    cx: width / 2,
+    cy: depth / 2,
+  });
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
@@ -194,16 +202,18 @@ function addSlideLockCutoutIfEnabled(model: EnclosureModel, cuts: Manifold[], th
   cuts.push(cylAt(sx, sy, thickness - cbDepth, spec.counterboreRadius, cbDepth + LID.slideLockCounterborePadMm));
 }
 
-function addSlideEntryLip(
-  model: EnclosureModel,
-  adds: Manifold[],
-  entry: ReturnType<typeof getSlideEntryWall>,
-  cx: number,
-  cy: number,
-  thickness: number,
-  entryLipH: number,
-  slideClear: number,
-): void {
+interface SlideEntryLipOpts {
+  model: EnclosureModel;
+  adds: Manifold[];
+  entry: ReturnType<typeof getSlideEntryWall>;
+  cx: number;
+  cy: number;
+  thickness: number;
+  entryLipH: number;
+  slideClear: number;
+}
+
+function addSlideEntryLip({ model, adds, entry, cx, cy, thickness, entryLipH, slideClear }: SlideEntryLipOpts): void {
   const { width, depth, wallThickness, cornerRadius: boxR = 0 } = model;
   const edgeMargin = Math.max(wallThickness, boxR);
   const lipSpanD = depth - 2 * edgeMargin - 2 * slideClear;
@@ -262,29 +272,36 @@ export function buildSlideLid(
   const boxR = model.cornerRadius ?? 0;
   const edgeInset = wallThickness - grooveInset + slideClear;
   const slideR = boxR > 0 ? Math.max(LID.slideCornerRadiusMm, boxR - edgeInset) : 0;
-  let lid = makeLidPlate(model, plateW, plateD, opts.thickness, slideR, "rounded", 0, cx, cy);
+  let lid = makeLidPlate(model, {
+    w: plateW,
+    d: plateD,
+    h: opts.thickness,
+    r: slideR,
+    shape: "rounded",
+    angleDeg: 0,
+    cx,
+    cy,
+  });
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   try {
-    addLidVentIfEnabled(
-      model,
-      cuts,
+    addLidVentIfEnabled(model, cuts, {
       cx,
       cy,
-      plateW - LID.slideVentWidthMarginMm,
-      Math.max(0, plateD - LID.slideVentDepthMarginMm),
-      opts.thickness,
-      false,
-      LID.slideVentMaxLenMm,
-    );
+      availW: plateW - LID.slideVentWidthMarginMm,
+      availD: Math.max(0, plateD - LID.slideVentDepthMarginMm),
+      thickness: opts.thickness,
+      mirrorY: false,
+      defaultMaxLen: LID.slideVentMaxLenMm,
+    });
     addSlideLockCutoutIfEnabled(model, cuts, opts.thickness);
     addSlideThumbNotchIfEnabled(model, cuts, plateW, plateD, opts.thickness, false);
     cuts.push(...collectLidCutouts(model, opts.thickness, opts.thickness + LID.cutOvertravelMm, false, skipText, adds));
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, false);
-    addLidBorderIfEnabled(model, adds, cuts, plateW, plateD, cx, cy, opts.thickness, false);
+    addLidBorderIfEnabled(model, adds, cuts, { plateW, plateD, cx, cy, thickness: opts.thickness, mirrorY: false });
     const { topRail } = getSlideGrooveMetrics(model);
     const entryLipH = topRail + (opts.clearance + 0.1) / 2;
-    addSlideEntryLip(model, adds, entry, cx, cy, opts.thickness, entryLipH, slideClear);
+    addSlideEntryLip({ model, adds, entry, cx, cy, thickness: opts.thickness, entryLipH, slideClear });
     lid = unionAll(lid, adds);
     lid = diffAll(lid, cuts);
     lid = applyLidStandoffs(lid, model, opts.thickness, false);

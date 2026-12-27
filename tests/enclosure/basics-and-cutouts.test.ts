@@ -216,24 +216,24 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
       lidClosure: "snap",
       features: [],
     };
-    const lidText = textFeatureFromSurfaceHit(
-      "txt1",
-      "LORA",
-      6,
-      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+    const lidText = textFeatureFromSurfaceHit({
+      id: "txt1",
+      text: "LORA",
+      fontSize: 6,
+      hit: { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-    );
+    });
     expect(lidText.faceLabel).toBe("Lid");
     expect(lidText.feature.face).toBe("lid");
 
-    const wallText = textFeatureFromSurfaceHit(
-      "txt2",
-      "ON",
-      6,
-      { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
+    const wallText = textFeatureFromSurfaceHit({
+      id: "txt2",
+      text: "ON",
+      fontSize: 6,
+      hit: { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
       model,
-      90,
-    );
+      rotation: 90,
+    });
     expect(wallText.faceLabel).toBe("Front");
     expect(wallText.feature.face).toBe("front");
     expect(wallText.feature.rotation).toBe(90);
@@ -270,20 +270,20 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
       lidClosure: "snap",
       features: [],
     };
-    const lidBase = textFeatureFromSurfaceHit(
-      "t1",
-      "HI",
-      8,
-      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+    const lidBase = textFeatureFromSurfaceHit({
+      id: "t1",
+      text: "HI",
+      fontSize: 8,
+      hit: { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-    );
-    const wallBase = textFeatureFromSurfaceHit(
-      "t2",
-      "HI",
-      8,
-      { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
+    });
+    const wallBase = textFeatureFromSurfaceHit({
+      id: "t2",
+      text: "HI",
+      fontSize: 8,
+      hit: { x: 45, y: 0, z: 15, nx: 0, ny: -1, nz: 0, onLid: false },
       model,
-    );
+    });
 
     const plainLid = buildLid(model);
     const engravedLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "engrave" }] });
@@ -326,13 +326,13 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
       lidClosure: "snap",
       features: [],
     };
-    const lidBase = textFeatureFromSurfaceHit(
-      "tf",
-      "HI",
-      8,
-      { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+    const lidBase = textFeatureFromSurfaceHit({
+      id: "tf",
+      text: "HI",
+      fontSize: 8,
+      hit: { x: 45, y: 25, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-    );
+    });
     const sansLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "emboss", font: "sans" }] });
     const boldLid = buildLid({ ...model, features: [{ ...lidBase.feature, mode: "emboss", font: "bold" }] });
     expect(boldLid.volume).toBeGreaterThan(sansLid.volume);
@@ -355,17 +355,17 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
       lidPattern: "diamond",
       features: [],
     };
-    const txt = textFeatureFromSurfaceHit(
-      "t_long",
-      "MORGANE",
-      8,
-      { x: 50, y: 30, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
+    const txt = textFeatureFromSurfaceHit({
+      id: "t_long",
+      text: "MORGANE",
+      fontSize: 8,
+      hit: { x: 50, y: 30, z: 28, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-      0,
-      "center",
-      "engrave",
-      "bold",
-    );
+      rotation: 0,
+      align: "center",
+      mode: "engrave",
+      font: "bold",
+    });
     const lid = buildLid({ ...model, features: [txt.feature] });
     // Right edge of MORGANE (bold, 8mm) is ~50 + 26.9 = 76.9; probe right next to E at x=78, y=30
     // In lid local coords (mirrorY=true), top face is z=0..0.6; groove would cut z=0..0.6
@@ -402,24 +402,24 @@ describe("3D Enclosure CSG Engine — basics-and-cutouts", () => {
       cornerRadius: 3,
       features: [],
     };
-    const small = textFeatureFromSurfaceHit(
-      "t_s",
-      "A\nB",
-      5,
-      { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
+    const small = textFeatureFromSurfaceHit({
+      id: "t_s",
+      text: "A\nB",
+      fontSize: 5,
+      hit: { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-      0,
-      "left",
-    );
-    const big = textFeatureFromSurfaceHit(
-      "t_b",
-      "A\nB",
-      10,
-      { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
+      rotation: 0,
+      align: "left",
+    });
+    const big = textFeatureFromSurfaceHit({
+      id: "t_b",
+      text: "A\nB",
+      fontSize: 10,
+      hit: { x: 45, y: 30, z: 25, nx: 0, ny: 0, nz: 1, onLid: true },
       model,
-      0,
-      "right",
-    );
+      rotation: 0,
+      align: "right",
+    });
     const lidSmall = buildLid({ ...model, features: [small.feature] });
     const lidBig = buildLid({ ...model, features: [big.feature] });
     expect(lidBig.volume).toBeLessThan(lidSmall.volume - 1);

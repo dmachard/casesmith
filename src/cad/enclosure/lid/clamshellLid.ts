@@ -71,21 +71,21 @@ function addClamshellLipOrPins(
     if (hasCavity) {
       const bridgeH = Math.min(1.5, Math.max(0.4, topH - opts.thickness - 0.1));
       adds.push(
-        extrudeProfileRing(
-          width / 2,
-          depth / 2,
-          innerW + 0.2,
-          innerD + 0.2,
-          lipOuterW - 2 * LID.clamshellLipWallMm,
-          lipOuterD - 2 * LID.clamshellLipWallMm,
-          Math.max(0, r - wallThickness),
-          Math.max(0, r - wallThickness - opts.clearance - LID.clamshellLipWallMm),
-          topH - bridgeH,
-          bridgeH,
+        extrudeProfileRing({
+          cx: width / 2,
+          cy: depth / 2,
+          outerW: innerW + 0.2,
+          outerD: innerD + 0.2,
+          innerW: lipOuterW - 2 * LID.clamshellLipWallMm,
+          innerD: lipOuterD - 2 * LID.clamshellLipWallMm,
+          rOut: Math.max(0, r - wallThickness),
+          rIn: Math.max(0, r - wallThickness - opts.clearance - LID.clamshellLipWallMm),
+          z0: topH - bridgeH,
+          height: bridgeH,
           shape,
           angleDeg,
           flat,
-        ),
+        }),
       );
     }
     addInnerLip(adds, {
@@ -163,7 +163,7 @@ export function buildClamshellLid(
   const angleDeg = model.profileAngleDeg ?? 0;
   const splitZ = getClamshellSplitZ(model);
   const topH = Math.max(opts.thickness + LID.clamshellMinTopPadMm, height - splitZ);
-  let shell = makeLidPlate(model, width, depth, topH, r, shape, angleDeg, width / 2, depth / 2);
+  let shell = makeLidPlate(model, { w: width, d: depth, h: topH, r, shape, angleDeg, cx: width / 2, cy: depth / 2 });
   const adds: Manifold[] = [];
   const cuts: Manifold[] = [];
   const buttonAdds: Manifold[] = [];
@@ -185,16 +185,14 @@ export function buildClamshellLid(
       );
       shell = diffAll(shell, [cavity]);
     }
-    addLidVentIfEnabled(
-      model,
-      cuts,
-      width / 2,
-      depth / 2,
-      width - LID_VENT_DEFAULTS.widthMarginMm,
-      Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
-      opts.thickness,
-      true,
-    );
+    addLidVentIfEnabled(model, cuts, {
+      cx: width / 2,
+      cy: depth / 2,
+      availW: width - LID_VENT_DEFAULTS.widthMarginMm,
+      availD: Math.max(0, depth - LID_VENT_DEFAULTS.depthMarginMm),
+      thickness: opts.thickness,
+      mirrorY: true,
+    });
     addClamshellLipOrPins(model, opts, topH, hasCavity, adds, cuts);
     addClamshellScrewBosses(model, opts, topH, adds, cuts);
     appendClamshellWallCutouts(model, splitZ, cuts);
@@ -202,11 +200,19 @@ export function buildClamshellLid(
       ...collectLidCutouts(model, opts.thickness, opts.thickness + LID.clamshellCutOvertravelMm, true, skipText, adds),
     );
     addLidPatternIfEnabled(model, adds, cuts, opts.thickness, true);
-    addLidBorderIfEnabled(model, adds, cuts, width, depth, width / 2, depth / 2, opts.thickness, true);
+    const geom = {
+      plateW: width,
+      plateD: depth,
+      cx: width / 2,
+      cy: depth / 2,
+      thickness: opts.thickness,
+      mirrorY: true,
+    };
+    addLidBorderIfEnabled(model, adds, cuts, geom);
     shell = unionAll(shell, adds);
     shell = diffAll(shell, cuts);
     // Add lid-button guide sleeves after subtracting the clamshell cavity so the cavity cut does not carve them away
-    addLidRibsIfEnabled(model, buttonAdds, width, depth, width / 2, depth / 2, opts.thickness, true);
+    addLidRibsIfEnabled(model, buttonAdds, geom);
     addSplitRibPinHolesIfNeeded(model, buttonCuts, width, depth, opts.thickness);
     collectLidButtonParts(
       model,

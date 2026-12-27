@@ -98,16 +98,16 @@ function makeFluteEnv(ctx: EnclosureBuildCtx): FluteEnv | null {
       if (!sideLayout || excluded.has(`vent_${wallSide}`)) return [];
       const startX = getWallVentStartX(model, wallSide, sideLayout);
       const centerZ = getWallVentCenterZ(model, wallSide, wallH, sideLayout);
-      return computeWallVentSlotXs(
+      return computeWallVentSlotXs({
         features,
         wallSide,
         startX,
-        sideLayout.count,
-        sideLayout.pitch,
-        sideLayout.slotW,
+        count: sideLayout.count,
+        pitch: sideLayout.pitch,
+        slotW: sideLayout.slotW,
         centerZ,
-        sideLayout.slotH,
-      );
+        slotH: sideLayout.slotH,
+      });
     },
   };
 }
@@ -148,39 +148,39 @@ function addCylinderRings(env: FluteEnv, radius: number): void {
     if (hitsPort || hitsVent) continue;
     if (env.patternMode === "emboss") {
       adds.push(
-        extrudeProfileRing(
-          width / 2,
-          depth / 2,
-          (radius + env.grooveDepth) * 2,
-          (radius + env.grooveDepth) * 2,
-          (radius - 0.3) * 2,
-          (radius - 0.3) * 2,
-          0,
-          0,
-          rz,
-          bandH,
-          "cylinder",
-          0,
-        ),
+        extrudeProfileRing({
+          cx: width / 2,
+          cy: depth / 2,
+          outerW: (radius + env.grooveDepth) * 2,
+          outerD: (radius + env.grooveDepth) * 2,
+          innerW: (radius - 0.3) * 2,
+          innerD: (radius - 0.3) * 2,
+          rOut: 0,
+          rIn: 0,
+          z0: rz,
+          height: bandH,
+          shape: "cylinder",
+          angleDeg: 0,
+        }),
       );
     } else {
       const inD =
         env.patternMode === "cutout" ? Math.max(2, (radius - wallThickness - 1) * 2) : (radius - env.grooveDepth) * 2;
       cuts.push(
-        extrudeProfileRing(
-          width / 2,
-          depth / 2,
-          (radius + 1) * 2,
-          (radius + 1) * 2,
-          inD,
-          inD,
-          0,
-          0,
-          rz,
-          bandH,
-          "cylinder",
-          0,
-        ),
+        extrudeProfileRing({
+          cx: width / 2,
+          cy: depth / 2,
+          outerW: (radius + 1) * 2,
+          outerD: (radius + 1) * 2,
+          innerW: inD,
+          innerD: inD,
+          rOut: 0,
+          rIn: 0,
+          z0: rz,
+          height: bandH,
+          shape: "cylinder",
+          angleDeg: 0,
+        }),
       );
     }
   }

@@ -8,21 +8,21 @@ type SaveCustomItemFn = (item: SavedCustomItem, isEditing: boolean) => void;
 export function commitTextPlacement(
   id: string,
   placingHole: Extract<PlacingItem, { kind: "text" }>,
-  hitData: Parameters<typeof textFeatureFromSurfaceHit>[3],
+  hitData: Parameters<typeof textFeatureFromSurfaceHit>[0]["hit"],
   isEditingCustom: boolean,
   saveCustomItem: SaveCustomItemFn,
 ): boolean {
-  const created = textFeatureFromSurfaceHit(
+  const created = textFeatureFromSurfaceHit({
     id,
-    placingHole.text,
-    placingHole.fontSize,
-    hitData,
-    state.model,
-    placingHole.rotation,
-    placingHole.align,
-    placingHole.mode,
-    placingHole.font,
-  );
+    text: placingHole.text,
+    fontSize: placingHole.fontSize,
+    hit: hitData,
+    model: state.model,
+    rotation: placingHole.rotation,
+    align: placingHole.align,
+    mode: placingHole.mode,
+    font: placingHole.font,
+  });
   if (
     overlapsFaceOpening(
       created.feature.face,
@@ -57,19 +57,19 @@ export function commitSvgPlacement(
   isEditingCustom: boolean,
   saveCustomItem: SaveCustomItemFn,
 ): boolean {
-  const created = svgFeatureFromSurfaceHit(
+  const created = svgFeatureFromSurfaceHit({
     id,
-    item.name,
-    item.polygons,
-    item.aspect,
-    item.fillRule,
-    item.size,
-    item.depth,
-    hitData,
-    state.model,
-    item.rotation,
-    item.mode,
-  );
+    name: item.name,
+    polygons: item.polygons,
+    aspect: item.aspect,
+    fillRule: item.fillRule,
+    size: item.size,
+    depth: item.depth,
+    hit: hitData,
+    model: state.model,
+    rotation: item.rotation,
+    mode: item.mode,
+  });
   if (
     overlapsFaceOpening(
       created.feature.face,

@@ -1,22 +1,35 @@
 import type { Manifold } from "manifold-3d";
 import { getApi } from "./manifoldPrimitives";
 
+export interface HelicalThreadOpts {
+  cx: number;
+  cy: number;
+  zStart: number;
+  rRoot: number;
+  depth: number;
+  pitch: number;
+  turns: number;
+  halfRoot: number;
+  halfCrest: number;
+  segsPerTurn?: number;
+}
+
 /**
  * Builds a watertight helical trapezoidal screw-thread ridge around `+Z` centered at `(cx, cy)`.
  * Positive `depth` protrudes radially outward (male thread or female cutter).
  */
-export function makeHelicalThread(
-  cx: number,
-  cy: number,
-  zStart: number,
-  rRoot: number,
-  depth: number,
-  pitch: number,
-  turns: number,
-  halfRoot: number,
-  halfCrest: number,
+export function makeHelicalThread({
+  cx,
+  cy,
+  zStart,
+  rRoot,
+  depth,
+  pitch,
+  turns,
+  halfRoot,
+  halfCrest,
   segsPerTurn = 36,
-): Manifold {
+}: HelicalThreadOpts): Manifold {
   const { Manifold, Mesh } = getApi();
   const steps = Math.max(8, Math.round(turns * segsPerTurn));
   const maxTheta = turns * Math.PI * 2;

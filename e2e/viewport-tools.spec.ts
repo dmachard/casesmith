@@ -114,6 +114,8 @@ test.describe("Viewport 3D tools", () => {
     await expect(page.locator("#samples-popover")).toBeVisible();
     await page.locator('[data-sample-id="desk-organizer-jar"]').click();
     await expect(page.locator("#samples-popover")).toBeHidden();
+    // Wait until the lazy sample actually finishes loading before toggling an option.
+    await expect(page.locator('[data-form="round"]')).toHaveClass(/selected/);
     await expect(page.locator("#export-stl-select")).toBeEnabled({ timeout: 20_000 });
 
     // Loading a sample resets undo history; make one edit to exercise undo/redo.

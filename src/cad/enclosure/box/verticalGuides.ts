@@ -123,16 +123,17 @@ function computeGuideWallBounds(
   };
 }
 
-function addGuideBackstopAndSupport(
-  ctx: EnclosureBuildCtx,
-  guide: VerticalGuide,
-  end: { wall: WallSide; isStart: boolean },
-  z0: number,
-  backHeight: number,
-  minSpanA: number,
-  maxSpanB: number,
-  wallCutouts: readonly WallCutoutFeature[],
-): void {
+function addGuideBackstopAndSupport(opts: {
+  ctx: EnclosureBuildCtx;
+  guide: VerticalGuide;
+  end: { wall: WallSide; isStart: boolean };
+  z0: number;
+  backHeight: number;
+  minSpanA: number;
+  maxSpanB: number;
+  wallCutouts: readonly WallCutoutFeature[];
+}): void {
+  const { ctx, guide, end, z0, backHeight, minSpanA, maxSpanB, wallCutouts } = opts;
   const { effectiveHeight, adds } = ctx;
   const { halfSlotMm, ribThicknessMm, pcbOverlapMm } = GUIDE_RAIL;
   const uWidth = 2 * (halfSlotMm + ribThicknessMm);
@@ -232,7 +233,7 @@ export function addVerticalGuides(ctx: EnclosureBuildCtx): void {
       }
 
       if (builtRibs === 2) {
-        addGuideBackstopAndSupport(ctx, g, end, z0, backH, minSpanA, maxSpanB, wallCutouts);
+        addGuideBackstopAndSupport({ ctx, guide: g, end, z0, backHeight: backH, minSpanA, maxSpanB, wallCutouts });
       }
     }
   }

@@ -296,18 +296,18 @@ export function handlePcbDragMove(
   const spec = state.doc.pcbs.find((p) => p.id === pl.pcbId);
   const effectiveWall =
     !pl.vertical && usesCornerCradle(spec) ? state.model.wallThickness + CRADLE_WALL_EXTRA : state.model.wallThickness;
-  const clamped = clampPcbPosition(
-    rawX,
-    rawY,
-    pl.width,
-    pl.depth,
-    state.model.width,
-    state.model.depth,
-    effectiveWall,
-    state.model.profileShape === "cylinder" ? "cylinder" : "rounded",
-    otherPcbs,
-    { x: drag.startPlX + drag.curDx, y: drag.startPlY + drag.curDy },
-  );
+  const clamped = clampPcbPosition({
+    x: rawX,
+    y: rawY,
+    pcbW: pl.width,
+    pcbD: pl.depth,
+    boxW: state.model.width,
+    boxD: state.model.depth,
+    wall: effectiveWall,
+    profileShape: state.model.profileShape === "cylinder" ? "cylinder" : "rounded",
+    obstacles: otherPcbs,
+    fallback: { x: drag.startPlX + drag.curDx, y: drag.startPlY + drag.curDy },
+  });
   const curDx = clamped.x - drag.startPlX;
   const curDy = clamped.y - drag.startPlY;
   updatePcbDragOffset(curDx, curDy);

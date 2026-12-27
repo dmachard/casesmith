@@ -62,16 +62,27 @@ function r1p(x: number, y: number): [number, number] {
   return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
 }
 
-function findCornerSpot(
-  c: { x: number; y: number; dx: number; dy: number },
-  inset: number,
-  maxX: number,
-  maxY: number,
-  model: EnclosureModel,
-  placements: PcbPlacement[],
-  chosen: [number, number][],
-  bossRadius: number,
-): [number, number] | null {
+interface CornerSpotOpts {
+  c: { x: number; y: number; dx: number; dy: number };
+  inset: number;
+  maxX: number;
+  maxY: number;
+  model: EnclosureModel;
+  placements: PcbPlacement[];
+  chosen: [number, number][];
+  bossRadius: number;
+}
+
+function findCornerSpot({
+  c,
+  inset,
+  maxX,
+  maxY,
+  model,
+  placements,
+  chosen,
+  bossRadius,
+}: CornerSpotOpts): [number, number] | null {
   if (isScrewSpotClear(c.x, c.y, model, placements, chosen, bossRadius)) return r1p(c.x, c.y);
   const maxStep = Math.max(model.width, model.depth);
   for (let step = 3; step <= maxStep; step += 3) {
@@ -87,16 +98,27 @@ function findCornerSpot(
   return null;
 }
 
-function fillPerimeterSpots(
-  chosen: [number, number][],
-  targetCount: number,
-  inset: number,
-  maxX: number,
-  maxY: number,
-  model: EnclosureModel,
-  placements: PcbPlacement[],
-  bossRadius: number,
-): void {
+interface PerimeterSpotsOpts {
+  chosen: [number, number][];
+  targetCount: number;
+  inset: number;
+  maxX: number;
+  maxY: number;
+  model: EnclosureModel;
+  placements: PcbPlacement[];
+  bossRadius: number;
+}
+
+function fillPerimeterSpots({
+  chosen,
+  targetCount,
+  inset,
+  maxX,
+  maxY,
+  model,
+  placements,
+  bossRadius,
+}: PerimeterSpotsOpts): void {
   const candidates: [number, number][] = [];
   for (let x = inset; x <= maxX; x += 3) candidates.push(r1p(x, inset), r1p(x, maxY));
   for (let y = inset; y <= maxY; y += 3) candidates.push(r1p(inset, y), r1p(maxX, y));
@@ -146,11 +168,11 @@ export function findSmartScrewPositions(
 
   const chosen: [number, number][] = [];
   for (const c of corners) {
-    const spot = findCornerSpot(c, inset, maxX, maxY, model, placements, chosen, spec.bossRadius);
+    const spot = findCornerSpot({ c, inset, maxX, maxY, model, placements, chosen, bossRadius: spec.bossRadius });
     if (spot) chosen.push(spot);
   }
   if (chosen.length < targetCount) {
-    fillPerimeterSpots(chosen, targetCount, inset, maxX, maxY, model, placements, spec.bossRadius);
+    fillPerimeterSpots({ chosen, targetCount, inset, maxX, maxY, model, placements, bossRadius: spec.bossRadius });
   }
   return chosen;
 }

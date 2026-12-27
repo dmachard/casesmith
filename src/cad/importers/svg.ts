@@ -132,16 +132,18 @@ function sampleQuad(p0: [number, number], p1: [number, number], p2: [number, num
   return pts;
 }
 
-function sampleArc(
-  p0: [number, number],
-  rxIn: number,
-  ryIn: number,
-  xRotDeg: number,
-  largeArc: boolean,
-  sweep: boolean,
-  p1: [number, number],
-  steps = 14,
-): [number, number][] {
+interface SampleArcOpts {
+  p0: [number, number];
+  rxIn: number;
+  ryIn: number;
+  xRotDeg: number;
+  largeArc: boolean;
+  sweep: boolean;
+  p1: [number, number];
+  steps?: number;
+}
+
+function sampleArc({ p0, rxIn, ryIn, xRotDeg, largeArc, sweep, p1, steps = 14 }: SampleArcOpts): [number, number][] {
   if (p0[0] === p1[0] && p0[1] === p1[1]) return [];
   let rx = Math.abs(rxIn);
   let ry = Math.abs(ryIn);
@@ -288,7 +290,9 @@ const PATH_CMD_HANDLERS: Record<string, (st: PathCursor, rel: boolean) => void> 
     const sweep = st.nextNum() !== 0;
     const nx = (rel ? st.x : 0) + st.nextNum();
     const ny = (rel ? st.y : 0) + st.nextNum();
-    st.cur.push(...sampleArc([st.x, st.y], rx, ry, rot, large, sweep, [nx, ny]));
+    st.cur.push(
+      ...sampleArc({ p0: [st.x, st.y], rxIn: rx, ryIn: ry, xRotDeg: rot, largeArc: large, sweep, p1: [nx, ny] }),
+    );
     st.x = nx;
     st.y = ny;
     st.lastCtrl = null;

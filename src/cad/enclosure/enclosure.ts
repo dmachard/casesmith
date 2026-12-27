@@ -83,7 +83,8 @@ export {
   type WallShelfLedge,
   type WallSide,
 } from "./enclosureTypes";
-export { buildDinClip, manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
+export { buildDinClip } from "./dinClip";
+export { manifoldToBinaryStl, manifoldToMeshData, setManifold } from "./manifoldPrimitives";
 export { buildButtonsExport, buildLidButtonsPreview, getLidButtonMetrics } from "./enclosureButtons";
 export {
   computeDividerElements,
@@ -300,7 +301,18 @@ function buildOuterBody(
     return extrude2D(makeProfile2D(width, depth, r, shape, angleDeg, flat), effectiveHeight, 0, [width / 2, depth / 2]);
   }
   const c = Math.max(0.2, Math.min(2, wallThickness * 0.8, baseChamferSize ?? 0.6));
-  return extrudeChamferedBase(width, depth, effectiveHeight, r, shape, angleDeg, c, width / 2, depth / 2, flat);
+  return extrudeChamferedBase({
+    w: width,
+    d: depth,
+    h: effectiveHeight,
+    r,
+    shape,
+    angleDeg,
+    c,
+    cx: width / 2,
+    cy: depth / 2,
+    flat,
+  });
 }
 
 function addLidPryNotch(ctx: EnclosureBuildCtx): void {

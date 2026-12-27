@@ -127,17 +127,17 @@ function makeWallKnuckleGusset(
  * Its contact face is oriented at the exact `hingeStopAngle` (85°–145°) and
  * rooted inside the barrel cylinder so it stays solidly fused at every angle.
  */
-function makeHingeTravelStop(
-  cx: number,
-  barrelSpan: number,
-  stopAngleRaw: number | undefined,
-  cy: number,
-  effectiveHeight: number,
-  _bridgeH: number,
-  yOffset: number,
-  pivotZ: number,
-  barrelR: number,
-) {
+function makeHingeTravelStop(opts: {
+  cx: number;
+  barrelSpan: number;
+  stopAngleRaw: number | undefined;
+  cy: number;
+  effectiveHeight: number;
+  yOffset: number;
+  pivotZ: number;
+  barrelR: number;
+}) {
+  const { cx, barrelSpan, stopAngleRaw, cy, effectiveHeight, yOffset, pivotZ, barrelR } = opts;
   const barrelZ = effectiveHeight + pivotZ;
   const stopAngle = Math.max(85, Math.min(145, stopAngleRaw ?? 95));
   const rad = (stopAngle * Math.PI) / 180;
@@ -224,17 +224,16 @@ export function addHingeParts(ctx: EnclosureBuildCtx): void {
         );
         if (model.hingeStop) {
           adds.push(
-            makeHingeTravelStop(
-              kx,
-              pinKnuckleW,
-              model.hingeStopAngle,
+            makeHingeTravelStop({
+              cx: kx,
+              barrelSpan: pinKnuckleW,
+              stopAngleRaw: model.hingeStopAngle,
               cy,
               effectiveHeight,
-              bridgeH,
               yOffset,
               pivotZ,
               barrelR,
-            ),
+            }),
           );
         }
         cuts.push(xCylAt(kx - pinKnuckleW / 2 - 0.2, cy, barrelZ, pinHoleR, pinHoleR, pinKnuckleW + 0.4, 28));
@@ -257,17 +256,16 @@ export function addHingeParts(ctx: EnclosureBuildCtx): void {
     adds.push(barrel, bridge);
     if (model.hingeStop) {
       adds.push(
-        makeHingeTravelStop(
+        makeHingeTravelStop({
           cx,
           barrelSpan,
-          model.hingeStopAngle,
+          stopAngleRaw: model.hingeStopAngle,
           cy,
           effectiveHeight,
-          bridgeH,
           yOffset,
           pivotZ,
           barrelR,
-        ),
+        }),
       );
     }
 
@@ -334,31 +332,31 @@ export function addThreadNeck(ctx: EnclosureBuildCtx): void {
   const cx = width / 2;
   const cy = depth / 2;
   adds.push(
-    extrudeProfileRing(
+    extrudeProfileRing({
       cx,
       cy,
-      neckR * 2,
-      neckR * 2,
-      neckInnerR * 2,
-      neckInnerR * 2,
-      neckR,
-      neckInnerR,
-      effectiveHeight - neckH - 0.5,
-      neckH + 0.5,
-      "cylinder",
-      0,
-    ),
-    makeHelicalThread(
+      outerW: neckR * 2,
+      outerD: neckR * 2,
+      innerW: neckInnerR * 2,
+      innerD: neckInnerR * 2,
+      rOut: neckR,
+      rIn: neckInnerR,
+      z0: effectiveHeight - neckH - 0.5,
+      height: neckH + 0.5,
+      shape: "cylinder",
+      angleDeg: 0,
+    }),
+    makeHelicalThread({
       cx,
       cy,
-      effectiveHeight - neckH + 1.1,
-      neckR - 0.15,
-      threadDepth + 0.15,
+      zStart: effectiveHeight - neckH + 1.1,
+      rRoot: neckR - 0.15,
+      depth: threadDepth + 0.15,
       pitch,
       turns,
       halfRoot,
       halfCrest,
-    ),
+    }),
   );
 }
 

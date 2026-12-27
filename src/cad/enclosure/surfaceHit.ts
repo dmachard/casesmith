@@ -132,18 +132,30 @@ export function smaBracketFeatureFromSurfaceHit(
   };
 }
 
+export interface TextSurfaceHitOpts {
+  id: string;
+  text: string;
+  fontSize: number;
+  hit: SurfaceHit;
+  model: EnclosureModel;
+  rotation?: number;
+  align?: TextAlign;
+  mode?: TextMode;
+  font?: TextFont;
+}
+
 /** Projects a 3D surface raycast hit onto a wall or lid engraving feature with safe edge margins. */
-export function textFeatureFromSurfaceHit(
-  id: string,
-  text: string,
-  fontSize: number,
-  hit: SurfaceHit,
-  model: EnclosureModel,
+export function textFeatureFromSurfaceHit({
+  id,
+  text,
+  fontSize,
+  hit,
+  model,
   rotation = 0,
-  align: TextAlign = "center",
-  mode: TextMode = "engrave",
-  font: TextFont = "sans",
-): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
+  align = "center",
+  mode = "engrave",
+  font = "sans",
+}: TextSurfaceHitOpts): { feature: Extract<EnclosureFeature, { kind: "text" }>; faceLabel: string } {
   const measured = measureTextBox(text, fontSize, font);
   const quarterTurn = Math.abs(rotation) % 180 === 90;
   const halfW = (quarterTurn ? measured.height : measured.width) / 2;
@@ -155,20 +167,34 @@ export function textFeatureFromSurfaceHit(
   };
 }
 
+export interface SvgSurfaceHitOpts {
+  id: string;
+  name: string;
+  polygons: readonly (readonly (readonly number[])[])[];
+  aspect: number;
+  fillRule: "EvenOdd" | "NonZero";
+  size: number;
+  depth: number;
+  hit: SurfaceHit;
+  model: EnclosureModel;
+  rotation?: number;
+  mode?: TextMode;
+}
+
 /** Projects a 3D surface raycast hit onto a valid SVG icon/logo placement on the lid or side walls. */
-export function svgFeatureFromSurfaceHit(
-  id: string,
-  name: string,
-  polygons: readonly (readonly (readonly number[])[])[],
-  aspect: number,
-  fillRule: "EvenOdd" | "NonZero",
-  size: number,
-  depth: number,
-  hit: SurfaceHit,
-  model: EnclosureModel,
+export function svgFeatureFromSurfaceHit({
+  id,
+  name,
+  polygons,
+  aspect,
+  fillRule,
+  size,
+  depth,
+  hit,
+  model,
   rotation = 0,
-  mode: TextMode = "engrave",
-): { feature: Extract<EnclosureFeature, { kind: "svg" }>; faceLabel: string } {
+  mode = "engrave",
+}: SvgSurfaceHitOpts): { feature: Extract<EnclosureFeature, { kind: "svg" }>; faceLabel: string } {
   const safeAspect = clamp(aspect, 0.1, 10);
   const rawW = safeAspect >= 1 ? size : size * safeAspect;
   const rawH = safeAspect >= 1 ? size / safeAspect : size;

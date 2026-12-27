@@ -49,18 +49,31 @@ function clampItemSpan(val: number, half: number, minEdge: number, maxEdge: numb
   return Math.max(min, Math.min(max, val));
 }
 
-function snapPointPair(
-  valA: number,
-  valB: number,
-  halfA: number,
-  halfB: number,
-  minA: number,
-  maxA: number,
-  minB: number,
-  maxB: number,
-  hasItem: boolean,
-  bypass: boolean,
-): [number, number] {
+interface SnapPointPairOpts {
+  valA: number;
+  valB: number;
+  halfA: number;
+  halfB: number;
+  minA: number;
+  maxA: number;
+  minB: number;
+  maxB: number;
+  hasItem: boolean;
+  bypass: boolean;
+}
+
+function snapPointPair({
+  valA,
+  valB,
+  halfA,
+  halfB,
+  minA,
+  maxA,
+  minB,
+  maxB,
+  hasItem,
+  bypass,
+}: SnapPointPairOpts): [number, number] {
   const a = hasItem ? clampItemSpan(valA, halfA, minA, maxA) : valA;
   const b = hasItem ? clampItemSpan(valB, halfB, minB, maxB) : valB;
   return [snapToCenter(a, (minA + maxA) / 2, bypass), snapToCenter(b, (minB + maxB) / 2, bypass)];
@@ -89,11 +102,44 @@ function snapPlacementPoint(
   if (onLid || Math.abs(n.z) > 0.7) {
     const ox = onLid ? lidOffset.x : 0;
     const oy = onLid ? lidOffset.y : 0;
-    [out.x, out.y] = snapPointPair(out.x, out.y, hw, hh, ox, width + ox, oy, depth + oy, hasItem, bypass);
+    [out.x, out.y] = snapPointPair({
+      valA: out.x,
+      valB: out.y,
+      halfA: hw,
+      halfB: hh,
+      minA: ox,
+      maxA: width + ox,
+      minB: oy,
+      maxB: depth + oy,
+      hasItem,
+      bypass,
+    });
   } else if (Math.abs(n.x) >= Math.abs(n.y)) {
-    [out.y, out.z] = snapPointPair(out.y, out.z, hw, hh, 0, depth, 0, height, hasItem, bypass);
+    [out.y, out.z] = snapPointPair({
+      valA: out.y,
+      valB: out.z,
+      halfA: hw,
+      halfB: hh,
+      minA: 0,
+      maxA: depth,
+      minB: 0,
+      maxB: height,
+      hasItem,
+      bypass,
+    });
   } else {
-    [out.x, out.z] = snapPointPair(out.x, out.z, hw, hh, 0, width, 0, height, hasItem, bypass);
+    [out.x, out.z] = snapPointPair({
+      valA: out.x,
+      valB: out.z,
+      halfA: hw,
+      halfB: hh,
+      minA: 0,
+      maxA: width,
+      minB: 0,
+      maxB: height,
+      hasItem,
+      bypass,
+    });
   }
   return out;
 }

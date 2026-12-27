@@ -544,7 +544,16 @@ describe("PCB Layout & Enclosure Generator", () => {
     expect(purpleAfter.y).toBeCloseTo(purpleBefore.y, 1);
 
     // An excessive offset stays clamped inside the walls
-    const clamped = clampPcbPosition(999, -50, 12, 15, after.model.width, after.model.depth, 2, "rounded");
+    const clamped = clampPcbPosition({
+      x: 999,
+      y: -50,
+      pcbW: 12,
+      pcbD: 15,
+      boxW: after.model.width,
+      boxD: after.model.depth,
+      wall: 2,
+      profileShape: "rounded",
+    });
     expect(clamped.x).toBeLessThanOrEqual(after.model.width - 2.5 - 12);
     expect(clamped.y).toBeGreaterThanOrEqual(2.5);
   });
@@ -626,7 +635,18 @@ describe("PCB Layout & Enclosure Generator", () => {
   it("prevents moving or placing a PCB on top of an existing PCB", () => {
     const other = { x: 10, y: 10, width: 40, depth: 30 };
     // Attempt to place a 20x15 PCB right on top of `other` (x=20, y=15) in a 100x80 box
-    const res = clampPcbPosition(20, 15, 20, 15, 100, 80, 2, "rounded", [other], { x: 60, y: 50 });
+    const res = clampPcbPosition({
+      x: 20,
+      y: 15,
+      pcbW: 20,
+      pcbD: 15,
+      boxW: 100,
+      boxD: 80,
+      wall: 2,
+      profileShape: "rounded",
+      obstacles: [other],
+      fallback: { x: 60, y: 50 },
+    });
     const separatedX = res.x + 20 + 1.4 <= other.x || res.x >= other.x + other.width + 1.4;
     const separatedY = res.y + 15 + 1.4 <= other.y || res.y >= other.y + other.depth + 1.4;
     expect(separatedX || separatedY).toBe(true);

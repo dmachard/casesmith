@@ -20,15 +20,15 @@ import {
 
 describe("3D PCB model disposal", () => {
   it("cuts imported mounting holes into the fallback PCB preview", () => {
-    const board = makePcbGroup(
-      "AHT20",
-      [{ x: 5, y: 5, diameter: 4 }],
-      20,
-      20,
-      0,
-      new THREE.MeshStandardMaterial(),
-      new THREE.LineBasicMaterial(),
-    );
+    const board = makePcbGroup({
+      name: "AHT20",
+      holes: [{ x: 5, y: 5, diameter: 4 }],
+      origW: 20,
+      origD: 20,
+      rotDeg: 0,
+      pcbMat: new THREE.MeshStandardMaterial(),
+      edgeMat: new THREE.LineBasicMaterial(),
+    });
     board.updateMatrixWorld(true);
     const mesh = board.children.find((child): child is THREE.Mesh => child instanceof THREE.Mesh);
     if (!mesh) throw new Error("PCB preview did not create its board mesh.");
@@ -44,19 +44,19 @@ describe("3D PCB model disposal", () => {
   });
 
   it("renders 3D connector blocks on the board edges when ports are provided", () => {
-    const board = makePcbGroup(
-      "Pi Zero",
-      [],
-      65,
-      30,
-      0,
-      new THREE.MeshStandardMaterial(),
-      new THREE.LineBasicMaterial(),
-      [
+    const board = makePcbGroup({
+      name: "Pi Zero",
+      holes: [],
+      origW: 65,
+      origD: 30,
+      rotDeg: 0,
+      pcbMat: new THREE.MeshStandardMaterial(),
+      edgeMat: new THREE.LineBasicMaterial(),
+      ports: [
         { wall: "front", pos: 12.4, label: "Mini-HDMI", width: 12, height: 4.5, centerAbovePcb: 2.5, shape: "slot" },
         { wall: "left", pos: 15, label: "USB", width: 9, height: 4.5, centerAbovePcb: 2.5, shape: "slot" },
       ],
-    );
+    });
     const portMeshes = board.children.filter((c): c is THREE.Mesh => c instanceof THREE.Mesh && c.name === "pcb-port");
     expect(portMeshes).toHaveLength(2);
     expect(portMeshes[0]!.position.x).toBeCloseTo(12.4, 1);
@@ -66,16 +66,16 @@ describe("3D PCB model disposal", () => {
 
   it("unrotates port previews into the unrotated board frame when rotDeg is non-zero", () => {
     // Original board 22.5 x 18 with USB-C on left (pos 5), rotated 90 deg -> front (pos 13)
-    const board = makePcbGroup(
-      "ESP32-C3",
-      [],
-      22.5,
-      18,
-      90,
-      new THREE.MeshStandardMaterial(),
-      new THREE.LineBasicMaterial(),
-      [{ wall: "front", pos: 13, label: "USB-C", width: 9, height: 3.5, centerAbovePcb: 1.8, shape: "slot" }],
-    );
+    const board = makePcbGroup({
+      name: "ESP32-C3",
+      holes: [],
+      origW: 22.5,
+      origD: 18,
+      rotDeg: 90,
+      pcbMat: new THREE.MeshStandardMaterial(),
+      edgeMat: new THREE.LineBasicMaterial(),
+      ports: [{ wall: "front", pos: 13, label: "USB-C", width: 9, height: 3.5, centerAbovePcb: 1.8, shape: "slot" }],
+    });
     const portMesh = board.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh && c.name === "pcb-port")!;
     expect(portMesh).toBeDefined();
     // In unrotated frame (22.5 x 18), port must be back on left edge (x near 0, y = 5)
