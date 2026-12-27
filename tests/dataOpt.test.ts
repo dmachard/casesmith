@@ -1,12 +1,11 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OPTION_BOUNDS } from "../src/cad/enclosure/enclosureOptionDefaults";
 import { createDefaultProjectConfig } from "../src/cad/project/projectTypes";
+import { loadIndexHtml } from "./helpers/domTestEnv";
 
 describe("index.html data-opt attributes", () => {
   it("only references valid boolean ProjectConfig keys on buttons and bounded numeric keys on inputs", () => {
-    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+    const html = loadIndexHtml();
     const defaults = createDefaultProjectConfig() as unknown as Record<string, unknown>;
 
     const btnMatches = [...html.matchAll(/<(button)\b[^>]*data-opt="([^"]+)"[^>]*>/g)].map((m) => m[2]);

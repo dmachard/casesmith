@@ -1,0 +1,742 @@
+<!-- Tab 1: Enclosure -->
+<div id="tab-pane-box" class="tab-pane active">
+  <div id="proposals-section" class="section" style="display: none; gap: 12px">
+    <div class="section">
+      <h2 data-i18n="box.formTitle">Enclosure Form</h2>
+      <div id="form-pills" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px">
+        <button class="pcb-row selected text-left" data-form="box" type="button">
+          <div class="pcb-name">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="4" width="11" height="8" rx="1.5" />
+            </svg>
+            <span data-i18n="box.form.box">Rectangular</span>
+          </div>
+          <div class="pcb-meta" data-i18n="box.form.boxMeta">Classic flat</div>
+        </button>
+        <button class="pcb-row text-left" data-form="round" type="button">
+          <div class="pcb-name">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="5" />
+            </svg>
+            <span data-i18n="box.form.round">Round</span>
+          </div>
+          <div class="pcb-meta" data-i18n="box.form.roundMeta">Circular puck</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="box-section" class="section" style="display: none">
+    <h2 data-i18n="box.optionsTitle">Enclosure Options</h2>
+    <div id="pcb-mount-section" style="display: none; flex-direction: column; gap: 5px">
+      <span class="hint" data-i18n="box.pcbMount">PCB mounting</span>
+      <div class="seg-bar">
+        <button id="mount-flat" class="seg-btn selected" type="button" data-i18n="box.mount.flat">Flat</button>
+        <button id="mount-vertical" class="seg-btn" type="button" data-i18n="box.mount.vertical">
+          Vertical (rails)
+        </button>
+      </div>
+    </div>
+
+    <div id="layout-section" style="display: none; flex-direction: column; gap: 5px">
+      <span class="hint" data-i18n="box.layout">Layout</span>
+      <div class="seg-bar">
+        <button id="layout-col" class="seg-btn selected" type="button" data-i18n="box.layout.col">Column</button>
+        <button id="layout-row" class="seg-btn" type="button" data-i18n="box.layout.row">Row</button>
+        <button id="layout-stack" class="seg-btn" type="button" data-i18n="box.layout.stack">Stacked</button>
+      </div>
+    </div>
+
+    <details class="opt-group" open>
+      <summary data-i18n="box.groupDimensions">Dimensions &amp; Shape</summary>
+      <div class="opt-stack">
+        <div class="opt-row">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="6" y="2.5" width="4" height="11" rx="0.5" />
+              <path d="M2 8h2.5M11.5 8H14" />
+            </svg>
+            <span class="o-title" data-i18n="box.wallThick">Wall thickness</span>
+          </span>
+          <div class="input-unit">
+            <input
+              id="wall-thick-input"
+              data-opt="wallThickness"
+              type="number"
+              min="1.2"
+              max="6"
+              step="0.1"
+              value="2"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="6" width="11" height="4" rx="0.5" />
+              <path d="M8 2v2.5M8 11.5V14" />
+            </svg>
+            <span class="o-title" data-i18n="box.floorThick">Bottom thickness</span>
+          </span>
+          <div class="input-unit">
+            <input
+              id="floor-thick-input"
+              data-opt="floorThickness"
+              type="number"
+              min="1.2"
+              max="6"
+              step="0.1"
+              value="2"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+
+        <div id="free-width-row" class="opt-row" style="display: none">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 3v10M14 3v10M4.5 8h7M6.5 6L4.5 8l2 2M9.5 6l2 2-2 2" />
+            </svg>
+            <span id="free-width-label" class="o-title" data-i18n="box.width">Box width</span>
+          </span>
+          <div class="input-unit">
+            <input
+              id="box-width-input"
+              type="number"
+              min="20"
+              max="300"
+              step="1"
+              value="80"
+              title="Enclosure width (mm)"
+              data-i18n-title="box.widthTitle"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+
+        <div id="free-depth-row" class="opt-row" style="display: none">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 12.5l9-9M3.5 9.5v3h3M9.5 3.5h3v3" />
+            </svg>
+            <span class="o-title" data-i18n="box.depth">Box depth</span>
+          </span>
+          <div class="input-unit">
+            <input
+              id="box-depth-input"
+              type="number"
+              min="20"
+              max="300"
+              step="1"
+              value="60"
+              title="Enclosure depth (mm)"
+              data-i18n-title="box.depthTitle"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+
+        <div class="opt-row">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 2h10M3 14h10M8 4.5v7M6 6.5l2-2 2 2M6 9.5l2 2 2-2" />
+            </svg>
+            <span class="o-title" data-i18n="box.height">Box height</span>
+          </span>
+          <div style="display: flex; align-items: center; gap: 5px">
+            <div class="input-unit">
+              <input
+                id="box-height-input"
+                type="number"
+                min="12"
+                max="250"
+                step="1"
+                title="Enclosure height (mm)"
+                data-i18n-title="box.heightTitle"
+              />
+              <span>mm</span>
+            </div>
+            <button
+              id="reset-box-height"
+              class="small"
+              type="button"
+              style="display: none"
+              title="Reset to automatic height"
+              data-i18n-title="box.resetHeight"
+            >
+              ↺
+            </button>
+          </div>
+        </div>
+        <button id="corner-toggle-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 13V7a4 4 0 0 1 4-4h6" />
+            </svg>
+            <span class="o-title" data-i18n="box.corners">Corners</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="corner-opts-row" class="opt-row" style="display: flex; gap: 6px">
+          <div id="corner-style-pills" class="seg-bar flex-1">
+            <button class="seg-btn selected" data-corner="rounded" type="button" data-i18n="box.corner.rounded">
+              Rounded
+            </button>
+            <button class="seg-btn" data-corner="chamfer" type="button" data-i18n="box.corner.chamfer">Chamfer</button>
+          </div>
+          <div id="corner-size-wrap" style="display: flex; align-items: center; gap: 4px">
+            <input
+              id="corner-size-input"
+              type="number"
+              min="1"
+              max="20"
+              step="1"
+              value="3"
+              style="width: 48px; text-align: center"
+              title="Corner radius or chamfer (mm)"
+              data-i18n-title="box.cornerSizeTitle"
+            />
+            <span class="hint">mm</span>
+          </div>
+        </div>
+        <div id="cyl-flat-row" class="opt-row" style="display: none; flex-wrap: wrap; gap: 6px">
+          <span class="o-title" data-i18n="box.cylFlat">Flat wall</span>
+          <div id="cyl-flat-pills" class="seg-bar flex-1">
+            <button class="seg-btn" data-flatside="front" type="button" data-i18n="box.cylFlatFront">F</button>
+            <button class="seg-btn" data-flatside="back" type="button" data-i18n="box.cylFlatBack">B</button>
+            <button class="seg-btn" data-flatside="left" type="button" data-i18n="box.cylFlatLeft">L</button>
+            <button class="seg-btn" data-flatside="right" type="button" data-i18n="box.cylFlatRight">R</button>
+          </div>
+          <div class="input-unit">
+            <input
+              id="cyl-flat-depth-input"
+              data-opt="cylinderFlatDepth"
+              type="number"
+              min="2"
+              max="40"
+              step="0.5"
+              value="4"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+        <button id="sloped-face-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 12.5h11V4.5l-11 4z" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.slopedFace">Sloped face</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="sloped-angle-row" class="opt-row" style="display: none">
+          <span class="hint" data-i18n="box.opt.slopeAngle">Angle</span>
+          <div class="input-unit">
+            <input
+              id="sloped-angle-input"
+              data-opt="slopeAngleDeg"
+              data-round="1"
+              type="number"
+              min="5"
+              max="35"
+              step="1"
+              value="20"
+            />
+            <span>°</span>
+          </div>
+        </div>
+        <button id="base-chamfer-btn" data-opt="baseChamfer" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 3h10v7l-3 3H6l-3-3z" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.baseChamfer">Base chamfer</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="base-chamfer-size-row" class="opt-row" style="display: none">
+          <span class="hint" data-i18n="custom.size">Size</span>
+          <div class="input-unit">
+            <input
+              id="base-chamfer-size-input"
+              data-opt="baseChamferSize"
+              type="number"
+              min="0.2"
+              max="2"
+              step="0.1"
+              value="0.6"
+            />
+            <span>mm</span>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="opt-group">
+      <summary data-i18n="box.groupMounting">Mounting &amp; Hardware</summary>
+      <div class="opt-stack">
+        <button id="mounting-tabs-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="4" y="4" width="8" height="8" rx="1.5" />
+              <path d="M4 6H2v4h2M12 6h2v4h-2" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.mountingTabs">Wall mounting tabs</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="mounting-tabs-size-row"
+          class="opt-row"
+          style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+        >
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+            <span class="hint" data-i18n="lid.diameter">Diameter</span>
+            <div id="mounting-tabs-size-pills" class="seg-bar" style="width: auto">
+              <button class="seg-btn" data-size="M1.7" type="button">M1.7</button>
+              <button class="seg-btn" data-size="M2" type="button">M2</button>
+              <button class="seg-btn" data-size="M2.5" type="button">M2.5</button>
+              <button class="seg-btn" data-size="M3" type="button">M3</button>
+              <button class="seg-btn selected" data-size="M4" type="button">M4</button>
+              <button class="seg-btn" data-size="M5" type="button">M5</button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+            <span class="hint" data-i18n="box.opt.tabsPlacement">Side</span>
+            <div id="mounting-tabs-place-pills" class="seg-bar" style="width: 140px">
+              <button class="seg-btn selected" data-tabplace="sides" type="button" data-i18n="box.opt.tabsSides">
+                Sides
+              </button>
+              <button class="seg-btn" data-tabplace="frontBack" type="button" data-i18n="box.opt.tabsFrontBack">
+                Front/Back
+              </button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+            <span class="hint" data-i18n="box.opt.tabsCount">Tabs</span>
+            <div id="mounting-tabs-count-pills" class="seg-bar" style="width: 140px">
+              <button class="seg-btn selected" data-tabcount="2" type="button">2</button>
+              <button class="seg-btn" data-tabcount="4" type="button">4</button>
+            </div>
+          </div>
+        </div>
+        <button
+          id="mounting-tabs-linked-btn"
+          class="opt-row clickable opt-sub selected"
+          type="button"
+          style="display: none"
+        >
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6.5 9.5l3-3" />
+              <path d="M5.5 6.5L4 8a2.5 2.5 0 0 0 3.5 3.5L9 10M10.5 9.5L12 8a2.5 2.5 0 0 0-3.5-3.5L7 6" />
+            </svg>
+            <span class="o-title" data-i18n="elem.handleLinked">Move together</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <button id="keyhole-mounts-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="6" r="2.2" />
+              <path d="M6.7 7.8L6 12.5h4l-.7-4.7" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.keyholes">Keyhole mounts (floor)</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <button id="din-clip-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M1.5 10.5h3v-5h7v5h3" />
+              <path d="M5 12.5h6" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.din">DIN rail clip</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="din-opts-row" class="opt-row opt-sub" style="display: none; gap: 10px; justify-content: space-between">
+          <div class="seg-bar flex-1" id="din-size-pills">
+            <button class="seg-btn" data-dinsize="15" type="button">15 mm</button>
+            <button class="seg-btn selected" data-dinsize="35" type="button">35 mm</button>
+          </div>
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.dinWidth">Width</span>
+            <div class="input-unit">
+              <input
+                id="din-width-input"
+                data-opt="dinClipWidth"
+                data-round="1"
+                type="number"
+                min="10"
+                max="40"
+                step="1"
+                value="20"
+              />
+              <span>mm</span>
+            </div>
+          </div>
+        </div>
+        <button id="stackable-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 5.5L8 2.5l5.5 3L8 8.5z" />
+              <path d="M2.5 8.5L8 11.5l5.5-3" />
+              <path d="M2.5 11.5L8 14.5l5.5-3" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.stackable">Stackable</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="stackable-preview-row"
+          class="opt-row"
+          style="display: none; justify-content: space-between; align-items: center; gap: 8px"
+        >
+          <span class="hint" data-i18n="box.opt.stackPreview">Stack preview</span>
+          <div id="stackable-preview-pills" class="seg-ctrl">
+            <button type="button" class="seg-btn selected" data-stackpreview="0">×1</button>
+            <button type="button" class="seg-btn" data-stackpreview="1">×2</button>
+            <button type="button" class="seg-btn" data-stackpreview="2">×3</button>
+          </div>
+        </div>
+        <button id="feet-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="11" height="7" rx="1.5" />
+              <path d="M5 10.5v2.5M11 10.5v2.5M3.5 13h3M9.5 13h3" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.feet">Snap-in feet</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="feet-height-row"
+          class="opt-row"
+          style="display: none; gap: 10px; justify-content: space-between; flex-wrap: wrap"
+        >
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.feetCount">Count</span>
+            <input
+              id="feet-count-input"
+              data-opt="feetCount"
+              data-round="1"
+              type="number"
+              min="2"
+              max="8"
+              step="1"
+              value="4"
+              style="width: 44px; text-align: center"
+            />
+          </div>
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.feetHeight">Height</span>
+            <div class="input-unit">
+              <input id="feet-height-input" data-opt="feetHeight" type="number" min="2" max="12" step="0.5" value="4" />
+              <span>mm</span>
+            </div>
+          </div>
+          <div class="flex-row">
+            <span class="hint" data-i18n="lid.diameter">Diameter</span>
+            <div class="input-unit">
+              <input
+                id="feet-diameter-input"
+                data-opt="feetDiameter"
+                type="number"
+                min="6"
+                max="25"
+                step="1"
+                value="10"
+              />
+              <span>mm</span>
+            </div>
+          </div>
+        </div>
+        <button id="feet-linked-btn" class="opt-row clickable opt-sub selected" type="button" style="display: none">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6.5 9.5l3-3" />
+              <path d="M5.5 6.5L4 8a2.5 2.5 0 0 0 3.5 3.5L9 10M10.5 9.5L12 8a2.5 2.5 0 0 0-3.5-3.5L7 6" />
+            </svg>
+            <span class="o-title" data-i18n="elem.handleLinked">Move together</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <button id="handles-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="4" y="4.5" width="8" height="7.5" rx="1.5" />
+              <path d="M4 6.5H2.5a1 1 0 0 0-1 1v1.5a1 1 0 0 0 1 1H4M12 6.5h1.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1H12" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.handles">Handles</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="handle-style-row" class="opt-row" style="display: none; gap: 6px">
+          <div id="handle-style-pills" class="seg-bar flex-1">
+            <button class="seg-btn selected" data-handlestyle="side" type="button" data-i18n="box.opt.handleSide">
+              Side slots
+            </button>
+            <button class="seg-btn" data-handlestyle="frontNotch" type="button" data-i18n="box.opt.handleNotch">
+              Front U-notch
+            </button>
+          </div>
+        </div>
+        <div id="handle-placement-row" class="opt-row" style="display: none; gap: 6px">
+          <div id="handle-placement-pills" class="seg-bar flex-1">
+            <button class="seg-btn selected" data-handleplacement-idx="0" type="button">Left / Right</button>
+            <button class="seg-btn" data-handleplacement-idx="1" type="button">Front / Back</button>
+          </div>
+        </div>
+        <button id="handle-linked-btn" class="opt-row clickable opt-sub selected" type="button" style="display: none">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6.5 9.5l3-3" />
+              <path d="M5.5 6.5L4 8a2.5 2.5 0 0 0 3.5 3.5L9 10M10.5 9.5L12 8a2.5 2.5 0 0 0-3.5-3.5L7 6" />
+            </svg>
+            <span class="o-title" data-i18n="elem.handleLinked">Mirrored (linked)</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="handles-dims-row"
+          class="opt-row opt-sub"
+          style="display: none; gap: 10px; justify-content: space-between"
+        >
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.handleW">W</span>
+            <div class="input-unit">
+              <input id="handle-w-input" type="number" min="10" max="80" step="1" value="21" />
+              <span>mm</span>
+            </div>
+          </div>
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.handleH">H</span>
+            <div class="input-unit">
+              <input id="handle-h-input" type="number" min="5" max="25" step="0.5" value="7" />
+              <span>mm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="opt-group">
+      <summary data-i18n="box.groupFinish">Finish &amp; Interior</summary>
+      <div class="opt-stack">
+        <div class="opt-row">
+          <span class="o-title" data-i18n="box.color">Box color</span>
+          <input id="box-color-input" class="color-picker" type="color" value="#4a6fa5" />
+        </div>
+        <button id="vent-toggle-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+            </svg>
+            <span class="o-title" data-i18n="box.vent">Ventilation</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="wall-vent-dims-row"
+          class="opt-row"
+          style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+        >
+          <div id="wall-vent-pattern-pills" class="seg-bar">
+            <button class="seg-btn selected" data-ventpat="slots" type="button" data-i18n="vent.patSlots">Slots</button>
+            <button class="seg-btn" data-ventpat="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+            <button class="seg-btn" data-ventpat="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
+            <button class="seg-btn" data-ventpat="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
+            <button class="seg-btn" data-ventpat="diagonal" type="button" data-i18n="vent.patDiagonal">Diag.</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px">
+            <div class="flex-row">
+              <span class="hint" data-i18n="box.ventCount">Slots</span>
+              <input
+                id="wall-vent-count-input"
+                type="number"
+                min="1"
+                max="30"
+                step="1"
+                value="10"
+                style="width: 48px; text-align: center"
+              />
+            </div>
+            <div class="flex-row">
+              <span class="hint" data-i18n="box.opt.handleH">H</span>
+              <div class="input-unit">
+                <input id="wall-vent-height-input" type="number" min="4" max="80" step="1" value="8" />
+                <span>mm</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button id="wall-flutes-btn" data-opt="wallFlutes" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 3v10M6.5 3v10M9.5 3v10M12.5 3v10" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.wallFlutes">Wall pattern</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div
+          id="wall-pattern-row"
+          class="opt-row"
+          style="display: none; flex-direction: column; gap: 6px; align-items: stretch"
+        >
+          <div id="wall-pattern-pills" class="seg-bar grid-4">
+            <button class="seg-btn selected" data-pattern="flutes" type="button" data-i18n="box.opt.patFlutes">
+              Flutes
+            </button>
+            <button class="seg-btn" data-pattern="rings" type="button" data-i18n="box.opt.patRings">Rings</button>
+            <button class="seg-btn" data-pattern="chevron" type="button" data-i18n="box.opt.patChevron">Chevron</button>
+            <button class="seg-btn" data-pattern="diamond" type="button" data-i18n="box.opt.patDiamond">Diamond</button>
+            <button class="seg-btn" data-pattern="geo" type="button" data-i18n="box.opt.patGeo">Geo</button>
+            <button class="seg-btn" data-pattern="dots" type="button" data-i18n="box.opt.patDots">Dots</button>
+            <button class="seg-btn" data-pattern="hex" type="button" data-i18n="box.opt.patHex">Hex</button>
+            <button class="seg-btn" data-pattern="waves" type="button" data-i18n="box.opt.patWaves">Waves</button>
+            <button class="seg-btn" data-pattern="triangles" type="button" data-i18n="box.opt.patTriangles">
+              Triangles
+            </button>
+            <button class="seg-btn" data-pattern="grid" type="button" data-i18n="box.opt.patGrid">Grid</button>
+            <button class="seg-btn" data-pattern="weave" type="button" data-i18n="box.opt.patWeave">Weave</button>
+            <button class="seg-btn" data-pattern="scales" type="button" data-i18n="box.opt.patScales">Scales</button>
+            <button class="seg-btn" data-pattern="voronoi" type="button" data-i18n="box.opt.patVoronoi">Voronoi</button>
+          </div>
+          <div id="wall-pattern-mode-pills" class="seg-bar">
+            <button class="seg-btn selected" data-mode="engrave" type="button" data-i18n="custom.modeEngrave">
+              Engrave
+            </button>
+            <button class="seg-btn" data-mode="emboss" type="button" data-i18n="custom.modeEmboss">Emboss</button>
+            <button class="seg-btn" data-mode="cutout" type="button" data-i18n="custom.modeCutout">Cutout</button>
+          </div>
+        </div>
+        <button id="reinforced-btn" data-opt="reinforced" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+              <path d="M2.5 8h11M8 3v10" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.reinforced">Anti-torsion ribs</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <button
+          id="reinforced-exterior-btn"
+          data-opt="reinforcedExterior"
+          class="opt-row clickable opt-sub"
+          type="button"
+          style="display: none"
+        >
+          <span class="o-title" data-i18n="box.opt.reinforcedExterior">Exterior ribs</span>
+          <span class="switch"></span>
+        </button>
+        <button id="gasket-groove-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="11" height="9" rx="2.5" />
+              <rect x="5" y="6" width="6" height="4" rx="1" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.gasket">TPU gasket groove</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <button id="dividers-btn" class="opt-row clickable" type="button">
+          <span class="o-label">
+            <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+              <path d="M6.2 3.5v9M9.8 3.5v9" />
+            </svg>
+            <span class="o-title" data-i18n="box.opt.dividers">Dividers</span>
+          </span>
+          <span class="switch"></span>
+        </button>
+        <div id="dividers-opts-row" class="opt-row" style="display: none">
+          <div id="divider-dir-pills" class="seg-bar flex-1">
+            <button class="seg-btn selected" data-divdir="vertical" type="button" data-i18n="box.opt.divVertical">
+              Vertical
+            </button>
+            <button class="seg-btn" data-divdir="horizontal" type="button" data-i18n="box.opt.divHorizontal">
+              Horizontal
+            </button>
+            <button class="seg-btn" data-divdir="both" type="button" data-i18n="box.opt.divBoth">Both</button>
+          </div>
+        </div>
+        <div id="dividers-dims-row" class="opt-row" style="display: none; gap: 10px; justify-content: space-between">
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.divCompartments">Compartments</span>
+            <input
+              id="divider-count-input"
+              data-opt="dividerCount"
+              data-round="1"
+              type="number"
+              min="2"
+              max="10"
+              step="1"
+              value="3"
+              style="width: 44px; text-align: center"
+            />
+          </div>
+          <div class="flex-row">
+            <span class="hint" data-i18n="box.opt.divThickness">Thickness</span>
+            <div class="input-unit">
+              <input
+                id="divider-thick-input"
+                data-opt="dividerThickness"
+                type="number"
+                min="0.8"
+                max="4"
+                step="0.1"
+                value="1.5"
+              />
+              <span>mm</span>
+            </div>
+          </div>
+        </div>
+        <button
+          id="dividers-rounded-btn"
+          data-opt="dividerRounded"
+          class="opt-row clickable opt-sub"
+          type="button"
+          style="display: none"
+        >
+          <span class="hint" data-i18n="box.opt.divRounded">Rounded corners</span>
+          <span class="switch"></span>
+        </button>
+        <button
+          id="dividers-scoop-btn"
+          data-opt="dividerScoop"
+          class="opt-row clickable opt-sub"
+          type="button"
+          style="display: none"
+        >
+          <span class="hint" data-i18n="box.opt.divScoop">Rounded bottom</span>
+          <span class="switch"></span>
+        </button>
+      </div>
+    </details>
+  </div>
+
+  <div id="box-elements-section" class="section" style="display: none">
+    <div class="section-head">
+      <h2 data-i18n="box.elementsTitle">Enclosure Elements</h2>
+      <button
+        id="reset-auto-ports"
+        class="small"
+        style="display: none"
+        title="Restore deleted or moved auto elements"
+        data-i18n-title="box.resetAutoTitle"
+      >
+        ↺ Auto
+      </button>
+    </div>
+    <div id="box-elements-list" style="display: flex; flex-direction: column; gap: 5px"></div>
+  </div>
+
+  <div id="box-elem-inspector-section" class="section" style="display: none">
+    <h2 data-i18n="box.elementOptions">Element Options</h2>
+    <div id="box-elem-inspector" class="pcb-inspector"></div>
+  </div>
+</div>

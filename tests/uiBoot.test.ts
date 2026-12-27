@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { mountIndexHtml } from "./helpers/domTestEnv";
+import { loadIndexHtml, mountIndexHtml } from "./helpers/domTestEnv";
 import { readBundledCss } from "./helpers/readCss";
 
 // UI boot smoke test: loads src/main.ts against real index.html IDs
@@ -124,10 +124,9 @@ describe("UI boot smoke test", () => {
     expect(document.getElementById("github-icon")).not.toBeNull();
     expect(getById("brand-icon").getAttribute("src")).toBe("/favicon.svg?v=3");
     expect(document.getElementById("brand-tagline")).not.toBeNull();
-    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain(
-      "Design your own 3D-printable boxes and enclosures.",
-    );
-    expect(fs.readFileSync(path.resolve("index.html"), "utf8")).toContain('href="/favicon.svg?v=3"');
+    const indexHtml = loadIndexHtml();
+    expect(indexHtml).toContain("Design your own 3D-printable boxes and enclosures.");
+    expect(indexHtml).toContain('href="/favicon.svg?v=3"');
     expect(fs.existsSync(path.resolve("public/favicon.svg"))).toBe(true);
 
     dom.sidebarTabBtns.find((btn) => btn.dataset.tab === "custom")!.click();

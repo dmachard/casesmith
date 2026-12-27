@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadIndexHtml } from "./helpers/domTestEnv";
 import { parseEasyEdaJson } from "../src/cad/importers/easyeda";
 import {
   computeLidElements,
@@ -109,7 +110,7 @@ describe("UI Internationalization (EN default / FR)", () => {
   });
 
   it("ensures index.html defaults to lang='en' and every data-i18n* key exists in I18N_DICT", () => {
-    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8");
+    const html = loadIndexHtml();
     expect(html).toMatch(/<html\s+lang="en">/);
     expect(html).toContain('id="lang-pills"');
 
