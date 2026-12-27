@@ -378,10 +378,10 @@ describe("assembly animation staging and timing", () => {
     expect(mesh.children.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("upgrades EasyEDA OBJ board substrate material (mtl1) to PCB green (0x24724b)", () => {
+  it("upgrades EasyEDA OBJ board substrate material (mtl1) to PCB green (0x24724b)", async () => {
     const objText = "usemtl mtl1\nv 0 0 0\nv 10 0 0\nv 10 10 0\nf 1 2 3\n";
     const mtlText = "newmtl mtl1\nKd 0.62 0.62 0.36\n";
-    const built = buildPcb3dFromText(objText, mtlText, "TestBoard");
+    const built = await buildPcb3dFromText(objText, mtlText, "TestBoard");
     let foundHex: number | null = null;
     built.group.traverse((child) => {
       if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {

@@ -323,7 +323,7 @@ const applyLoadedProject = async (data: ProjectFileData) => {
     projectIo?.setLoadingProgress(progressText);
     status3d.textContent = progressText;
     await nextPaint();
-    const built = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    const built = await buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
     state.loadedPcb3dMap.set(id, { group: built.group, info: built.info, alignedToJson: built.alignedToJson });
     state.loadedPcb3dSources.set(id, built.source);
   }

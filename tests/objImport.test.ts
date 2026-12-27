@@ -117,7 +117,7 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     expect(elapsedMs).toBeLessThan(250);
   });
 
-  it("loads a full multi-component .casesmith.json drawing under 350 ms and shares upgraded PBR materials across sub-meshes", () => {
+  it("loads a full multi-component .casesmith.json drawing under 350 ms and shares upgraded PBR materials across sub-meshes", async () => {
     const mtlLines: string[] = [];
     for (let m = 0; m < 8; m++) {
       mtlLines.push(`newmtl mtl${m + 1}`, `Kd ${(0.1 * m).toFixed(2)} 0.50 0.40`, "endmtl");
@@ -184,7 +184,7 @@ describe("EasyEDA 3D Model Import (.obj / .zip)", () => {
     const config = projectDataToConfig(parsed);
     const proposal = buildProposalFromConfig(config);
     const src = parsed.pcb3dSources.pcb_1;
-    const built3d = buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
+    const built3d = await buildPcb3dFromText(src.objText, src.mtlText, src.name, src.jsonOrigin);
     const elapsedMs = performance.now() - t0;
 
     expect(proposal.placements).toHaveLength(1);
