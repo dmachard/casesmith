@@ -1,24 +1,92 @@
+import type {
+  DividerDirection,
+  HandleStyle,
+  MagnetSize,
+  MountingTabPlacement,
+  ScrewSize,
+  SwivelMode,
+  VentPattern,
+  WallPattern,
+} from "./enclosureTypes";
+
 /**
- * Single source of truth for enclosure option defaults and numeric bounds
- * shared between `ProjectConfig`, `pcbConfigModifiers`, `projectCodec`, and UI panels.
+ * Single source of truth for enclosure option defaults, types, and numeric bounds
+ * shared between `ProjectConfig`, `ResolvedConfigOpts`, `pcbConfigModifiers`, `projectCodec`, and UI panels.
  * Kept as a pure leaf module to avoid runtime circular imports.
  */
-export const SHARED_OPTION_DEFAULTS = {
+export interface SharedOptionValues {
+  reinforced: boolean;
+  reinforcedExterior: boolean;
+  wallFlutes: boolean;
+  wallPattern: WallPattern;
+  wallVentPattern: VentPattern;
+  lidVentPattern: VentPattern;
+  baseChamfer: boolean;
+  baseChamferSize: number;
+  lidChamfer: boolean;
+  lidChamferSize: number;
+  lidFlutes: boolean;
+  lidBorder: boolean;
+  lidBorderMode: "emboss" | "engrave";
+  lidRibs: boolean;
+  lidPattern: WallPattern;
+  feet: boolean;
+  feetHeight: number;
+  feetCount: number;
+  feetDiameter: number;
+  feetLinked: boolean;
+  stackable: boolean;
+  domedLid: boolean;
+  magnetClosure: boolean;
+  magnetSize: MagnetSize;
+  handles: boolean;
+  handleStyle: HandleStyle;
+  handleLinked: boolean;
+  lidPryNotch: boolean;
+  lidButtonSleeves: boolean;
+  dividers: boolean;
+  dividerDir: DividerDirection;
+  dividerCount: number;
+  dividerThickness: number;
+  slideLockScrew: boolean;
+  slideOuter: boolean;
+  slideThumbNotch: boolean;
+  snapLatches: boolean;
+  hingeCount: 1 | 2 | 3;
+  hingeLatch: boolean;
+  hingeStop: boolean;
+  clamshellScrews: boolean;
+  swivelMode: SwivelMode;
+  screwsInverted: boolean;
+  heatSetInserts: boolean;
+  cornerStyle: "rounded" | "chamfer" | "square";
+  keyholeMounts: boolean;
+  dinRailClip: boolean;
+  dinRailSize: 15 | 35;
+  dinClipWidth: number;
+  mountingTabScrewSize: ScrewSize;
+  mountingTabPlacement: MountingTabPlacement;
+  mountingTabCount: 2 | 4;
+  mountingTabLinked: boolean;
+  slopeAngleDeg: number;
+}
+
+export const SHARED_OPTION_DEFAULTS: SharedOptionValues = {
   reinforced: false,
   reinforcedExterior: false,
   wallFlutes: false,
-  wallPattern: "flutes" as const,
-  wallVentPattern: "slots" as const,
-  lidVentPattern: "slots" as const,
+  wallPattern: "flutes",
+  wallVentPattern: "slots",
+  lidVentPattern: "slots",
   baseChamfer: false,
   baseChamferSize: 0.6,
   lidChamfer: false,
   lidChamferSize: 0.6,
   lidFlutes: false,
   lidBorder: false,
-  lidBorderMode: "emboss" as const,
+  lidBorderMode: "emboss",
   lidRibs: false,
-  lidPattern: "flutes" as const,
+  lidPattern: "flutes",
   feet: false,
   feetHeight: 4,
   feetCount: 4,
@@ -27,38 +95,52 @@ export const SHARED_OPTION_DEFAULTS = {
   stackable: false,
   domedLid: false,
   magnetClosure: false,
-  magnetSize: "6x2" as const,
+  magnetSize: "6x2",
   handles: false,
-  handleStyle: "side" as const,
+  handleStyle: "side",
   handleLinked: true,
   lidPryNotch: false,
   lidButtonSleeves: true,
   dividers: false,
-  dividerDir: "vertical" as const,
+  dividerDir: "vertical",
   dividerCount: 3,
   dividerThickness: 1.5,
   slideLockScrew: false,
   slideOuter: false,
   slideThumbNotch: false,
   snapLatches: false,
-  hingeCount: 1 as const,
+  hingeCount: 1,
   hingeLatch: false,
   hingeStop: false,
   clamshellScrews: false,
-  swivelMode: "screw" as const,
+  swivelMode: "screw",
   screwsInverted: false,
   heatSetInserts: false,
-  cornerStyle: "square" as const,
+  cornerStyle: "square",
   keyholeMounts: false,
   dinRailClip: false,
-  dinRailSize: 35 as const,
+  dinRailSize: 35,
   dinClipWidth: 20,
-  mountingTabScrewSize: "M4" as const,
-  mountingTabPlacement: "sides" as const,
-  mountingTabCount: 2 as const,
+  mountingTabScrewSize: "M4",
+  mountingTabPlacement: "sides",
+  mountingTabCount: 2,
   mountingTabLinked: true,
   slopeAngleDeg: 20,
 };
+
+type SharedBoolKey = {
+  [K in keyof SharedOptionValues]: SharedOptionValues[K] extends boolean ? K : never;
+}[keyof SharedOptionValues];
+
+/** Reads every boolean option defined in `SHARED_OPTION_DEFAULTS`, honoring `true` defaults. */
+export function parseSharedBoolOptions(obj: Record<string, unknown>): Pick<SharedOptionValues, SharedBoolKey> {
+  const out: Record<string, boolean> = {};
+  for (const [k, def] of Object.entries(SHARED_OPTION_DEFAULTS)) {
+    if (typeof def !== "boolean") continue;
+    out[k] = obj[k] === undefined ? def : Boolean(obj[k]);
+  }
+  return out as Pick<SharedOptionValues, SharedBoolKey>;
+}
 
 export const OPTION_BOUNDS = {
   wallThickness: { min: 1.2, max: 6 },

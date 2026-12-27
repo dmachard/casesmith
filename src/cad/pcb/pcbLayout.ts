@@ -1,21 +1,15 @@
+import type { SharedOptionValues } from "../enclosure/enclosureOptionDefaults";
 import {
   getScrewSpec,
   getSlideEntryWall,
   getSlideLockScrewPos,
-  type DividerDirection,
   type EnclosureModel,
   type HandlePlacement,
-  type HandleStyle,
   type HingeLatchEdge,
   type HingeLatchStyle,
   type HingeStyle,
-  type MagnetSize,
-  type MountingTabPlacement,
   type ScrewSize,
   type SlideStyle,
-  type SwivelMode,
-  type VentPattern,
-  type WallPattern,
   type WallSide,
 } from "../enclosure/enclosure";
 import { clamp, r1 } from "../math";
@@ -57,64 +51,19 @@ export {
   type PcbSpec,
 };
 
-export interface ResolvedConfigOpts {
+export interface ResolvedConfigOpts extends SharedOptionValues {
   wallT: number;
   floorT?: number;
   lidT: number;
-  reinforced: boolean;
-  reinforcedExterior: boolean;
-  wallFlutes: boolean;
-  wallPattern: WallPattern;
-  wallVentPattern: VentPattern;
-  lidVentPattern: VentPattern;
-  baseChamfer: boolean;
-  baseChamferSize: number;
-  lidChamfer: boolean;
-  lidChamferSize: number;
-  lidFlutes: boolean;
-  lidBorder: boolean;
-  lidBorderMode?: "emboss" | "engrave";
-  lidRibs?: boolean;
-  lidPattern: WallPattern;
-  feet: boolean;
-  feetHeight: number;
-  feetCount?: number;
-  feetDiameter?: number;
-  feetLinked?: boolean;
-  stackable: boolean;
-  domedLid: boolean;
-  magnetClosure: boolean;
-  magnetSize: MagnetSize;
-  handles: boolean;
-  handleStyle: HandleStyle;
   handlePlacement?: HandlePlacement;
-  handleLinked: boolean;
   handleWidth?: number;
   handleHeight?: number;
-  lidPryNotch: boolean;
-  lidButtonSleeves?: boolean;
-  dividers: boolean;
-  dividerDir: DividerDirection;
-  dividerCount: number;
-  dividerThickness: number;
-  slideLockScrew: boolean;
-  slideOuter: boolean;
   slideStyle: SlideStyle;
-  slideThumbNotch: boolean;
-  snapLatches: boolean;
-  hingeCount: 1 | 2 | 3;
   hingeStyle: HingeStyle;
   hingePinDiameter: number;
-  hingeLatch: boolean;
   hingeLatchStyle: HingeLatchStyle;
   hingeLatchEdge: HingeLatchEdge;
-  hingeStop: boolean;
   hingeStopAngle: number;
-  clamshellScrews: boolean;
-  swivelMode: SwivelMode;
-  screwsInverted: boolean;
-  heatSetInserts: boolean;
-  cornerStyle: CornerStyle;
   cornerSize?: number;
   cylinderFlatSides?: readonly WallSide[];
   cylinderFlatDepth?: number;
@@ -123,19 +72,10 @@ export interface ResolvedConfigOpts {
   customHeight?: number;
   enclosureWidth?: number;
   enclosureDepth?: number;
-  keyholeMounts: boolean;
-  dinRailClip: boolean;
-  dinRailSize?: 15 | 35;
-  dinClipWidth?: number;
   mountingTabs?: boolean;
-  mountingTabScrewSize: ScrewSize;
-  mountingTabPlacement: MountingTabPlacement;
-  mountingTabCount: 2 | 4;
-  mountingTabLinked: boolean;
   gasketGroove: boolean;
   verticalMount: boolean;
   slopedFace: boolean;
-  slopeAngleDeg: number;
 }
 
 function resolveFreeBoxLid(form: BoxForm, lid: LidStyle, isSloped: boolean): LidStyle {

@@ -1106,7 +1106,7 @@
                         </button>
                       </div>
                     </div>
-                    <button id="slide-lock-btn" class="opt-row clickable" type="button">
+                    <button id="slide-lock-btn" data-opt="slideLockScrew" class="opt-row clickable" type="button">
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <rect x="3.5" y="7.5" width="9" height="5.5" rx="1.5" />
@@ -1127,7 +1127,7 @@
                         <button class="seg-btn" data-size="M5" type="button">M5</button>
                       </div>
                     </div>
-                    <button id="slide-thumb-btn" class="opt-row clickable" type="button">
+                    <button id="slide-thumb-btn" data-opt="slideThumbNotch" class="opt-row clickable" type="button">
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <path d="M2.5 5.5h3a2.5 2.5 0 0 0 5 0h3v6.5h-11z" />
@@ -1139,7 +1139,12 @@
                   </div>
 
                   <div id="clamshell-opts" style="display: none; flex-direction: column">
-                    <button id="clamshell-screws-btn" class="opt-row clickable" type="button">
+                    <button
+                      id="clamshell-screws-btn"
+                      data-opt="clamshellScrews"
+                      class="opt-row clickable"
+                      type="button"
+                    >
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
@@ -1212,7 +1217,7 @@
                         <button class="seg-btn" data-hingecount="3" type="button">3</button>
                       </div>
                     </div>
-                    <button id="hinge-latch-btn" class="opt-row clickable" type="button">
+                    <button id="hinge-latch-btn" data-opt="hingeLatch" class="opt-row clickable" type="button">
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <path d="M4.5 3.5h7v3.5l-1.5 1.5H6L4.5 7z" />
@@ -1272,7 +1277,7 @@
                         </button>
                       </div>
                     </div>
-                    <button id="hinge-stop-btn" class="opt-row clickable" type="button">
+                    <button id="hinge-stop-btn" data-opt="hingeStop" class="opt-row clickable" type="button">
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <path d="M3 12.5h10M4 12.5L9.5 3.5" />
@@ -1311,7 +1316,7 @@
                         <button class="seg-btn" data-count="6" type="button">6</button>
                       </div>
                     </div>
-                    <button id="screws-inverted-btn" class="opt-row clickable" type="button">
+                    <button id="screws-inverted-btn" data-opt="screwsInverted" class="opt-row clickable" type="button">
                       <span class="o-label">
                         <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                           <path d="M8 13V4.5M5 7.5l3-3 3 3M4 13h8" />
@@ -1322,7 +1327,7 @@
                     </button>
                   </div>
 
-                  <button id="heat-set-inserts-btn" class="opt-row clickable" type="button">
+                  <button id="heat-set-inserts-btn" data-opt="heatSetInserts" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <circle cx="8" cy="8" r="4.5" />
@@ -1334,7 +1339,13 @@
                     <span class="switch"></span>
                   </button>
 
-                  <button id="lid-snap-latches-btn" class="opt-row clickable" type="button" style="display: none">
+                  <button
+                    id="lid-snap-latches-btn"
+                    data-opt="snapLatches"
+                    class="opt-row clickable"
+                    type="button"
+                    style="display: none"
+                  >
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M4.5 3.5h7v3.5l-1.5 1.5H6L4.5 7z" />
@@ -1380,7 +1391,7 @@
                     </span>
                     <span class="switch"></span>
                   </button>
-                  <button id="domed-lid-btn" class="opt-row clickable" type="button">
+                  <button id="domed-lid-btn" data-opt="domedLid" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M2.5 11.5h11V9a5.5 5.5 0 0 0-11 0z" />
@@ -1389,7 +1400,7 @@
                     </span>
                     <span class="switch"></span>
                   </button>
-                  <button id="magnet-closure-btn" class="opt-row clickable" type="button">
+                  <button id="magnet-closure-btn" data-opt="magnetClosure" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M4 3v5.5a4 4 0 0 0 8 0V3M2.5 3h3M10.5 3h3" />
@@ -1467,7 +1478,7 @@
                     </div>
                   </div>
 
-                  <button id="lid-chamfer-btn" class="opt-row clickable" type="button">
+                  <button id="lid-chamfer-btn" data-opt="lidChamfer" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M3 13V6l3-3h4l3 3v7z" />
@@ -1484,7 +1495,7 @@
                     </div>
                   </div>
 
-                  <button id="lid-flutes-btn" class="opt-row clickable" type="button">
+                  <button id="lid-flutes-btn" data-opt="lidFlutes" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <path d="M3.5 3v10M6.5 3v10M9.5 3v10M12.5 3v10" />
@@ -1552,7 +1563,7 @@
                       </button>
                     </div>
                   </div>
-                  <button id="lid-border-btn" class="opt-row clickable" type="button">
+                  <button id="lid-border-btn" data-opt="lidBorder" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
@@ -1577,7 +1588,7 @@
                       </button>
                     </div>
                   </div>
-                  <button id="lid-ribs-btn" class="opt-row clickable" type="button">
+                  <button id="lid-ribs-btn" data-opt="lidRibs" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
@@ -1587,7 +1598,7 @@
                     </span>
                     <span class="switch"></span>
                   </button>
-                  <button id="split-lid-btn" class="opt-row clickable" type="button">
+                  <button id="split-lid-btn" data-opt="splitLid" class="opt-row clickable" type="button">
                     <span class="o-label">
                       <svg class="btn-ico" viewBox="0 0 16 16" aria-hidden="true">
                         <rect x="2.5" y="3.5" width="4.5" height="9" rx="1" />

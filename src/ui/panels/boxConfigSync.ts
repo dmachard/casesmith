@@ -472,6 +472,11 @@ export function syncBoxInputs() {
   syncMountAndDinControls(sloped);
   syncPatternAndInteriorControls(sloped);
   syncFeetAndHandleControls(sloped);
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-opt]")) {
+    const key = btn.dataset.opt as keyof typeof doc | undefined;
+    if (!key) continue;
+    btn.classList.toggle("selected", Boolean(doc[key]));
+  }
   const isFree = doc.pcbs.length === 0 && doc.freeBox;
   showEl(freeWidthRow, isFree);
   freeWidthLabel.textContent = doc.boxForm === "round" ? t("box.diameter") : t("box.width");
