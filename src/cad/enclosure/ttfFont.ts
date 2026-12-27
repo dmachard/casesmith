@@ -10,13 +10,21 @@ const TTF_FONT_FILES: Record<TtfTextFont, string> = {
   caveat: "caveat.ttf",
 };
 
+export type TtfFontLoader = (fontId: TtfTextFont, fileName: string) => Promise<ArrayBuffer | null>;
+
 const loadedFonts = new Map<TtfTextFont, Font>();
 const loadingPromises = new Map<TtfTextFont, Promise<boolean>>();
+let fontLoader: TtfFontLoader | null = null;
 let opentypePromise: Promise<typeof import("opentype.js")> | null = null;
 
 function loadOpentype(): Promise<typeof import("opentype.js")> {
   opentypePromise ??= import("opentype.js");
   return opentypePromise;
+}
+
+/** Registers the environment-specific adapter used by `ensureTtfFontLoaded` to load `.ttf` bytes. */
+export function setTtfFontLoader(loader: TtfFontLoader | null): void {
+  fontLoader = loader;
 }
 
 function isTtfTextFont(font: string | undefined): font is TtfTextFont {
@@ -32,23 +40,19 @@ export async function registerTtfFont(fontId: TtfTextFont, buffer: ArrayBuffer):
   loadedFonts.set(fontId, opentype.parse(buffer));
 }
 
-/** Fetches and caches a `.ttf` font from `public/fonts/` for browser & Web Worker use. */
-export async function ensureTtfFontLoaded(fontId: TextFont, baseUrl?: string): Promise<boolean> {
+/** Loads and caches a `.ttf` font through the injected `TtfFontLoader` adapter. */
+export async function ensureTtfFontLoaded(fontId: TextFont): Promise<boolean> {
   if (!isTtfTextFont(fontId)) return false;
   if (loadedFonts.has(fontId)) return true;
-  if (typeof process !== "undefined" && process.env?.VITEST) return false;
+  const loader = fontLoader;
+  if (!loader) return false;
   const existing = loadingPromises.get(fontId);
   if (existing) return existing;
 
   const promise = (async () => {
     try {
-      const base = baseUrl ?? (typeof import.meta !== "undefined" ? (import.meta.env?.BASE_URL ?? "/") : "/");
-      const normalizedBase = base.endsWith("/") ? base : `${base}/`;
-      const url = `${normalizedBase}fonts/${TTF_FONT_FILES[fontId]}`;
-      if (typeof fetch !== "function") return false;
-      const res = await fetch(url);
-      if (!res.ok) return false;
-      const buf = await res.arrayBuffer();
+      const buf = await loader(fontId, TTF_FONT_FILES[fontId]);
+      if (!buf) return false;
       await registerTtfFont(fontId, buf);
       return true;
     } catch {

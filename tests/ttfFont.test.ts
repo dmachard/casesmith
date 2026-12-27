@@ -7,10 +7,12 @@ import type { EnclosureModel } from "../src/cad/enclosure/enclosureTypes";
 import { makeTextCutters } from "../src/cad/enclosure/faceCutters";
 import {
   buildTtfTextPolygons,
+  ensureTtfFontLoaded,
   isTtfFontLoaded,
   measureTextBox,
   measureTtfText,
   registerTtfFont,
+  setTtfFontLoader,
 } from "../src/cad/enclosure/ttfFont";
 import { measureStrokeText } from "../src/cad/enclosure/strokeFont";
 import { parseProject } from "../src/cad/project/projectCodec";
@@ -140,5 +142,35 @@ describe("TrueType font support (opentype.js)", () => {
     });
     const parsed = parseProject(raw);
     expect(parsed.customHoles[0]?.feature).toMatchObject({ kind: "text", font: "orbitron" });
+  });
+
+  it("loads fonts via injected TtfFontLoader and stays pure without one", async () => {
+    setTtfFontLoader(null);
+    expect(await ensureTtfFontLoaded("inter")).toBe(false);
+    expect(isTtfFontLoaded("inter")).toBe(false);
+
+    const interBuf = fs.readFileSync(path.resolve("public/fonts/inter.ttf"));
+    const ab = interBuf.buffer.slice(interBuf.byteOffset, interBuf.byteOffset + interBuf.byteLength);
+    let calls = 0;
+    const requestedFiles: string[] = [];
+    setTtfFontLoader(async (_fontId, fileName) => {
+      calls++;
+      requestedFiles.push(fileName);
+      return fileName === "inter.ttf" ? ab : null;
+    });
+
+    try {
+      const [ok1, ok2] = await Promise.all([ensureTtfFontLoaded("inter"), ensureTtfFontLoaded("inter")]);
+      expect(ok1).toBe(true);
+      expect(ok2).toBe(true);
+      expect(calls).toBe(1);
+      expect(requestedFiles).toEqual(["inter.ttf"]);
+      expect(isTtfFontLoaded("inter")).toBe(true);
+
+      expect(await ensureTtfFontLoaded("jetbrains-mono")).toBe(false);
+      expect(isTtfFontLoaded("jetbrains-mono")).toBe(false);
+    } finally {
+      setTtfFontLoader(null);
+    }
   });
 });

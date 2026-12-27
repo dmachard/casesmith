@@ -14,6 +14,7 @@ vi.mock("manifold-3d", () => ({
   default: vi.fn(async () => ({ setup: () => {} })),
 }));
 vi.mock("manifold-3d/manifold.wasm?url", () => ({ default: "mock.wasm" }));
+vi.mock("../src/fontLoader", () => ({ createFetchFontLoader: () => null }));
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
   class MockWebGLRenderer {

@@ -11,6 +11,8 @@ import {
   type ProjectSnapshot,
 } from "./cad/project/project";
 import { clampFeatureToBox } from "./cad/enclosure/measure";
+import { setTtfFontLoader } from "./cad/enclosure/ttfFont";
+import { createFetchFontLoader } from "./fontLoader";
 import { importPcb } from "./cad/project/projectStore";
 import { nextUniqueId } from "./cad/importers/photoPcb";
 import { actions, registerActions } from "./ui/actions";
@@ -66,6 +68,7 @@ for (const btn of sidebarTabBtns) {
 }
 
 // --- Core 3D Viewport & Tools ---
+setTtfFontLoader(createFetchFontLoader());
 initMobileMenus();
 appVersionEl.textContent = `v${__APP_VERSION__}`;
 applyI18n();

@@ -21,7 +21,10 @@ import { isSplitSnapLid } from "./enclosure/enclosureElements";
 import { manifoldToBinaryStl, manifoldToMeshData, setManifold, safeDelete } from "./enclosure/manifoldPrimitives";
 import type { EnclosureModel } from "./enclosure/enclosureTypes";
 import { build3mfArchive, type Export3mfPart } from "./enclosure/export3mf";
-import { ensureTtfFontLoaded, isTtfFontLoaded } from "./enclosure/ttfFont";
+import { ensureTtfFontLoaded, isTtfFontLoaded, setTtfFontLoader } from "./enclosure/ttfFont";
+import { createFetchFontLoader } from "../fontLoader";
+
+setTtfFontLoader(createFetchFontLoader());
 
 export interface MeshTransfer {
   vertices: Float32Array;
