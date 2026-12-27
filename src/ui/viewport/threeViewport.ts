@@ -39,7 +39,21 @@ export function createThreeViewport(pane3d: HTMLElement, onBeforeRender?: () => 
   renderer.toneMappingExposure = 1.2;
   pane3d.appendChild(renderer.domElement);
 
-  const controls = new OrbitControls(camera, renderer.domElement);
+  // Work around Three.js OrbitControls calling releasePointerCapture with an uncaptured pointerId on multi-touch lift.
+  const dom = renderer.domElement;
+  const origReleasePointerCapture = dom.releasePointerCapture?.bind(dom);
+  if (origReleasePointerCapture) {
+    dom.releasePointerCapture = (pointerId: number) => {
+      if (typeof dom.hasPointerCapture === "function" && !dom.hasPointerCapture(pointerId)) return;
+      try {
+        origReleasePointerCapture(pointerId);
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "NotFoundError")) throw err;
+      }
+    };
+  }
+
+  const controls = new OrbitControls(camera, dom);
   controls.enableDamping = true;
 
   let pendingRenderFrame: number | null = null;

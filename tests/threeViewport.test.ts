@@ -91,4 +91,47 @@ describe("createThreeViewport WebGL context recovery", () => {
       globalThis.cancelAnimationFrame = origCancel;
     }
   });
+
+  it("guards releasePointerCapture against uncaptured pointer IDs (mobile multi-touch OrbitControls bug)", () => {
+    document.body.innerHTML = `
+      <div id="pane"></div>
+      <button id="settings-btn"></button>
+      <div id="settings-popover"></div>
+      <div id="theme-pills"></div>
+      <div id="grid-pills"></div>
+      <div id="lang-pills"></div>
+    `;
+    const captured = new Set<number>([1]);
+    const origRelease = vi.fn((id: number) => {
+      if (!captured.has(id)) throw new DOMException("Invalid pointer id", "NotFoundError");
+      captured.delete(id);
+    });
+    const hasCapture = vi.fn((id: number) => captured.has(id));
+    const origProtoRelease = HTMLCanvasElement.prototype.releasePointerCapture;
+    const origProtoHas = HTMLCanvasElement.prototype.hasPointerCapture;
+    HTMLCanvasElement.prototype.releasePointerCapture = origRelease;
+    HTMLCanvasElement.prototype.hasPointerCapture = hasCapture;
+    try {
+      createThreeViewport(document.getElementById("pane")!);
+      const canvas = rendererState.canvas!;
+
+      // Uncaptured pointer #2 must not throw or call underlying release
+      expect(() => canvas.releasePointerCapture(2)).not.toThrow();
+      expect(origRelease).not.toHaveBeenCalled();
+
+      // Captured pointer #1 must still be released
+      canvas.releasePointerCapture(1);
+      expect(origRelease).toHaveBeenCalledWith(1);
+
+      // Even if hasPointerCapture returns true (Firefox/mobile quirk), NotFoundError must not escape
+      hasCapture.mockReturnValue(true);
+      origRelease.mockImplementationOnce(() => {
+        throw new DOMException("Invalid pointer id", "NotFoundError");
+      });
+      expect(() => canvas.releasePointerCapture(3)).not.toThrow();
+    } finally {
+      HTMLCanvasElement.prototype.releasePointerCapture = origProtoRelease;
+      HTMLCanvasElement.prototype.hasPointerCapture = origProtoHas;
+    }
+  });
 });
