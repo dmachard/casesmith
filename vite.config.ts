@@ -19,7 +19,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: "vendor-three", test: /node_modules\/three\// }],
+          groups: [{ name: "vendor-three", test: /node_modules\/three\/(?!examples\/jsm\/loaders\/)/ }],
         },
       },
     },

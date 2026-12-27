@@ -299,23 +299,35 @@ function buildStrokeCapsule2D(ax: number, ay: number, bx: number, by: number, st
   }
 }
 
-function placeStrokeCapsule(
-  f: Extract<EnclosureFeature, { kind: "text" }>,
-  model: EnclosureModel,
-  mode: TextMode,
-  t: number,
-  d: number,
-  extH: number,
-  seg: [number, number, number, number],
-  buildCapsule2D: (ax: number, ay: number, bx: number, by: number) => CrossSection,
-  opts?: { lidThickness?: number; mirrorLidY?: boolean },
-): Manifold {
+interface StrokeCapsuleOpts {
+  f: Extract<EnclosureFeature, { kind: "text" }>;
+  model: EnclosureModel;
+  mode: TextMode;
+  t: number;
+  d: number;
+  extH: number;
+  seg: [number, number, number, number];
+  buildCapsule2D: (ax: number, ay: number, bx: number, by: number) => CrossSection;
+  mirrorLidY?: boolean;
+}
+
+function placeStrokeCapsule({
+  f,
+  model,
+  mode,
+  t,
+  d,
+  extH,
+  seg,
+  buildCapsule2D,
+  mirrorLidY = true,
+}: StrokeCapsuleOpts): Manifold {
   const [x1, y1, x2, y2] = seg;
   if (f.face === "lid") {
-    const mirrorY = opts?.mirrorLidY ?? true;
-    const sy1 = mirrorY ? model.depth - (f.v + y1) : f.v + y1;
-    const sy2 = mirrorY ? model.depth - (f.v + y2) : f.v + y2;
-    const zStart = mode === "emboss" ? (mirrorY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorY ? -0.2 : t - d;
+    const sy1 = mirrorLidY ? model.depth - (f.v + y1) : f.v + y1;
+    const sy2 = mirrorLidY ? model.depth - (f.v + y2) : f.v + y2;
+    const zStart =
+      mode === "emboss" ? (mirrorLidY ? -d : t - 0.2) : mode === "cutout" ? -0.5 : mirrorLidY ? -0.2 : t - d;
     return extrude2D(buildCapsule2D(f.u + x1, sy1, f.u + x2, sy2), extH, zStart);
   }
   const pick = (emboss: number, cutout: number, engrave: number) =>
@@ -372,7 +384,9 @@ export function makeTextCutters(
         ox2 * cos - oy2 * sin,
         ox2 * sin + oy2 * cos,
       ];
-      cutters.push(placeStrokeCapsule(f, model, mode, t, d, extH, seg, buildCapsule2D, opts));
+      cutters.push(
+        placeStrokeCapsule({ f, model, mode, t, d, extH, seg, buildCapsule2D, mirrorLidY: opts?.mirrorLidY }),
+      );
     }
     return cutters;
   } catch (error) {
