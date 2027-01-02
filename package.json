@@ -19,7 +19,7 @@
   "dependencies": {
     "fast-xml-parser": "^5.12.2",
     "fflate": "^0.8.4",
-    "manifold-3d": "^3.5.5",
+    "manifold-3d": "^4.0.0",
     "opentype.js": "^2.0.2",
     "three": "^0.188.0"
   },
